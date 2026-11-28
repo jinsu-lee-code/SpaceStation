@@ -63,10 +63,39 @@ namespace SpaceStation.Interior
 
         private bool _hidden;
 
+        // 8번 HUD H5: 목적지 고르기 (위아래 장치 F) — 갈 수 있는 방만 밝게, 고른 방 깜빡임, 아래에 "→ 이름" + 키 줄
+        private Func<ModuleInstance> _destSelected;
+        private readonly HashSet<ModuleInstance> _destStops = new HashSet<ModuleInstance>();
+        private string _destKeys;
+
+        public bool ChoosingDestination => _destSelected != null;
+
+        public void ShowDestinations(IEnumerable<ModuleInstance> stops, Func<ModuleInstance> selected, string keys)
+        {
+            _destStops.Clear();
+            foreach (var m in stops)
+                if (m != null)
+                    _destStops.Add(m);
+            _destSelected = selected;
+            _destKeys = keys;
+            _large = true;
+            Layout();
+        }
+
+        public void HideDestinations()
+        {
+            if (_destSelected == null)
+                return;
+            _destSelected = null;
+            _destStops.Clear();
+            _large = false;
+            Layout();
+        }
+
         /// <summary>8번 HUD H10: 체험하는 동안 지도를 숨김 (카메라도 쉼).</summary>
         public void SetHidden(bool hidden)
         {
-            if (_hidden == hidden)
+            if (_hidden == hidden || (hidden && _destSelected != null)) // 목적지 고르는 중엔 지도가 먼저 (안내 줄이 잠깐 켜져도 접지 않음)
                 return;
             _hidden = hidden;
             if (hidden && _large)
@@ -443,7 +472,7 @@ namespace SpaceStation.Interior
                 _large = !_large;
                 Layout();
             }
-            else if (_large && keyboard != null && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame)
+            else if (_large && _destSelected == null && keyboard != null && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame)
             {
                 InputGate.ConsumeEscape(); // 내부 나가기보다 먼저
                 _large = false;
@@ -501,6 +530,8 @@ namespace SpaceStation.Interior
                     }
                 float k = damaged ? (blinkOn ? 1.6f : 0.4f) // 손상 = 붉은색 + 밝기 깜빡임 (사용자 2026-11-29)
                     : here ? 1.7f : issues > 0 ? (blinkOn ? 1.8f : 0.35f) : sameFloor ? 0.6f : 0.25f; // 다른 층은 흐리게 (X-레이 층 겹침)
+                if (_destSelected != null && !damaged) // H5 목적지 고르기: 고른 방 깜빡임 · 갈 수 있는 방 밝게 · 나머지 아주 흐리게
+                    k = p.Module == _destSelected() ? (blinkOn ? 2.0f : 1.2f) : _destStops.Contains(p.Module) ? 0.9f : here ? 0.6f : 0.12f;
                 var color = damaged ? DamageRed : Holo;
                 Tint(p.Fill, color, k * 0.5f);
                 Tint(p.Lines, color, k);
@@ -517,6 +548,12 @@ namespace SpaceStation.Interior
                 UpdateToolIcons();
             }
             string here_ = current?.Data != null ? current.Data.DisplayName : "";
+            if (_destSelected != null)
+            {
+                var sel = _destSelected();
+                _caption.SetText($"<b>→ {(sel?.Data != null ? sel.Data.DisplayName : "")}</b>\n<size=80%>{_destKeys}</size>");
+                return;
+            }
             _caption.SetText(alerts.Count > 0
                 ? $"<b>지금</b> {here_}  ·  <b>상황</b> {string.Join(" · ", alerts)}" + (_large ? "\n<size=80%>끌어서 돌리기 · 휠 확대 · M / ESC 작게</size>" : "")
                 : $"<b>지금</b> {here_}" + (_large ? "\n<size=80%>끌어서 돌리기 · 휠 확대 · M / ESC 작게</size>" : "  <size=80%>M 크게</size>"));

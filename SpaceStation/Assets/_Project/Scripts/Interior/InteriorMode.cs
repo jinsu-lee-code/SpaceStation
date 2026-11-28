@@ -1026,6 +1026,16 @@ namespace SpaceStation.Interior
                             $"   <b><color=#FFFFFF>{Key(GameAction.Interact)}</color></b> 출발   Esc 닫기";
             string name = transit.Module.Data != null ? transit.Module.Data.DisplayName : transit.Module.ToString();
             _transitPanel.Open(name, InteriorTransitRoutes.FloorOf(transit.Module), stops, footer);
+            if (_xray != null) // 8번 HUD H5 (사용자 2026-11-29): 목적지는 X-레이 지도에서 고르기 — 판은 고르기 · 출발만, 보이는 건 지도
+            {
+                _transitPanel.SetVisualHidden(true);
+                var stopModules = new List<ModuleInstance>();
+                foreach (var s in stops)
+                    stopModules.Add(s.Module);
+                string keys = SpaceStation.UI.ExperienceHints.Keys((Key(GameAction.CameraForward) + " " + Key(GameAction.CameraBack), "층"),
+                    (Key(GameAction.CameraLeft) + " " + Key(GameAction.CameraRight), "같은 층"), (Key(GameAction.Interact), "출발"), ("Esc", "닫기"));
+                _xray.ShowDestinations(stopModules, () => _transitPanel.TryGetSelected(out var st) ? st.Module : null, keys);
+            }
             AudioService.TryPlay(l => l.TransitOpen);   // 2026-11-25 장치 켜짐 (창 열기 0.5를 빌려 쓰던 자리)
         }
 
@@ -1045,6 +1055,8 @@ namespace SpaceStation.Interior
         private void CloseTransitPanel()
         {
             _transitPanel.Close();
+            _transitPanel.SetVisualHidden(false);
+            _xray?.HideDestinations();
             if (_player != null)
                 _player.Frozen = false;
         }

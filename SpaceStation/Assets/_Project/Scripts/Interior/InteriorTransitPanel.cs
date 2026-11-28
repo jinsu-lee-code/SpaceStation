@@ -86,6 +86,17 @@ namespace SpaceStation.Interior
 
         public void Close() => _root.gameObject.SetActive(false);
 
+        private CanvasGroup _hide;
+
+        /// <summary>8번 HUD H5: 판은 고르기 · 출발만 맡고 보이는 건 X-레이 지도 (판 자체는 투명).</summary>
+        public void SetVisualHidden(bool hidden)
+        {
+            if (_hide == null)
+                _hide = _root.gameObject.AddComponent<CanvasGroup>();
+            _hide.alpha = hidden ? 0f : 1f;
+            _hide.blocksRaycasts = !hidden;
+        }
+
         /// <summary>고른 목적지 (열려 있고 고를 칸이 있을 때).</summary>
         public bool TryGetSelected(out TransitStop stop)
         {
