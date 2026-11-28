@@ -47,6 +47,59 @@ namespace SpaceStation.UI
         private readonly List<ModuleInstance> _branch = new List<ModuleInstance>();
 
         private bool _dirty = true;
+
+        // 8번 HUD H3 (사용자 2026-11-29): 왼쪽 아래 고정 → 고른 모듈 옆에 뜨는 설명 창 (등장 효과 = 다른 창과 같은 UiTween 지지직)
+        private RectTransform _anchor;
+        private UiTween _tween;
+        private ModuleInstance _lastShown;
+        private Canvas _canvas;
+
+        private void SetupFollow()
+        {
+            var panel = (RectTransform)_group.transform;
+            _canvas = panel.GetComponentInParent<Canvas>();
+            _anchor = new GameObject("SelectionAnchor", typeof(RectTransform)).GetComponent<RectTransform>();
+            _anchor.SetParent(panel.parent, false);
+            _anchor.anchorMin = _anchor.anchorMax = new Vector2(0.5f, 0.5f);
+            _anchor.pivot = new Vector2(0f, 0.5f);
+            _anchor.sizeDelta = Vector2.zero;
+            panel.SetParent(_anchor, false);
+            panel.anchorMin = panel.anchorMax = new Vector2(0f, 0.5f);
+            panel.pivot = new Vector2(0f, 0.5f);
+            panel.anchoredPosition = Vector2.zero;
+            _tween = new UiTween(panel, _group, Vector2.zero, 0.22f, 0.18f, glitch: true);
+            _tween.HideNow();
+        }
+
+        /// <summary>창을 고른 모듈의 화면 자리 오른쪽 옆에 (넘치면 왼쪽) — 위아래는 화면 안 · 아래 건설 바 위.</summary>
+        private void FollowSelected()
+        {
+            var module = _lastShown;
+            var cam = Camera.main;
+            if (module == null || _anchor == null || cam == null || module.Cells.Count == 0)
+                return;
+            Vector3 center = Vector3.zero;
+            foreach (var cell in module.Cells)
+                center += GridConfig.CellToWorld(cell);
+            center /= module.Cells.Count;
+            var sc = cam.WorldToScreenPoint(center);
+            if (sc.z <= 0f)
+                return;
+            float radius = GridConfig.CellSize * 0.55f * Mathf.Sqrt(module.Cells.Count);
+            var edge = cam.WorldToScreenPoint(center + cam.transform.right * radius);
+            float k = _canvas != null ? _canvas.scaleFactor : 1f;
+            var panel = (RectTransform)_group.transform;
+            float w = panel.rect.width * k, h = panel.rect.height * k, gap = Mathf.Abs(edge.x - sc.x) + 28f * k;
+            float x = sc.x + gap;
+            if (x + w > Screen.width - 16f * k)
+                x = sc.x - gap - w;
+            x = Mathf.Clamp(x, 16f * k, Screen.width - w - 16f * k);
+            float y = Mathf.Clamp(sc.y, h * 0.5f + 176f * k, Screen.height - h * 0.5f - 16f * k); // 아래 건설 바 위
+            var parent = (RectTransform)_anchor.parent;
+            var cameraForCanvas = _canvas != null && _canvas.renderMode != RenderMode.ScreenSpaceOverlay ? _canvas.worldCamera : null;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, new Vector2(x, y), cameraForCanvas, out var local))
+                _anchor.localPosition = local;
+        }
         private bool _blinking;
         private bool _blinkOn;
 
@@ -77,6 +130,7 @@ namespace SpaceStation.UI
 
         private void Start()
         {
+            SetupFollow();
             _repairButton.onClick.AddListener(RepairSelected);
             if (_cancelRepairButton != null)
                 _cancelRepairButton.onClick.AddListener(CancelRepairSelected);
@@ -220,6 +274,8 @@ namespace SpaceStation.UI
 
         private void LateUpdate()
         {
+            _tween?.Update();
+            FollowSelected();
             // 7-1: 25% 미만이면 글자 깜빡임 (켜짐/꺼짐이 바뀔 때만 다시 그림)
             if (_blinking && EfficiencyBands.BlinkOn(Time.time) != _blinkOn)
                 _dirty = true;
@@ -591,7 +647,19 @@ namespace SpaceStation.UI
             _dirty = false;
             var module = _build.Selected == null ? _selection.Selected : null;
             bool visible = module != null;
-            _group.alpha = visible ? 1f : 0f;
+            if (visible && module != _lastShown)
+            {
+                _lastShown = module;
+                FollowSelected();
+                _tween?.Play(); // 새로 고를 때마다 등장 효과
+            }
+            else if (!visible && _lastShown != null)
+            {
+                _lastShown = null;
+                _tween?.Hide();
+            }
+            if (_tween == null)
+                _group.alpha = visible ? 1f : 0f;
             _group.blocksRaycasts = visible;
             _group.interactable = visible;
             _blinking = false;
