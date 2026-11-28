@@ -180,7 +180,7 @@ namespace SpaceStation.Interior
             switch (kick)
             {
                 case FlowerSwing.Kick.Start:
-                    Notice("출발! 그네가 앞뒤 끝에 닿을 때마다 F", 3f);
+                    Notice(SpaceStation.UI.ExperienceHints.Intro("swing.go", "출발! 그네가 앞뒤 끝에 닿을 때마다 F") ?? "출발!", 3f); // 8번 HUD H11
                     AudioService.TryPlay(l => l.GameStart);
                     break;
                 case FlowerSwing.Kick.Perfect:

@@ -125,7 +125,7 @@ namespace SpaceStation.Interior
             _streak = 0;
             if (_start != null)
                 _start.enabled = false;     // 시선이 물 위 고리에 닿게
-            Notice("빛 고리를 보고 F · 진주가 보는 자리로 날아가요", 2.5f);
+            Notice(SpaceStation.UI.ExperienceHints.Intro("fountain", "빛 고리를 보고 F · 진주가 보는 자리로 날아가요"), 2.5f); // 8번 HUD H11
             AudioService.TryPlay(l => l.GameStart);
         }
 

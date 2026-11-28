@@ -236,7 +236,7 @@ namespace SpaceStation.Interior
             _seated = true;
             if (_seat != null)
                 _seat.enabled = false;
-            Notice("W 출발 · S 브레이크 · 한 바퀴 돌아 앞 차 코를 금빛 정지선에 맞춰 세워요", 5f);
+            Notice(SpaceStation.UI.ExperienceHints.Intro("orbittrain", "한 바퀴 돌아 앞 차 코를 금빛 정지선에 맞춰 세워요") is string intro ? intro + "\n<size=80%>" + SpaceStation.UI.ExperienceHints.Keys(("W", "출발"), ("S", "브레이크")) + "</size>" : SpaceStation.UI.ExperienceHints.Keys(("W", "출발"), ("S", "브레이크")), 5f); // 8번 HUD H11
             AudioService.TryPlay(l => l.RideBoard);
         }
 
