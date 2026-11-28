@@ -3947,3 +3947,20 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-29 같은 코드. tycoon만: `AchievementConfig` · `AchievementBook` · `AchievementTracker` · `AchievementSetup` · Resources/AchievementConfig.asset · 메인 메뉴 [도전 과제] · `CorruptionSystem.Chosen` · `AchievementTests`.
+
+## M-385. 8번 X-레이 지도 (내부 1인칭) · 습격 창 자리 (2026-11-29, `main` — tycoon과 같은 코드)
+
+결정 (사용자 2026-11-29): 젤다 신수 X-레이 지도처럼 3D 축소 모형 + 빛나는 외곽선 + 옅은 면 / 작은 지도 늘 보임 + 키로 크게 / 플레이어 = 서 있는 그 자리의 붉은 형광 작은 점 (떠 있는 핀 X) / 손상 모듈 = 붉은색 + 밝기 깜빡임.
+
+**main에 넣은 것**
+
+- 새 파일 `Interior/InteriorXRayMap`: 패드 홀로그램 메시 (`PadHoloSet`)로 정거장 모든 모듈을 먼 자리 (0, 6000, 0)에 쌓고 전용 카메라 → 화면. 작게 = 자원 창 아래 끝을 따라감 (천천히 돎) · 크게 (M) = 화면 높이 82 % · 맨 위 · 뒤 어둡게 · 끌어서 돌리기 · 휠 확대 · 시점 · 이동 멈춤 · M / ESC 작게 (ESC는 지도만 닫음). 지금 방 밝게 · 같은 층 보통 · 다른 층 흐리게 · 사고 · 부탁 = 하늘빛 깜빡임 · 손상 = 붉은색 깜빡임 + 글자. 바닥 격자 · 테두리 꺾쇠
+- `KeyBindings`: `GameAction.XRayMap` (M, 내부 전용 — 바깥 M = 옮기기와 문맥이 다름)
+- `InteriorMode`: 들어갈 때 만들고 (패드 다음) 나올 때 없앰
+- `InteriorBuilder.WorldToCellPoint` (반올림 없는 칸 좌표)
+- `RaidFleetPanel`: 습격 중 자리 (24, -96) → (24, -200) (펼친 관리 메뉴와 겹쳤음)
+
+**확인 (tycoon)**: 방 6개 (1 ~ 3층) 가운데 · 네 귀퉁이 30자리로 옮겨 점이 그 방 모형 · 그 층에 찍히는지 (상대 위치 오차 6 % 이내), M 크게 → 시점 멈춤 · ESC = 지도만 닫힘 · 내부 그대로. main = csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드 (tycoon 8번 X-레이 지도 커밋 0b770632 · 5a110466 · 372e59c8 · b1942866 · 6cbd3fdc).

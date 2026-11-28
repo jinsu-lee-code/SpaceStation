@@ -82,6 +82,7 @@ namespace SpaceStation.Interior
 
         [Header("HUD")]
         [SerializeField] private RectTransform _hud;
+        private InteriorXRayMap _xray;
         [SerializeField] private TMP_FontAsset _font;
         [SerializeField] private Sprite _fillSprite;
         [Tooltip("11-13 홀로그램 테마 아트 (메뉴 SpaceStation/Interior/Wire Pad가 연결)")]
@@ -373,6 +374,21 @@ namespace SpaceStation.Interior
                 RequestCount = m => _requests != null ? _requests.CountIn(m) : 0,
                 IncidentCount = m => (_incidents != null ? _incidents.CountIn(m) : 0) + BoardingCountIn(m),
             });
+            // 8번 X-레이 지도 (작게 늘 · M 크게, 패드 홀로그램 메시 재사용)
+            _xray = InteriorXRayMap.Create(transform, new InteriorXRayMap.Context
+            {
+                Station = _station,
+                Builder = _builder,
+                Player = _player != null ? _player.transform : null,
+                CurrentRoom = RoomAtPlayer,
+                RequestCount = m => _requests != null ? _requests.CountIn(m) : 0,
+                IncidentCount = m => (_incidents != null ? _incidents.CountIn(m) : 0) + BoardingCountIn(m),
+                Set = _padTuning.Holo,
+                Fill = _padTuning.HoloFill,
+                Line = _padTuning.HoloLine,
+                Font = _font,
+                Hud = _hud,
+            });
             InsideChanged?.Invoke(true);
             _tutorialRetry = 0f;
             _station.Simulation.Tutorial?.ReportInside(true); // 11-18 들어가기 단계 완료 (끝난 튜토리얼도 위치는 알림 — 완료 카드 표시용)
@@ -475,6 +491,9 @@ namespace SpaceStation.Interior
             if (_pad != null)
                 Destroy(_pad.gameObject); // 카메라 쌓기 · 컬링 마스크 · 열어 둔 창을 되돌림
             _pad = null;
+            if (_xray != null)
+                Destroy(_xray.gameObject);
+            _xray = null;
             InputGate.SpeedCycleTaken = false;
             var cam = _camera.transform;
             cam.SetParent(_cameraParent, false);
