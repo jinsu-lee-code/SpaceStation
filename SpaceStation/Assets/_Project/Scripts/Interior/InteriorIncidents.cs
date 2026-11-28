@@ -240,6 +240,22 @@ namespace SpaceStation.Interior
         }
 
         /// <summary>11-18 화면 표시용: 처리 중인 사고 (남은 초 — 튜토리얼 사고는 -1). 없으면 false.</summary>
+        /// <summary>8번 HUD H7: X-레이 지도 도구 아이콘 자리 (월드) — 사고 소품 + 쓸 도구 (소화기 등 "Ext" 소품). 없으면 false.</summary>
+        public bool TryGetToolSpots(List<Vector3> spots, out IncidentKind kind)
+        {
+            spots.Clear();
+            kind = default;
+            if (_active == null || _active.Done)
+                return false;
+            kind = _active.Kind;
+            if (_active.Prop != null)
+                spots.Add(_active.Prop.transform.position);
+            foreach (var x in _active.Extra)
+                if (x != null && x.name.Contains("Ext"))
+                    spots.Add(x.transform.position);
+            return spots.Count > 0;
+        }
+
         /// <summary>진행 중인 사고의 종류 (8번 HUD H6 — 위 방 표지 아이콘).</summary>
         public bool TryGetActiveKind(out IncidentKind kind)
         {

@@ -27,6 +27,8 @@ namespace SpaceStation.Interior
             public Func<ModuleInstance> CurrentRoom;
             public Func<ModuleInstance, int> RequestCount;
             public Func<ModuleInstance, int> IncidentCount;
+            /// <summary>8번 HUD H7: 사고 자리 · 도구 자리를 채우고 그 사고 아이콘 이름 (없으면 null).</summary>
+            public Func<List<Vector3>, string> ToolSpots;
             public PadHoloSet Set;
             public Material Fill;
             public Material Line;
@@ -80,6 +82,43 @@ namespace SpaceStation.Interior
         private RectTransform _resourcePanel; // 작은 지도는 이 창 아래 끝을 따라감 (줄 수가 바뀌어 높이가 변함)
         private readonly Vector3[] _corners = new Vector3[4];
         private TextMeshProUGUI _caption;
+
+        // 8번 HUD H7: 사고 자리 · 쓸 도구 자리 아이콘 (지도 위에 떠서 깜빡임, 늘 카메라를 봄)
+        private readonly List<Vector3> _toolSpots = new List<Vector3>();
+        private readonly List<TextMeshPro> _toolIcons = new List<TextMeshPro>();
+
+        private void UpdateToolIcons()
+        {
+            string icon = _c.ToolSpots != null ? _c.ToolSpots(_toolSpots) : null;
+            int n = icon != null && _c.Builder != null ? _toolSpots.Count : 0;
+            while (_toolIcons.Count < n)
+            {
+                var go = new GameObject("ToolIcon");
+                go.transform.SetParent(_root, false);
+                var t = go.AddComponent<TextMeshPro>();
+                t.alignment = TextAlignmentOptions.Center;
+                t.fontSize = 4f;
+                t.rectTransform.sizeDelta = new Vector2(1f, 1f);
+                t.textWrappingMode = TextWrappingModes.NoWrap;
+                t.GetComponent<MeshRenderer>().sortingOrder = 103;
+                _toolIcons.Add(t);
+            }
+            bool on = Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.5f;
+            for (int i = 0; i < _toolIcons.Count; i++)
+            {
+                var t = _toolIcons[i];
+                bool show = i < n;
+                if (t.gameObject.activeSelf != show)
+                    t.gameObject.SetActive(show);
+                if (!show)
+                    continue;
+                var p = _c.Builder.WorldToCellPoint(_toolSpots[i]);
+                t.transform.localPosition = new Vector3(p.x, p.y + 0.5f + 0.35f, p.z);
+                t.transform.rotation = _camera.transform.rotation; // 늘 카메라를 봄
+                t.SetText(SpaceStation.UI.HudTheme.Icon(icon));
+                t.alpha = on ? 1f : 0.45f; // 깜빡임 (밝기)
+            }
+        }
         private readonly List<Piece> _pieces = new List<Piece>();
         private MaterialPropertyBlock _mpb;
         private Transform _marker;
@@ -475,6 +514,7 @@ namespace SpaceStation.Interior
                 _marker.localPosition = new Vector3(p.x, p.y + 0.5f + 1.2f / InteriorGeometry.CellSize, p.z);
                 _marker.localScale = Vector3.one * (_large ? 1f : 1.7f); // 작은 지도에선 점이 너무 작아짐
                 _halo.localScale = Vector3.one * (0.28f + 0.06f * Mathf.Sin(Time.unscaledTime * 6f)); // 핵은 그대로 · 번짐만 맥박
+                UpdateToolIcons();
             }
             string here_ = current?.Data != null ? current.Data.DisplayName : "";
             _caption.SetText(alerts.Count > 0

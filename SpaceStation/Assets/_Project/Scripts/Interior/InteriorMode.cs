@@ -439,6 +439,7 @@ namespace SpaceStation.Interior
                 CurrentRoom = RoomAtPlayer,
                 RequestCount = m => _requests != null ? _requests.CountIn(m) : 0,
                 IncidentCount = m => (_incidents != null ? _incidents.CountIn(m) : 0) + BoardingCountIn(m),
+                ToolSpots = list => _incidents != null && _incidents.TryGetToolSpots(list, out var k) ? InteriorIncidentRules.IconName(k) : null, // 8번 HUD H7
                 Set = _padTuning.Holo,
                 Fill = _padTuning.HoloFill,
                 Line = _padTuning.HoloLine,
