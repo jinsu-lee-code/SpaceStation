@@ -41,6 +41,7 @@ namespace SpaceStation.Core
         HeatMap, // 12-3c 대륙급 열 지도
         Contacts, // 12-3c 지구급 외부 접촉 창
         SelectBranch, // CONNECT M7 가지 선택 (선택한 모듈 너머 전부를 묶음으로)
+        XRayMap, // 8번 X-레이 지도 크게 / 작게 (내부 전용 — 바깥 M = 옮기기와 문맥이 다름, 사용자 2026-11-29)
     }
 
     /// <summary>키가 쓰이는 상황. 건설 중과 선택 중은 동시에 일어나지 않으므로 같은 키를 써도 된다.</summary>
@@ -98,6 +99,7 @@ namespace SpaceStation.Core
             new Info { Action = GameAction.SelectBranch, Group = "선택한 모듈", Label = "가지 선택 (이 모듈 너머 전부를 묶음으로)", Default = Key.G, Context = ActionContext.Selection },
             new Info { Action = GameAction.Interact, Group = "내부 방문", Label = "작업 · 위아래 이동", Default = Key.F, Context = ActionContext.Interior },
             new Info { Action = GameAction.Pad, Group = "내부 방문", Label = "휴대 패드 들기 / 내리기 (든 채 배속 순환 키 = 화면 확대)", Default = Key.G, Context = ActionContext.Interior },
+            new Info { Action = GameAction.XRayMap, Group = "내부 방문", Label = "X-레이 지도 크게 / 작게", Default = Key.M, Context = ActionContext.Interior },
             new Info { Action = GameAction.Pause, Group = "시간", Label = "일시정지 / 재개", Default = Key.Space, Context = ActionContext.Always },
             new Info { Action = GameAction.SpeedCycle, Group = "시간", Label = "배속 순환 (1x → 2x → 4x)", Default = Key.Tab, Context = ActionContext.Always },
             new Info { Action = GameAction.Speed1, Group = "시간", Label = "배속 1x", Default = Key.F1, Context = ActionContext.Always },
