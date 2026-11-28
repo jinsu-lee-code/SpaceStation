@@ -240,6 +240,13 @@ namespace SpaceStation.Interior
         }
 
         /// <summary>11-18 화면 표시용: 처리 중인 사고 (남은 초 — 튜토리얼 사고는 -1). 없으면 false.</summary>
+        /// <summary>진행 중인 사고의 종류 (8번 HUD H6 — 위 방 표지 아이콘).</summary>
+        public bool TryGetActiveKind(out IncidentKind kind)
+        {
+            kind = _active != null && !_active.Done ? _active.Kind : default;
+            return _active != null && !_active.Done;
+        }
+
         public bool TryGetActive(out string title, out ModuleInstance room, out int secondsLeft)
         {
             if (_active == null || _active.Done)
@@ -409,10 +416,10 @@ namespace SpaceStation.Interior
             a.Bubble = SpeechBubble.Create(transform, _font, _s.Bubble);
             a.ShownSeconds = Mathf.CeilToInt(a.Window);
             a.Bubble.Set(BubbleText(a, a.ShownSeconds), Warn);
-            string where = a.Room == CurrentRoom ? "이 방" : RoomName(a.Room);
+            string where = a.Room == CurrentRoom ? "" : RoomName(a.Room) + "에 "; // 8번 HUD H6: 이 방이면 말머리 없이 (위 방 표지 아이콘과 겹쳤음)
             string extra = (note != null ? " · " + note : "") + (a.Cause != null ? " · " + a.Cause : "")
                            + (!a.Tutorial && InteriorEmergencyKit.AvailableNear(Sim.Grid, a.Room, _neighbors) ? " · 옆 통로에 비상 공구함" : ""); // CONNECT A8 완충
-            Message?.Invoke($"사고 · {where}: {Title(a)} · {InteriorIncidentRules.Hint(a.Kind)}{extra}", true);
+            Message?.Invoke($"<size=150%>{SpaceStation.UI.HudTheme.Icon(InteriorIncidentRules.IconName(a.Kind))}</size> {where}{Title(a)} · {InteriorIncidentRules.Hint(a.Kind)}{extra}", true);
             AlertSound.TryPlay(AlertLevel.Danger); // 경보 위계 (2026-11-25, D-3): 내부 사고 생김 = 위험 (예전 조기 경보 빌림)
         }
 

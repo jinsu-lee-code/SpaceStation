@@ -789,8 +789,10 @@ namespace SpaceStation.Interior
             }
             else if (_incidents != null && _incidents.TryGetActive(out var incident, out var incidentRoom, out int left))
             {
-                string time = left >= 0 ? $" · <color={(left <= 20 ? HudText.Red : HudText.Orange)}>{left}초</color>" : "";
-                text = $"{HudTheme.Icon("warning")} <color={HudText.Orange}><b>{incident}</b></color> · {Where(incidentRoom)}{time}";
+                // 8번 HUD H6 (사용자 2026-11-29): 사고 + 도구 아이콘 하나 (이름 글자 대신) · 다른 방이면 방 이름 · 남은 시간
+                string time = left >= 0 ? $" <color={(left <= 20 ? HudText.Red : HudText.Orange)}>{left}초</color>" : "";
+                string icon = _incidents.TryGetActiveKind(out var kind) ? InteriorIncidentRules.IconName(kind) : "warning";
+                text = $"<size=260%>{HudTheme.Icon(icon)}</size>" + (incidentRoom == _currentModule ? "" : $" {Where(incidentRoom)}") + time;
                 _trackerTarget = incidentRoom;
             }
             else if (_requests != null && _requests.TryGetPending(out var request, out var requestRoom))
