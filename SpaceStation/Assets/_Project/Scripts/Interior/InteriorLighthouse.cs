@@ -451,7 +451,7 @@ namespace SpaceStation.Interior
                         aim = $"  ·  {OrbitalDefense.BeamTargets[i].Name} 비추는 중 {Mathf.RoundToInt(_beam.Charge(i) * 100f)}%";
                 }
                 text = $"빛이 닿은 곳 {_beam.FoundCount} / {_beam.TargetCount}{aim}\n"
-                     + $"<size=80%>{KeyBindings.Label(GameAction.CameraLeft)} · {KeyBindings.Label(GameAction.CameraRight)} 렌즈 돌리기 · 마우스 둘러보기 · {KeyBindings.Label(GameAction.Interact)} / ESC 놓기</size>";
+                     + "<size=80%>" + SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.CameraLeft) + " " + KeyBindings.Label(GameAction.CameraRight), "렌즈"), ("마우스", "둘러보기"), (KeyBindings.Label(GameAction.Interact) + " · Esc", "놓기")) + "</size>";
                 if (_noticeTimer > 0f && !string.IsNullOrEmpty(_notice))
                     text = _notice + "\n<size=80%>" + text + "</size>";
             }

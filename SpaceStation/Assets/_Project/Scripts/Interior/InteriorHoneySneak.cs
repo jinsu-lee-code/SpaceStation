@@ -574,7 +574,7 @@ namespace SpaceStation.Interior
                 bool warn = _rules.State == HoneySneak.Guard.Warn || _rules.State == HoneySneak.Guard.Feint;
                 string alert = warn ? (Mathf.Repeat(Time.unscaledTime * 7f, 1f) < 0.55f ? "<b>꿀벌이 부르르!</b>  ·  " : "<alpha=#55><b>꿀벌이 부르르!</b><alpha=#FF>  ·  ") : "";
                 text = $"{alert}꿀 {_rules.Spoons}숟갈  ·  꿀단지 {HoneySneak.PotSpoons - _rules.Spoons}숟갈 남음  ·  목숨 {_rules.LivesLeft} / {HoneySneak.Lives}\n"
-                     + $"<size=80%>{KeyBindings.Label(GameAction.Interact)} 꾹 = 꿀 퍼먹기 · 떼면 시치미 · 꿀벌이 부르르 떨며 ! 하면 손 떼기 · ESC 그만</size>";
+                     + "<size=80%>" + SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.Interact) + " 꾹", "퍼먹기"), ("떼기", "시치미"), ("Esc", "그만")) + "</size>"; // 8번 HUD H11: "! 하면 손 떼기"는 처음만 (안내)
             }
             if (_noticeTimer > 0f && !string.IsNullOrEmpty(_notice))
                 text = text == null ? _notice : _notice + "\n<size=80%>" + text + "</size>";

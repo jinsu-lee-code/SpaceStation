@@ -127,7 +127,7 @@ namespace SpaceStation.Interior
                 _collider.enabled = false; // 보는 동안 "F 망원경 보기" 안내가 뜨지 않게
             EnsureOverlay();
             _canvas.gameObject.SetActive(true);
-            _hint.SetText($"마우스  둘러보기   ·   휠  확대   ·   {KeyBindings.Label(GameAction.Interact)} / ESC  그만 보기");
+            _hint.SetText(SpaceStation.UI.ExperienceHints.Keys(("마우스", "둘러보기"), ("휠", "확대"), (KeyBindings.Label(GameAction.Interact) + " · Esc", "그만")));
             AudioService.TryPlay(l => l.T1TelescopeIn);   // 렌즈가 깨어나는 "위잉"
         }
 

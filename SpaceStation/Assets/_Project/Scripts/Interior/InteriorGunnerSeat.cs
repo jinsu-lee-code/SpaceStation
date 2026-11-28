@@ -145,7 +145,7 @@ namespace SpaceStation.Interior
                 _seat.enabled = false;
             EnsureOverlay();
             _canvas.gameObject.SetActive(true);
-            _hint.SetText($"마우스  겨누기   ·   클릭  쏘기   ·   휠  확대   ·   {KeyBindings.Label(GameAction.Interact)} / ESC  일어나기");
+            _hint.SetText(SpaceStation.UI.ExperienceHints.Keys(("마우스", "겨누기"), ("클릭", "쏘기"), ("휠", "확대"), (KeyBindings.Label(GameAction.Interact) + " · Esc", "일어나기")));
             AudioService.TryPlay(l => l.T1TelescopeIn);
         }
 

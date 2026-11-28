@@ -422,7 +422,7 @@ namespace SpaceStation.Interior
                 case DroneMemoryGame.Phase.Done:
                     bool record = _game.Score > 0 && _game.Score >= _best;
                     ShowHint($"틀렸어요 (환한 시냅스가 맞는 차례)  ·  {_game.Score}개까지 기억했어요  ·  " + (record ? "최고 기록!" : $"최고 {Mathf.Max(_best, 0)}개") +
-                             $"\n<size=80%>클릭 = 다시 · {f} · ESC = 내려오기</size>");
+                             "\n<size=80%>" + SpaceStation.UI.ExperienceHints.Keys(("클릭", "다시"), (f + " · Esc", "내려오기")) + "</size>");
                     break;
                 default:
                     ShowHint(null);

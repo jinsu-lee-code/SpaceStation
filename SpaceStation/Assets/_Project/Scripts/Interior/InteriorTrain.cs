@@ -488,7 +488,7 @@ namespace SpaceStation.Interior
             if (inside)
             {
                 string where = Moving ? $"다음 역  {StationName(_station)}" : $"{StationName(_station)}역  정차 중";
-                text = _seated ? $"{where}   ·   {KeyBindings.Label(GameAction.Interact)}  일어나기" : where;
+                text = _seated ? where + "    " + SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.Interact), "일어나기")) : where;
             }
             ShowHint(text);
         }

@@ -468,7 +468,7 @@ namespace SpaceStation.Interior
             {
                 int stops = (_bottom - _ridingPod + _pods.Length) % _pods.Length;
                 string where = stops == 0 ? (Moving ? "곧 맨 아래" : "맨 아래 · 내릴 수 있음") : $"맨 아래까지 {stops}칸";
-                text = _seated ? $"{where}   ·   {KeyBindings.Label(GameAction.Interact)}  일어나기" : where;
+                text = _seated ? where + "    " + SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.Interact), "일어나기")) : where;
             }
             else if (_player != null && _phase != Phase.Moving && InPod(_bottom, _player.transform.position))
                 text = _phase == Phase.Open ? "관람차 · 벤치에 앉거나 서서 출발을 기다림" : "곧 출발";

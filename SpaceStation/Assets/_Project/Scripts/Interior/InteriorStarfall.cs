@@ -477,7 +477,7 @@ namespace SpaceStation.Interior
                 return;
             }
             string text;
-            string keys = $"{KeyBindings.Label(GameAction.Interact)} / ESC 내리기";
+            string keys = SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.Interact) + " · Esc", "내리기"));
             switch (_game.Current)
             {
                 case StarfallGame.Phase.Countdown:
