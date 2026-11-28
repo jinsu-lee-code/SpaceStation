@@ -19,7 +19,7 @@ MonoBehaviour:
   - {x: 1, y: 0, z: 0}
   - {x: 0, y: 0, z: 1}
   _prefab: {fileID: 1475288730263365863, guid: eb90267a9a8e6964286b6888a6bbd2b8, type: 3}
-  _icon: {fileID: 0}
+  _icon: {fileID: 9108932797758913965, guid: 4f2a83db469cbd64b97753fca7c43e7d, type: 3}
   _removable: 1
   _terminalOnly: 0
   _dockFront: {x: 0, y: 0, z: 1}

@@ -3917,3 +3917,20 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-28 같은 코드 (tycoon 외부 위협 1차 커밋). tycoon만: `TycoonSetup.SetupRaidFleet` · 방문 세력 해금 선택 = `Contact | FleetRaid` · 역병 · 비리 창 위치.
+
+## M-383. 자유 건설 공통 고리 · 진화 모듈 건설 탭 · 진화 썸네일 (12-12, 2026-11-29, `main` — tycoon과 같은 코드, 쓰는 쪽은 tycoon만)
+
+결정 (사용자 2026-11-29, CONNECT 9번 · 모두 추천안): 타이쿤 새 게임 "자유 건설" = 난이도 화면 넷째 칸 · 진화 모듈 건설 메뉴에 바로 · 저장 자원 가득 · 비용 없음 · 전력 그대로 · 위기 끔 / 약하게 (노멀 × ½) / 보통 · 게임 오버 없음 · 규칙 모두 열림 · 한도 없음. 판을 여는 쪽 (`SandboxSystem` · 메인 메뉴 칸 · 시뮬레이션 호스트)은 tycoon만.
+
+**main에 넣은 것 (모두 기본값 = 예전 그대로)**
+
+- `ResourceSimulation.Unlimited` (비용 늘 냄 · 안 깎임 · 저장 자원 틱마다 가득) · `SynthesisSystem.AllRecipesOpen` · `StationProgression.NoLimits` · `DamageSystem.Immune` · `GameSession.NoGameOver` · `EventScheduler.Suppressed` (`Held` = 튜토리얼 멈춤 또는 Suppressed) · `MeteorShowerSystem.IntervalScale` · `StationSimulation.FreeBuild`
+- `DifficultyPreset.ForSandbox` · `SandboxCrisis` · `GameStartOptions.Sandbox` · `SandboxCrisis` · 저장 정보 `SaveMeta.Sandbox` · `SandboxCrisis` (예전 저장 = false)
+- 건설 메뉴: `ModuleCategory.EvolvedPower` ~ `EvolvedDefense` ("진화 생산" 등, 에셋에는 쓰지 않음) · `BuildCategories.TabOf` (null = 모듈 분류) · `BuildController` (FreeBuild 판이면 레시피 결과를 목록에 · 진화 탭) · `BuildMenu.FitWidth` (버튼 줄이 화면보다 길면 줄여 맞춤 — 진화 탭 14 ~ 15개)
+- 화면 글: `ResourcePanel` (FreeBuild면 한도 대신 "자유 건설 · 위기 …") · `StatusBar` (한도 없음이면 한도 증가 안내 끔) · `RaidFleetPanel` (Suppressed면 비장의 카드 고르기 숨김)
+- 진화 모듈 썸네일 48 (`Art/UI/Thumbs/TH_Evo_*`, 진화 ModuleData `_icon`) + 도구 `EvolvedThumbnails` (메뉴 SpaceStation/UI/Build Evolved Thumbnails — 미리보기 장면에서 찍음, 아이콘 없는 것만)
+
+**main에서 확인**: csc 컴파일 (main_rt · Editor · EditMode). 플레이 · 시험은 tycoon (메인 메뉴 → 자유 건설 → 게임, EditMode 806 · `SandboxTests` 8).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드 (tycoon d349155c). tycoon만: `SandboxSystem` · `SimulationHost` 판 설정 · `MainMenuController` 넷째 칸 · `PlagueSystem` · `CorruptionSystem` `ChanceScale` · `SandboxTests` · 상징 모듈 썸네일. 진화 ModuleData 에셋은 브랜치마다 값이 달라 `_icon` 줄만 맞춤.

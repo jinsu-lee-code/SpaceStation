@@ -183,10 +183,16 @@ namespace SpaceStation.Simulation
             Changed?.Invoke();
         }
 
+        /// <summary>
+        /// 12-12 자유 건설 공통 고리 (사용자 결정 2026-11-29): true면 저장 자원 (산소 · 물 · 식량 · 금속)이 틱마다 가득 차고
+        /// 비용은 늘 낼 수 있으며 깎이지 않음 (전력은 흐름이라 그대로). 기본 false = 예전 그대로.
+        /// </summary>
+        public bool Unlimited { get; set; }
+
         /// <summary>비용 전체를 현재 재고로 낼 수 있는지.</summary>
         public bool CanAfford(IReadOnlyList<ResourceAmount> cost)
         {
-            if (cost == null)
+            if (cost == null || Unlimited)
                 return true;
             // 같은 자원이 여러 줄로 나뉘어 있어도 합산해 판정
             for (int i = 0; i < ResourceCount; i++)
@@ -208,7 +214,7 @@ namespace SpaceStation.Simulation
         {
             if (!CanAfford(cost))
                 return false;
-            if (cost == null)
+            if (cost == null || Unlimited)
                 return true;
             foreach (var a in cost)
             {
@@ -416,7 +422,7 @@ namespace SpaceStation.Simulation
                 if (!IsStock((ResourceType)i))
                     continue;
                 float next = _stock[i] + (_production[i] - _consumption[i]) * deltaSeconds;
-                _stock[i] = Mathf.Clamp(next, 0f, _capacity[i]); // 한도 초과분은 버림, 0 미만은 0
+                _stock[i] = Unlimited ? _capacity[i] : Mathf.Clamp(next, 0f, _capacity[i]); // 한도 초과분은 버림, 0 미만은 0 (자유 건설 = 늘 가득)
             }
 
             UpdateDepletion();

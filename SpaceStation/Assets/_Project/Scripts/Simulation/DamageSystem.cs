@@ -187,10 +187,13 @@ namespace SpaceStation.Simulation
             return cost;
         }
 
+        /// <summary>12-12 자유 건설 공통 고리 (위기 끔): true면 어떤 모듈도 파손되지 않음 (운석 · 열 · 습격 · 확산 모두). 기본 false.</summary>
+        public bool Immune { get; set; }
+
         /// <summary>파손시킨다. 이미 파손된 모듈이면 false.</summary>
         public bool Damage(ModuleInstance module)
         {
-            if (module == null || _damaged.ContainsKey(module))
+            if (module == null || Immune || _damaged.ContainsKey(module))
                 return false;
             // 8-1: 모듈별 확산 시간 배율 (핵융합로 0.5 = 2배 빠름)
             float spreadAfter = _config.SpreadAfterSeconds * (module.Data != null ? module.Data.SpreadTimeMultiplier : 1f)

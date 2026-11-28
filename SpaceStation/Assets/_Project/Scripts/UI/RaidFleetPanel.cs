@@ -208,7 +208,7 @@ namespace SpaceStation.UI
         {
             if (_ui == null)
                 return;
-            bool choose = _raid.TrumpChoicePending && !_sim.Session.IsGameOver;
+            bool choose = _raid.TrumpChoicePending && !_sim.Session.IsGameOver && !_sim.Events.Suppressed; // 12-12 자유 건설 위기 끔 = 습격 없음 → 고를 것도 없음
             if (_sim.Session.IsGameOver || (!_raid.Active && !choose))
             {
                 Show(false, 0f);

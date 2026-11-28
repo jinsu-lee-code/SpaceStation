@@ -127,6 +127,8 @@ namespace SpaceStation.Save
                 TopGradeName = _sim.Progression.GetGrade(_sim.Progression.HighestGradeIndex).DisplayName,
                 Mode = _modeId,
                 Progress = _sim.ProgressLabel?.Invoke(), // 13-7d (캠페인 = 장 번호 · 이름)
+                Sandbox = _sim.FreeBuild, // 12-12 자유 건설 판 (붙이는 쪽이 FreeBuild를 켬 — 타이쿤판)
+                SandboxCrisis = (int)GameStartOptions.SandboxCrisis,
             };
             if (_cameraController != null && _cameraController.Rig != null)
             {

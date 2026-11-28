@@ -100,6 +100,9 @@ namespace SpaceStation.Simulation
         }
 
         public BalanceConfig Balance { get; }
+
+        /// <summary>12-12 자유 건설 판 (자원 무한 · 모든 모듈 · 한도 없음 — 붙이는 쪽 = 타이쿤 SandboxSystem). 화면 · 기록이 봄. 기본 false.</summary>
+        public bool FreeBuild { get; set; }
         public StationGrid Grid { get; }
         public StationConnectivity Connectivity { get; }
         public ResourceSimulation Resources { get; }

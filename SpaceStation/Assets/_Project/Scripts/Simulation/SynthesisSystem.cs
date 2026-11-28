@@ -107,8 +107,13 @@ namespace SpaceStation.Simulation
         /// 등급이 열렸고 해금된 레시피인지. 12-4: 연구 확장이 있으면 그 상태(자동 해금 또는 해금 연구 완료),
         /// 없으면 <see cref="RecipeData.UnlockedByDefault"/>만 (12-3과 같음). M-50: 바로 여는 쪽(<see cref="OpensDirectly"/>)이 연 레시피도 해금.
         /// </summary>
+        /// <summary>12-12 자유 건설 공통 고리: true면 레시피 연구 · 등급과 무관하게 모든 레시피가 열림 (규칙 단계는 그대로 봄). 기본 false.</summary>
+        public bool AllRecipesOpen { get; set; }
+
         public bool IsUnlocked(RecipeData recipe)
         {
+            if (recipe != null && AllRecipesOpen)
+                return Sim.Rules == null || Sim.Rules.Allows(StationRules.ForSynthesisStage(recipe.Stage));
             if (recipe == null || !Sim.RuleOpen(StationRules.ForSynthesisStage(recipe.Stage), Sim.Progression.GradeIndex >= recipe.UnlockGrade))
                 return false; // 13-1 규칙을 정하는 쪽이 있으면 레시피 단계별 규칙 (레시피별 등급은 보지 않음)
             var expansion = Sim.ResearchExpansion;

@@ -163,7 +163,7 @@ namespace SpaceStation.UI
                 return;
             var p = _progression.Progression;
             int limit = p.CurrentLimit(_station.Grid);
-            if (_shownLimit >= 0 && limit > _shownLimit && p.IsAtOrAboveVictory && p.LimitedModule != null)
+            if (_shownLimit >= 0 && limit > _shownLimit && p.IsAtOrAboveVictory && p.LimitedModule != null && !p.NoLimits) // 12-12 자유 건설은 한도 없음
                 ShowMessage($"<color={HudTheme.GreenHex}>{p.LimitedModule.DisplayName} 최대 {limit}개로 증가 (모듈 {SpaceStation.Simulation.StationProgression.CountGradeModules(_station.Grid)}개)</color>");
             _shownLimit = limit;
         }
@@ -409,7 +409,7 @@ namespace SpaceStation.UI
                     foreach (var m in p.GetGrade(i).Unlocks)
                         sb.Append($"  ·  {m.DisplayName} 해금");
                 }
-                if (p.LimitedModule != null)
+                if (p.LimitedModule != null && !p.NoLimits)
                     sb.Append($"  ·  {p.LimitedModule.DisplayName} 최대 {p.CurrentLimit(_station.Grid)}개");
                 sb.Append("</color>");
                 ShowMessage(sb.ToString());
