@@ -37,72 +37,108 @@ namespace SpaceStation.Interior
         }
 
         // ---------------- 8번 HUD H13: 버튼 판의 층 숫자 + 지금 층 불빛 ----------------
+        // 다시 짬 (사용자 2026-11-29 "글자가 이리 튀고 저리 튀고 도형이 옆에 튀어나와 이상하다"):
+        // 글자 크기 · 자리를 한 번 정하면 그대로 (자동 크기 X · 앞에 점 X) — 지금 층은 같은 글자를 짙게 (밝기 차이), 움직이는 중엔 목적지 글자만 깜빡임.
+        // 부르기 버튼 = "호출" 글자 (▲▼ 도형은 판 밖으로 커 보였음). 글자 판은 버튼 메시의 앞면 방향 · 크기를 그대로 따름.
         private TMPro.TextMeshPro _label;
         private static TMPro.TMP_FontAsset _hudFont;
         private int _shownState = -1;
 
+        private static readonly Color Lit = new Color(0.02f, 0.22f, 0.42f, 1f);   // 지금 층 = 짙은 남색 (밝은 판 위에서 가장 어두움)
+        private static readonly Color Unlit = new Color(0.55f, 0.58f, 0.62f, 1f); // 나머지 = 옅은 회색 (판과 밝기 차이가 작음)
+
         private void Start()
         {
-            var col = GetComponent<Collider>();
-            if (_lift == null || col == null)
+            if (_lift == null || !FacePlane(out var center, out var normal, out var up, out var size, out float half))
                 return;
-            var b = ShownBounds(col.bounds); // 보이는 버튼 크기 (충돌체는 누르기 쉽게 넓혀 둠 — 그걸로 재면 글자가 버튼보다 크고 앞에 떠 안내 글을 가림)
-            // 버튼 앞면 = 엘리베이터 축에서 버튼 쪽 수평 방향 (칸 안 버튼은 안쪽을 봄 · 부르기 버튼은 바깥)
-            var axis = _lift.transform.TransformPoint(_lift.Center);
-            var outward = b.center - axis;
-            outward.y = 0f;
-            outward = outward.sqrMagnitude > 1e-4f ? outward.normalized : Vector3.forward;
-            var face = _call ? outward : -outward;
             var go = new GameObject("FloorLabel");
             go.transform.SetParent(transform, true);
-            float depth = Mathf.Abs(Vector3.Dot(b.extents, new Vector3(Mathf.Abs(face.x), Mathf.Abs(face.y), Mathf.Abs(face.z))));
-            go.transform.position = b.center + face * (depth + 0.006f);
-            go.transform.rotation = Quaternion.LookRotation(-face, Vector3.up); // 글자가 앞면 밖에서 읽힘
+            go.transform.position = center + normal * (half + 0.002f);
+            go.transform.rotation = Quaternion.LookRotation(-normal, up); // 글자가 앞면 밖에서 읽힘
             _label = go.AddComponent<TMPro.TextMeshPro>();
             if (_hudFont == null)
             {
-                var any = FindFirstObjectByType<TMPro.TextMeshProUGUI>(); // HUD 글꼴 (기본 TMP 글꼴엔 ● ▲ ▼가 없음)
+                var any = FindFirstObjectByType<TMPro.TextMeshProUGUI>(); // HUD 글꼴 (한글 "호출")
                 _hudFont = any != null ? any.font : null;
             }
             if (_hudFont != null)
                 _label.font = _hudFont;
             _label.alignment = TMPro.TextAlignmentOptions.Center;
-            _label.enableAutoSizing = true;
-            _label.fontSizeMin = 0.2f;
-            _label.fontSizeMax = 2.4f;
-            _label.rectTransform.sizeDelta = new Vector2(Mathf.Max(0.06f, Mathf.Max(b.size.x, b.size.z) * 0.7f), b.size.y * 0.7f); // 버튼 가장자리에 여백
             _label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            _label.fontStyle = TMPro.FontStyles.Bold;
+            _label.rectTransform.sizeDelta = new Vector2(size.x * 0.72f, size.y * (_call ? 0.42f : 0.6f));
+            // 크기는 한 번만 잼: 가장 넓은 글 ("8" · "호출")로 칸에 맞춘 뒤 고정 — 글이 바뀌어도 크기 · 자리가 그대로
+            _label.enableAutoSizing = true;
+            _label.fontSizeMin = 0.05f;
+            _label.fontSizeMax = 3f;
+            _label.SetText(_call ? "호출" : "8");
+            _label.ForceMeshUpdate();
+            float fixedSize = _label.fontSize;
+            _label.enableAutoSizing = false;
+            _label.fontSize = fixedSize;
+            _label.SetText(_call ? "호출" : (_level + 1).ToString());
             Refresh();
         }
 
-        /// <summary>글자를 얹을 판 (월드): 부르기 버튼 = 바탕판 + 누르는 판 두 덩이 → 작은 쪽 (누르는 판), 한 덩이면 메시 전체, 메시가 없으면 충돌체.</summary>
-        private Bounds ShownBounds(Bounds fallback)
+        /// <summary>
+        /// 글자를 얹을 앞면 (월드): 버튼 메시의 가장 얇은 축 = 앞면 방향 (칸 안 버튼은 엘리베이터 축 쪽 · 부르기 버튼은 바깥),
+        /// 부르기 버튼 = 바탕판 + 누르는 판 두 덩이 → 작은 쪽 (누르는 판). size = 앞면의 (가로, 세로), half = 두께 절반.
+        /// </summary>
+        private bool FacePlane(out Vector3 center, out Vector3 normal, out Vector3 up, out Vector2 size, out float half)
         {
-            var shown = GetComponent<Renderer>();
-            if (shown == null)
-                return fallback;
+            center = normal = up = Vector3.zero;
+            size = Vector2.zero;
+            half = 0f;
             var filter = GetComponent<MeshFilter>();
             var mesh = filter != null ? filter.sharedMesh : null;
-            if (mesh == null || mesh.subMeshCount < 2)
-                return shown.bounds;
-            Bounds small = default;
-            float best = float.MaxValue;
-            for (int k = 0; k < mesh.subMeshCount; k++)
+            if (mesh == null)
+                return false;
+            var local = mesh.bounds;
+            if (mesh.subMeshCount > 1)
             {
-                var s = mesh.GetSubMesh(k).bounds.size;
-                float area = s.x * s.y + s.y * s.z + s.x * s.z;
-                if (area > 1e-8f && area < best)
+                float best = float.MaxValue;
+                for (int k = 0; k < mesh.subMeshCount; k++)
                 {
-                    best = area;
-                    small = mesh.GetSubMesh(k).bounds;
+                    var b = mesh.GetSubMesh(k).bounds;
+                    var s = b.size;
+                    float area = s.x * s.y + s.y * s.z + s.x * s.z;
+                    if (area > 1e-8f && area < best)
+                    {
+                        best = area;
+                        local = b;
+                    }
                 }
             }
-            if (best == float.MaxValue)
-                return shown.bounds;
-            var world = new Bounds(transform.TransformPoint(small.center), Vector3.zero);
-            for (int i = 0; i < 8; i++)
-                world.Encapsulate(transform.TransformPoint(small.center + Vector3.Scale(small.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1))));
-            return world;
+            // 축마다 월드 길이 (반)
+            var axes = new[] { Vector3.right, Vector3.forward, Vector3.up };
+            var dirs = new Vector3[3];
+            var halves = new float[3];
+            for (int i = 0; i < 3; i++)
+            {
+                var v = transform.TransformVector(Vector3.Scale(axes[i], local.extents));
+                halves[i] = v.magnitude;
+                dirs[i] = halves[i] > 1e-6f ? v / halves[i] : transform.TransformDirection(axes[i]);
+            }
+            int thin = 0;
+            for (int i = 1; i < 3; i++)
+                if (halves[i] < halves[thin])
+                    thin = i;
+            center = transform.TransformPoint(local.center);
+            normal = dirs[thin];
+            var axis = _lift.transform.TransformPoint(_lift.Center);
+            var toAxis = axis - center;
+            toAxis.y = 0f;
+            bool facesAxis = Vector3.Dot(normal, toAxis) > 0f;
+            if (facesAxis == _call) // 칸 안 버튼은 축 쪽 · 부르기 버튼은 바깥을 봄
+                normal = -normal;
+            // 세로 = 남은 두 축 가운데 위쪽에 가까운 것
+            int a = (thin + 1) % 3, b2 = (thin + 2) % 3;
+            int vert = Mathf.Abs(Vector3.Dot(dirs[a], Vector3.up)) >= Mathf.Abs(Vector3.Dot(dirs[b2], Vector3.up)) ? a : b2;
+            int horiz = vert == a ? b2 : a;
+            up = Vector3.Dot(dirs[vert], Vector3.up) >= 0f ? dirs[vert] : -dirs[vert];
+            size = new Vector2(halves[horiz] * 2f, halves[vert] * 2f);
+            half = halves[thin];
+            return size.x > 1e-4f && size.y > 1e-4f;
         }
 
         private void Update()
@@ -111,18 +147,17 @@ namespace SpaceStation.Interior
                 Refresh();
         }
 
-        /// <summary>지금 층 = 짙은 남색 · 굵게 · 앞에 점 (흰 버튼 위) (밝기 · 모양으로 구분 — 색약), 움직이는 중 = 깜빡임, 나머지 = 흐린 흰색 숫자.</summary>
+        /// <summary>지금 층 = 짙은 남색 (밝기 차이 — 색약), 움직이는 중 = 목적지 글자만 짙게 ↔ 옅게 깜빡임, 나머지 = 옅은 회색. 글 · 크기는 그대로.</summary>
         private void Refresh()
         {
-            bool here = !_lift.Moving && _lift.Level == _level;
-            bool moving = _lift.Moving;
-            int state = here ? 1 : moving ? 2 + (Mathf.Repeat(Time.time, 0.8f) < 0.4f ? 1 : 0) : 0;
+            int target = _lift.Target;
+            bool here = target < 0 && _lift.Level == _level;
+            bool goingHere = target >= 0 && target == _level;
+            int state = here ? 1 : goingHere ? (Mathf.Repeat(Time.time, 0.8f) < 0.4f ? 2 : 3) : 0;
             if (state == _shownState)
                 return;
             _shownState = state;
-            string n = _call ? "▲▼" : (_level + 1).ToString();
-            _label.SetText(here ? $"<b><size=55%>●</size> {n}</b>" : n); // 점은 작게 (크면 버튼 밖으로 삐져나옴)
-            _label.color = here ? new Color(0.02f, 0.3f, 0.55f, 1f) : state == 3 ? new Color(0.1f, 0.15f, 0.2f, 1f) : new Color(0.45f, 0.5f, 0.55f, 1f); // 흰 버튼 위: 지금 층 = 짙은 남색 굵게 + 점
+            _label.color = state == 1 || state == 2 ? Lit : Unlit;
         }
 
         public void Press(FirstPersonController player)
