@@ -414,8 +414,7 @@ namespace SpaceStation.UI
                 int needCount = 0; // 12-3 복지 센터: 요구마다 담당 인원을 따로 씀
                 foreach (var _ in data.ServiceNeeds)
                     needCount++;
-                return $"\n<size=85%><color={HudText.Muted}>{data.ServiceNeedsText()}</color> 담당 주민 {needs.GetServed(module):0}/{data.ServiceCapacity * needCount * strength:0}"
-                       + $" · <color={color}>가동률 {strength * 100f:0}%</color></size>";
+                return $"\n<size=85%>{HudTheme.Icon("population")} {needs.GetServed(module):0}<color={HudText.Muted}> / {data.ServiceCapacity * needCount * strength:0}</color></size>"; // 8번 HUD H3: 담당 주민 (설명은 이름 · 아이콘으로)
             }
             if (data.FoodKinds != FoodKind.None)
             {
@@ -519,7 +518,7 @@ namespace SpaceStation.UI
             float efficiency = _station.Simulation.GetModuleEfficiency(module);
             var band = EfficiencyBands.Classify(efficiency);
             view.Critical = band == EfficiencyBand.Critical;
-            string efficiencyText = $"<color={EfficiencyBands.Hex(band, Time.time)}>효율 {efficiency * 100f:0}%</color>";
+            string efficiencyText = $"{HudTheme.Icon("production")} <color={EfficiencyBands.Hex(band, Time.time)}>{efficiency * 100f:0}%</color>"; // 8번 HUD H3: 글자 → 아이콘
 
             string state;
             var damage = _resources.Damage;
@@ -558,11 +557,11 @@ namespace SpaceStation.UI
             }
             else if (_resources.Simulation.PowerEfficiency < 1f && UsesPower(module.Data))
             {
-                state = $"<color={EfficiencyBands.Hex(EfficiencyBands.Classify(_resources.Simulation.PowerEfficiency), Time.time)}>전력 부족: 가동률 {_resources.Simulation.PowerEfficiency * 100f:0}%</color>";
+                state = $"<color={EfficiencyBands.Hex(EfficiencyBands.Classify(_resources.Simulation.PowerEfficiency), Time.time)}>{HudTheme.Icon("power")} ▲ {_resources.Simulation.PowerEfficiency * 100f:0}%</color>";
             }
             else
             {
-                state = "정상";
+                state = string.Empty; // 정상은 줄 없음
             }
 
             string durabilityLine = string.Empty;
@@ -573,13 +572,13 @@ namespace SpaceStation.UI
                 float eff = durability.EfficiencyFor(dur.Current);
                 // 노후로 효율이 깎이면 내구도 숫자가 빨강 (퍼센트는 이름 옆 "효율 N%" 하나로 통일, 7-1)
                 string color = eff < 1f ? HudText.Red : dur.Current < 60f ? HudText.Yellow : "#FFFFFF";
-                durabilityLine = $"\n<size=85%>내구도 <color={color}>{dur.Current:0}</color> / 최대 {dur.Max:0}" +
+                durabilityLine = $"\n<size=85%>{HudTheme.Icon("worn")} <color={color}>{dur.Current:0}</color><color={HudText.Muted}> / {dur.Max:0}</color>" +
                                  (dur.MaintenanceCount > 0 ? $"  <color={HudText.Muted}>정비 {dur.MaintenanceCount}회</color>" : "") + "</size>";
             }
             string adjacencyLine = string.Empty;
             var applied = _resources.Adjacency.GetApplied(module);
             if (applied.Count > 0)
-                adjacencyLine = $"\n<size=85%><color={HudText.Muted}>인접</color> {AdjacencySystem.DescribeAll(applied)}</size>";
+                adjacencyLine = "\n<size=85%>" + AdjacencyIcons(applied) + "</size>";
             string modeText = _station.Simulation.ModuleInfoText?.Invoke(module); // 판이 더하는 한 줄 (엔드리스 광맥 = 채굴 도킹 생산 비율)
             string modeLine = string.IsNullOrEmpty(modeText) ? string.Empty : $"\n<size=85%>{modeText}</size>";
             string heatText = _station.Simulation.Heat?.StateText(module); // CONNECT A10 열 · 온기 · 과열
@@ -587,7 +586,7 @@ namespace SpaceStation.UI
             string overload = _station.Simulation.Heat?.OverloadText(module); // CONNECT A11 배전 범위 밖 (안쪽만, 글이 "배전 범위 밖"으로 시작)
             if (!string.IsNullOrEmpty(overload))
                 heatLine += $"\n<size=85%>{overload}</size>";
-            view.Info = $"<b>{Name(module)}</b>  <size=85%>{efficiencyText}</size>\n<size=85%>{state}</size>{durabilityLine}{adjacencyLine}{heatLine}{modeLine}{DefenseLine(module)}{NeedsLine(module)}{HomeEnvironmentLine(module)}{ResidentsLine(module)}";
+            view.Info = $"<b>{Name(module)}</b>  <size=85%>{efficiencyText}</size>{(string.IsNullOrEmpty(state) ? "" : $"\n<size=85%>{state}</size>")}{durabilityLine}{adjacencyLine}{heatLine}{modeLine}{DefenseLine(module)}{NeedsLine(module)}{HomeEnvironmentLine(module)}{ResidentsLine(module)}";
 
             var sim = _resources.Simulation;
 
@@ -607,8 +606,8 @@ namespace SpaceStation.UI
             {
                 view.CanRepair = damaged && !repairing && sim.CanAfford(repairCost);
                 string slotNote = damage.HasFreeRepairSlot ? "" : $" · <color={HudText.Yellow}>대기</color>";
-                view.RepairLabel = !damaged ? $"수리 ({K(GameAction.Repair)})\n<size=80%>파손 아님</size>"
-                    : repairing ? "수리 중\n<size=80%>진행 중</size>"
+                view.RepairLabel = !damaged ? "수리"
+                    : repairing ? "수리 중"
                     : $"수리 ({K(GameAction.Repair)})\n<size=80%>{HudText.Cost(repairCost)}{slotNote}</size>";
             }
 
@@ -618,13 +617,13 @@ namespace SpaceStation.UI
                 bool atMax = dur.Current >= dur.Max - 0.5f;
                 var cost = durability.GetMaintenanceCost(module);
                 view.CanMaintain = !atMax && sim.CanAfford(cost);
-                view.MaintainLabel = atMax ? $"정비 ({K(GameAction.Maintain)})\n<size=80%>최대 내구도</size>"
+                view.MaintainLabel = atMax ? "정비"
                     : $"정비 ({K(GameAction.Maintain)}) →{durability.MaxAfterMaintenance(dur):0}\n<size=80%>{HudText.Cost(cost)}</size>";
             }
             else
             {
                 view.CanMaintain = false;
-                view.MaintainLabel = $"정비 ({K(GameAction.Maintain)})\n<size=80%>노후화 없음</size>";
+                view.MaintainLabel = "정비";
             }
 
             // 재건축
@@ -637,9 +636,25 @@ namespace SpaceStation.UI
             else
             {
                 view.CanRebuild = false;
-                view.RebuildLabel = $"재건축 ({K(GameAction.Rebuild)})\n<size=80%>불가</size>";
+                view.RebuildLabel = "재건축";
             }
             return view;
+        }
+
+        /// <summary>8번 HUD H3: 받는 인접 효과 = 배치 미리보기와 같은 모양 (아이콘 + 수치, 좋으면 초록 · 나쁘면 주황).</summary>
+        private static string AdjacencyIcons(IReadOnlyList<AppliedAdjacency> applied)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var a in applied)
+            {
+                if (sb.Length > 0)
+                    sb.Append("  ");
+                var resource = AdjacencySystem.EffectResource(a.Rule, a.Target);
+                sb.Append(resource.HasValue ? HudTheme.Icon(resource.Value) : HudTheme.Icon(AdjacencyEffects.IconName(a.Rule.Effect)))
+                  .Append(" <color=").Append(AdjacencySystem.IsBeneficial(a.Rule, a.Total) ? "#7CFF9A" : HudText.Orange).Append('>')
+                  .Append(AdjacencySystem.ShortValue(a.Rule, a.Total)).Append("</color>");
+            }
+            return sb.ToString();
         }
 
         private void Refresh()
@@ -713,7 +728,7 @@ namespace SpaceStation.UI
             if (_enterButton != null)
             {
                 _enterButton.interactable = _interior != null && _interior.CheckEnter(module) == null && TutorialGate.IsAllowed(TutorialAction.EnterInterior);
-                _enterLabel.SetText($"들어가기 ({K(GameAction.EnterInterior)})\n<size=80%>1인칭 내부 둘러보기</size>");
+                _enterLabel.SetText("들어가기");
             }
             RefreshBranchButton(module);
         }

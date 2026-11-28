@@ -370,7 +370,7 @@ namespace SpaceStation.UI
                 if (groupCount > 1) // CONNECT M7 묶음
                     _hintText.SetText($"묶음: <b>{groupCount}개</b> (대표 {name})  ·  {K(GameAction.Move)}: 묶음 옮기기  ·  {K(GameAction.SelectBranch)}: 가지 선택  ·  Shift+클릭: 더하기 · 빼기  ·  ESC: 선택 해제");
                 else
-                    _hintText.SetText($"선택: <b>{name}</b>{state}{repair}{lab}  ·  {action}  ·  Shift+클릭: 묶음  ·  ESC: 선택 해제");
+                    _hintText.SetText($"{ControlHints.Cap("Shift+클릭")} 묶음    {ControlHints.Cap("Esc")} 해제{state}"); // 8번 HUD H3: 동작은 모듈 옆 창 단추에 (같은 말 두 번 X)
             }
             else
             {
