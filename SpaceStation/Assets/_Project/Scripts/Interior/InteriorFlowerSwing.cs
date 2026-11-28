@@ -245,7 +245,7 @@ namespace SpaceStation.Interior
             _seated = true;
             if (_seat != null)
                 _seat.enabled = false;
-            Notice("F = 출발 · 그네가 앞뒤 끝에 닿을 때 F로 굴러 수정 종 여섯 개를 울려요", 5f);
+            Notice(SpaceStation.UI.ExperienceHints.Intro("swing", "그네가 앞뒤 끝에 닿을 때 굴러 수정 종 여섯 개를 울려요"), 5f); // 8번 HUD H11: 처음 탈 때만
             AudioService.TryPlay(l => l.RideBoard);
         }
 
@@ -407,8 +407,9 @@ namespace SpaceStation.Interior
                 string cue = "";
                 if (!_swing.AtRest && !_swing.Kicked && _swing.Timing >= FlowerSwing.GoodWindow)
                     cue = Mathf.Repeat(Time.unscaledTime * 4f, 1f) < 0.6f ? "   <b>지금 F!</b>" : "   <alpha=#55><b>지금 F!</b><alpha=#FF>";   // 깜박임 (색 대신 밝기)
-                text = $"높이 {_swing.Amplitude:F0}°  ·  수정 종 {_swing.RungCount} / {FlowerSwing.BellCount}{cue}\n"
-                     + $"<size=80%>그네가 앞뒤 끝에 닿을 때 {KeyBindings.Label(GameAction.Interact)} · {KeyBindings.Label(GameAction.CameraBack)} 꾹 = 멈추고 내리기 · ESC 바로 내리기</size>";
+                // 8번 HUD H11: 진행 칩 + 키 모양 한 단어 (타이밍은 '지금 F!' 깜빡임이 알려 줌)
+                text = $"{SpaceStation.UI.ExperienceHints.Chip("종", _swing.RungCount, FlowerSwing.BellCount)}   <size=80%><color={SpaceStation.UI.HudText.Muted}>{_swing.Amplitude:F0}°</color></size>{cue}\n"
+                     + "<size=80%>" + SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.Interact), "굴리기"), (KeyBindings.Label(GameAction.CameraBack) + " 꾹", "내리기"), ("Esc", "바로 내리기")) + "</size>";
                 if (_noticeTimer > 0f && !string.IsNullOrEmpty(_notice))
                     text = _notice + "\n<size=80%>" + text + "</size>";
             }
