@@ -240,9 +240,13 @@ namespace SpaceStation.Interior
             _streak = 0;
         }
 
+        /// <summary>12-13 도전 과제 공통 고리: 별똥별 막기 한 판이 끝남 (막은 수).</summary>
+        public static event System.Action<int> RoundEnded;
+
         private void Record()
         {
             _recorded = true;
+            RoundEnded?.Invoke(_game.Hits);
             bool record = _game.Hits > 0 && _game.Hits > _best;
             if (record)
                 _best = _game.Hits;

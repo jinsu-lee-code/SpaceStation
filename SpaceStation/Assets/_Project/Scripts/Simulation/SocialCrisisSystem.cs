@@ -122,10 +122,14 @@ namespace SpaceStation.Simulation
             return choice != Choice.Bribe || Sim.Resources.CanAfford(_config.BribeCost);
         }
 
+        /// <summary>12-13 도전 과제 공통 고리: 선택지를 골라 사건을 끝냄 (고른 뒤).</summary>
+        public event Action<Choice> Chosen;
+
         public bool Choose(Choice choice)
         {
             if (!CanChoose(choice))
                 return false;
+            Chosen?.Invoke(choice);
             switch (choice)
             {
                 case Choice.Bribe:

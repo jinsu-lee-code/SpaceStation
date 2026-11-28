@@ -3934,3 +3934,16 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-29 같은 코드 (tycoon d349155c). tycoon만: `SandboxSystem` · `SimulationHost` 판 설정 · `MainMenuController` 넷째 칸 · `PlagueSystem` · `CorruptionSystem` `ChanceScale` · `SandboxTests` · 상징 모듈 썸네일. 진화 ModuleData 에셋은 브랜치마다 값이 달라 `_icon` 줄만 맞춤.
+
+## M-384. 도전 과제가 듣는 알림 고리 (12-13, 2026-11-29, `main` — tycoon과 같은 코드, 듣는 쪽은 tycoon만)
+
+결정 (사용자 2026-11-29): 엔드리스 도전 과제 40개 (숨은 과제 8 · 메인 메뉴 목록 · 달성 알림 · 판을 넘어 누적 · 보상 없음 · 자유 건설 판은 꺼짐, 목록 = tycoon docs/achievements.md). 판정 · 기록 · 화면은 tycoon만.
+
+**main에 넣은 것 (알림만 — 동작은 그대로)**
+
+- `SocialCrisisSystem.Chosen` (선택지를 고름) · `InteriorInteractable.AnyCompleted` / `NotifyCompleted` (내부 상호작용이 끝남 — 내부 모드가 부름) · `InteriorMode.AnyEntered` · `AnyRequestCompleted` · `InteriorStarfall.RoundEnded` (막은 수) · `InteriorFireworkShow.ShowFinished` (관람석에서 끝까지) · `InteriorGunnerSeat.PartDestroyed` (포수석 탄으로 파츠를 꺾음)
+
+**main에서 확인**: csc 컴파일 (main_rt · Editor · EditMode). 플레이 · 시험은 tycoon.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드. tycoon만: `AchievementConfig` · `AchievementBook` · `AchievementTracker` · `AchievementSetup` · Resources/AchievementConfig.asset · 메인 메뉴 [도전 과제] · `CorruptionSystem.Chosen` · `AchievementTests`.

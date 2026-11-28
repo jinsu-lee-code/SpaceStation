@@ -262,6 +262,7 @@ namespace SpaceStation.Interior
 
             _inside = true;
             EnteredModule = module;
+            AnyEntered?.Invoke(module); // 12-13 도전 과제
             _selection.Select(null);
             if (GameSettings.InteriorPause)
             {
@@ -399,7 +400,17 @@ namespace SpaceStation.Interior
             }
         }
 
-        private void HandleRequestCompleted() => Tutorial?.ReportInterior(TutorialGoal.InteriorRequest);
+        private void HandleRequestCompleted()
+        {
+            Tutorial?.ReportInterior(TutorialGoal.InteriorRequest);
+            AnyRequestCompleted?.Invoke(); // 12-13 도전 과제
+        }
+
+        /// <summary>12-13 도전 과제 공통 고리: 주민 부탁 하나를 들어줌.</summary>
+        public static event Action AnyRequestCompleted;
+
+        /// <summary>12-13 도전 과제 공통 고리: 정거장 안으로 들어감 (내부가 지어진 뒤).</summary>
+        public static event Action<ModuleInstance> AnyEntered;
 
         private void HandleIncidentResolved() => Tutorial?.ReportInterior(TutorialGoal.InteriorIncident);
 
@@ -1119,7 +1130,10 @@ namespace SpaceStation.Interior
                 _prompt.SetText($"<b>{key}</b>  {text}");
                 _holdTime = 0f;
                 if (KeyBindings.WasPressed(GameAction.Interact))
+                {
                     item.Completed?.Invoke();
+                    InteriorInteractable.NotifyCompleted(item); // 12-13 도전 과제
+                }
             }
             else
             {
@@ -1145,6 +1159,7 @@ namespace SpaceStation.Interior
                         if (kit && InteriorEmergencyKit.Use())
                             ShowNotice("비상 공구함을 썼어요", false);
                         item.Completed?.Invoke();
+                        InteriorInteractable.NotifyCompleted(item); // 12-13 도전 과제
                     }
                 }
                 else
