@@ -178,10 +178,14 @@ namespace SpaceStation.Simulation
             return choice != Choice.Audit || Sim.Resources.CanAfford(_config.AuditCost);
         }
 
+        /// <summary>12-13 도전 과제: 선택지를 고름.</summary>
+        public event Action<Choice> Chosen;
+
         public bool Choose(Choice choice)
         {
             if (!CanChoose(choice))
                 return false;
+            Chosen?.Invoke(choice);
             switch (choice)
             {
                 case Choice.Audit:

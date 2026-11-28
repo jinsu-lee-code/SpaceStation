@@ -1214,8 +1214,11 @@ Claude Code에게는 "TASKS.md의 [현재 항목]을 진행해줘" 식으로 요
     - 공통 고리 (기본값 = 예전 그대로, main M-383): `ResourceSimulation.Unlimited` · `SynthesisSystem.AllRecipesOpen` · `StationProgression.NoLimits` · `DamageSystem.Immune` · `GameSession.NoGameOver` · `EventScheduler.Suppressed` · `MeteorShowerSystem.IntervalScale` · `StationSimulation.FreeBuild` · 건설 메뉴 진화 탭 넷 (`ModuleCategory.Evolved*` · `BuildCategories.TabOf`) · 버튼 줄이 화면보다 길면 줄여 맞춤 · 진화 모듈 썸네일 49 (`EvolvedThumbnails`, 메뉴 SpaceStation/UI/Build Evolved Thumbnails — 미리보기 장면) · 화면 글 (한도 대신 "자유 건설 · 위기 …", 한도 증가 안내 끔) · 위기 끔이면 비장의 카드 고르기 숨김
     - 위기 약하게 = 운석 수 · 이벤트 강도 · 습격 포격 절반 + 유성우 · 방문 간격 2배 + 역병 · 비리 확률 절반 (tycoon `ChanceScale`)
     - 확인: 메인 메뉴 → 자유 건설 → 위기 약하게 → 게임 (설정 · 규칙 · 자원 가득 · 게임 오버 안 됨 · 진화 모듈 바로 놓기 · 도킹 한도 없음 · 진화 산업 15개 줄 맞춤), EditMode `SandboxTests` 8
-- [ ] (이후 할 일 — 업적은 별도로 만듦 (사용자 2026-11-20)) (→ 유지) **12-13. 도전 과제** (C-5) — 업적 목록(예: 최단 등급 도달 · 무손실 · 특정 진화 모듈 · 위기 대응) · 표시 방식은 착수 때 결정 → **v1.0.0 빌드**
+- [x] (업적은 별도로 만듦 (사용자 2026-11-20)) **12-13. 도전 과제** (C-5) — 업적 목록(예: 최단 등급 도달 · 무손실 · 특정 진화 모듈 · 위기 대응) · 표시 방식은 착수 때 결정 → **v1.0.0 빌드**
   - 결정 (사용자 2026-11-29, CONNECT 9번 착수): **약 40개 · 숨은 과제 포함** (성장 · 건설 · 위기 · 삶 네 묶음 + 조건이 보이지 않다가 달성하면 공개되는 숨은 과제) / **메인 메뉴 [도전 과제] 화면 + 게임 중 달성 알림, 판을 넘어 누적** (저장 파일과 따로, 한 번 달성하면 영구 · 달성 날짜) / **보상 없음 · 기록만** / 자유 건설 판에서는 꺼짐 (12-12)
+  - [x] 구현 (2026-11-29, 목록 40 = docs/achievements.md 사용자 승인): `AchievementConfig` (Resources — 메뉴 SpaceStation/Tycoon/Setup Achievements, 씬 연결 없음) · `AchievementBook` (persistentDataPath/achievements.json, 저장 파일과 따로 · 달성 날짜 · 진행형 최고치 · 서로 다른 것 세기) · `AchievementTracker` (게임 씬 · 자유 건설이 아닐 때 호스트가 붙임 — 1초마다 등급 · 모듈 · 인구 · 만족도 · 평판 · 전력 · 위기 없는 시간을 보고, 합성 · 습격 끝 · 파츠 · 사회 사건 · 비리 · 승진 · 내부 공통 고리를 들음) · 달성 = 아래 알림 줄 "도전 과제 달성 · 이름" + 기록 소리 · 메인 메뉴 [불러오기] 아래 [도전 과제 n / 40] → 두 단 목록 (숨은 과제 = ??? · 진행형 = n / 목표 · 달성 = 날짜, 모두 글자 — 색약)
+    - 공통 고리 (알림만, main M-384): `SocialCrisisSystem.Chosen` · `InteriorInteractable.AnyCompleted` · `InteriorMode.AnyEntered` · `AnyRequestCompleted` · `InteriorStarfall.RoundEnded` · `InteriorFireworkShow.ShowFinished` · `InteriorGunnerSeat.PartDestroyed` (tycoon `CorruptionSystem.Chosen`)
+    - 확인: 메인 메뉴 목록 (0 / 40) → 게임에서 정거장 안에 들어감 → "안으로" 달성 → 메뉴 칸 1 / 40 · 목록에 날짜 (시험 기록 파일은 지움), EditMode `AchievementTests` 5
 
 **진행 규칙 (C-7, 2026-10-12)**: 등급 작업(12-7 ~ 12-10)을 시작할 때 예상 기간을 이 목록에 적는다. 예상의 2배를 넘기면 범위를 다시 검토한다(레시피 수 줄이기, 다음 등급을 업데이트로 미루기 등). 등급마다 플레이 확인 + 빌드까지 마쳐 언제 멈춰도 완성된 게임 상태를 유지한다.
 

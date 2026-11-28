@@ -50,6 +50,9 @@ namespace SpaceStation.Interior
 
         public bool Active => _active;
 
+        /// <summary>12-13 도전 과제 공통 고리: 포수석에서 쏜 탄으로 기함 파츠를 꺾음 (함교 = 기함 꺾음).</summary>
+        public static event System.Action<RaidPartKind> PartDestroyed;
+
         [Tooltip("다른 장치와 같은 의자 (궤도 방어망 '별똥별 막기') — 상호작용은 그 장치가 습격 중에만 이쪽으로 넘김")]
         [SerializeField] private bool _shared;
 
@@ -210,7 +213,12 @@ namespace SpaceStation.Interior
                 {
                     _hits++;
                     if (aim.IsPart)
+                    {
+                        bool wasAlive = _raid.PartAlive(aim.Part);
                         _raid.DamagePart(aim.Part, cfg.GunnerDamage);
+                        if (wasAlive && !_raid.PartAlive(aim.Part))
+                            PartDestroyed?.Invoke(aim.Part); // 12-13 도전 과제 (포수석 탄으로 꺾음)
+                    }
                     else
                         _raid.DamageShip(aim.Index, cfg.GunnerDamage);
                 }

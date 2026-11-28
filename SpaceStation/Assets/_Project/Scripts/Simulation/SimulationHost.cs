@@ -163,6 +163,13 @@ namespace SpaceStation.Simulation
                 if (LoadMissingCount > 0)
                     Debug.LogWarning($"[Save] 불러오기: 찾을 수 없는 항목 {LoadMissingCount}개 건너뜀");
             }
+            // 12-13 도전 과제 (판을 넘어 누적 · 자유 건설 판은 꺼짐 — 사용자 결정 2026-11-29): 목록 = Resources/AchievementConfig
+            if (!Sandbox && gameObject.scene.name == SceneNames.Game)
+            {
+                var achievements = Resources.Load<AchievementConfig>(AchievementConfig.ResourcePath);
+                if (achievements != null)
+                    gameObject.AddComponent<AchievementTracker>().Init(Simulation, new AchievementBook(achievements, AchievementBook.DefaultPath));
+            }
             if (Debug.isDebugBuild) // 진단 로그는 개발 빌드에서만
             {
                 Simulation.Resources.DepletionChanged += HandleDepletionChanged;

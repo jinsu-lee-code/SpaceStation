@@ -21,6 +21,16 @@ namespace SpaceStation.Interior
         public Action<float> Holding;
         /// <summary>다 눌렀을 때. null이면 안내 글만 보여 주는 물건 (누를 수 없음 — 예: 물 주기를 부탁한 주민).</summary>
         public Action Completed;
+
+        /// <summary>12-13 도전 과제 공통 고리: 아무 내부 상호작용이 끝남 (보고 F · 길게 누르기). 들은 쪽이 이름으로 체험 종류를 셈.</summary>
+        public static event Action<InteriorInteractable> AnyCompleted;
+
+        /// <summary>내부 모드가 <see cref="Completed"/>를 부른 뒤 알림.</summary>
+        public static void NotifyCompleted(InteriorInteractable item)
+        {
+            if (item != null)
+                AnyCompleted?.Invoke(item);
+        }
         /// <summary>CONNECT A8 비상 공구함이 빨리 해 주는 일 (사고 · 현장 수리 — <see cref="InteriorEmergencyKit"/>).</summary>
         public bool Work;
     }

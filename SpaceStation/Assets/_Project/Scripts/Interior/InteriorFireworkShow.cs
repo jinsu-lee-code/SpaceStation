@@ -152,6 +152,8 @@ namespace SpaceStation.Interior
             if (_showLeft > 0f)
             {
                 _showLeft -= dt;
+                if (_showLeft <= 0f && _seated)
+                    ShowFinished?.Invoke(); // 12-13 도전 과제 (관람석에서 끝까지 봄)
                 _gap -= dt;
                 if (_gap <= 0f && _fireworks != null && Active)
                 {
@@ -183,6 +185,9 @@ namespace SpaceStation.Interior
                 _flash.intensity = 5f * _flashLevel * _flashLevel;
             }
         }
+
+        /// <summary>12-13 도전 과제 공통 고리: 관람석에 앉은 채로 폭죽놀이 한 번이 끝남.</summary>
+        public static event System.Action ShowFinished;
 
         private void StartShow()
         {

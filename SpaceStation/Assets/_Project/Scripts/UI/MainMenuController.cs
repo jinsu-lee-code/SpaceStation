@@ -44,6 +44,11 @@ namespace SpaceStation.UI
         private bool _sandboxMode;
         private TMP_Text _difficultyHeader;
         private string _difficultyHeaderText;
+        // 12-13 도전 과제 (사용자 결정 2026-11-29: 메인 메뉴 화면 · 판을 넘어 누적 · 보상 없음): [불러오기] 아래 칸 → 난이도 창을 복제한 목록 창
+        private CanvasGroup _achievementPanel;
+        private UiTween _achievementTween;
+        private TMP_Text _achievementLeft, _achievementRight, _achievementLabel;
+        private bool _viewingAchievements;
 
         private void Start()
         {
@@ -82,6 +87,7 @@ namespace SpaceStation.UI
             }
             SetupSandboxButton();
             SetupSaveButtons();
+            SetupAchievements();
             SetInteractable(_difficultyPanel, false);
             SetInteractable(_mainPanel, true);
             _mainTween.Play();
@@ -156,6 +162,136 @@ namespace SpaceStation.UI
             }
         }
 
+        /// <summary>12-13: [불러오기]를 복제한 [도전 과제] 칸 + 난이도 창을 복제한 목록 창 (두 단 글).</summary>
+        private void SetupAchievements()
+        {
+            var config = Resources.Load<AchievementConfig>(AchievementConfig.ResourcePath);
+            if (config == null || _loadButton == null || _difficultyPanel == null)
+                return;
+            var book = new SpaceStation.Simulation.AchievementBook(config, SpaceStation.Simulation.AchievementBook.DefaultPath);
+            var button = Instantiate(_loadButton, _loadButton.transform.parent);
+            button.name = "Achievements";
+            button.transform.SetSiblingIndex(_loadButton.transform.GetSiblingIndex() + 1);
+            button.onClick.RemoveAllListeners();
+            button.interactable = true;
+            button.onClick.AddListener(ShowAchievements);
+            _achievementLabel = button.GetComponentInChildren<TMP_Text>(true);
+            if (_achievementLabel != null)
+                _achievementLabel.SetText($"도전 과제  <size=62%><color=#AFC4D8>{book.UnlockedCount} / {config.Achievements.Count}</color></size>");
+
+            var panel = Instantiate(_difficultyPanel, _difficultyPanel.transform.parent);
+            panel.name = "AchievementPanel";
+            _achievementPanel = panel;
+            var prt = (RectTransform)panel.transform;
+            prt.sizeDelta = new Vector2(1260f, prt.sizeDelta.y); // 두 단 글이 들어가게 (난이도 창은 좁음 — 플레이 확인 2026-11-29)
+            foreach (var t in panel.GetComponentsInChildren<TMP_Text>(true))
+                if (t.text == "DIFFICULTY")
+                    t.SetText("ACHIEVEMENTS");
+            TMP_Text header = null;
+            Button back = null;
+            foreach (Transform child in panel.transform)
+            {
+                var b = child.GetComponent<Button>();
+                if (b != null && child.name.Contains("Back"))
+                    back = b;
+                else if (b != null)
+                    Destroy(child.gameObject);
+                else if (header == null && child.TryGetComponent<TMP_Text>(out var t) && t.text.Contains("난이도"))
+                    header = t;
+            }
+            if (header != null)
+                header.SetText($"도전 과제  <size=70%><color=#AFC4D8>{book.UnlockedCount} / {config.Achievements.Count} 달성 · 판을 넘어 쌓임 · 자유 건설 판은 기록 안 함</color></size>");
+            if (back != null)
+            {
+                back.onClick.RemoveAllListeners();
+                back.onClick.AddListener(HideAchievements);
+            }
+            // 두 단: 왼쪽 = 성장 · 건설 · 숨은 과제 앞 넷, 오른쪽 = 위기 · 삶 · 숨은 과제 뒤 넷
+            var row = new GameObject("AchievementColumns", typeof(RectTransform));
+            row.transform.SetParent(panel.transform, false);
+            row.transform.SetSiblingIndex(header != null ? header.transform.GetSiblingIndex() + 1 : 0);
+            var layout = row.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = 36f;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+            var font = header != null ? header.font : null;
+            _achievementLeft = Column(row.transform, font);
+            _achievementRight = Column(row.transform, font);
+            FillAchievements(config, book);
+            _achievementTween = PanelTween(panel, 0.3f);
+            SetInteractable(panel, false);
+            _achievementTween.Hide();
+        }
+
+        private static TMP_Text Column(Transform parent, TMP_FontAsset font)
+        {
+            var go = new GameObject("Column", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var text = go.AddComponent<TextMeshProUGUI>();
+            if (font != null)
+                text.font = font;
+            text.fontSize = 17f;
+            text.enableWordWrapping = false;
+            text.alignment = TextAlignmentOptions.TopLeft;
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredWidth = 580f;
+            le.preferredHeight = 620f;
+            return text;
+        }
+
+        private void FillAchievements(AchievementConfig config, SpaceStation.Simulation.AchievementBook book)
+        {
+            var left = new System.Text.StringBuilder();
+            var right = new System.Text.StringBuilder();
+            int hidden = 0;
+            foreach (AchievementGroup group in System.Enum.GetValues(typeof(AchievementGroup)))
+            {
+                foreach (var a in config.Achievements)
+                {
+                    if (a == null || a.Group != group)
+                        continue;
+                    var sb = group == AchievementGroup.Growth || group == AchievementGroup.Build ? left
+                        : group == AchievementGroup.Crisis || group == AchievementGroup.Life ? right
+                        : hidden++ < 4 ? left : right;
+                    bool first = !sb.ToString().Contains($"[{group.DisplayName()}]");
+                    if (first)
+                        sb.Append($"\n<b><color={HudTheme.AccentHex}>[{group.DisplayName()}]</color></b>\n");
+                    bool done = book.IsUnlocked(a.Id);
+                    string name = a.Hidden && !done ? "???" : a.Name;
+                    string cond = a.Hidden && !done ? "숨은 과제" : a.Condition;
+                    string status = done
+                        ? $"<color={HudTheme.GreenHex}>달성 {book.UnlockedAt(a.Id):MM-dd}</color>"
+                        : a.Target > 0 ? $"<color=#AFC4D8>{Mathf.Min(book.Best(a.Id), a.Target)} / {a.Target}</color>"
+                        : "<color=#7F8FA0>아직</color>";
+                    sb.Append($"<b>{name}</b>  <size=72%><color=#AFC4D8>{cond}</color></size><pos=82%>{status}\n");
+                }
+            }
+            _achievementLeft.SetText(left.ToString().TrimStart('\n'));
+            _achievementRight.SetText(right.ToString().TrimStart('\n'));
+        }
+
+        private void ShowAchievements()
+        {
+            if (_achievementPanel == null)
+                return;
+            _viewingAchievements = true;
+            _mainTween.Hide();
+            SetInteractable(_mainPanel, false);
+            _achievementTween.Play();
+            SetInteractable(_achievementPanel, true);
+            AudioService.TryPlay(l => l.UiOpen);
+        }
+
+        private void HideAchievements()
+        {
+            _viewingAchievements = false;
+            _achievementTween.Hide();
+            SetInteractable(_achievementPanel, false);
+            _mainTween.Play();
+            SetInteractable(_mainPanel, true);
+            AudioService.TryPlay(l => l.UiClose);
+        }
+
         /// <summary>[이어하기] = 가장 최근 저장 (없으면 숨김), [불러오기] = 저장 창.</summary>
         private void SetupSaveButtons()
         {
@@ -189,6 +325,13 @@ namespace SpaceStation.UI
         {
             _mainTween.Update();
             _difficultyTween.Update();
+            _achievementTween?.Update();
+            if (_viewingAchievements && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame
+                && !SettingsPanel.EscapeConsumedThisFrame && !InputGate.EscapeConsumedThisFrame)
+            {
+                HideAchievements();
+                return;
+            }
             var keyboard = Keyboard.current;
             if (SettingsPanel.EscapeConsumedThisFrame || InputGate.EscapeConsumedThisFrame || (_settingsPanel != null && _settingsPanel.IsOpen)
                 || (_saveLoadPanel != null && _saveLoadPanel.IsOpen))
