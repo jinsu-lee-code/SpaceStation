@@ -137,6 +137,9 @@ namespace SpaceStation.Interior
         /// <summary>칸 바닥 윗면 높이의 중심점.</summary>
         public Vector3 FloorPoint(Vector3Int cell) => CellCenter(cell) + Vector3.up * InteriorGeometry.FloorOffset;
 
+        /// <summary>내부 세계 좌표 → 칸 좌표 (반올림 없이, 칸 가운데 = 정수) — X-레이 지도의 플레이어 점.</summary>
+        public Vector3 WorldToCellPoint(Vector3 world) => (world - _root.position) / InteriorGeometry.CellSize;
+
         public Vector3Int WorldToCell(Vector3 world)
         {
             var local = (world - _root.position) / InteriorGeometry.CellSize;
