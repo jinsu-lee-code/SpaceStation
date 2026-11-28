@@ -672,7 +672,7 @@ namespace SpaceStation.Interior
                 CloseTransitPanel();
             }
             // 11-16 피드백: 가이드는 필요한 곳에만 — 패드를 들면 화면 아래 내부 이동 안내 대신 패드 안 안내만
-            bool showWalkHint = _pad == null || !_pad.IsRaised;
+            bool showWalkHint = (_pad == null || !_pad.IsRaised) && !_experienceHud; // 8번 HUD H10: 체험 중엔 숨김 (여기서 매 프레임 다시 켜 체험 숨김이 안 먹던 것)
             if (_hint != null && _hint.gameObject.activeSelf != showWalkHint)
                 _hint.gameObject.SetActive(showWalkHint);
             var keyboard = Keyboard.current;
