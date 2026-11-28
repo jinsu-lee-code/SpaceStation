@@ -232,6 +232,33 @@ namespace SpaceStation.Editor
             ("inc_vines", new Color(0.5f, 0.95f, 0.45f), p => Leaf(p) || Ring(p, new Vector2(0.35f, -0.62f), 0.2f, 0.07f) || Ring(p, new Vector2(0.72f, -0.32f), 0.2f, 0.07f)
                 || Capsule(p, new Vector2(0.45f, -0.45f), new Vector2(0.05f, 0.25f), 0.06f) || Capsule(p, new Vector2(0.58f, -0.38f), new Vector2(-0.05f, 0.05f), 0.06f)),
             ("inc_signal", new Color(0.6f, 0.65f, 1f), p => Wave(p, 0.3f, 0.09f) || (Mathf.Repeat(p.x + 2f, 0.32f) < 0.18f && Mathf.Abs(p.y + 0.4f) < 0.06f) || Disc(p, new Vector2(-0.82f, 0.3f), 0.1f) || Disc(p, new Vector2(0.82f, 0.3f), 0.1f)),
+            // 8번 HUD H1 (사용자 2026-11-29): 자원 창 글자 → 아이콘 — 주민 요구 7 · 상태 5
+            ("need_medical", new Color(1f, 0.5f, 0.55f), p => Box(p, Vector2.zero, new Vector2(0.24f, 0.78f)) || Box(p, Vector2.zero, new Vector2(0.78f, 0.24f))),
+            ("need_fun", new Color(1f, 0.8f, 0.4f), p => Ring(p, Vector2.zero, 0.85f, 0.14f) || Disc(p, new Vector2(-0.3f, 0.25f), 0.12f) || Disc(p, new Vector2(0.3f, 0.25f), 0.12f)
+                || (Ring(p, new Vector2(0f, 0.05f), 0.52f, 0.12f) && p.y < -0.12f)),
+            ("need_edu", new Color(0.6f, 0.75f, 1f), p => Poly(p, new Vector2(0f, 0.62f), new Vector2(0.95f, 0.2f), new Vector2(0f, -0.2f), new Vector2(-0.95f, 0.2f))
+                || Box(p, new Vector2(0f, -0.32f), new Vector2(0.45f, 0.2f)) || Capsule(p, new Vector2(0.78f, 0.15f), new Vector2(0.78f, -0.45f), 0.05f)),
+            ("need_quar", new Color(0.6f, 1f, 0.6f), p => (Poly(p, new Vector2(0f, 0.95f), new Vector2(0.8f, 0.65f), new Vector2(0.7f, -0.1f), new Vector2(0f, -0.95f), new Vector2(-0.7f, -0.1f), new Vector2(-0.8f, 0.65f))
+                && !Poly(p, new Vector2(0f, 0.72f), new Vector2(0.58f, 0.5f), new Vector2(0.5f, -0.05f), new Vector2(0f, -0.68f), new Vector2(-0.5f, -0.05f), new Vector2(-0.58f, 0.5f)))
+                || Box(p, new Vector2(0f, 0.05f), new Vector2(0.08f, 0.32f)) || Box(p, new Vector2(0f, 0.05f), new Vector2(0.32f, 0.08f))),
+            ("need_shop", new Color(1f, 0.7f, 0.5f), p => Box(p, new Vector2(0f, -0.25f), new Vector2(0.66f, 0.58f)) || (Ring(p, new Vector2(0f, 0.35f), 0.36f, 0.1f) && p.y > 0.33f)),
+            ("need_admin", new Color(0.8f, 0.7f, 1f), p => Poly(p, new Vector2(0f, 0.92f), new Vector2(0.92f, 0.45f), new Vector2(-0.92f, 0.45f))
+                || Box(p, new Vector2(-0.56f, -0.06f), new Vector2(0.1f, 0.42f)) || Box(p, new Vector2(-0.19f, -0.06f), new Vector2(0.1f, 0.42f))
+                || Box(p, new Vector2(0.19f, -0.06f), new Vector2(0.1f, 0.42f)) || Box(p, new Vector2(0.56f, -0.06f), new Vector2(0.1f, 0.42f)) || Box(p, new Vector2(0f, -0.62f), new Vector2(0.92f, 0.1f))),
+            ("need_diet", new Color(0.55f, 0.95f, 0.45f), p => Capsule(p, new Vector2(-0.48f, -0.9f), new Vector2(-0.48f, 0.2f), 0.07f) || Box(p, new Vector2(-0.48f, 0.24f), new Vector2(0.2f, 0.07f))
+                || Capsule(p, new Vector2(-0.64f, 0.3f), new Vector2(-0.64f, 0.85f), 0.05f) || Capsule(p, new Vector2(-0.48f, 0.3f), new Vector2(-0.48f, 0.85f), 0.05f) || Capsule(p, new Vector2(-0.32f, 0.3f), new Vector2(-0.32f, 0.85f), 0.05f)
+                || (Disc(p, new Vector2(0.62f, 0.25f), 0.48f) && Disc(p, new Vector2(0.2f, -0.2f), 0.48f))),
+            ("growth", new Color(0.6f, 1f, 0.7f), p => Disc(p, new Vector2(-0.25f, 0.4f), 0.3f) || (Disc(p, new Vector2(-0.25f, -0.85f), 0.65f) && p.y < -0.15f)
+                || Box(p, new Vector2(0.6f, 0.35f), new Vector2(0.08f, 0.3f)) || Box(p, new Vector2(0.6f, 0.35f), new Vector2(0.3f, 0.08f))),
+            ("house_full", new Color(1f, 0.7f, 0.4f), p => Poly(p, new Vector2(0f, 0.92f), new Vector2(0.88f, 0.12f), new Vector2(-0.88f, 0.12f))
+                || (Box(p, new Vector2(0f, -0.38f), new Vector2(0.62f, 0.5f)) && !(Box(p, new Vector2(0f, -0.38f), new Vector2(0.48f, 0.36f)) && !Disc(p, new Vector2(0f, -0.2f), 0.13f) && !(Disc(p, new Vector2(0f, -0.82f), 0.36f) && p.y < -0.38f)))),
+            ("dock", new Color(0.8f, 0.85f, 0.95f), p => Ring(p, new Vector2(0f, 0.68f), 0.2f, 0.08f) || Capsule(p, new Vector2(0f, 0.48f), new Vector2(0f, -0.78f), 0.08f)
+                || Capsule(p, new Vector2(-0.4f, 0.22f), new Vector2(0.4f, 0.22f), 0.07f) || (Ring(p, new Vector2(0f, -0.08f), 0.72f, 0.09f) && p.y < -0.3f)),
+            ("unlink", new Color(1f, 0.6f, 0.35f), p => (Capsule(p, new Vector2(-0.78f, -0.42f), new Vector2(-0.3f, 0.06f), 0.24f) && !Capsule(p, new Vector2(-0.78f, -0.42f), new Vector2(-0.3f, 0.06f), 0.11f))
+                || (Capsule(p, new Vector2(0.3f, -0.06f), new Vector2(0.78f, 0.42f), 0.24f) && !Capsule(p, new Vector2(0.3f, -0.06f), new Vector2(0.78f, 0.42f), 0.11f))
+                || Capsule(p, new Vector2(-0.15f, 0.55f), new Vector2(-0.05f, 0.85f), 0.05f) || Capsule(p, new Vector2(0.15f, -0.55f), new Vector2(0.05f, -0.85f), 0.05f)),
+            ("worn", new Color(1f, 0.85f, 0.4f), p => Poly(p, new Vector2(-0.52f, 0.78f), new Vector2(0.52f, 0.78f), new Vector2(0.08f, 0f), new Vector2(0.52f, -0.78f), new Vector2(-0.52f, -0.78f), new Vector2(-0.08f, 0f))
+                || Box(p, new Vector2(0f, 0.86f), new Vector2(0.66f, 0.08f)) || Box(p, new Vector2(0f, -0.86f), new Vector2(0.66f, 0.08f))),
             ("inc_star", new Color(0.85f, 0.8f, 1f), p => (Box(p, new Vector2(0f, -0.08f), new Vector2(0.45f, 0.58f)) && !Box(p, new Vector2(0f, -0.08f), new Vector2(0.32f, 0.45f)))
                 || StarAt(p, new Vector2(0f, -0.08f), 0.3f) || Poly(p, new Vector2(-0.52f, 0.5f), new Vector2(0.52f, 0.5f), new Vector2(0f, 0.8f)) || Box(p, new Vector2(0f, -0.72f), new Vector2(0.52f, 0.07f))),
         };
