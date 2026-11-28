@@ -216,7 +216,7 @@ namespace SpaceStation.UI
             }
             bool raid = _raid.Active;
             Arrange(raid);
-            _box.anchoredPosition = raid ? new Vector2(24f, -96f) : new Vector2(0f, BoxY()); // 왼쪽 위 = 관리 버튼 아래
+            _box.anchoredPosition = raid ? new Vector2(24f, -200f) : new Vector2(0f, BoxY()); // 왼쪽 위 = 펼친 관리 메뉴 (연구 · 주민 · 외부 접촉 · 시스템) 아래 — -96이면 겹쳤음 (8번 HUD 점검 2026-11-29)
             SetActive(_barBack, raid && _raid.Stage == RaidStage.Flagship);
             SetActive(_barText.rectTransform, raid && _raid.Stage == RaidStage.Flagship);
             SetActive(_parts.rectTransform, raid && _raid.Stage == RaidStage.Flagship && _raid.Detailed);
