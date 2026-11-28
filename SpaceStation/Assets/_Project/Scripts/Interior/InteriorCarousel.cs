@@ -439,8 +439,8 @@ namespace SpaceStation.Interior
                 return;
             _signTimer = SignInterval;
             string status = _phase == Phase.Stopped
-                ? $"멈춤 · 타세요 (출발까지 {Mathf.CeilToInt(Mathf.Max(0f, _timer))}초)"
-                : $"운행 중 · 다음 멈춤 약 {Mathf.CeilToInt(SecondsUntilStop())}초";
+                ? $"멈춤 · 타세요 (출발까지 {SpaceStation.Core.TimeText.Clock(_timer)})"
+                : $"운행 중 · 다음 멈춤 약 {SpaceStation.Core.TimeText.Clock(SecondsUntilStop())}";
             _signText.SetText($"{_title}\n<size=62%>{status}</size>");
             if (_signBack != null)
                 _signBack.SetText($"{_title}\n<size=62%>{status}</size>");
@@ -451,7 +451,7 @@ namespace SpaceStation.Interior
             string text = null;
             string key = KeyBindings.Label(GameAction.Interact);
             if (_seated)
-                text = _phase == Phase.Running ? $"회전목마 · 멈추면 내릴 수 있음 (약 {Mathf.CeilToInt(SecondsUntilStop())}초)" : $"{key}  내리기   ·   곧 다시 출발";
+                text = _phase == Phase.Running ? $"회전목마 · 멈추면 내릴 수 있음 (약 {SpaceStation.Core.TimeText.Clock(SecondsUntilStop())})" : $"{SpaceStation.UI.ExperienceHints.Keys((key, "체험 종료"))}   ·   곧 다시 출발";
             else if (_riding)
                 text = "도는 판 위 · 멈추면 걸을 수 있음";
             else if (_player != null && _phase == Phase.Stopped && OnDisk(_player.transform.position))

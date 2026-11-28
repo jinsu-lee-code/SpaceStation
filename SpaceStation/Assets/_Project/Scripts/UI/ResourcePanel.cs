@@ -129,7 +129,7 @@ namespace SpaceStation.UI
                     var cycle = _resources.DayNight;
                     float time = _resources.ElapsedSeconds;
                     bool day = cycle.IsDay(time);
-                    return $"<b>{HudTheme.Icon(day ? "sun" : "moon")} {(day ? "낮" : "밤")}</b>\n{(day ? "밤까지" : "낮까지")} {Mathf.CeilToInt(cycle.TimeUntilPhaseChange(time))}초 · 태양광 {cycle.SolarMultiplier(time) * 100f:0}%";
+                    return $"<b>{HudTheme.Icon(day ? "sun" : "moon")} {(day ? "낮" : "밤")}</b>\n{(day ? "밤까지" : "낮까지")} {SpaceStation.Core.TimeText.Clock(cycle.TimeUntilPhaseChange(time))} · 태양광 {cycle.SolarMultiplier(time) * 100f:0}%";
                 }
                 case "repair":
                     return $"<b>{HudTheme.Icon("repair")} 수리 슬롯</b>\n수리 중 {damage.RepairingCount} / {damage.RepairCapacity} · 대기 {damage.Queue.Count}\n<color={HudText.Muted}>정비 베이로 슬롯을 늘릴 수 있습니다</color>";
@@ -153,11 +153,11 @@ namespace SpaceStation.UI
                 case "growth":
                     return GrowthHover();
                 case "warn.oxygen":
-                    return $"<color={HudText.Red}><b>산소 고갈</b> · {Mathf.CeilToInt(failure.OxygenRemaining)}초 후 게임 오버</color>";
+                    return $"<color={HudText.Red}><b>산소 고갈</b> · {SpaceStation.Core.TimeText.Clock(failure.OxygenRemaining)} 후 게임 오버</color>";
                 case "warn.riot":
-                    return $"<color={HudText.Red}><b>만족도 0 · 폭동</b> · {Mathf.CeilToInt(failure.SatisfactionRemaining)}초 후 게임 오버</color>";
+                    return $"<color={HudText.Red}><b>만족도 0 · 폭동</b> · {SpaceStation.Core.TimeText.Clock(failure.SatisfactionRemaining)} 후 게임 오버</color>";
                 case "warn.core":
-                    return $"<color={HudText.Red}><b>코어 주변 전부 파손</b> · {Mathf.CeilToInt(failure.CoreRemaining)}초 후 게임 오버</color>";
+                    return $"<color={HudText.Red}><b>코어 주변 전부 파손</b> · {SpaceStation.Core.TimeText.Clock(failure.CoreRemaining)} 후 게임 오버</color>";
                 case "warn.stop":
                     return $"<b>{HudTheme.Icon("pause")} 입력 자원 부족으로 정지</b> {_sim.StoppedModuleCount}개";
                 case "warn.unlink":
@@ -318,8 +318,8 @@ namespace SpaceStation.UI
                 {
                     float time = _resources.ElapsedSeconds;
                     bool day = cycle.IsDay(time);
-                    int remaining = Mathf.CeilToInt(cycle.TimeUntilPhaseChange(time));
-                    _sb.Append("<size=88%>    <link=daynight>").Append(HudTheme.Icon(day ? "sun" : "moon")).Append(' ').Append(remaining).Append("초</link>");
+                    string remaining = SpaceStation.Core.TimeText.Clock(cycle.TimeUntilPhaseChange(time));
+                    _sb.Append("<size=88%>    <link=daynight>").Append(HudTheme.Icon(day ? "sun" : "moon")).Append(' ').Append(remaining).Append("</link>");
                     float solar = cycle.SolarMultiplier(time);
                     if (solar < 0.999f)
                         _sb.Append("<pos=80%><color=").Append(HudText.Muted).Append('>').Append(HudTheme.Icon("power")).Append((solar * 100f).ToString("0")).Append("%</color>");
@@ -401,7 +401,7 @@ namespace SpaceStation.UI
         {
             if (remaining < 0f)
                 return;
-            Chip(sb, link, HudText.Red, "warning", $"{HudTheme.Icon(icon)} {Mathf.CeilToInt(remaining)}초");
+            Chip(sb, link, HudText.Red, "warning", $"{HudTheme.Icon(icon)} {SpaceStation.Core.TimeText.Clock(remaining)}");
         }
 
         private static void Chip(StringBuilder sb, string link, string color, string icon, string text)

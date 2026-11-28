@@ -607,7 +607,7 @@ namespace SpaceStation.Interior
             else if (_docked >= 0)
                 status = blink ? "곧 출발" : "";
             else
-                status = $"다음 보트 약 {Mathf.CeilToInt(SecondsUntilBoat())}초";
+                status = $"다음 보트 약 {SpaceStation.Core.TimeText.Clock(SecondsUntilBoat())}";
             _signText.SetText($"은하수 후룸\n<size=62%>{status}</size>");
         }
 
@@ -620,7 +620,7 @@ namespace SpaceStation.Interior
                     _noteTimer -= dt;
                 string key = KeyBindings.Label(GameAction.Interact);
                 if (_ride == _docked && _phase == Phase.Open)
-                    text = $"정차장   ·   {key}  내리기";
+                    text = $"정차장   ·   {SpaceStation.UI.ExperienceHints.Keys((key, "체험 종료"))}";
                 else if (_noteTimer > 0f)
                     text = $"정차하면 {key}로 내림";
                 else

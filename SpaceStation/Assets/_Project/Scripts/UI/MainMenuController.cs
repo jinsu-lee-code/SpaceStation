@@ -11,7 +11,7 @@ namespace SpaceStation.UI
 {
     /// <summary>
     /// 5-9 메인 메뉴: [새 게임] → 난이도 선택(이지/노멀/하드) → 게임 씬, [설정](5-10 SettingsPanel), [종료].
-    /// Phase 6: [이어하기](가장 최근 저장, 없으면 숨김) · [불러오기](저장 창). 패널 전환은 UiTween, ESC는 뒤로.
+    /// Phase 6: [이어하기](가장 최근 저장, 없으면 숨김) · [불러오기](저장 창). 패널 전환은 UiTween, Esc는 뒤로.
     /// </summary>
     public sealed class MainMenuController : MonoBehaviour
     {

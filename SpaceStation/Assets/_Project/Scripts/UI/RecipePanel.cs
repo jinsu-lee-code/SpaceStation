@@ -315,7 +315,7 @@ namespace SpaceStation.UI
             warn.rectTransform.anchorMin = warn.rectTransform.anchorMax = warn.rectTransform.pivot = new Vector2(0f, 0f);
             warn.rectTransform.anchoredPosition = new Vector2(42f, 30f);
             warn.rectTransform.sizeDelta = new Vector2(860f, 40f);
-            var close = _ui.Button(_window, "닫기 (ESC)", 19f, Close);
+            var close = _ui.Button(_window, "닫기 (Esc)", 19f, Close);
             var crt = (RectTransform)close.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1f, 0f);
             crt.anchoredPosition = new Vector2(-40f, 26f);

@@ -185,7 +185,7 @@ namespace SpaceStation.Simulation
             string decode = CanDecode
                 ? "신호 해독 중"
                 : $"신호 해독 불가 (통신 세기 {RelayPower} / 이 계급 {_config.RankPower(Rank)} 필요) · 정체를 모른 채 대응해야 합니다";
-            Sim.Report($"미확인 함선 접근: {_timer:0}초 뒤 도착 · {decode}", false);
+            Sim.Report($"미확인 함선 접근: {SpaceStation.Core.TimeText.Clock(_timer)} 뒤 도착 · {decode}", false);
             Changed?.Invoke();
         }
 
@@ -227,7 +227,7 @@ namespace SpaceStation.Simulation
         {
             Phase = ContactPhase.Waiting;
             _timer = _config.WaitSeconds;
-            Sim.Report($"{VisitorName} 함선 도착 · {_timer:0}초 안에 교역 · 협상 · 경계 중 대응 (U)", false);
+            Sim.Report($"{VisitorName} 함선 도착 · {SpaceStation.Core.TimeText.Clock(_timer)} 안에 교역 · 협상 · 경계 중 대응 (U)", false);
             GiveGift();
         }
 
@@ -530,7 +530,7 @@ namespace SpaceStation.Simulation
             _pendingScaleAtBoarding = Math.Max(0.1f, scale);
             DronesTotal = DronesLeft = drones;
             BoardingTimeLeft = Math.Max(1f, seconds);
-            Sim.Report($"{source} 침입: 드론 {DronesTotal}기가 {ModuleName(BoardingTarget)}에 들어왔습니다 · {BoardingTimeLeft:0}초 안에 내부에서 꺼야 합니다 (V 들어가기)", false);
+            Sim.Report($"{source} 침입: 드론 {DronesTotal}기가 {ModuleName(BoardingTarget)}에 들어왔습니다 · {SpaceStation.Core.TimeText.Clock(BoardingTimeLeft)} 안에 내부에서 꺼야 합니다 (V 들어가기)", false);
             Changed?.Invoke();
             return true;
         }
@@ -551,7 +551,7 @@ namespace SpaceStation.Simulation
             _pendingScaleAtBoarding = _pendingScale;
             DronesTotal = DronesLeft = Math.Max(1, (int)Math.Round((_config.BoardingDrones + _pendingRank) * defense));
             BoardingTimeLeft = _config.BoardingSeconds / Math.Max(0.1f, defense); // 경계 태세면 시간 여유
-            Sim.Report($"{_pendingSource} 침입: 드론 {DronesTotal}기가 {ModuleName(BoardingTarget)}에 들어왔습니다 · {BoardingTimeLeft:0}초 안에 내부에서 꺼야 합니다 (V 들어가기)", false);
+            Sim.Report($"{_pendingSource} 침입: 드론 {DronesTotal}기가 {ModuleName(BoardingTarget)}에 들어왔습니다 · {SpaceStation.Core.TimeText.Clock(BoardingTimeLeft)} 안에 내부에서 꺼야 합니다 (V 들어가기)", false);
             return true;
         }
 
@@ -634,7 +634,7 @@ namespace SpaceStation.Simulation
             _pendingScaleAtBoarding = 1f;
             DronesTotal = DronesLeft = drones;
             BoardingTimeLeft = Math.Max(1f, seconds);
-            Sim.Report($"{source} 침입: 드론 {DronesTotal}기가 {ModuleName(target)}에 들어왔습니다 · {BoardingTimeLeft:0}초 안에 내부에서 꺼야 합니다 (V 들어가기)", false);
+            Sim.Report($"{source} 침입: 드론 {DronesTotal}기가 {ModuleName(target)}에 들어왔습니다 · {SpaceStation.Core.TimeText.Clock(BoardingTimeLeft)} 안에 내부에서 꺼야 합니다 (V 들어가기)", false);
             Changed?.Invoke();
             return true;
         }

@@ -938,7 +938,7 @@ namespace SpaceStation.Interior
                 switch (_phase)
                 {
                     case Phase.Idle:
-                        text = Polled && !Active ? "전력이 끊겨 상영을 쉬는 중" : $"다음 상영 약 {Mathf.CeilToInt(Mathf.Max(0f, _timer))}초";
+                        text = Polled && !Active ? "전력이 끊겨 상영을 쉬는 중" : $"다음 상영 약 {SpaceStation.Core.TimeText.Clock(_timer)}";
                         break;
                     case Phase.Dim:
                         text = "스텔라돔 상영을 시작합니다";
@@ -964,7 +964,7 @@ namespace SpaceStation.Interior
                         break;
                 }
                 if (_seated)
-                    text = $"{text}   ·   {KeyBindings.Label(GameAction.Interact)}  일어나기";
+                    text = $"{text}   ·   {SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.Interact), "체험 종료"))}";
             }
             ShowHint(text);
         }

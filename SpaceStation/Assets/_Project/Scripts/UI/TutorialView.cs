@@ -447,7 +447,7 @@ namespace SpaceStation.UI
                     if (!_runner.MeteorFired)
                     {
                         int eta = Mathf.Max(0, Mathf.CeilToInt(_runner.Data.MeteorDelay - _runner.StepElapsed));
-                        _lines.Add($"{HudTheme.Icon("warning")} <color={HudText.Orange}>운석 접근 중 · {eta}초</color>");
+                        _lines.Add($"{HudTheme.Icon("warning")} <color={HudText.Orange}>운석 접근 중 · {SpaceStation.Core.TimeText.Clock(eta)}</color>");
                     }
                     else
                     {
@@ -496,7 +496,7 @@ namespace SpaceStation.UI
                 if (cost != null && !_sim.Resources.CanAfford(cost))
                 {
                     int eta = Mathf.Max(0, Mathf.CeilToInt(_runner.Data.SupplyDelay - _runner.ShortageElapsed));
-                    _sb.Append($"<color={HudText.Yellow}>자원이 모자랍니다 · {eta}초 뒤 보급선이 부족분을 가져옵니다</color>\n");
+                    _sb.Append($"<color={HudText.Yellow}>자원이 모자랍니다 · {SpaceStation.Core.TimeText.Clock(eta)} 뒤 보급선이 부족분을 가져옵니다</color>\n");
                 }
             }
             if (step.Goal == TutorialGoal.Build && _build != null)

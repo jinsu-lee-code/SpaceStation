@@ -336,7 +336,7 @@ namespace SpaceStation.Interior
                 _hint.textWrappingMode = TextWrappingModes.NoWrap;
             }
             _canvas.gameObject.SetActive(true);
-            _hint.SetText(SpaceStation.UI.ExperienceHints.Keys(("마우스", "둘러보기"), (KeyBindings.Label(GameAction.Interact), "일어나기")));
+            _hint.SetText(SpaceStation.UI.ExperienceHints.Keys(("마우스", "둘러보기"), (KeyBindings.Label(GameAction.Interact), "체험 종료")));
         }
 
         private static void Place(RectTransform rt, Vector2 size)

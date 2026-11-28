@@ -12,9 +12,9 @@ namespace SpaceStation.Interior
     /// 그루터기를 보고 F = 그루터기 위에 올라섬 (고목 쪽 등불 다섯을 봄) → 반딧불 드론 한 마리가 등불 사이를 날아다니며 차례로 켬 →
     /// 같은 순서로 등불을 보고 클릭 (또는 숫자 1 ~ 5 = 왼쪽부터 별 · 달 · 하트 · 잎 · 물방울) → 다 맞히면 하나 더 길어지고 빨라짐, 틀리면 끝 (기억한 길이 · 최고 기록).
     /// 등불은 색이 아니라 자리 · 모양 (별 · 달 · 하트 · 잎 · 물방울 표)과 밝기로 구분: 올라서면 모두 어둡게, 겨눈 등불은 반쯤, 켜진 등불은 환히 + 반짝이.
-    /// 틀리면 고른 등불은 깜박이고 맞는 등불은 환히 (무엇이 맞았는지). 클릭 = 다시, F · ESC = 내려옴. 실제 시간.
+    /// 틀리면 고른 등불은 깜박이고 맞는 등불은 환히 (무엇이 맞았는지). 클릭 = 다시, F · Esc = 내려옴. 실제 시간.
     /// </summary>
-    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 올라선 채 누른 F · ESC를 여기서 먼저 씀
+    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 올라선 채 누른 F · Esc를 여기서 먼저 씀
     public sealed class InteriorDroneMemory : MonoBehaviour
     {
         private const float DimGlow = 0.18f, AimGlow = 0.55f, LitGlow = 2.2f;
@@ -461,7 +461,7 @@ namespace SpaceStation.Interior
                 case DroneMemoryGame.Phase.Done:
                     bool record = _game.Score > 0 && _game.Score >= _best;
                     ShowHint($"틀렸어요 (환한 등불이 맞는 차례)  ·  {_game.Score}개까지 기억했어요  ·  " + (record ? "최고 기록!" : $"최고 {Mathf.Max(_best, 0)}개") +
-                             "\n<size=80%>" + SpaceStation.UI.ExperienceHints.Keys(("클릭", "다시"), (f + " · Esc", "내려오기")) + "</size>");
+                             "\n<size=80%>" + SpaceStation.UI.ExperienceHints.Keys(("클릭", "다시"), (f + " · Esc", "체험 종료")) + "</size>");
                     break;
                 default:
                     ShowHint(null);

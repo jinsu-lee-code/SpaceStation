@@ -599,7 +599,7 @@ namespace SpaceStation.Interior
             string text = null;
             if (_phase == Phase.Dusk || _phase == Phase.Playing)
             {
-                text = $"반딧불이 {_caught}마리  ·  남은 시간 {Mathf.CeilToInt(Mathf.Max(0f, _timeLeft))}초\n"
+                text = $"반딧불이 {_caught}마리  ·  남은 시간 {SpaceStation.Core.TimeText.Clock(_timeLeft)}\n"
                      + $"<size=80%>빛날 때 가운데로 보고 {KeyBindings.Label(GameAction.Interact)} (2 m 안) · 가까이 가면 슬금슬금 달아나요</size>";
             }
             if (_noticeTimer > 0f && !string.IsNullOrEmpty(_notice))

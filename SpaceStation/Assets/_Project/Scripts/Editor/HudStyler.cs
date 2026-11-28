@@ -170,12 +170,12 @@ namespace SpaceStation.Editor
                 Skin(pause.gameObject, HoloSkin.SkinKind.Panel, "SYSTEM", glow: 0.3f, scan: 0.45f, line: new Color(HudTheme.Accent.r, HudTheme.Accent.g, HudTheme.Accent.b, 0.85f));
                 foreach (var b in pause.GetComponentsInChildren<Button>(true))
                     Skin(b.gameObject, HoloSkin.SkinKind.Button);
-                // 키 표시는 테크 버튼 배지로 (" (ESC)")
+                // 키 표시는 테크 버튼 배지로 (" (Esc)")
                 var resume = pause.Find("Resume");
                 var resumeLabel = resume != null ? resume.GetComponentInChildren<TMP_Text>(true) : null;
                 if (resumeLabel != null)
                 {
-                    resumeLabel.text = "재개 (ESC)";
+                    resumeLabel.text = "재개 (Esc)";
                     EditorUtility.SetDirty(resumeLabel);
                 }
             }
@@ -230,11 +230,11 @@ namespace SpaceStation.Editor
                     EditorUtility.SetDirty(layout);
                 }
             }
-            // 키 표시는 테크 버튼 배지로 (" (ESC)")
+            // 키 표시는 테크 버튼 배지로 (" (Esc)")
             var backLabel = difficulty.Find("Back")?.GetComponentInChildren<TMP_Text>(true);
             if (backLabel != null)
             {
-                backLabel.text = "뒤로 (ESC)";
+                backLabel.text = "뒤로 (Esc)";
                 EditorUtility.SetDirty(backLabel);
             }
             Set(root.GetComponentInChildren<SettingsPanel>(true), "_holoArt", art);

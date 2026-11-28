@@ -488,7 +488,7 @@ namespace SpaceStation.Interior
             _signTimer = 0.25f;
             string status;
             if (_game.Playing)
-                status = $"남은 {Mathf.CeilToInt(Mathf.Max(0f, _game.Remaining))}초 · {_game.Score}점";
+                status = $"남은 {SpaceStation.Core.TimeText.Clock(_game.Remaining)} · {_game.Score}점";
             else if (_game.Current == PearlClamGame.Phase.Countdown)
                 status = "곧 시작";
             else
@@ -509,7 +509,7 @@ namespace SpaceStation.Interior
             if (_game.Current == PearlClamGame.Phase.Countdown)
                 text = $"곧 시작해요  ·  {Mathf.CeilToInt(Mathf.Max(0f, PearlClamGame.CountdownTime - _game.PhaseTime))}";
             else if (_game.Playing)
-                text = $"진주 {_game.Score}점  ·  남은 시간 {Mathf.CeilToInt(Mathf.Max(0f, _game.Remaining))}초\n"
+                text = $"진주 {_game.Score}점  ·  남은 시간 {SpaceStation.Core.TimeText.Clock(_game.Remaining)}\n"
                      + $"<size=80%>열린 조개를 가운데로 보고 {key}  ·  금빛 진주 +3  ·  게는 -1</size>";
             if (_noticeTimer > 0f && !string.IsNullOrEmpty(_notice))
                 text = text == null ? _notice : _notice + "\n<size=80%>" + text + "</size>";

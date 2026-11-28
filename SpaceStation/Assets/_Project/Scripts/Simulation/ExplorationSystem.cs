@@ -274,7 +274,7 @@ namespace SpaceStation.Simulation
             _probeSite = _sites.IndexOf(site);
             _probeTimer = _config.ProbeSeconds;
             _probedChapter = ChapterIndex;
-            Sim.Report($"탐사선 출발 · {MeteorShowerSystem.DirectionName(site.Direction)} · {_config.ProbeSeconds:0}초 뒤 도착", true);
+            Sim.Report($"탐사선 출발 · {MeteorShowerSystem.DirectionName(site.Direction)} · {SpaceStation.Core.TimeText.Clock(_config.ProbeSeconds)} 뒤 도착", true);
             Changed?.Invoke();
             return true;
         }

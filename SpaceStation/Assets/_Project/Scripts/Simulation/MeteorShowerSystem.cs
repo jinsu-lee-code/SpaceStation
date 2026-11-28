@@ -168,7 +168,7 @@ namespace SpaceStation.Simulation
             Phase = ShowerPhase.Warning;
             _timer = Math.Max(0.01f, warningSeconds);
             _facingDirty = true;
-            Sim.Report($"유성우 예보: {DirectionName(Direction)}에서 {_timer:0}초 뒤 {Waves}파 · 붉은 면이 맞습니다 (가리거나 실드 · 포탑으로 보강)", false);
+            Sim.Report($"유성우 예보: {DirectionName(Direction)}에서 {SpaceStation.Core.TimeText.Clock(_timer)} 뒤 {Waves}파 · 붉은 면이 맞습니다 (가리거나 실드 · 포탑으로 보강)", false);
             Changed?.Invoke();
         }
 
@@ -193,7 +193,7 @@ namespace SpaceStation.Simulation
             _timer = Math.Max(0.01f, warningSeconds + Sim.SensorWarningBonus); // 12-5 센서 어레이
             _facingDirty = true;
             string from = string.IsNullOrEmpty(source) ? "" : source + " ";
-            Sim.Report($"{from}{_raidLabel} 예보: {DirectionName(Direction)}에서 {_timer:0}초 뒤 {_raidWaves}파 · 붉은 면이 맞습니다 (가리거나 실드 · 포탑으로 보강)", false);
+            Sim.Report($"{from}{_raidLabel} 예보: {DirectionName(Direction)}에서 {SpaceStation.Core.TimeText.Clock(_timer)} 뒤 {_raidWaves}파 · 붉은 면이 맞습니다 (가리거나 실드 · 포탑으로 보강)", false);
             Changed?.Invoke();
             return true;
         }

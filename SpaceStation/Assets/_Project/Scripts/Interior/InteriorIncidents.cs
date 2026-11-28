@@ -1020,7 +1020,7 @@ namespace SpaceStation.Interior
         private string BubbleText(Incident a, int secondsLeft) =>
             $"<color=#C8401A><b>{Title(a)}!</b></color>\n{InteriorIncidentRules.Hint(a.Kind)}" +
             (a.CauseShort != null ? $"\n<size=75%><color=#3A5A78>{a.CauseShort}</color></size>" : "") + // CONNECT A5 원인 (말풍선 둘째 줄)
-            (a.Tutorial ? "" : $"\n<size=75%><color=#7A6A60>남은 시간 {secondsLeft}초</color></size>");
+            (a.Tutorial ? "" : $"\n<size=75%><color=#7A6A60>남은 시간 {SpaceStation.Core.TimeText.Clock(secondsLeft)}</color></size>");
 
         // ---------------- 도우미 ----------------
 

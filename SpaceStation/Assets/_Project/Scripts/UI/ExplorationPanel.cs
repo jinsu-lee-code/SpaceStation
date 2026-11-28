@@ -210,7 +210,7 @@ namespace SpaceStation.UI
             _past = _ui.Label(_window, "", 15f, TextAlignmentOptions.BottomLeft, wrap: true);
             HoloUi.Stretch(_past.rectTransform, new Vector2(40f, 76f), new Vector2(-40f, -(128f + 3 * (RowHeight + 10f) + 4f)));
 
-            var close = _ui.Button(_window, "닫기 (ESC)", 20f, Close);
+            var close = _ui.Button(_window, "닫기 (Esc)", 20f, Close);
             var crt = (RectTransform)close.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1f, 0f);
             crt.anchoredPosition = new Vector2(-40f, 22f);

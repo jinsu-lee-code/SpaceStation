@@ -14,10 +14,10 @@ namespace SpaceStation.Interior
     /// 외부 위협 X1d 포수 의자 (사용자 결정 2026-11-24 · 11-28 — 포탑 계통 모두: 방어 포탑 · 방어 포대 · 요새 포대 포수석, 궤도 방어망 = '별똥별 막기' 의자):
     /// 습격 중에 보고 F → 그 포탑 모듈 바깥 (습격 방향 쪽 면)에서 함대를 보는 화면 (<see cref="InteriorExteriorView.RenderExterior"/>, 망원경과 같은 틀) ·
     /// 마우스 = 겨눔 · 휠 = 확대 · 왼쪽 클릭 = 쏨 (식는 시간) → 겨눈 함선 · 기함 파츠를 깎음 (<see cref="RaidFleetSystem.DamageShip"/> · <see cref="RaidFleetSystem.DamagePart"/>),
-    /// 화면 가운데 아래 = 겨눈 대상 이름 · 체력 (글자 — 색약), F · ESC · 오른쪽 클릭 = 일어남. 습격이 아니면 "습격이 오면 앉을 수 있어요".
+    /// 화면 가운데 아래 = 겨눈 대상 이름 · 체력 (글자 — 색약), F · Esc · 오른쪽 클릭 = 일어남. 습격이 아니면 "습격이 오면 앉을 수 있어요".
     /// 판정 값 = <see cref="RaidFleetConfig"/> 포수 의자 칸. 실제 시간 (습격 중 게임 시간은 그대로 흐름).
     /// </summary>
-    [DefaultExecutionOrder(-320)] // InteriorMode(-300) · 패드(-310)보다 먼저: 같은 프레임의 F · ESC를 여기서 먼저 씀
+    [DefaultExecutionOrder(-320)] // InteriorMode(-300) · 패드(-310)보다 먼저: 같은 프레임의 F · Esc를 여기서 먼저 씀
     public sealed class InteriorGunnerSeat : MonoBehaviour
     {
         [Tooltip("포수석 충돌체 (보고 F = 앉음)")]
@@ -145,7 +145,7 @@ namespace SpaceStation.Interior
                 _seat.enabled = false;
             EnsureOverlay();
             _canvas.gameObject.SetActive(true);
-            _hint.SetText(SpaceStation.UI.ExperienceHints.Keys(("마우스", "겨누기"), ("클릭", "쏘기"), ("휠", "확대"), (KeyBindings.Label(GameAction.Interact) + " · Esc", "일어나기")));
+            _hint.SetText(SpaceStation.UI.ExperienceHints.Keys(("마우스", "겨누기"), ("클릭", "쏘기"), ("휠", "확대"), (KeyBindings.Label(GameAction.Interact) + " · Esc", "체험 종료")));
             AudioService.TryPlay(l => l.T1TelescopeIn);
         }
 

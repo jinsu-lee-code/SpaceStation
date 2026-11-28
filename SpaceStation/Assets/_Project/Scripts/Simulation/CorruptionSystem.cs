@@ -167,7 +167,7 @@ namespace SpaceStation.Simulation
             _timer = _config.WarningSeconds;
             _roll = 0f;
             Lost = 0f;
-            Sim.Report($"비리 징후: 관리들이 금속을 빼돌리려 합니다 · {_timer:0}초 안에 대응 (행정이 부족할수록 자주 일어남)", false);
+            Sim.Report($"비리 징후: 관리들이 금속을 빼돌리려 합니다 · {SpaceStation.Core.TimeText.Clock(_timer)} 안에 대응 (행정이 부족할수록 자주 일어남)", false);
             Changed?.Invoke();
         }
 

@@ -13,7 +13,7 @@ namespace SpaceStation.UI
     /// Phase 6 연구 창 (RESEARCH.md 5번). T 키 또는 왼쪽 위 [연구] 버튼으로 연다. 게임 시간은 멈추지 않는다.
     /// - 창 내용은 패드 연구 탭과 같은 <see cref="ResearchView"/> (11-15 ②: 왼쪽 분야 목록 + 오른쪽 상세, 정비 자동화 설정 포함)를 조금 크게 넣는다
     /// - 왼쪽 위 추적기: 진행 중인 연구의 진행률 (창을 닫아도 보임)
-    /// 내용은 코드로 만든다 (씬에는 글꼴·스프라이트·테마 아트만 연결된 빈 오브젝트). ESC로 닫으면 다른 ESC 처리는 건너뛴다.
+    /// 내용은 코드로 만든다 (씬에는 글꼴·스프라이트·테마 아트만 연결된 빈 오브젝트). Esc로 닫으면 다른 Esc 처리는 건너뛴다.
     /// </summary>
     [DefaultExecutionOrder(-250)]
     public sealed class ResearchPanel : MonoBehaviour
@@ -190,7 +190,7 @@ namespace SpaceStation.UI
             warn.rectTransform.anchorMin = warn.rectTransform.anchorMax = warn.rectTransform.pivot = new Vector2(0f, 0f);
             warn.rectTransform.anchoredPosition = new Vector2(42f, 30f);
             warn.rectTransform.sizeDelta = new Vector2(860f, 40f);
-            var close = _ui.Button(_window, "닫기 (ESC)", 19f, Close);
+            var close = _ui.Button(_window, "닫기 (Esc)", 19f, Close);
             var crt = (RectTransform)close.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1f, 0f);
             crt.anchoredPosition = new Vector2(-40f, 26f);

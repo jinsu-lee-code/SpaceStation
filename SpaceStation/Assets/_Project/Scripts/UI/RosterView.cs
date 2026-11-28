@@ -15,7 +15,7 @@ namespace SpaceStation.UI
     /// 주민 명단 화면 구성 (11-13 패드 주민 탭 → 11-15 ② 바깥 주민 창과 공용): 위 = 인원 · 집 없음 · 만족도 보정 + 특성별 효과 요약,
     /// 가운데 = 한 쪽 N명 명단(이름 · 특성 · 집 · 본인 보정 · [이사], 불만이 큰 주민이 위), 아래 = 쪽 넘김.
     /// 이사 = 빈자리가 있는 집 목록(그 주민에게 맞는 순)에서 골라 옮김. 옮긴 주민은 집이 없어지기 전까지 고정 (이름 옆 "고정").
-    /// REVIEW_1115 5번 [내보내기]: 한 번 누르면 위 줄에 대가 미리보기 → 같은 줄 [확인]으로 내보냄 (ESC 취소). 문제 주민은 이름 옆 "문제".
+    /// REVIEW_1115 5번 [내보내기]: 한 번 누르면 위 줄에 대가 미리보기 → 같은 줄 [확인]으로 내보냄 (Esc 취소). 문제 주민은 이름 옆 "문제".
     /// </summary>
     public sealed class RosterView
     {
@@ -101,7 +101,7 @@ namespace SpaceStation.UI
                 Refresh();
         }
 
-        /// <summary>ESC: 이사할 집 고르기 · 내보내기 확인 취소. 취소했으면 true.</summary>
+        /// <summary>Esc: 이사할 집 고르기 · 내보내기 확인 취소. 취소했으면 true.</summary>
         public bool Cancel()
         {
             if (!Active || (_moving == null && _exiling == null))
@@ -177,7 +177,7 @@ namespace SpaceStation.UI
             string suffix = _exile.PreviewSuffix != null ? _exile.PreviewSuffix(r, p) : null;
             string kind = p.KindMultiplier > 1.001f ? $" · 같은 종족 반응 ×{p.KindMultiplier:0.0}" : "";
             string cost = $"만족도 -{p.Satisfaction:0.#}" + (string.IsNullOrEmpty(suffix) ? "" : " · " + suffix);
-            return $"<color={HudTheme.AccentHex}><b>{ResidentText.FullName(_roster.Config, r)}</b></color> 내보내기 · {why} · <color={ResidentText.Bad}>{cost}</color>{kind}  <color={HudText.Muted}>[확인] · ESC 취소</color>";
+            return $"<color={HudTheme.AccentHex}><b>{ResidentText.FullName(_roster.Config, r)}</b></color> 내보내기 · {why} · <color={ResidentText.Bad}>{cost}</color>{kind}  <color={HudText.Muted}>[확인] · Esc 취소</color>";
         }
 
         private static TMP_Text Cell(HoloUi ui, RectTransform parent, float x, float w, float size)
@@ -325,7 +325,7 @@ namespace SpaceStation.UI
             _page = Mathf.Clamp(_page, 0, pages - 1);
             _pageLabel.SetText($"{_page + 1} / {pages}");
             _columns.gameObject.SetActive(false);
-            _listHeader.SetText($"<color={HudTheme.AccentHex}><b>{ResidentText.FullName(_roster.Config, r)}</b></color> 이사할 집 고르기 · 지금 {ResidentText.HomeName(_roster, r.Home)} {MoodText(_roster.PersonalMood(r))}  <color={HudText.Muted}>ESC 취소</color>");
+            _listHeader.SetText($"<color={HudTheme.AccentHex}><b>{ResidentText.FullName(_roster.Config, r)}</b></color> 이사할 집 고르기 · 지금 {ResidentText.HomeName(_roster, r.Home)} {MoodText(_roster.PersonalMood(r))}  <color={HudText.Muted}>Esc 취소</color>");
             for (int i = 0; i < _rows.Count; i++)
             {
                 int index = _page * _rowsPerPage + i;

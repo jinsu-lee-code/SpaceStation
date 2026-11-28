@@ -12,11 +12,11 @@ namespace SpaceStation.Interior
     /// <summary>
     /// 8번 X-레이 지도 (사용자 결정 2026-11-29 — 젤다 신수 X-레이 지도처럼: 3D 축소 모형 + 빛나는 외곽선 + 옅은 면):
     /// 정거장 모든 모듈을 패드 홀로그램 메시 (<see cref="PadHoloSet"/>)로 멀리 떨어진 자리에 쌓고 전용 카메라로 찍어 화면에 띄움.
-    /// - 작은 지도 = 오른쪽 자원 창 아래 늘 보임 (천천히 돎) · M (내부) = 화면 가운데 크게 · 끌어서 돌리기 · 휠 확대 · 다시 M / ESC = 작게
+    /// - 작은 지도 = 오른쪽 자원 창 아래 늘 보임 (천천히 돎) · M (내부) = 화면 가운데 크게 · 끌어서 돌리기 · 휠 확대 · 다시 M / Esc = 작게
     /// - 지금 방 = 밝게 + 내 위치 점, 상황 난 방 (사고 · 부탁 · 파손) = 깜빡임 + 이름 글자 (색약 — 밝기 · 깜빡임 · 글자)
     /// 내부 모드가 들어갈 때 만들고 나올 때 없앰.
     /// </summary>
-    [DefaultExecutionOrder(-310)] // 내부 모드 (-300)보다 먼저 — ESC로 큰 지도만 닫고 내부 나가기는 안 함
+    [DefaultExecutionOrder(-310)] // 내부 모드 (-300)보다 먼저 — Esc로 큰 지도만 닫고 내부 나가기는 안 함
     public sealed class InteriorXRayMap : MonoBehaviour
     {
         public sealed class Context
@@ -555,8 +555,8 @@ namespace SpaceStation.Interior
                 return;
             }
             _caption.SetText(alerts.Count > 0
-                ? $"<b>지금</b> {here_}  ·  <b>상황</b> {string.Join(" · ", alerts)}" + (_large ? "\n<size=80%>끌어서 돌리기 · 휠 확대 · M / ESC 작게</size>" : "")
-                : $"<b>지금</b> {here_}" + (_large ? "\n<size=80%>끌어서 돌리기 · 휠 확대 · M / ESC 작게</size>" : "  <size=80%>M 크게</size>"));
+                ? $"<b>지금</b> {here_}  ·  <b>상황</b> {string.Join(" · ", alerts)}" + (_large ? "\n<size=80%>끌어서 돌리기 · 휠 확대 · M / Esc 작게</size>" : "")
+                : $"<b>지금</b> {here_}" + (_large ? "\n<size=80%>끌어서 돌리기 · 휠 확대 · M / Esc 작게</size>" : "  <size=80%>M 크게</size>"));
         }
 
         private static readonly Color Holo = new Color(0.45f, 0.85f, 1f, 1f);

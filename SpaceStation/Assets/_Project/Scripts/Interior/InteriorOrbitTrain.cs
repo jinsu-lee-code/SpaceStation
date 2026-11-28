@@ -302,10 +302,10 @@ namespace SpaceStation.Interior
             string text = null;
             if (_seated)
             {
-                string keys = $"{KeyBindings.Label(GameAction.CameraForward)} 가속 · {KeyBindings.Label(GameAction.CameraBack)} 브레이크";
+                string keys = SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.CameraForward), "가속"), (KeyBindings.Label(GameAction.CameraBack), "브레이크"));
                 text = _phase switch
                 {
-                    Phase.Rest => $"{KeyBindings.Label(GameAction.CameraForward)} 출발   ·   {KeyBindings.Label(GameAction.Interact)} 내리기",
+                    Phase.Rest => SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.CameraForward), "출발"), (KeyBindings.Label(GameAction.Interact), "체험 종료")),
                     Phase.Driving => $"속도 {_v * 3.6f:F0} km/h   ·   정지선까지 {Mathf.Max(0f, OrbitalCity.Lap - _s):F1} m   ·   {keys}",
                     Phase.Result => "판정 중",
                     _ => "정지선에 맞춰 서는 중",

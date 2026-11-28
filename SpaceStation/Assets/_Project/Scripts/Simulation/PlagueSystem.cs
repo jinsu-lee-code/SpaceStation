@@ -165,7 +165,7 @@ namespace SpaceStation.Simulation
             _timer = _config.WarningSeconds;
             _roll = 0f;
             Lost = 0;
-            Sim.Report($"{cause}역병 징후: 감염자가 나타났습니다 · {_timer:0}초 안에 대응 (검역 · 의료가 부족할수록 자주 일어남)", false);
+            Sim.Report($"{cause}역병 징후: 감염자가 나타났습니다 · {SpaceStation.Core.TimeText.Clock(_timer)} 안에 대응 (검역 · 의료가 부족할수록 자주 일어남)", false);
             Changed?.Invoke();
         }
 

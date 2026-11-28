@@ -17,11 +17,11 @@ using UnityEngine.UI;
 namespace SpaceStation.Interior
 {
     /// <summary>
-    /// Phase 11-1 내부 방문 모드: 선택 모듈에서 [들어가기] → 정거장 배치대로 내부를 별도 공간에 만들고 1인칭으로 걷는다. ESC로 복귀.
+    /// Phase 11-1 내부 방문 모드: 선택 모듈에서 [들어가기] → 정거장 배치대로 내부를 별도 공간에 만들고 1인칭으로 걷는다. Esc로 복귀.
     /// 들어가 있는 동안: 궤도 카메라·건설·선택·창 단축키 정지(InputGate), 세계 좌표 HUD 숨김, 태양광 끔(방마다 점광원).
     /// 시간: 설정 "내부 방문 중 일시정지"가 켜져 있으면 멈춤(P·배속 키 잠금), 꺼져 있으면 계속 흐르고 자원·시간 HUD는 보인다.
     /// 시간이 흐르는 중 모듈이 바뀌면 지금 있는 방 기준으로 다시 만들고, 있던 방이 사라지면 밖으로 나온다.
-    /// ESC 처리는 일시정지 메뉴(-200)보다 먼저.
+    /// Esc 처리는 일시정지 메뉴(-200)보다 먼저.
     /// </summary>
     [DefaultExecutionOrder(-300)]
     public sealed class InteriorMode : MonoBehaviour
@@ -676,7 +676,7 @@ namespace SpaceStation.Interior
             if (_hint != null && _hint.gameObject.activeSelf != showWalkHint)
                 _hint.gameObject.SetActive(showWalkHint);
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame) // 패드 확대 중 ESC = 축소 (패드가 먼저)
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame) // 패드 확대 중 Esc = 축소 (패드가 먼저)
             {
                 InputGate.ConsumeEscape();
                 Exit();
@@ -847,13 +847,13 @@ namespace SpaceStation.Interior
             if (contact != null && contact.Boarding)
             {
                 int boardLeft = Mathf.CeilToInt(contact.BoardingTimeLeft);
-                text = $"{HudTheme.Icon("warning")} <color={HudText.Orange}><b>침입 드론 {contact.DronesLeft}/{contact.DronesTotal}</b></color> · {Where(contact.BoardingTarget)} · <color={(boardLeft <= 30 ? HudText.Red : HudText.Orange)}>{boardLeft}초</color>";
+                text = $"{HudTheme.Icon("warning")} <color={HudText.Orange}><b>침입 드론 {contact.DronesLeft}/{contact.DronesTotal}</b></color> · {Where(contact.BoardingTarget)} · <color={(boardLeft <= 30 ? HudText.Red : HudText.Orange)}>{SpaceStation.Core.TimeText.Clock(boardLeft)}</color>";
                 _trackerTarget = contact.BoardingTarget;
             }
             else if (_incidents != null && _incidents.TryGetActive(out var incident, out var incidentRoom, out int left))
             {
                 // 8번 HUD H6 (사용자 2026-11-29): 사고 + 도구 아이콘 하나 (이름 글자 대신) · 다른 방이면 방 이름 · 남은 시간
-                string time = left >= 0 ? $" <color={(left <= 20 ? HudText.Red : HudText.Orange)}>{left}초</color>" : "";
+                string time = left >= 0 ? $" <color={(left <= 20 ? HudText.Red : HudText.Orange)}>{SpaceStation.Core.TimeText.Clock(left)}</color>" : "";
                 string icon = _incidents.TryGetActiveKind(out var kind) ? InteriorIncidentRules.IconName(kind) : "warning";
                 text = $"<size=260%>{HudTheme.Icon(icon)}</size>" + (incidentRoom == _currentModule ? "" : $" {Where(incidentRoom)}") + time;
                 _trackerTarget = incidentRoom;

@@ -267,9 +267,9 @@ namespace SpaceStation.UI
             if (_raid.Detailed && _raid.FirepowerScale < 0.999f)
                 sb.Append($" · 포격 {_raid.FirepowerScale * 100f:0}%");
             if (_raid.ShieldTimeLeft > 0f)
-                sb.Append($" · <color={Good}>방주 방패 {_raid.ShieldTimeLeft:0}초</color>");
+                sb.Append($" · <color={Good}>방주 방패 {SpaceStation.Core.TimeText.Clock(_raid.ShieldTimeLeft)}</color>");
             if (_raid.StrikeCharging)
-                sb.Append($" · <color={Good}>궤도 포격 충전 {_raid.StrikeTimeLeft:0}초 (발사대를 지키세요)</color>");
+                sb.Append($" · <color={Good}>궤도 포격 충전 {SpaceStation.Core.TimeText.Clock(_raid.StrikeTimeLeft)} (발사대를 지키세요)</color>");
             _detail.SetText(sb.Append("</color>").ToString());
             float height = 44f + Mathf.Max(24f, _detail.GetPreferredValues(_detail.text, DockWidth - DockPad * 2f, 0f).y) + 10f;
             var f = _raid.Flagship;

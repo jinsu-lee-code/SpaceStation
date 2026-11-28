@@ -10,12 +10,12 @@ namespace SpaceStation.Interior
     /// <summary>
     /// 전망실 망원경 (진화 1단계 중력 거주구 — 사용자 2026-10-29 "망원경에 상호작용으로 실제 망원경으로 둘러보는 상호작용"):
     /// 머리를 보고 F 한 번 → 망원경 화면 (둥근 시야 · 십자선 · 배율). 마우스 = 돌려 보기 (쉴 때 방향 좌우 ±<see cref="_yawLimit"/>, 위아래 <see cref="_pitchRange"/>),
-    /// 휠 = 배율, F · ESC · 오른쪽 클릭 = 그만 보기 (패드 키를 누르면 그만 보고 패드).
+    /// 휠 = 배율, F · Esc · 오른쪽 클릭 = 그만 보기 (패드 키를 누르면 그만 보고 패드).
     /// 화면은 <see cref="InteriorExteriorView.RenderLookout"/>이 바깥 정거장을 바로 그림 — 전망실 창과 같이 탑 꼭대기 위로 들어 올림 (자기 링 · 꼬리가 내려다보임).
     /// 머리 조각(경통)은 시선을 따라 피벗을 축으로 돎 (위아래는 손잡이에 닿지 않게 <see cref="_headPitchRange"/>까지만). 보는 동안 플레이어는 멈춤.
     /// 2단계 아콜로지 전망대 (사용자 2026-11-02 "1단계 모듈 때 했던 것처럼 상호작용으로 주변 둘러볼 수 있게"): 난간 곁 둘 — 쉴 때 방향 <see cref="_restYaw"/>가 저마다 바깥쪽, 들어 올림 없음 (알 속이라 자기 바깥 모델은 카메라를 품어 숨겨짐).
     /// </summary>
-    [DefaultExecutionOrder(-320)] // InteriorMode(-300) · 패드(-310)보다 먼저: 같은 프레임의 F · ESC를 여기서 먼저 씀
+    [DefaultExecutionOrder(-320)] // InteriorMode(-300) · 패드(-310)보다 먼저: 같은 프레임의 F · Esc를 여기서 먼저 씀
     public sealed class InteriorTelescope : MonoBehaviour
     {
         [SerializeField] private Transform _head;
@@ -127,7 +127,7 @@ namespace SpaceStation.Interior
                 _collider.enabled = false; // 보는 동안 "F 망원경 보기" 안내가 뜨지 않게
             EnsureOverlay();
             _canvas.gameObject.SetActive(true);
-            _hint.SetText(SpaceStation.UI.ExperienceHints.Keys(("마우스", "둘러보기"), ("휠", "확대"), (KeyBindings.Label(GameAction.Interact) + " · Esc", "그만")));
+            _hint.SetText(SpaceStation.UI.ExperienceHints.Keys(("마우스", "둘러보기"), ("휠", "확대"), (KeyBindings.Label(GameAction.Interact) + " · Esc", "체험 종료")));
             AudioService.TryPlay(l => l.T1TelescopeIn);   // 렌즈가 깨어나는 "위잉"
         }
 

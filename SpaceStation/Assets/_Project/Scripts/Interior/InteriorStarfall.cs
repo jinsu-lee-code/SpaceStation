@@ -14,13 +14,13 @@ namespace SpaceStation.Interior
     /// 궤도 방어망 미니게임 "별똥별 막기" (사용자 2026-11-13 "포대에 앉아 조준 · 발사", 판 = <see cref="StarfallGame"/>, 값 = <see cref="OrbitalDefense"/>):
     /// 가운데 수정 부표 포대의 포수 의자를 보고 F = 앉음 → 3 · 2 · 1 → 60초 동안 하늘 면에서 바다로 떨어지는 별똥별 (<see cref="ShootingStar"/>)을
     /// 마우스로 조준해 클릭 = 포 끝 수정에서 프리즘 광선 (바깥 포대와 같은 <see cref="PrismBeamFx"/>) → 맞으면 무지개 수정 불꽃, 바다에 떨어지면 놓침.
-    /// 포대 수정 무리는 조준하는 쪽으로 기움. 끝나면 맞힌 수 · 놓친 수 · 최고 기록 (글자), 클릭 = 다시, F · ESC = 내림. 실제 시간.
+    /// 포대 수정 무리는 조준하는 쪽으로 기움. 끝나면 맞힌 수 · 놓친 수 · 최고 기록 (글자), 클릭 = 다시, F · Esc = 내림. 실제 시간.
     /// 조준 표시 = 흰 십자 (별똥별이 겨눠지면 커지고 밝아짐 — 색 대신 크기 · 밝기, 색약).
     /// 앉으면 대각선 위 30°를 올려다보고, 별똥별은 바다 쪽 하늘 높이에서 출발해 앞쪽 바다로 비스듬히 떨어짐 — 위에서 쏘아 막음
     /// (사용자 2026-11-13 "너무 아래쪽에서 운석이 시작해 — 대각선으로 막는 정도의 시야각"). 출발 · 길 앞쪽은 앉은 처음 화면 안일 때만 (<see cref="OrbitalDefense.StarfallPathVisible"/>),
     /// 고개를 돌려 화면 밖이 된 것은 가장자리 흰 세모로 알려 줌 (사용자 "앉은 시야 밖으로 떨어지는 별똥별도 있어서 놓치기 쉬움").
     /// </summary>
-    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 앉은 채 누른 F · ESC를 여기서 먼저 씀
+    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 앉은 채 누른 F · Esc를 여기서 먼저 씀
     public sealed class InteriorStarfall : MonoBehaviour
     {
         /// <summary>조준 너그러움: 시선과 별똥별 머리 사이 거리 (m) = 기본 + 거리마다.</summary>
@@ -477,22 +477,23 @@ namespace SpaceStation.Interior
                 return;
             }
             string text;
-            string keys = SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.Interact) + " · Esc", "내리기"));
+            string keys = SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.Interact) + " · Esc", "체험 종료"));
+            string aim = SpaceStation.UI.ExperienceHints.Keys(("마우스", "조준"), ("클릭", "쏘기")); // 8번 HUD H9: 키 모양 + 한 단어
             switch (_game.Current)
             {
                 case StarfallGame.Phase.Countdown:
-                    text = $"별똥별 막기  ·  {Mathf.CeilToInt(StarfallGame.CountdownTime - _game.PhaseTime)}\n<size=80%>마우스 조준 · 클릭 쏘기 · {keys}</size>";
+                    text = $"별똥별 막기  ·  {Mathf.CeilToInt(StarfallGame.CountdownTime - _game.PhaseTime)}\n<size=80%>{aim}    {keys}</size>";
                     break;
                 case StarfallGame.Phase.Play:
-                    text = $"맞힌 별똥별 {_game.Hits}  ·  남은 시간 {Mathf.CeilToInt(_game.Remaining)}초\n<size=80%>마우스 조준 · 클릭 쏘기 · {keys}</size>";
+                    text = $"맞힌 별똥별 {_game.Hits}  ·  남은 시간 {SpaceStation.Core.TimeText.Clock(_game.Remaining)}\n<size=80%>{aim}    {keys}</size>";
                     break;
                 case StarfallGame.Phase.Done:
                     bool record = _game.Hits > 0 && _game.Hits >= _best;
                     text = $"별똥별 {_game.Hits}개를 맞혔어요 (놓친 {_game.Misses}개)  ·  " + (record ? "최고 기록!" : $"최고 {Mathf.Max(_best, 0)}개")
-                         + $"\n<size=80%>클릭 다시 하기 · {keys}</size>";
+                         + $"\n<size=80%>{SpaceStation.UI.ExperienceHints.Keys(("클릭", "다시"))}    {keys}</size>";
                     break;
                 default:
-                    text = $"<size=80%>클릭 쏘기 · {keys}</size>";
+                    text = $"<size=80%>{SpaceStation.UI.ExperienceHints.Keys(("클릭", "쏘기"))}    {keys}</size>";
                     break;
             }
             ShowHint(text);

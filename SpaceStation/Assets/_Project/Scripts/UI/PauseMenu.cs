@@ -10,8 +10,8 @@ using UnityEngine.UI;
 namespace SpaceStation.UI
 {
     /// <summary>
-    /// 5-9 게임 중 ESC 메뉴: [재개] [설정](5-10 SettingsPanel) [재시작] [메인 메뉴].
-    /// 배치·선택 중의 ESC는 기존처럼 취소이고, 아무것도 없을 때만 메뉴가 열린다 (그래서 다른 처리기보다 먼저 판단).
+    /// 5-9 게임 중 Esc 메뉴: [재개] [설정](5-10 SettingsPanel) [재시작] [메인 메뉴].
+    /// 배치·선택 중의 Esc는 기존처럼 취소이고, 아무것도 없을 때만 메뉴가 열린다 (그래서 다른 처리기보다 먼저 판단).
     /// 열려 있는 동안 시뮬레이션을 멈추고 조작 키를 막는다. 결과 화면이 떠 있으면 열리지 않는다.
     /// </summary>
     [DefaultExecutionOrder(-200)]
@@ -21,7 +21,7 @@ namespace SpaceStation.UI
         [SerializeField] private SimulationHost _host;
         [SerializeField] private BuildController _build;
         [SerializeField] private ModuleSelectionController _selection;
-        [Tooltip("12-3: 합성 위치 지정 중 ESC는 그것만 취소")]
+        [Tooltip("12-3: 합성 위치 지정 중 Esc는 그것만 취소")]
         [SerializeField] private SynthesisController _synthesis;
         [SerializeField] private CanvasGroup _group;
         [SerializeField] private RectTransform _panel;

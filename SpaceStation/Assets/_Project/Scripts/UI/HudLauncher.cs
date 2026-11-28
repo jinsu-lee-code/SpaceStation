@@ -14,7 +14,7 @@ namespace SpaceStation.UI
     /// - [관리]를 누르면 아래로 칸이 펼쳐짐: 파트마다 아이콘 + 이름 + 단축키 키캡. 단축키는 그대로 (펼치지 않아도 바로 열림)
     /// - 열린 시스템만 순서대로 보임 (각 창이 <see cref="Entry.Visible"/>로 알림). 새로 열리면 '새로' 표시 + [관리]가 깜박임 (색이 아니라 글자 · 밝기)
     /// - 고를 것이 있는 칸(<see cref="Entry.Attention"/>)은 '!' 표시 + [관리] 깜박임
-    /// - 칸을 누르거나 바깥을 누르거나 ESC · 다른 창이 열리면 접힘
+    /// - 칸을 누르거나 바깥을 누르거나 Esc · 다른 창이 열리면 접힘
     /// 각 창은 Start에서 <see cref="For"/>로 얻어 <see cref="Add"/>한다 (씬 연결 없음 — 첫 창이 만들면 나머지는 같은 것을 씀).
     /// </summary>
     public sealed class HudLauncher : MonoBehaviour

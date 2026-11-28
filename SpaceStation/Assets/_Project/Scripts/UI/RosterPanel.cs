@@ -11,7 +11,7 @@ namespace SpaceStation.UI
     /// <summary>
     /// Phase 10 주민 명단 창. U 키 또는 왼쪽 위 [주민] 버튼으로 연다. 게임 시간은 멈추지 않는다.
     /// 창 내용은 패드 주민 탭과 같은 <see cref="RosterView"/> (11-15 ②: 인원 · 특성 효과 요약, 명단 · 이사, 쪽 넘김)를 조금 크게, 한 쪽에 더 많이 넣는다.
-    /// 내용은 코드로 만든다 (씬에는 글꼴·스프라이트·테마 아트만 연결된 빈 오브젝트). ESC로 닫으면 다른 ESC 처리는 건너뛴다 (이사 고르는 중이면 그것만 취소).
+    /// 내용은 코드로 만든다 (씬에는 글꼴·스프라이트·테마 아트만 연결된 빈 오브젝트). Esc로 닫으면 다른 Esc 처리는 건너뛴다 (이사 고르는 중이면 그것만 취소).
     /// </summary>
     [DefaultExecutionOrder(-250)]
     public sealed class RosterPanel : MonoBehaviour
@@ -176,7 +176,7 @@ namespace SpaceStation.UI
             HoloUi.Glow(title, 0.5f);
 
             // 닫기는 아래 쪽 넘김 줄 오른쪽 끝
-            var close = _ui.Button(_window, "닫기 (ESC)", 19f, Close);
+            var close = _ui.Button(_window, "닫기 (Esc)", 19f, Close);
             var crt = (RectTransform)close.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1f, 0f);
             crt.anchoredPosition = new Vector2(-40f, 26f);

@@ -385,7 +385,7 @@ namespace SpaceStation.Interior
             {
                 string key = KeyBindings.Label(GameAction.Interact);
                 _hintText.SetText(HintActive
-                    ? $"길잡이\n<size=60%>켜짐 · {Mathf.CeilToInt(Mathf.Max(0f, HintSeconds - _hintTime))}초</size>"
+                    ? $"길잡이\n<size=60%>켜짐 · {SpaceStation.Core.TimeText.Clock(HintSeconds - _hintTime)}</size>"
                     : $"길잡이\n<size=60%>{key} 누르면 길이 켜져요</size>");
             }
         }

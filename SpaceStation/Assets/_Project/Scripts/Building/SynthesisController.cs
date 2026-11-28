@@ -13,7 +13,7 @@ namespace SpaceStation.Building
     /// <summary>
     /// 12-3 합성 위치 지정 (PHASESET A9): 레시피 창에서 고른 레시피의 규격 고스트를 재료 모듈 위에 겹쳐 띄운다.
     /// 마우스가 가리킨 모듈 칸을 포함하는 자리 중 합성 가능한 자리로 자동으로 붙고(지금 회전 우선, 없으면 다른 회전),
-    /// 맞는 자리가 없으면 재료가 가장 많이 들어가는 자리를 빨갛게 보여 준다. 좌클릭 = 합성 시작, 회전 키 = 회전, 우클릭/ESC = 취소.
+    /// 맞는 자리가 없으면 재료가 가장 많이 들어가는 자리를 빨갛게 보여 준다. 좌클릭 = 합성 시작, 회전 키 = 회전, 우클릭/Esc = 취소.
     /// 배치 고스트와 같은 홀로그램 재질 · 초록/빨강 색을 쓴다. 상태 표시줄 문구는 <see cref="Hint"/>.
     /// 합성 틀이 있는 레시피는 세 부분을 색이 아니라 크기 · 깜박임으로 나눈다 (색약 사용자): 재료 칸 = 큰 상자,
     /// 그중 완성 때 비워질 칸 = 깜박이는 큰 상자, 완성 때 새로 채워질 칸 = 작은 상자.
@@ -298,7 +298,7 @@ namespace SpaceStation.Building
             }
             var sb = new StringBuilder();
             sb.Append("<b>").Append(_recipe.DisplayName).Append("</b> 합성  ·  재료 위에 규격을 맞춰 좌클릭  ·  ")
-              .Append(KeyBindings.Label(GameAction.Rotate)).Append(": 회전  ·  우클릭/ESC: 취소");
+              .Append(KeyBindings.Label(GameAction.Rotate)).Append(": 회전  ·  우클릭/Esc: 취소");
             if (_recipe.HasTemplate)
                 sb.Append("\n<size=90%>큰 상자 = 재료 자리  ·  깜박이는 상자 = 완성 때 비워짐  ·  작은 상자 = 완성 때 새로 채워짐 (비워 둬야 함)</size>");
             if (_hasTarget && _result != SynthesisResult.Valid)

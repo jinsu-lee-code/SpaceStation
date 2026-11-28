@@ -248,7 +248,7 @@ namespace SpaceStation.UI
                 }
                 int count = group.Count;
                 if (_build.BeginGroupMove(group, module))
-                    ActionDone?.Invoke($"묶음 {count}개 옮기기 · 새 자리를 클릭 (비용 {HudText.Cost(_build.GroupCost)}, {K(GameAction.Rotate)} 회전 · {Name(module)} 중심, 오른쪽 클릭 · ESC 취소)");
+                    ActionDone?.Invoke($"묶음 {count}개 옮기기 · 새 자리를 클릭 (비용 {HudText.Cost(_build.GroupCost)}, {K(GameAction.Rotate)} 회전 · {Name(module)} 중심, 오른쪽 클릭 · Esc 취소)");
                 return;
             }
             var block = _station.Simulation.CheckMovable(module);
@@ -258,7 +258,7 @@ namespace SpaceStation.UI
                 return;
             }
             if (_build.BeginMove(module))
-                ActionDone?.Invoke($"{Name(module)} 옮기기 · 새 자리를 클릭 (비용 {HudText.Cost(_station.Simulation.GetMoveCost(module))}, {K(GameAction.Rotate)} 회전, 오른쪽 클릭 · ESC 취소)");
+                ActionDone?.Invoke($"{Name(module)} 옮기기 · 새 자리를 클릭 (비용 {HudText.Cost(_station.Simulation.GetMoveCost(module))}, {K(GameAction.Rotate)} 회전, 오른쪽 클릭 · Esc 취소)");
         }
 
         public static string MoveBlockText(MoveBlock block)
@@ -525,14 +525,14 @@ namespace SpaceStation.UI
             if (damage.TryGetInfo(module, out var dmg))
             {
                 state = dmg.IsRepairing
-                    ? $"<color=#7FD8FF>수리 중 {Mathf.CeilToInt(dmg.RepairRemaining)}초</color>"
+                    ? $"<color=#7FD8FF>수리 중 {SpaceStation.Core.TimeText.Clock(dmg.RepairRemaining)}</color>"
                     : dmg.NeverDestroyed // 8-5 장갑 격벽
                     ? (dmg.IsQueued ? $"<color={HudText.Yellow}>수리 대기 {damage.GetQueuePosition(module)}번째</color> · " : "")
                       + $"<color={HudText.Orange}>장갑 파손</color> <color={HudText.Muted}>(파괴·누출·확산 없음, 고칠 때까지 미끼 효과 없음)</color>"
                     : (dmg.IsQueued
-                        ? $"<color={HudText.Yellow}>수리 대기 {damage.GetQueuePosition(module)}번째</color> · <color={HudText.Red}>{Mathf.CeilToInt(dmg.TimeUntilDestroyed)}초 후 파괴</color>"
-                        : $"<color={HudText.Red}>파손: {Mathf.CeilToInt(dmg.TimeUntilDestroyed)}초 후 파괴</color>")
-                      + (dmg.SpreadPending ? $" · <color={HudText.Orange}>{Mathf.CeilToInt(dmg.TimeUntilSpread)}초 후 이웃으로 확산</color>" : "");
+                        ? $"<color={HudText.Yellow}>수리 대기 {damage.GetQueuePosition(module)}번째</color> · <color={HudText.Red}>{SpaceStation.Core.TimeText.Clock(dmg.TimeUntilDestroyed)} 후 파괴</color>"
+                        : $"<color={HudText.Red}>파손: {SpaceStation.Core.TimeText.Clock(dmg.TimeUntilDestroyed)} 후 파괴</color>")
+                      + (dmg.SpreadPending ? $" · <color={HudText.Orange}>{SpaceStation.Core.TimeText.Clock(dmg.TimeUntilSpread)} 후 이웃으로 확산</color>" : "");
             }
             else if (!_station.Connectivity.IsActive(module))
             {
@@ -552,7 +552,7 @@ namespace SpaceStation.UI
                 float strength = _station.Simulation.Defense.GetStrength(module);
                 float left = (1f - _station.Simulation.Cargo.GetProgress(module)) * module.Data.CargoInterval / Mathf.Max(0.01f, strength);
                 state = strength > 0.01f
-                    ? $"다음 화물선 {Mathf.CeilToInt(left)}초 <color={HudText.Muted}>(가장 부족한 자원 · 가동률 {strength * 100f:0}%)</color>"
+                    ? $"다음 화물선 {SpaceStation.Core.TimeText.Clock(left)} <color={HudText.Muted}>(가장 부족한 자원 · 가동률 {strength * 100f:0}%)</color>"
                     : $"<color={HudText.Orange}>화물선 대기 중지 (가동률 0)</color>";
             }
             else if (_resources.Simulation.PowerEfficiency < 1f && UsesPower(module.Data))

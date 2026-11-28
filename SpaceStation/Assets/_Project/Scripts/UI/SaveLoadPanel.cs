@@ -11,11 +11,11 @@ using UnityEngine.UI;
 namespace SpaceStation.UI
 {
     /// <summary>
-    /// 저장·불러오기 창 (Phase 6, 메인 메뉴·ESC 메뉴 공용).
+    /// 저장·불러오기 창 (Phase 6, 메인 메뉴·Esc 메뉴 공용).
     /// - 저장: 수동 슬롯 3칸, 이미 있으면 덮어쓰기 확인
     /// - 불러오기: 자동 + 수동 3칸, [불러오기] [삭제(확인)]. 게임 중이면 "저장하지 않은 진행은 사라집니다" 확인
     /// 칸마다 썸네일 + 저장 시각·등급·인구·모듈 수·플레이 시간·난이도. 호환되지 않는 저장은 표시만.
-    /// 내용은 처음 열 때 코드로 만든다. ESC: 확인창 → 닫기 (InputGate.ConsumeEscape로 다른 ESC 처리 건너뜀).
+    /// 내용은 처음 열 때 코드로 만든다. Esc: 확인창 → 닫기 (InputGate.ConsumeEscape로 다른 Esc 처리 건너뜀).
     /// </summary>
     [DefaultExecutionOrder(-300)]
     public sealed class SaveLoadPanel : MonoBehaviour
@@ -157,7 +157,7 @@ namespace SpaceStation.UI
                 _rows.Add(BuildRow(new Vector2(44f, -122f - i * (RowHeight + 12f))));
 
             // 2026-11-25 UI 한 벌: 다른 창의 닫기 버튼처럼 취소음 (같은 클릭의 창 닫힘 소리는 UiSound가 멈춤 — 전엔 클릭 + 닫힘이 겹쳐 꺼 뒀음)
-            var close = _ui.Button(_window, "닫기 (ESC)", 19f, Close);
+            var close = _ui.Button(_window, "닫기 (Esc)", 19f, Close);
             var crt = (RectTransform)close.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1f, 0f);
             crt.anchoredPosition = new Vector2(-44f, 26f);
@@ -214,7 +214,7 @@ namespace SpaceStation.UI
                 action?.Invoke();
             }, clickSound: false);
             HoloUi.Place((RectTransform)yes.transform, new Vector2(110f, -150f), new Vector2(180f, 50f));
-            var no = _ui.Button(box, "취소 (ESC)", 19f, HideConfirm);
+            var no = _ui.Button(box, "취소 (Esc)", 19f, HideConfirm);
             HoloUi.Place((RectTransform)no.transform, new Vector2(330f, -150f), new Vector2(180f, 50f));
             _confirm = overlay.gameObject;
             _confirm.SetActive(false);
