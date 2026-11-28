@@ -277,6 +277,17 @@ namespace SpaceStation.Interior
             _lift = 0f;
         }
 
+        /// <summary>
+        /// 외부 위협 X1d 포수 의자: 바깥 좌표 자리 · 방향 · 세로 시야각으로 target에 바로 그림 (망원경과 같은 틀 — 바깥 자리를 내부 축척으로 바꿔 넘김).
+        /// </summary>
+        public void RenderExterior(RenderTexture target, Vector3 exteriorPosition, Quaternion rotation, float fieldOfView)
+        {
+            if (_interiorRoot == null)
+                return;
+            float scale = GridConfig.CellSize / InteriorGeometry.CellSize;
+            RenderLookout(target, exteriorPosition / scale + _interiorRoot.position, rotation, fieldOfView, 0f);
+        }
+
         private bool InView(Group group)
         {
             foreach (var w in group.Windows)

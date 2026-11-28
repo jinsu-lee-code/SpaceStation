@@ -48,12 +48,35 @@ namespace SpaceStation.Simulation
     }
 
     [Serializable]
+    public sealed class RaidPart
+    {
+        public RaidPartKind Kind;
+        public float Hp;
+        public float MaxHp;
+        public bool Alive => Hp > 0f;
+    }
+
+    [Serializable]
     public sealed class RaidShip
     {
         public RaidShipClass Class;
         public float Hp;
         public float MaxHp;
+        /// <summary>기함 파츠 (세부 전투일 때만, 함교는 이 함선의 체력).</summary>
+        public List<RaidPart> Parts = new List<RaidPart>();
         public bool Alive => Hp > 0f;
+
+        /// <summary>손상 단계: 0 = 멀쩡 · 1 = 연기 (2/3 아래) · 2 = 불 · 장갑 떨어짐 (1/3 아래) · 3 = 꺾임.</summary>
+        public int DamageStage => !Alive ? 3 : Hp > MaxHp * (2f / 3f) ? 0 : Hp > MaxHp / 3f ? 1 : 2;
+
+        public RaidPart Part(RaidPartKind kind)
+        {
+            if (Parts != null)
+                foreach (var p in Parts)
+                    if (p.Kind == kind)
+                        return p;
+            return null;
+        }
     }
 
     /// <summary>
@@ -90,6 +113,8 @@ namespace SpaceStation.Simulation
         public event Action<RaidShip> ShipDestroyed;
         /// <summary>습격이 끝남 (단계, 까닭).</summary>
         public event Action<RaidStage, RaidOutcome> Ended;
+        /// <summary>세부 전투: 기함 파츠 하나가 꺾임.</summary>
+        public event Action<RaidPart> PartDestroyed;
 
         public RaidFleetSystem(RaidFleetConfig config, Func<float> random01 = null)
         {
@@ -150,9 +175,131 @@ namespace SpaceStation.Simulation
         /// <summary>CONNECT X1 고리: 정거장 크기 배율 (null = 바깥에 드러난 모듈 수로 — 엔드리스 성장 비례 위협이 바꿀 수 있음).</summary>
         public Func<float> SizeScale { get; set; }
 
+        // ---------------- 세부 전투 (사용자 결정 2026-11-28) ----------------
+
+        /// <summary>호위함 손상 단계 · 기함 파츠 (설정에서 켬).</summary>
+        public bool Detailed => _config.DetailedCombat;
+
+        /// <summary>함선들의 포격 세기 (1 = 처음 그대로): 정찰 · 함대 = 살아 있는 함선의 손상 단계별 기여 평균, 기함 = 꺾인 주포만큼 ↓.</summary>
+        public float FirepowerScale
+        {
+            get
+            {
+                if (!Active || !Detailed || _ships.Count == 0)
+                    return 1f;
+                if (Stage == RaidStage.Flagship)
+                {
+                    var f = Flagship;
+                    if (f == null)
+                        return 1f;
+                    int down = 0;
+                    foreach (var p in f.Parts)
+                        if ((p.Kind == RaidPartKind.MainGunA || p.Kind == RaidPartKind.MainGunB) && !p.Alive)
+                            down++;
+                    return Math.Max(0f, 1f - _config.GunFirepowerLoss * down);
+                }
+                float sum = 0f;
+                foreach (var s in _ships)
+                    sum += Contribution(s);
+                return sum / _ships.Count;
+            }
+        }
+
+        private float Contribution(RaidShip s)
+        {
+            switch (s.DamageStage)
+            {
+                case 0: return 1f;
+                case 1: return _config.DamagedFirepower;
+                case 2: return _config.BurningFirepower;
+                default: return 0f;
+            }
+        }
+
+        /// <summary>기함 파츠가 살아 있는지 (세부 전투가 아니거나 기함이 없으면 false).</summary>
+        public bool PartAlive(RaidPartKind kind)
+        {
+            var p = Flagship?.Part(kind);
+            return p != null && p.Alive;
+        }
+
+        /// <summary>방패 발생기가 살아 있어 함교 피해가 줄어드는 중.</summary>
+        public bool ShieldUp => Detailed && PartAlive(RaidPartKind.ShieldGen);
+
+        private bool _engineReported;
+
+        private void AddParts(RaidShip flagship)
+        {
+            flagship.Parts.Clear();
+            foreach (RaidPartKind k in Enum.GetValues(typeof(RaidPartKind)))
+            {
+                if (k == RaidPartKind.Bridge)
+                    continue;
+                float hp = Math.Max(1f, flagship.MaxHp * _config.PartHpRatio(k));
+                flagship.Parts.Add(new RaidPart { Kind = k, Hp = hp, MaxHp = hp });
+            }
+        }
+
+        public static string PartName(RaidPartKind kind)
+        {
+            switch (kind)
+            {
+                case RaidPartKind.MainGunA: return "좌현 주포";
+                case RaidPartKind.MainGunB: return "우현 주포";
+                case RaidPartKind.ShieldGen: return "방패 발생기";
+                case RaidPartKind.Hangar: return "격납고";
+                case RaidPartKind.Engine: return "엔진";
+                default: return "함교";
+            }
+        }
+
+        /// <summary>기함 파츠를 겨냥해 깎음 (포수 의자). 함교 = 선체 (방패가 살아 있으면 줄어듦), 이미 꺾인 파츠면 함교로. 기함이 꺾였으면 true.</summary>
+        public bool DamagePart(RaidPartKind kind, float amount)
+        {
+            var f = Flagship;
+            if (f == null || amount <= 0f)
+                return false;
+            var p = kind == RaidPartKind.Bridge ? null : f.Part(kind);
+            if (p == null || !p.Alive)
+                return DamageHull(amount, false);
+            p.Hp = Math.Max(0f, p.Hp - amount);
+            if (!p.Alive)
+            {
+                PartDestroyed?.Invoke(p);
+                Sim.Report(PartDownText(p.Kind), true);
+            }
+            Changed?.Invoke();
+            return false;
+        }
+
+        private string PartDownText(RaidPartKind kind)
+        {
+            switch (kind)
+            {
+                case RaidPartKind.MainGunA:
+                case RaidPartKind.MainGunB: return $"{Source} 기함 {PartName(kind)}를 꺾었습니다 · 기함 포격 {FirepowerScale * 100f:0}%";
+                case RaidPartKind.ShieldGen: return $"{Source} 기함 방패 발생기를 꺾었습니다 · 이제 함교에 피해가 그대로 들어갑니다";
+                case RaidPartKind.Hangar: return $"{Source} 기함 격납고를 꺾었습니다 · 침입 드론을 보내지 못합니다";
+                case RaidPartKind.Engine: return $"{Source} 기함 엔진을 꺾었습니다 · 기함이 물러가지 못합니다 (시간 제한 풀림)";
+                default: return $"{Source} 기함 {PartName(kind)}를 꺾었습니다";
+            }
+        }
+
+        /// <summary>함교(선체)를 깎음 — 방패 발생기가 살아 있으면 줄어듦 (궤도 포격은 무시). 기함이 꺾였으면 true.</summary>
+        public bool DamageHull(float amount, bool ignoreShield)
+        {
+            var f = Flagship;
+            if (f == null)
+                return false;
+            float factor = !ignoreShield && ShieldUp ? _config.ShieldHullFactor : 1f;
+            return DamageShip(_ships.IndexOf(f), amount * factor);
+        }
+
         protected override void OnAttached()
         {
             Sim.MeteorResolved += HandleResolved;
+            if (Detailed && Sim.MeteorShower != null)
+                Sim.MeteorShower.RaidHitScale = () => FirepowerScale; // 세부 전투일 때만 (꺼져 있으면 예전 그대로)
             if (Sim.Contact != null)
             {
                 Sim.Contact.RaidOverride = HandleRequest;
@@ -280,7 +427,10 @@ namespace SpaceStation.Simulation
             if (f == null)
                 return;
             Sim.Report($"궤도 포격 발사 · 기함 체력 -{f.MaxHp * _config.StrikeDamage:0}", true);
-            DamageFlagship(f.MaxHp * _config.StrikeDamage);
+            if (Detailed)
+                DamageHull(f.MaxHp * _config.StrikeDamage, true); // 세부 전투: 방패 발생기를 뚫고 함교에
+            else
+                DamageFlagship(f.MaxHp * _config.StrikeDamage);
         }
 
         // ---------------- 요청 → 단계 ----------------
@@ -346,6 +496,7 @@ namespace SpaceStation.Simulation
             _scale = Math.Min(_config.TotalScaleMax, CurrentSizeScale() * _pendingVisitScale);
             _hitScale = _scale * _pendingDefense;
             _dronesSent = false;
+            _engineReported = false;
             _gap = 0f;
             Direction = Vector3Int.zero; // 첫 포격이 정함
             _ships.Clear();
@@ -362,6 +513,8 @@ namespace SpaceStation.Simulation
                 default:
                     AddShips(RaidShipClass.Escort, _config.FlagshipEscorts, _config.FleetHp);
                     AddShips(RaidShipClass.Flagship, 1, _config.FlagshipHp);
+                    if (Detailed)
+                        AddParts(Flagship);
                     TimeLeft = _config.FlagshipSeconds;
                     Bombard(_config.VolleyWaves, _config.VolleyHits, "기함 포격");
                     break;
@@ -441,12 +594,18 @@ namespace SpaceStation.Simulation
                     End(RaidOutcome.Withdrew);
                     break;
                 default:
-                    TimeLeft -= dt;
+                    bool stranded = Detailed && Flagship != null && Flagship.Part(RaidPartKind.Engine) is RaidPart engine && !engine.Alive;
+                    if (!stranded)
+                        TimeLeft -= dt; // 세부 전투: 엔진이 꺾이면 물러가지 못함 (시간 제한 풀림)
+                    else if (!_engineReported)
+                        _engineReported = true;
                     if (TimeLeft <= 0f)
                     {
                         Retreat();
                         break;
                     }
+                    if (!_dronesSent && Detailed && Flagship != null && !PartAlive(RaidPartKind.Hangar))
+                        _dronesSent = true; // 격납고가 꺾이면 드론 없음
                     if (!_dronesSent && Flagship != null && Flagship.Hp <= Flagship.MaxHp * 0.5f && Sim.Contact != null && !Sim.Contact.Boarding)
                     {
                         _dronesSent = true;
@@ -526,11 +685,33 @@ namespace SpaceStation.Simulation
             return true;
         }
 
-        /// <summary>기함을 깎음 (반격 · 포수 의자 · 비장의 카드). 기함 단계가 아니면 false.</summary>
+        /// <summary>
+        /// 기함을 깎음 (반격 · 비장의 카드). 기함 단계가 아니면 false.
+        /// 세부 전투: 살아 있는 파츠에 맞을 확률만큼 그 파츠, 나머지는 함교 (방패 발생기가 살아 있으면 줄어듦).
+        /// </summary>
         public bool DamageFlagship(float amount)
         {
             var f = Flagship;
-            return f != null && DamageShip(_ships.IndexOf(f), amount);
+            if (f == null)
+                return false;
+            if (!Detailed)
+                return DamageShip(_ships.IndexOf(f), amount);
+            int alive = 0;
+            foreach (var p in f.Parts)
+                if (p.Alive)
+                    alive++;
+            if (alive > 0 && _random01() < _config.PartHitChance)
+            {
+                int pick = (int)(_random01() * alive);
+                foreach (var p in f.Parts)
+                {
+                    if (!p.Alive)
+                        continue;
+                    if (pick-- == 0)
+                        return DamagePart(p.Kind, amount);
+                }
+            }
+            return DamageHull(amount, false);
         }
 
         // ---------------- 끝 ----------------

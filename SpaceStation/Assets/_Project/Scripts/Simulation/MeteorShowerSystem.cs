@@ -293,6 +293,9 @@ namespace SpaceStation.Simulation
         public Func<ModuleInstance> RaidFocus { get; set; }
         public float RaidFocusShare { get; set; } = 0.5f;
 
+        /// <summary>외부 위협 세부 전투 공통 고리: 포격 한 파 크기 배율 (null = 1 — 손상된 호위함 · 꺾인 주포만큼 줄어듦). 포격일 때만 봄.</summary>
+        public Func<float> RaidHitScale { get; set; }
+
         private void FireWave()
         {
             if (IsRaid && RaidBlocker != null)
@@ -312,7 +315,10 @@ namespace SpaceStation.Simulation
                     _pool.Add(m);
             }
             _targets.Clear();
-            while (_targets.Count < HitsPerWave && _pool.Count > 0)
+            int hits = HitsPerWave;
+            if (IsRaid && RaidHitScale != null)
+                hits = Math.Max(1, (int)Math.Round(HitsPerWave * Math.Max(0f, RaidHitScale())));
+            while (_targets.Count < hits && _pool.Count > 0)
             {
                 // 가중치 = 보이는 칸 수 × 모듈 배율 (8-5 장갑 격벽은 미끼라 더 잘 맞음)
                 float total = 0f;

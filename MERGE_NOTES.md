@@ -3894,3 +3894,26 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-28 같은 코드 (tycoon 7번 ④ 커밋). tycoon `RecipeSetup`에는 4단계 상징 정의 `StellarPrism` · `SymbolId` · `SetupSymbolOnly` · 칸 목록 두 줄이 더 있음 (main에서 RecipeSetup을 고치면 합칠 때 그 줄들을 살릴 것).
+
+## M-382. 외부 위협 1차 X1c · X1d — 함대 세부 전투 · 함선 모델 · 바깥 표시 · 포수석 (2026-11-28, `main` — tycoon과 같은 코드)
+
+결정 (사용자 2026-11-28): 범위 = 포수 의자까지 / 정찰선 = 부서짐으로 파괴 · 호위함 = 단계별 손상 · 기함 = 파츠별 무력화 ("가장 마지막 단계의 엔드 컨텐츠 — 키워 온 노력과 시간에 맞는 큰 재미를 주는 디테일") / 모델을 가져오기 전에 파츠 분할 / 지구급 정거장에서도 위협을 느낄 크기 / 기함 6파츠 (주포 둘 −35% 씩 · 방패 발생기 선체 피해 −60% · 격납고 = 침입 드론 · 엔진 = 물러가지 못함 · 함교 = 체력) / 함선 크기 = 정거장 긴 변 × 0.8 (최소 30칸) · 호위함 1/5 · 정찰선 1/12 / M-340 시안 승인.
+
+**main에 넣은 것**
+
+- `RaidFleetConfig` 세부 전투 칸 (`_detailedCombat` **기본 꺼짐** — 켜지 않으면 M-338 · M-339와 같음) · 손상 단계 포격 기여 (0.7 · 0.4) · 파츠 체력 비율 · 주포 −35% · 방패 0.4배 · 파츠에 갈 확률 0.6 · 포수석 (피해 1.5 · 식는 시간 0.6초 · 조준 허용 2.5°) · `EditorSetDetailed`
+- `RaidFleetSystem`: `RaidPart` · `RaidShip.Parts` · `DamageStage` · `DamagePart` · `DamageHull` · `FirepowerScale` · `PartAlive` · `ShieldUp` · `PartDestroyed` 이벤트 · 엔진이 꺾이면 남은 시간 멈춤 · 격납고가 꺾이면 드론 없음 · 궤도 포격은 방패 무시
+- `MeteorShowerSystem.RaidHitScale` (습격 포격 파 크기 = 포격 기여, null = 예전 그대로)
+- 새 파일: `Building/RaidFleetView` (습격 방향에 늘어섬 · 다가옴 · 손상 연기 / 불 · 파츠 폭발 · 방패 거품 · 부서짐 · 물러감 · 카메라 최대 거리) · `UI/RaidFleetPanel` (카드 고르기 = 가운데, 전투 중 = 왼쪽 위) · `Editor/RaidFleetArtSetup` (재질 27 · 모델 가져오기 설정 · 연기 재질) · `Interior/InteriorGunnerSeat` · 시험 `RaidFleetDetailTests`
+- `InteriorExteriorView.RenderExterior` (바깥 아무 자리에서 그림 — 포수석) · `InteriorStarfall` (궤도 방어망 '별똥별 막기' 의자 = 습격 중 포수석)
+- `InteriorTemplateBuilder.GunnerSeat` + 방어 포탑 · 방어 포대 · 요새 포대 · 궤도 방어망 프리팹 다시 지음 (IT_* 템플릿 에셋은 그대로 — 예전 하늘 승강판 자리 유지) · 요새 포대 하늘 문 메시 (지금 코드로 다시 만들어짐)
+- 모델: `Art/Models/Raid/SM_Raid_{Scout,Escort,Flagship}_{Outlaw,Merchant,Scholar}.fbx` (파츠 `Part_*`) + 재질 · `Art/Models/Interior/SM_Prop_GunnerSeat.fbx` · `Art/Materials/FX/M_RaidSmoke.mat` · `BlenderWork/RaidFleet/raidfleet_builder.py --parts` · `BlenderWork/InteriorProps/gunner_builder.py`
+
+**main에서 확인**: csc 컴파일 (main_rt · Editor · EditMode 시험). 플레이 · 시험은 tycoon (EditMode · 포수석 넷 보고 F → 쏘기 → ESC).
+
+**main에서 따로 할 것 (서사판 몫)**
+
+- 씬 연결: 정거장 아래 `RaidFleetView` (모델 목록 = `RaidFleetArtSetup.Setup()`, 연기 · 불꽃 · 방패 재질) · `RaidFleetPanel` · 캠페인 습격 설정에서 `_detailedCombat`을 켤지 (7장)
+
+### `tycoon` 합칠 때
+- [x] 2026-11-28 같은 코드 (tycoon 외부 위협 1차 커밋). tycoon만: `TycoonSetup.SetupRaidFleet` · 방문 세력 해금 선택 = `Contact | FleetRaid` · 역병 · 비리 창 위치.
