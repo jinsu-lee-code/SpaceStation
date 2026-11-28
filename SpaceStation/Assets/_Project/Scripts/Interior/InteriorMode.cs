@@ -445,6 +445,7 @@ namespace SpaceStation.Interior
                 Font = _font,
                 Hud = _hud,
             });
+            SpaceStation.UI.WarningCards.Interior = true; // 8번 HUD H2: 내부에서는 접힌 경고 칩만 (시야 가운데를 막지 않음)
             InsideChanged?.Invoke(true);
             _tutorialRetry = 0f;
             _station.Simulation.Tutorial?.ReportInside(true); // 11-18 들어가기 단계 완료 (끝난 튜토리얼도 위치는 알림 — 완료 카드 표시용)
@@ -622,6 +623,7 @@ namespace SpaceStation.Interior
                 _clock.Clock.SetPaused(_wasPaused);
             }
             _inside = false;
+            SpaceStation.UI.WarningCards.Interior = false;
             InsideChanged?.Invoke(false);
             _station.Simulation.Tutorial?.ReportInside(false);
             // 마지막에 있던 방을 선택해 둔다 (밖에서 위치 확인)

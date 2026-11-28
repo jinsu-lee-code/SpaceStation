@@ -143,12 +143,15 @@ namespace SpaceStation.UI
         {
             if (_ui == null)
                 return;
-            if (_sim.Session.IsGameOver || _plague.Phase == PlagueSystem.PlaguePhase.Calm)
+            bool on = !_sim.Session.IsGameOver && _plague.Phase != PlagueSystem.PlaguePhase.Calm;
+            bool full = WarningCards.Report(transform, _ui, "plague", on, "adj_virus",
+                on ? $"{(_plague.Phase == PlagueSystem.PlaguePhase.Warning ? "역병 징후" : "역병")} {Clock(_plague.TimeLeft)}" : null, 30); // 8번 HUD H2
+            if (!on || !full)
             {
                 SetVisible(false, false);
                 return;
             }
-            _box.anchoredPosition = new Vector2(0f, BoxY());
+            _box.anchoredPosition = new Vector2(WarningCards.ExpandedX(_box), WarningCards.ExpandedY);
             var cfg = _plague.Config;
             if (_plague.Phase == PlagueSystem.PlaguePhase.Warning)
             {

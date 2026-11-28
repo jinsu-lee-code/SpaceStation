@@ -443,11 +443,16 @@ namespace SpaceStation.UI
 
         private void RefreshCrisis()
         {
-            if (_crisis == null || _sim.Session.IsGameOver)
+            bool crisisOn = _crisis != null && !_sim.Session.IsGameOver && _crisis.Phase != SocialCrisisSystem.CrisisPhase.Calm;
+            // 8번 HUD H2: 접힌 카드 줄 — 펼친 카드일 때만 원래 상자
+            bool full = WarningCards.Report(transform, _ui, "strike", crisisOn, "population",
+                crisisOn ? $"{(_crisis.Phase == SocialCrisisSystem.CrisisPhase.Warning ? "파업 조짐" : "파업")} {Clock(_crisis.TimeLeft)}" : null, 10);
+            if (!crisisOn || !full)
             {
                 SetCrisisVisible(false, false);
                 return;
             }
+            _crisisBox.anchoredPosition = new Vector2(WarningCards.ExpandedX(_crisisBox), WarningCards.ExpandedY);
             var cfg = _crisis.Config;
             switch (_crisis.Phase)
             {

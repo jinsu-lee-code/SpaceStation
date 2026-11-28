@@ -396,13 +396,16 @@ namespace SpaceStation.UI
 
         private void RefreshVisit()
         {
-            if (!_contact.Visiting || _sim.Session.IsGameOver)
+            bool visitOn = _contact.Visiting && !_sim.Session.IsGameOver;
+            bool visitFull = WarningCards.Report(transform, _ui, "visit", visitOn, "adj_ship",
+                visitOn ? $"{(_contact.Phase == ContactSystem.ContactPhase.Waiting ? "함선 도착" : "함선 접근")} {Clock(_contact.TimeLeft)}" : null, 20); // 8번 HUD H2
+            if (!visitOn || !visitFull)
             {
                 SetVisible(_visitGroup, false, false);
                 return;
             }
             SetVisible(_visitGroup, true, true);
-            _visitBox.anchoredPosition = new Vector2(0f, VisitBoxY());
+            _visitBox.anchoredPosition = new Vector2(WarningCards.ExpandedX(_visitBox), WarningCards.ExpandedY);
             var cfg = _contact.Config;
             bool arrived = _contact.Phase == ContactSystem.ContactPhase.Waiting;
             _visitTitle.SetText($"{HudTheme.Icon("warning")} <b>{(arrived ? "함선 도착" : "함선 접근")} · {_contact.VisitorName}</b>  <color={HudText.Orange}>{(arrived ? "응답 마감" : "도착")} {Clock(_contact.TimeLeft)}</color>");
@@ -459,14 +462,17 @@ namespace SpaceStation.UI
 
         private void RefreshBoarding()
         {
-            if (!_contact.Boarding || _sim.Session.IsGameOver)
+            bool boardOn = _contact.Boarding && !_sim.Session.IsGameOver;
+            bool boardFull = WarningCards.Report(transform, _ui, "board", boardOn, "warning",
+                boardOn ? $"침입 드론 {_contact.DronesLeft}/{_contact.DronesTotal}" : null, 5); // 8번 HUD H2
+            if (!boardOn || !boardFull)
             {
                 SetVisible(_boardGroup, false, false);
                 return;
             }
             SetVisible(_boardGroup, true, true);
-            float y = _contact.Visiting ? VisitBoxY() - 206f : VisitBoxY();
-            _boardBox.anchoredPosition = new Vector2(0f, y);
+            float y = WarningCards.ExpandedY;
+            _boardBox.anchoredPosition = new Vector2(WarningCards.ExpandedX(_boardBox), y);
             _boardText.SetText($"{HudTheme.Icon("warning")} <b>침입 드론</b> · {ModuleName(_contact.BoardingTarget)} · 남은 드론 <b>{_contact.DronesLeft}/{_contact.DronesTotal}</b> · <color={HudText.Orange}>{Clock(_contact.BoardingTimeLeft)}</color>\n"
                                + $"<size=86%><color=#F4ECE8>해당 모듈을 선택하고 {KeyBindings.Label(GameAction.EnterInterior)}로 들어가 드론을 끄세요 · 방어 실패 시 해당 모듈 파손 + 금속 손실</color></size>");
         }

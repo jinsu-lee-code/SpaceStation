@@ -268,7 +268,9 @@ namespace SpaceStation.UI
                 return;
             bool pending = _choices.Pending;
 
-            bool showNotice = pending && !_sim.Session.IsGameOver;
+            // 8번 HUD H12 (사용자 2026-11-29): 알림 상자 대신 경고 카드 줄의 칩 하나 (누르면 고르기 창), 내부에서도 시야를 안 가림
+            WarningCards.Report(transform, _ui, "unlock", pending && !_sim.Session.IsGameOver, "grade", $"새 시스템 · {GradeName(_choices.OfferGrade)}", 50, Open);
+            bool showNotice = false;
             _noticeGroup.alpha = showNotice ? 1f : 0f;
             _noticeGroup.blocksRaycasts = showNotice;
             _noticeGroup.interactable = showNotice;

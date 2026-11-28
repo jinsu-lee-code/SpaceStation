@@ -147,12 +147,15 @@ namespace SpaceStation.UI
         {
             if (_ui == null)
                 return;
-            if (_sim.Session.IsGameOver || _corruption.Phase == CorruptionSystem.CorruptionPhase.Calm)
+            bool on = !_sim.Session.IsGameOver && _corruption.Phase != CorruptionSystem.CorruptionPhase.Calm;
+            bool full = WarningCards.Report(transform, _ui, "corruption", on, "need_admin",
+                on ? $"{(_corruption.Phase == CorruptionSystem.CorruptionPhase.Warning ? "비리 징후" : "횡령")} {Clock(_corruption.TimeLeft)}" : null, 40); // 8번 HUD H2
+            if (!on || !full)
             {
                 SetVisible(false, false);
                 return;
             }
-            _box.anchoredPosition = new Vector2(0f, BoxY());
+            _box.anchoredPosition = new Vector2(WarningCards.ExpandedX(_box), WarningCards.ExpandedY);
             var cfg = _corruption.Config;
             if (_corruption.Phase == CorruptionSystem.CorruptionPhase.Warning)
             {
