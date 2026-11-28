@@ -81,7 +81,7 @@ namespace SpaceStation.Interior
             camGo.transform.SetParent(transform, false);
             _camera = camGo.AddComponent<Camera>();
             _camera.clearFlags = CameraClearFlags.SolidColor;
-            _camera.backgroundColor = new Color(0.02f, 0.05f, 0.09f, 0.55f);
+            _camera.backgroundColor = new Color(0.015f, 0.035f, 0.06f, 0.88f);
             _camera.nearClipPlane = 0.1f;
             _camera.farClipPlane = 400f;
             _camera.fieldOfView = 30f;
@@ -93,6 +93,9 @@ namespace SpaceStation.Interior
             _image = _frame.gameObject.AddComponent<RawImage>();
             _image.texture = _texture;
             _image.raycastTarget = false;
+            var outline = _frame.gameObject.AddComponent<Outline>(); // 지도 테두리 (홀로 하늘빛)
+            outline.effectColor = new Color(0.45f, 0.85f, 1f, 0.8f);
+            outline.effectDistance = new Vector2(2f, -2f);
             var captionGo = new GameObject("XRayCaption", typeof(RectTransform));
             captionGo.transform.SetParent(_frame, false);
             _caption = captionGo.AddComponent<TextMeshProUGUI>();
@@ -108,14 +111,20 @@ namespace SpaceStation.Interior
             crt.anchoredPosition = new Vector2(0f, -2f);
             crt.sizeDelta = new Vector2(0f, 44f);
 
-            var marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(marker.GetComponent<Collider>());
-            marker.name = "Me";
-            marker.transform.SetParent(_root, false);
-            marker.transform.localScale = Vector3.one * 0.35f;
-            var mr = marker.GetComponent<Renderer>();
-            mr.sharedMaterial = _c.Line;
-            _marker = marker.transform;
+            // 내 위치 핀 = 방 위에 떠 있는 점 + 아래로 내린 줄 (방 안에 두면 모형에 가려졌음)
+            _marker = new GameObject("Me").transform;
+            _marker.SetParent(_root, false);
+            var dot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(dot.GetComponent<Collider>());
+            dot.transform.SetParent(_marker, false);
+            dot.transform.localScale = Vector3.one * 0.8f;
+            dot.GetComponent<Renderer>().sharedMaterial = _c.Line;
+            var stem = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(stem.GetComponent<Collider>());
+            stem.transform.SetParent(_marker, false);
+            stem.transform.localPosition = new Vector3(0f, -0.75f, 0f);
+            stem.transform.localScale = new Vector3(0.06f, 0.75f, 0.06f);
+            stem.GetComponent<Renderer>().sharedMaterial = _c.Line;
             Layout();
             Rebuild();
         }
@@ -187,7 +196,42 @@ namespace SpaceStation.Interior
                 min = max = Vector3.zero;
             _center = (min + max) * 0.5f + Vector3.up * 0.5f;
             _radius = Mathf.Max(2f, (max - min).magnitude * 0.5f + 1.5f);
+            BuildGrid(min, max);
             _version = grid.Modules.Count;
+        }
+
+        private Renderer _grid;
+
+        /// <summary>바닥 격자 (칸 선, 정거장 둘레 두 칸 더) — 신수 지도처럼 모형이 판 위에 떠 있게.</summary>
+        private void BuildGrid(Vector3 min, Vector3 max)
+        {
+            if (_grid != null)
+                Destroy(_grid.gameObject);
+            int x0 = Mathf.FloorToInt(min.x) - 2, x1 = Mathf.CeilToInt(max.x) + 2, z0 = Mathf.FloorToInt(min.z) - 2, z1 = Mathf.CeilToInt(max.z) + 2;
+            float y = min.y - 0.02f;
+            var verts = new List<Vector3>();
+            var idx = new List<int>();
+            for (int x = x0; x <= x1; x++)
+            {
+                idx.Add(verts.Count); verts.Add(new Vector3(x - 0.5f, y, z0 - 0.5f));
+                idx.Add(verts.Count); verts.Add(new Vector3(x - 0.5f, y, z1 + 0.5f));
+            }
+            for (int z = z0; z <= z1; z++)
+            {
+                idx.Add(verts.Count); verts.Add(new Vector3(x0 - 0.5f, y, z - 0.5f));
+                idx.Add(verts.Count); verts.Add(new Vector3(x1 + 0.5f, y, z - 0.5f));
+            }
+            var mesh = new Mesh { name = "XRayGrid" };
+            mesh.SetVertices(verts);
+            mesh.SetIndices(idx, MeshTopology.Lines, 0);
+            var go = new GameObject("Grid");
+            go.transform.SetParent(_root, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            _grid = go.AddComponent<MeshRenderer>();
+            _grid.sharedMaterial = _c.Line;
+            _grid.GetPropertyBlock(_mpb ?? (_mpb = new MaterialPropertyBlock()));
+            _mpb.SetColor(BaseColor, new Color(0.08f, 0.2f, 0.28f, 1f));
+            _grid.SetPropertyBlock(_mpb);
         }
 
         private static Renderer Primitive(Transform parent, Mesh mesh, Material material)
@@ -253,6 +297,7 @@ namespace SpaceStation.Interior
 
             // 지금 방 · 상황 난 방
             var current = _c.CurrentRoom != null ? _c.CurrentRoom() : null;
+            int playerFloor = _c.Builder != null && _c.Player != null ? _c.Builder.WorldToCell(_c.Player.position).y : 0;
             bool blinkOn = Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.45f;
             var alerts = new List<string>();
             var damage = _c.Station.Simulation != null ? _c.Station.Simulation.Damage : null;
@@ -262,7 +307,14 @@ namespace SpaceStation.Interior
                              + (_c.RequestCount != null ? _c.RequestCount(p.Module) : 0)
                              + (damage != null && damage.IsDamaged(p.Module) ? 1 : 0);
                 bool here = p.Module == current;
-                float k = here ? 1.6f : issues > 0 ? (blinkOn ? 1.8f : 0.35f) : 0.55f;
+                bool sameFloor = false;
+                foreach (var cell in p.Module.Cells)
+                    if (cell.y == playerFloor)
+                    {
+                        sameFloor = true;
+                        break;
+                    }
+                float k = here ? 1.7f : issues > 0 ? (blinkOn ? 1.8f : 0.35f) : sameFloor ? 0.6f : 0.25f; // 다른 층은 흐리게 (X-레이 층 겹침)
                 Tint(p.Fill, k * 0.5f);
                 Tint(p.Lines, k);
                 if (issues > 0 && p.Module.Data != null && alerts.Count < 3)
@@ -271,8 +323,12 @@ namespace SpaceStation.Interior
             if (_c.Builder != null && _c.Player != null)
             {
                 var cell = _c.Builder.WorldToCell(_c.Player.position);
-                _marker.localPosition = new Vector3(cell.x, cell.y + 0.9f, cell.z);
-                _marker.gameObject.SetActive(blinkOn || !_large);
+                int top = cell.y;
+                if (current != null)
+                    foreach (var c in current.Cells)
+                        top = Mathf.Max(top, c.y);
+                _marker.localPosition = new Vector3(cell.x, top + 2.1f, cell.z); // 방 꼭대기 위로 떠 있음
+                _marker.localScale = Vector3.one * (1f + 0.25f * Mathf.Sin(Time.unscaledTime * 6f)); // 늘 보이고 맥박 (깜빡임 꺼진 순간엔 안 보였음)
             }
             string here_ = current?.Data != null ? current.Data.DisplayName : "";
             _caption.SetText(alerts.Count > 0
