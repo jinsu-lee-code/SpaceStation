@@ -4018,3 +4018,14 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-29 같은 코드.
+
+## M-390. 자동화 센터 · AI 중추 레시피 = 유지보수 분야 (버그, 2026-11-29, `main` — tycoon과 같은 코드)
+
+- 1레벨뿐인 '정비 자동화' 분야에 붙어 공개 레벨 (그림자 = 설정 오프셋 + 단계)에 못 닿아 일반 플레이에서 영영 안 열리던 것 → PHASESET 계통표 (유지보수 | 자동화 | 정비 베이 + 연구소 → 자동화 센터 → AI 중추)대로 **유지보수** 분야. `RecipeSetup` 두 줄 · `RC_AutomationCenter` · `RC_AICore` (`_researchCategory` 6 → 0)
+- 시험 `SynthesisTests.RecipeAssets_RevealLevelIsReachable`: 모든 레시피의 담당 분야가 공개 레벨까지 올라가는지 (main 오프셋 4 · tycoon 오프셋 1 모두)
+- 자동화 단계 (자동 정비 → 정비 규칙 확장 → 자동 수리 → 연구 대기열)는 tycoon 8번 ④ 편의성 성장 때.
+
+**확인 (tycoon)**: 레시피 시험 3개 통과 (새 시험 포함). main = csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.
