@@ -118,11 +118,11 @@ namespace SpaceStation.Interior
             return go.transform;
         }
 
-        /// <summary>남은 시간 글 ("2분 05초" · "45초").</summary>
+        /// <summary>남은 시간 글 ("2:05" · "0:45", 8번 HUD H9 = 분:초).</summary>
         protected static string Clock(float seconds)
         {
             int s = Mathf.Max(0, Mathf.CeilToInt(seconds));
-            return s >= 60 ? $"{s / 60}분 {s % 60:00}초" : $"{s}초";
+            return $"{s / 60}:{s % 60:00}";
         }
 
         /// <summary>화면 글자 기본색 (밝은 청록 — 어두운 화면판 위).</summary>

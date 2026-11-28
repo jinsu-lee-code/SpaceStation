@@ -17,11 +17,11 @@ using UnityEngine.UI;
 namespace SpaceStation.Interior
 {
     /// <summary>
-    /// Phase 11-1 내부 방문 모드: 선택 모듈에서 [들어가기] → 정거장 배치대로 내부를 별도 공간에 만들고 1인칭으로 걷는다. ESC로 복귀.
+    /// Phase 11-1 내부 방문 모드: 선택 모듈에서 [들어가기] → 정거장 배치대로 내부를 별도 공간에 만들고 1인칭으로 걷는다. Esc로 복귀.
     /// 들어가 있는 동안: 궤도 카메라·건설·선택·창 단축키 정지(InputGate), 세계 좌표 HUD 숨김, 태양광 끔(방마다 점광원).
     /// 시간: 설정 "내부 방문 중 일시정지"가 켜져 있으면 멈춤(P·배속 키 잠금), 꺼져 있으면 계속 흐르고 자원·시간 HUD는 보인다.
     /// 시간이 흐르는 중 모듈이 바뀌면 지금 있는 방 기준으로 다시 만들고, 있던 방이 사라지면 밖으로 나온다.
-    /// ESC 처리는 일시정지 메뉴(-200)보다 먼저.
+    /// Esc 처리는 일시정지 메뉴(-200)보다 먼저.
     /// </summary>
     [DefaultExecutionOrder(-300)]
     public sealed class InteriorMode : MonoBehaviour
@@ -159,6 +159,62 @@ namespace SpaceStation.Interior
         private float _tutorialRetry;
         private TMP_Text _prompt;
         private TMP_Text _hint;
+        private int _hintVersion = -1;
+
+        // 8번 HUD H10 (사용자 2026-11-29): 체험하는 동안 자원 창 · 작은 지도 · 걷기 안내 숨김 (경고 카드는 남음)
+        private bool _experienceHud;
+        private GameObject _hiddenResourcePanel;
+
+        private void SyncExperienceHud(bool experience)
+        {
+            if (experience == _experienceHud)
+                return;
+            _experienceHud = experience;
+            if (_hint != null)
+                _hint.gameObject.SetActive(!experience);
+            if (_xray != null)
+                _xray.SetHidden(experience);
+            if (experience)
+            {
+                var rp = FindFirstObjectByType<SpaceStation.UI.ResourcePanel>();
+                if (rp != null && rp.gameObject.activeSelf)
+                {
+                    rp.gameObject.SetActive(false);
+                    _hiddenResourcePanel = rp.gameObject; // 우리가 숨긴 것만 되돌림 (일시정지 숨김과 안 섞임)
+                }
+            }
+            else if (_hiddenResourcePanel != null)
+            {
+                _hiddenResourcePanel.SetActive(true);
+                _hiddenResourcePanel = null;
+            }
+        }
+        private float _lookHintCooldown;
+
+        /// <summary>8번 HUD H8: 내부 조작을 써 본 횟수 (안내에서 익숙해진 것을 뺌) — 누른 순간만 셈.</summary>
+        private void NoteControlsUsed()
+        {
+            if (KeyBindings.WasPressed(GameAction.CameraForward) || KeyBindings.WasPressed(GameAction.CameraBack)
+                || KeyBindings.WasPressed(GameAction.CameraLeft) || KeyBindings.WasPressed(GameAction.CameraRight))
+                ControlHints.Used("in.move");
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard != null && keyboard.leftShiftKey.wasPressedThisFrame)
+                ControlHints.Used("in.run");
+            if (KeyBindings.WasPressed(GameAction.Interact))
+                ControlHints.Used("in.use");
+            if (KeyBindings.WasPressed(GameAction.Pad))
+                ControlHints.Used("in.pad");
+            if (KeyBindings.WasPressed(GameAction.XRayMap))
+                ControlHints.Used("in.map");
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse != null && Time.unscaledTime >= _lookHintCooldown && mouse.delta.ReadValue().sqrMagnitude > 400f)
+            {
+                _lookHintCooldown = Time.unscaledTime + 1.5f; // 크게 둘러본 것을 1.5초에 한 번만
+                ControlHints.Used("in.look");
+            }
+            if (_hintVersion != ControlHints.Version)
+                RefreshHint();
+        }
         private CanvasGroup _fade;
         private InteriorEnterScreen _enterScreen;
 
@@ -383,12 +439,14 @@ namespace SpaceStation.Interior
                 CurrentRoom = RoomAtPlayer,
                 RequestCount = m => _requests != null ? _requests.CountIn(m) : 0,
                 IncidentCount = m => (_incidents != null ? _incidents.CountIn(m) : 0) + BoardingCountIn(m),
+                ToolSpots = list => _incidents != null && _incidents.TryGetToolSpots(list, out var k) ? InteriorIncidentRules.IconName(k) : null, // 8번 HUD H7
                 Set = _padTuning.Holo,
                 Fill = _padTuning.HoloFill,
                 Line = _padTuning.HoloLine,
                 Font = _font,
                 Hud = _hud,
             });
+            SpaceStation.UI.WarningCards.Interior = true; // 8번 HUD H2: 내부에서는 접힌 경고 칩만 (시야 가운데를 막지 않음)
             InsideChanged?.Invoke(true);
             _tutorialRetry = 0f;
             _station.Simulation.Tutorial?.ReportInside(true); // 11-18 들어가기 단계 완료 (끝난 튜토리얼도 위치는 알림 — 완료 카드 표시용)
@@ -472,6 +530,8 @@ namespace SpaceStation.Interior
         {
             if (!_inside || _busy)
                 return;
+            ControlHints.Used("in.exit");
+            SyncExperienceHud(false);
             StartCoroutine(ExitRoutine(notice));
         }
 
@@ -564,6 +624,7 @@ namespace SpaceStation.Interior
                 _clock.Clock.SetPaused(_wasPaused);
             }
             _inside = false;
+            SpaceStation.UI.WarningCards.Interior = false;
             InsideChanged?.Invoke(false);
             _station.Simulation.Tutorial?.ReportInside(false);
             // 마지막에 있던 방을 선택해 둔다 (밖에서 위치 확인)
@@ -592,6 +653,8 @@ namespace SpaceStation.Interior
             HoldToneDecay();
             if (!_inside || _busy)
                 return;
+            NoteControlsUsed();
+            SyncExperienceHud(InteriorExperienceOverlay.Active > 0);
             // 방 밖 빈 공간으로 떨어짐 (가장 긴 층 사이 낙하도 2초 안쪽): 있던 방 입구로 되돌림 — 개방형 방은 둘레 벽이 막으므로 마지막 안전장치
             if (_player.FallSeconds > FallRescueSeconds && _currentModule != null)
             {
@@ -613,7 +676,7 @@ namespace SpaceStation.Interior
             if (_hint != null && _hint.gameObject.activeSelf != showWalkHint)
                 _hint.gameObject.SetActive(showWalkHint);
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame) // 패드 확대 중 ESC = 축소 (패드가 먼저)
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame) // 패드 확대 중 Esc = 축소 (패드가 먼저)
             {
                 InputGate.ConsumeEscape();
                 Exit();
@@ -784,13 +847,15 @@ namespace SpaceStation.Interior
             if (contact != null && contact.Boarding)
             {
                 int boardLeft = Mathf.CeilToInt(contact.BoardingTimeLeft);
-                text = $"{HudTheme.Icon("warning")} <color={HudText.Orange}><b>침입 드론 {contact.DronesLeft}/{contact.DronesTotal}</b></color> · {Where(contact.BoardingTarget)} · <color={(boardLeft <= 30 ? HudText.Red : HudText.Orange)}>{boardLeft}초</color>";
+                text = $"{HudTheme.Icon("warning")} <color={HudText.Orange}><b>침입 드론 {contact.DronesLeft}/{contact.DronesTotal}</b></color> · {Where(contact.BoardingTarget)} · <color={(boardLeft <= 30 ? HudText.Red : HudText.Orange)}>{SpaceStation.Core.TimeText.Clock(boardLeft)}</color>";
                 _trackerTarget = contact.BoardingTarget;
             }
             else if (_incidents != null && _incidents.TryGetActive(out var incident, out var incidentRoom, out int left))
             {
-                string time = left >= 0 ? $" · <color={(left <= 20 ? HudText.Red : HudText.Orange)}>{left}초</color>" : "";
-                text = $"{HudTheme.Icon("warning")} <color={HudText.Orange}><b>{incident}</b></color> · {Where(incidentRoom)}{time}";
+                // 8번 HUD H6 (사용자 2026-11-29): 사고 + 도구 아이콘 하나 (이름 글자 대신) · 다른 방이면 방 이름 · 남은 시간
+                string time = left >= 0 ? $" <color={(left <= 20 ? HudText.Red : HudText.Orange)}>{SpaceStation.Core.TimeText.Clock(left)}</color>" : "";
+                string icon = _incidents.TryGetActiveKind(out var kind) ? InteriorIncidentRules.IconName(kind) : "warning";
+                text = $"<size=260%>{HudTheme.Icon(icon)}</size>" + (incidentRoom == _currentModule ? "" : $" {Where(incidentRoom)}") + time;
                 _trackerTarget = incidentRoom;
             }
             else if (_requests != null && _requests.TryGetPending(out var request, out var requestRoom))
@@ -961,6 +1026,16 @@ namespace SpaceStation.Interior
                             $"   <b><color=#FFFFFF>{Key(GameAction.Interact)}</color></b> 출발   Esc 닫기";
             string name = transit.Module.Data != null ? transit.Module.Data.DisplayName : transit.Module.ToString();
             _transitPanel.Open(name, InteriorTransitRoutes.FloorOf(transit.Module), stops, footer);
+            if (_xray != null) // 8번 HUD H5 (사용자 2026-11-29): 목적지는 X-레이 지도에서 고르기 — 판은 고르기 · 출발만, 보이는 건 지도
+            {
+                _transitPanel.SetVisualHidden(true);
+                var stopModules = new List<ModuleInstance>();
+                foreach (var s in stops)
+                    stopModules.Add(s.Module);
+                string keys = SpaceStation.UI.ExperienceHints.Keys((Key(GameAction.CameraForward) + " " + Key(GameAction.CameraBack), "층"),
+                    (Key(GameAction.CameraLeft) + " " + Key(GameAction.CameraRight), "같은 층"), (Key(GameAction.Interact), "출발"), ("Esc", "닫기"));
+                _xray.ShowDestinations(stopModules, () => _transitPanel.TryGetSelected(out var st) ? st.Module : null, keys);
+            }
             AudioService.TryPlay(l => l.TransitOpen);   // 2026-11-25 장치 켜짐 (창 열기 0.5를 빌려 쓰던 자리)
         }
 
@@ -980,6 +1055,8 @@ namespace SpaceStation.Interior
         private void CloseTransitPanel()
         {
             _transitPanel.Close();
+            _transitPanel.SetVisualHidden(false);
+            _xray?.HideDestinations();
             if (_player != null)
                 _player.Frozen = false;
         }
@@ -1743,7 +1820,12 @@ namespace SpaceStation.Interior
             if (hint == null)
                 return;
             string move = $"{KeyBindings.Label(GameAction.CameraForward)}{KeyBindings.Label(GameAction.CameraLeft)}{KeyBindings.Label(GameAction.CameraBack)}{KeyBindings.Label(GameAction.CameraRight)}";
-            hint.SetText($"{move} 이동 · 마우스 둘러보기 · Shift 달리기 · {KeyBindings.Label(GameAction.Interact)} 작업 · 위아래 이동 · {KeyBindings.Label(GameAction.Pad)} 패드 · ESC 나가기");
+            // 8번 HUD H8 (사용자 2026-11-29): 키 모양 칸 + 한 단어, 몇 번 써 본 조작은 사라짐 (ControlHints)
+            _hintVersion = ControlHints.Version;
+            hint.SetText(ControlHints.Line(false,
+                ("in.move", move, "이동"), ("in.look", "마우스", "둘러보기"), ("in.run", "Shift", "달리기"),
+                ("in.use", KeyBindings.Label(GameAction.Interact), "작업"), ("in.pad", KeyBindings.Label(GameAction.Pad), "패드"),
+                ("in.map", KeyBindings.Label(GameAction.XRayMap), "지도"), ("in.exit", "Esc", "나가기")));
         }
 
         private IEnumerator Fade(float from, float to, float seconds)

@@ -11,13 +11,13 @@ using UnityEngine.UI;
 namespace SpaceStation.UI
 {
     /// <summary>
-    /// 5-10 설정창 (메인 메뉴·ESC 메뉴 공용). 탭 5개(사운드 / 화면 / 게임 / 조작 / 조준점), 바꾸면 바로 적용·저장.
+    /// 5-10 설정창 (메인 메뉴·Esc 메뉴 공용). 탭 5개(사운드 / 화면 / 게임 / 조작 / 조준점), 바꾸면 바로 적용·저장.
     /// 조준점 탭(REVIEW_1115 1-8): 위에 고정된 실제 크기 미리보기 (밝은 · 어두운 바탕) + 프로필 · 색 · 외곽선 · 가운데 점 · 안쪽 / 바깥 선 줄.
     /// 조작 탭(7-5): 동작별 키 버튼 → 다음에 누른 키로 변경(KeyBindings), 아래에 마우스·고정 키 안내.
     /// 해상도·화면 모드만 바꾼 뒤 "유지할까요?"를 묻고 10초 안에 답이 없으면 되돌린다.
     /// 화면 탭: 품질 프리셋(낮음/중간/높음) 아래에 세부 항목 — 세부 항목을 바꾸면 프리셋이 "사용자 지정".
     /// 내용은 처음 열 때 코드로 만든다 (씬에는 글꼴·스프라이트만 연결된 빈 오브젝트).
-    /// ESC: 확인창 → 되돌리기, 아니면 닫기. 같은 프레임의 다른 ESC 처리(일시정지 메뉴 등)는 EscapeConsumedThisFrame으로 건너뛴다.
+    /// Esc: 확인창 → 되돌리기, 아니면 닫기. 같은 프레임의 다른 Esc 처리(일시정지 메뉴 등)는 EscapeConsumedThisFrame으로 건너뛴다.
     /// </summary>
     [DefaultExecutionOrder(-300)]
     public sealed class SettingsPanel : MonoBehaviour
@@ -41,7 +41,7 @@ namespace SpaceStation.UI
         private const float CrosshairPreviewHeight = 174f;
 
         private static int _escapeConsumedFrame = -1;
-        /// <summary>이번 프레임 ESC를 설정창이 썼는지.</summary>
+        /// <summary>이번 프레임 Esc를 설정창이 썼는지.</summary>
         public static bool EscapeConsumedThisFrame => _escapeConsumedFrame == Time.frameCount;
 
         private bool _built;
@@ -153,7 +153,7 @@ namespace SpaceStation.UI
                 if (left <= 0f)
                     RevertScreen();
                 else
-                    _confirmText.SetText($"이 화면 설정을 유지할까요?\n<size=75%><color=#AFC4D8>{Mathf.CeilToInt(left)}초 후 원래대로 돌아갑니다</color></size>");
+                    _confirmText.SetText($"이 화면 설정을 유지할까요?\n<size=75%><color=#AFC4D8>{SpaceStation.Core.TimeText.Clock(left)} 후 원래대로 돌아갑니다</color></size>");
             }
             var keyboard = Keyboard.current;
             if (_open && _capturing.HasValue && keyboard != null)
@@ -165,7 +165,7 @@ namespace SpaceStation.UI
                 return;
             _escapeConsumedFrame = Time.frameCount;
             if (_hexInput != null && _hexInput.isFocused)
-                return; // 색 코드 입력 중 ESC = 입력만 취소 (입력 칸이 원래 글로 되돌림), 창은 그대로
+                return; // 색 코드 입력 중 Esc = 입력만 취소 (입력 칸이 원래 글로 되돌림), 창은 그대로
             if (_confirmUntil > 0f)
                 RevertScreen();
             else
@@ -252,7 +252,7 @@ namespace SpaceStation.UI
 
             var reset = MakeButton(_window, "기본값 복원", 19f, ResetCurrentTab);
             Place((RectTransform)reset.transform, new Vector2(44f, -(WindowHeight - 30f - 50f)), new Vector2(220f, 50f));
-            var close = MakeButton(_window, "닫기 (ESC)", 19f, Close);
+            var close = MakeButton(_window, "닫기 (Esc)", 19f, Close);
             close.GetComponent<UiSound>().Mode = UiSound.ClickMode.Cancel; // 창 닫힘 소리 대신 취소음 하나 (UiSound.PlayCancel)
             var crt = (RectTransform)close.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1f, 0f);
@@ -734,7 +734,7 @@ namespace SpaceStation.UI
             RefreshAll();
         }
 
-        /// <summary>키 변경 대기 중: 다음에 누른 키로 바꾼다. ESC = 취소 (설정창은 닫지 않음).</summary>
+        /// <summary>키 변경 대기 중: 다음에 누른 키로 바꾼다. Esc = 취소 (설정창은 닫지 않음).</summary>
         private void UpdateCapture(Keyboard keyboard)
         {
             if (keyboard.escapeKey.wasPressedThisFrame)
@@ -753,8 +753,8 @@ namespace SpaceStation.UI
             if (!SpaceStation.Core.KeyBindings.Set(action, key))
             {
                 string keyName = SpaceStation.Core.KeyBindings.KeyName(key);
-                _controlsNotice = $"<color={HudText.Orange}>{keyName} 키는 고정 키라 쓸 수 없습니다 (ESC · 숫자 1~9 · Shift · F5)</color>";
-                ShowPopup($"<b>{keyName}</b> 키는 쓸 수 없습니다\n<size=75%><color=#AFC4D8>고정 키: ESC · 숫자 1~9 · Shift · F5  ·  다른 키를 누르세요</color></size>", HudTheme.Negative);
+                _controlsNotice = $"<color={HudText.Orange}>{keyName} 키는 고정 키라 쓸 수 없습니다 (Esc · 숫자 1~9 · Shift · F5)</color>";
+                ShowPopup($"<b>{keyName}</b> 키는 쓸 수 없습니다\n<size=75%><color=#AFC4D8>고정 키: Esc · 숫자 1~9 · Shift · F5  ·  다른 키를 누르세요</color></size>", HudTheme.Negative);
                 AudioService.TryPlay(l => l.UiError);
                 RefreshAll();
                 return; // 계속 대기
@@ -836,7 +836,7 @@ namespace SpaceStation.UI
                 return;
             _controlsStatus.SetText(_controlsNotice
                 ?? (_capturing.HasValue
-                    ? $"<color={HudTheme.AccentHex}>'{SpaceStation.Core.KeyBindings.InfoOf(_capturing.Value).Label}'에 쓸 키를 누르세요  ·  ESC: 취소</color>"
+                    ? $"<color={HudTheme.AccentHex}>'{SpaceStation.Core.KeyBindings.InfoOf(_capturing.Value).Label}'에 쓸 키를 누르세요  ·  Esc: 취소</color>"
                     : $"<color=#AFC4D8>바꿀 동작의 키 버튼을 누른 뒤 새 키를 누르세요. 같은 상황에서 겹치는 키는 서로 맞바뀝니다</color>"));
         }
 

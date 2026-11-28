@@ -181,8 +181,8 @@ namespace SpaceStation.Simulation
             if (s.PendingLeft <= 0f)
                 Commit(s);
             Sim.Report(policy != null
-                ? $"정책 '{policy.DisplayName}' 예약 · {ApplyDelay:0}초 뒤 시행"
-                : $"정책 해제 예약 · {ApplyDelay:0}초 뒤", true);
+                ? $"정책 '{policy.DisplayName}' 예약 · {SpaceStation.Core.TimeText.Clock(ApplyDelay)} 뒤 시행"
+                : $"정책 해제 예약 · {SpaceStation.Core.TimeText.Clock(ApplyDelay)} 뒤", true);
             Recompute();
             return AssignResult.Ok;
         }

@@ -209,6 +209,10 @@ namespace SpaceStation.UI
             if (_ui == null)
                 return;
             bool choose = _raid.TrumpChoicePending && !_sim.Session.IsGameOver && !_sim.Events.Suppressed; // 12-12 자유 건설 위기 끔 = 습격 없음 → 고를 것도 없음
+            // 8번 HUD H2: 고르기는 접힌 카드 줄 (습격 중 왼쪽 위 전투 창은 카드가 아님)
+            bool chooseFull = WarningCards.Report(transform, _ui, "trump", choose && !_raid.Active, "adj_crosshair", "비장의 카드", 15);
+            if (choose && !_raid.Active && !chooseFull)
+                choose = false;
             if (_sim.Session.IsGameOver || (!_raid.Active && !choose))
             {
                 Show(false, 0f);
@@ -216,7 +220,7 @@ namespace SpaceStation.UI
             }
             bool raid = _raid.Active;
             Arrange(raid);
-            _box.anchoredPosition = raid ? new Vector2(24f, -200f) : new Vector2(0f, BoxY()); // 왼쪽 위 = 펼친 관리 메뉴 (연구 · 주민 · 외부 접촉 · 시스템) 아래 — -96이면 겹쳤음 (8번 HUD 점검 2026-11-29)
+            _box.anchoredPosition = raid ? new Vector2(24f, -200f) : new Vector2(WarningCards.ExpandedX(_box), WarningCards.ExpandedY); // 왼쪽 위 = 펼친 관리 메뉴 (연구 · 주민 · 외부 접촉 · 시스템) 아래 — -96이면 겹쳤음 (8번 HUD 점검 2026-11-29)
             SetActive(_barBack, raid && _raid.Stage == RaidStage.Flagship);
             SetActive(_barText.rectTransform, raid && _raid.Stage == RaidStage.Flagship);
             SetActive(_parts.rectTransform, raid && _raid.Stage == RaidStage.Flagship && _raid.Detailed);
@@ -263,9 +267,9 @@ namespace SpaceStation.UI
             if (_raid.Detailed && _raid.FirepowerScale < 0.999f)
                 sb.Append($" · 포격 {_raid.FirepowerScale * 100f:0}%");
             if (_raid.ShieldTimeLeft > 0f)
-                sb.Append($" · <color={Good}>방주 방패 {_raid.ShieldTimeLeft:0}초</color>");
+                sb.Append($" · <color={Good}>방주 방패 {SpaceStation.Core.TimeText.Clock(_raid.ShieldTimeLeft)}</color>");
             if (_raid.StrikeCharging)
-                sb.Append($" · <color={Good}>궤도 포격 충전 {_raid.StrikeTimeLeft:0}초 (발사대를 지키세요)</color>");
+                sb.Append($" · <color={Good}>궤도 포격 충전 {SpaceStation.Core.TimeText.Clock(_raid.StrikeTimeLeft)} (발사대를 지키세요)</color>");
             _detail.SetText(sb.Append("</color>").ToString());
             float height = 44f + Mathf.Max(24f, _detail.GetPreferredValues(_detail.text, DockWidth - DockPad * 2f, 0f).y) + 10f;
             var f = _raid.Flagship;

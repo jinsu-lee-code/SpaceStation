@@ -3964,3 +3964,27 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-29 같은 코드 (tycoon 8번 X-레이 지도 커밋 0b770632 · 5a110466 · 372e59c8 · b1942866 · 6cbd3fdc).
+
+## M-386. 8번 HUD 개편 H1 ~ H13 · H9 문구 통일 (2026-11-29, `main` — tycoon과 같은 코드)
+
+결정 (사용자 2026-11-29, "글이 너무 많다" 피드백): 자원 창 = 글자 라벨 → 아이콘 + 묶음 접기 (요구치끼리 · 자원끼리) · 경고 = 접힌 카드 줄 · 모듈 창 = 고른 모듈 옆 + 등장 효과 + 글자 극도로 줄임 · 인접 효과마다 전용 아이콘 · 위아래 장치 목적지 = X-레이 지도 · 사고 = 사고 + 도구 아이콘 하나 (가운데 문구는 남기고 다듬음) · 지도에 도구 아이콘 · 조작 안내 = 키 모양 + 한 단어 (익힌 키는 사라짐) · 체험 중 HUD 숨김 · 체험 설명 = 키 모양 + 한 단어 + 진행 칩 (설명은 처음만) · 엘리베이터 버튼 = 층 숫자 + 지금 층 불빛 · 문구 통일 (체험에서 나오는 말 = "체험 종료" · 경고 이름 = "징후" · 남은 시간 = 분:초 · 키 이름 = "Esc").
+
+**main에 넣은 것**
+
+- H4 `HudArtBuilder`: 아이콘 아틀라스 22 → 62 (인접 13 · 사고 15 · 요구 7 · 성장 · 집 가득 · 도킹 · 분리 · 노후, 메뉴 Build Hud Icons = 아이콘만) + `Art/UI/HUD_Icons.png · .asset` (tycoon에서 구운 것 그대로), `AdjacencyEffects.IconName` 새 이름
+- H6 `InteriorIncidentRules.IconName` · `InteriorIncidents.TryGetActiveKind` · 가운데 문구 = 아이콘 (150 %) + "방 이름에 · 사고 · 힌트" (말머리 정리), `InteriorMode` 위 방 표지 = 사고 아이콘 하나 (260 %) + 다른 방이면 방 이름 + 남은 시간
+- H8 새 파일 `UI/ControlHints` (키 모양 칸 · 몇 번 쓴 조작은 사라짐 · PlayerPrefs "hint.*"), `StatusBar` · `InteriorMode` 안내 줄
+- H10 새 파일 `Interior/InteriorExperienceOverlay` + 체험 안내 화면 27곳 → 켜져 있으면 자원 창 · 작은 X-레이 지도 · 걷기 안내 숨김
+- H1 `ResourcePanel` 다시 짬: 묶음 넷 (등급 요구 · 전력 · 자원 · 주민) ▼ / ▶ 접기 (PlayerPrefs "rp.fold.*"), 경고 칩 늘 보임, 주민 요구 = 아이콘 + 채움 / 필요 (넷마다 줄바꿈), 설명은 툴팁
+- H2 새 파일 `UI/WarningCards` (칩 = 아이콘 · 짧은 이름 · 남은 시간, 하나만 펼침, 내부 = 칩만, 펼친 상자는 4:3에서 자원 창을 피함): `PolicyPanel` 파업 · `ContactPanel` 방문 · 침입 · `RaidFleetPanel` 비장의 카드 (H12 새 시스템 선택 · 역병 · 비리 칩은 tycoon만 — 그 창이 main에 없음)
+- H3 `SelectionActionsPanel`: 고른 모듈 옆을 따라감 (화면 밖이면 왼쪽 · 건설 바 위) + UiTween 등장, 글자 → 아이콘 + 값
+- H11 새 파일 `UI/ExperienceHints` (Keys · Chip · Intro "exp.intro.*") → 체험 16곳 키 줄 · 진행 칩 · 처음만 설명
+- H13 `InteriorLiftButton`: 버튼 판에 층 숫자 (부르기 = ▲▼) + 지금 층 굵게 · 점 · 짙은 색 (움직이는 중 깜빡임) + "지금 이 층" 안내 (HUD 글꼴)
+- H7 `InteriorIncidents.TryGetToolSpots` + `InteriorXRayMap` Context.ToolSpots: 사고 자리 · 쓸 도구 자리에 아이콘이 떠서 깜빡임
+- H5 `InteriorTransitPanel.SetVisualHidden` + `InteriorXRayMap.ShowDestinations / HideDestinations`: 장치 앞 F = 지도 크게 · 갈 수 있는 방만 밝게 · 고른 방 깜빡임 · "→ 이름" + 키 줄
+- H9 새 파일 `Core/TimeText` (남은 시간 = "분:초"), 체험에서 나오는 말 = "체험 종료" (옛 체험의 "F  내리기" · "ESC = 내려오기" 줄도 키 모양으로), 파업 조짐 → 징후, ESC → Esc (스크립트 · 튜토리얼 데이터 · Main · MainMenu 씬 글자)
+
+**확인 (tycoon)**: 3번 슬롯 판 (모듈 144) — 자원 창 접기 클릭 · 경고 카드 바깥 · 내부 · 4:3 · 모듈 옆 창 · 체험 중 숨김 · 지도 도구 아이콘 둘 · 목적지 고르기 (S 눌러도 지도 그대로 · Esc 닫기) · 내부 키 안내 · 낮밤 "1:58". main = csc 컴파일 3종.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드 (tycoon 8번 HUD 커밋 c56e83bc · 478b67e3 · cabe74df · 8ae9ac17 · d939facc · aff6ad56 · 8d941481 · f1f28a17 · dd747654 · 6292e2a1 · 73a515db · c0182d33 · 98e9bffc · f46a02e4 · c1078dd8 · d655924a). tycoon만: `UnlockChoicePanel` (H12 칩) · `PlaguePanel` · `CorruptionPanel` 칩 · 그 두 시스템의 "분:초" 알림.

@@ -200,7 +200,7 @@ namespace SpaceStation.Interior
             use.Prompt = () =>
             {
                 var c = Contact;
-                return c != null ? $"침입 드론 끄기  <color=#AFC4D8>남은 {c.DronesLeft}기 · {Mathf.CeilToInt(c.BoardingTimeLeft)}초</color>" : "침입 드론 끄기";
+                return c != null ? $"침입 드론 끄기  <color=#AFC4D8>남은 {c.DronesLeft}기 · {SpaceStation.Core.TimeText.Clock(c.BoardingTimeLeft)}</color>" : "침입 드론 끄기";
             };
             use.Completed = () =>
             {

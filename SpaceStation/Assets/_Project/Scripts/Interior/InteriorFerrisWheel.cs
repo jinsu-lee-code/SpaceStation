@@ -456,7 +456,7 @@ namespace SpaceStation.Interior
             {
                 Phase.Open => "문 열림 · 타세요",
                 Phase.Closing or Phase.Retracting => "문 닫힘 · 곧 출발",
-                _ => $"다음 곤돌라 약 {Mathf.CeilToInt(SecondsUntilOpen())}초",
+                _ => $"다음 곤돌라 약 {SpaceStation.Core.TimeText.Clock(SecondsUntilOpen())}",
             };
             _signText.SetText($"{_title}\n<size=62%>{status}</size>");
         }
@@ -468,7 +468,7 @@ namespace SpaceStation.Interior
             {
                 int stops = (_bottom - _ridingPod + _pods.Length) % _pods.Length;
                 string where = stops == 0 ? (Moving ? "곧 맨 아래" : "맨 아래 · 내릴 수 있음") : $"맨 아래까지 {stops}칸";
-                text = _seated ? $"{where}   ·   {KeyBindings.Label(GameAction.Interact)}  일어나기" : where;
+                text = _seated ? where + "    " + SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.Interact), "체험 종료")) : where;
             }
             else if (_player != null && _phase != Phase.Moving && InPod(_bottom, _player.transform.position))
                 text = _phase == Phase.Open ? "관람차 · 벤치에 앉거나 서서 출발을 기다림" : "곧 출발";
@@ -500,6 +500,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);

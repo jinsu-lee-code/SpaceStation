@@ -200,19 +200,21 @@ namespace SpaceStation.Data
         {
             switch (e)
             {
-                case AdjacencyEffect.ChargeRate: return "battery";
-                case AdjacencyEffect.SpreadTime: return "warning";
-                case AdjacencyEffect.ServiceCapacity: return "satisfaction";
-                case AdjacencyEffect.PlagueChance: return "event";
-                case AdjacencyEffect.RepairTime: return "repair";
-                case AdjacencyEffect.CargoAmount: return "module";
-                case AdjacencyEffect.ResearchSpeed:
-                case AdjacencyEffect.DecodeSpeed: return "research";
-                case AdjacencyEffect.PolicyDelay: return "grade";
-                case AdjacencyEffect.InterceptChance:
-                case AdjacencyEffect.HitWeight:
-                case AdjacencyEffect.RicochetChance: return "shield";
-                case AdjacencyEffect.RelayPower: return "info";
+                // 8번 HUD H4 (사용자 2026-11-29): 효과마다 전용 아이콘 (빌려 쓴 아이콘이 헷갈렸음 — 서비스 정원 = 하트가 만족도처럼 읽힘 등)
+                case AdjacencyEffect.ChargeRate: return "adj_charge";
+                case AdjacencyEffect.SpreadTime: return "adj_crack";
+                case AdjacencyEffect.ServiceCapacity: return "adj_seat";
+                case AdjacencyEffect.Passengers: return "adj_ship";
+                case AdjacencyEffect.PlagueChance: return "adj_virus";
+                case AdjacencyEffect.RepairTime: return "adj_wrench";
+                case AdjacencyEffect.CargoAmount: return "adj_cargo";
+                case AdjacencyEffect.ResearchSpeed: return "research";
+                case AdjacencyEffect.DecodeSpeed: return "adj_signal";
+                case AdjacencyEffect.PolicyDelay: return "adj_policy";
+                case AdjacencyEffect.InterceptChance: return "adj_crosshair";
+                case AdjacencyEffect.HitWeight: return "adj_meteor";
+                case AdjacencyEffect.RicochetChance: return "adj_ricochet";
+                case AdjacencyEffect.RelayPower: return "adj_relay";
                 default: return "population";
             }
         }

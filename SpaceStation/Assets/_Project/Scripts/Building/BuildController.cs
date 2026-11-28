@@ -11,7 +11,7 @@ namespace SpaceStation.Building
     /// <summary>
     /// 면 클릭 고스트 배치.
     /// Tab / Shift+Tab: 건설 탭 전환 (4-5) / 숫자키 1~9: 현재 탭 안의 모듈 선택 / 좌클릭: 배치 확정 (선택 유지)
-    /// 회전(기본 R) / 우클릭·ESC: 선택 취소. 키는 KeyBindings(7-5)에서 바꿀 수 있다
+    /// 회전(기본 R) / 우클릭·Esc: 선택 취소. 키는 KeyBindings(7-5)에서 바꿀 수 있다
     /// 12-3b 이동 모드(<see cref="BeginMove"/>): 같은 고스트로 옮길 자리를 고르고 좌클릭 = 이동 확정(모드 끝, 옮긴 모듈 다시 선택).
     /// 옮기는 모듈의 콜라이더는 모드 동안 꺼서 그 모듈 면이 아니라 주변 모듈 면을 가리키게 한다.
     /// CONNECT M7 묶음 옮기기(<see cref="BeginGroupMove"/>): 묶음 모양 그대로 고스트 여럿 · 회전 키 = 대표 모듈 중심으로 묶음째 90도 ·
@@ -237,7 +237,7 @@ namespace SpaceStation.Building
                 Select(null);
                 if (cancelled != null)
                 {
-                    InputGate.ConsumeEscape(); // 다시 선택한 모듈을 같은 ESC로 풀지 않게 (일시정지 메뉴도 안 열림)
+                    InputGate.ConsumeEscape(); // 다시 선택한 모듈을 같은 Esc로 풀지 않게 (일시정지 메뉴도 안 열림)
                     MoveCancelled?.Invoke(cancelled);
                     if (cancelledGroup != null)
                         GroupMoveEnded?.Invoke(cancelledGroup, cancelled);

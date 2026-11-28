@@ -85,16 +85,16 @@ namespace SpaceStation.UI
             int spread = info.SpreadPending ? Mathf.CeilToInt(info.TimeUntilSpread) : 0; // 4-7 확산까지
             int key = info.IsRepairing ? -1 - seconds : seconds + position * 100000 + spread * 1000;
             string spreadText = spread <= 0 ? ""
-                : spread <= SpreadWarnSeconds ? $"\n<color={HudText.Orange}><b>확산 {spread}초</b></color>"
-                : $"\n<size=85%><color={HudText.Muted}>확산 {spread}초</color></size>";
+                : spread <= SpreadWarnSeconds ? $"\n<color={HudText.Orange}><b>확산 {SpaceStation.Core.TimeText.Clock(spread)}</b></color>"
+                : $"\n<size=85%><color={HudText.Muted}>확산 {SpaceStation.Core.TimeText.Clock(spread)}</color></size>";
             string arrow = marker.Arrow.Length > 0 ? $"<color={HudText.Red}>{marker.Arrow}</color>" : "";
             string text = arrow + (info.IsRepairing
-                ? $"<color=#7FD8FF>수리 {seconds}초</color>"
+                ? $"<color=#7FD8FF>수리 {SpaceStation.Core.TimeText.Clock(seconds)}</color>"
                 : info.NeverDestroyed
                     ? (position > 0 ? $"<color={HudText.Yellow}>대기 {position}</color> " : "") + $"<color={HudText.Muted}>장갑 파손</color>"
                 : position > 0
-                    ? $"<color={HudText.Yellow}>대기 {position}</color> <color={HudText.Red}>{seconds}초</color>{spreadText}"
-                    : $"<color={HudText.Red}><b>!</b> {seconds}초</color>{spreadText}");
+                    ? $"<color={HudText.Yellow}>대기 {position}</color> <color={HudText.Red}>{SpaceStation.Core.TimeText.Clock(seconds)}</color>{spreadText}"
+                    : $"<color={HudText.Red}><b>!</b> {SpaceStation.Core.TimeText.Clock(seconds)}</color>{spreadText}");
             _layer.Set(marker, key, text, info.IsRepairing ? RepairAccent : _lineColor);
         }
 

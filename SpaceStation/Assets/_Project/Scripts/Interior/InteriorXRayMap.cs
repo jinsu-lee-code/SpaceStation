@@ -12,11 +12,11 @@ namespace SpaceStation.Interior
     /// <summary>
     /// 8번 X-레이 지도 (사용자 결정 2026-11-29 — 젤다 신수 X-레이 지도처럼: 3D 축소 모형 + 빛나는 외곽선 + 옅은 면):
     /// 정거장 모든 모듈을 패드 홀로그램 메시 (<see cref="PadHoloSet"/>)로 멀리 떨어진 자리에 쌓고 전용 카메라로 찍어 화면에 띄움.
-    /// - 작은 지도 = 오른쪽 자원 창 아래 늘 보임 (천천히 돎) · M (내부) = 화면 가운데 크게 · 끌어서 돌리기 · 휠 확대 · 다시 M / ESC = 작게
+    /// - 작은 지도 = 오른쪽 자원 창 아래 늘 보임 (천천히 돎) · M (내부) = 화면 가운데 크게 · 끌어서 돌리기 · 휠 확대 · 다시 M / Esc = 작게
     /// - 지금 방 = 밝게 + 내 위치 점, 상황 난 방 (사고 · 부탁 · 파손) = 깜빡임 + 이름 글자 (색약 — 밝기 · 깜빡임 · 글자)
     /// 내부 모드가 들어갈 때 만들고 나올 때 없앰.
     /// </summary>
-    [DefaultExecutionOrder(-310)] // 내부 모드 (-300)보다 먼저 — ESC로 큰 지도만 닫고 내부 나가기는 안 함
+    [DefaultExecutionOrder(-310)] // 내부 모드 (-300)보다 먼저 — Esc로 큰 지도만 닫고 내부 나가기는 안 함
     public sealed class InteriorXRayMap : MonoBehaviour
     {
         public sealed class Context
@@ -27,6 +27,8 @@ namespace SpaceStation.Interior
             public Func<ModuleInstance> CurrentRoom;
             public Func<ModuleInstance, int> RequestCount;
             public Func<ModuleInstance, int> IncidentCount;
+            /// <summary>8번 HUD H7: 사고 자리 · 도구 자리를 채우고 그 사고 아이콘 이름 (없으면 null).</summary>
+            public Func<List<Vector3>, string> ToolSpots;
             public PadHoloSet Set;
             public Material Fill;
             public Material Line;
@@ -58,9 +60,94 @@ namespace SpaceStation.Interior
 
         /// <summary>큰 지도가 열려 있음 (시점 · 이동 멈춤).</summary>
         public bool IsLarge => _large;
+
+        private bool _hidden;
+
+        // 8번 HUD H5: 목적지 고르기 (위아래 장치 F) — 갈 수 있는 방만 밝게, 고른 방 깜빡임, 아래에 "→ 이름" + 키 줄
+        private Func<ModuleInstance> _destSelected;
+        private readonly HashSet<ModuleInstance> _destStops = new HashSet<ModuleInstance>();
+        private string _destKeys;
+
+        public bool ChoosingDestination => _destSelected != null;
+
+        public void ShowDestinations(IEnumerable<ModuleInstance> stops, Func<ModuleInstance> selected, string keys)
+        {
+            _destStops.Clear();
+            foreach (var m in stops)
+                if (m != null)
+                    _destStops.Add(m);
+            _destSelected = selected;
+            _destKeys = keys;
+            _large = true;
+            Layout();
+        }
+
+        public void HideDestinations()
+        {
+            if (_destSelected == null)
+                return;
+            _destSelected = null;
+            _destStops.Clear();
+            _large = false;
+            Layout();
+        }
+
+        /// <summary>8번 HUD H10: 체험하는 동안 지도를 숨김 (카메라도 쉼).</summary>
+        public void SetHidden(bool hidden)
+        {
+            if (_hidden == hidden || (hidden && _destSelected != null)) // 목적지 고르는 중엔 지도가 먼저 (안내 줄이 잠깐 켜져도 접지 않음)
+                return;
+            _hidden = hidden;
+            if (hidden && _large)
+            {
+                _large = false;
+                Layout();
+            }
+            if (_frame != null)
+                _frame.gameObject.SetActive(!hidden);
+            if (_camera != null)
+                _camera.enabled = !hidden;
+        }
         private RectTransform _resourcePanel; // 작은 지도는 이 창 아래 끝을 따라감 (줄 수가 바뀌어 높이가 변함)
         private readonly Vector3[] _corners = new Vector3[4];
         private TextMeshProUGUI _caption;
+
+        // 8번 HUD H7: 사고 자리 · 쓸 도구 자리 아이콘 (지도 위에 떠서 깜빡임, 늘 카메라를 봄)
+        private readonly List<Vector3> _toolSpots = new List<Vector3>();
+        private readonly List<TextMeshPro> _toolIcons = new List<TextMeshPro>();
+
+        private void UpdateToolIcons()
+        {
+            string icon = _c.ToolSpots != null ? _c.ToolSpots(_toolSpots) : null;
+            int n = icon != null && _c.Builder != null ? _toolSpots.Count : 0;
+            while (_toolIcons.Count < n)
+            {
+                var go = new GameObject("ToolIcon");
+                go.transform.SetParent(_root, false);
+                var t = go.AddComponent<TextMeshPro>();
+                t.alignment = TextAlignmentOptions.Center;
+                t.fontSize = 4f;
+                t.rectTransform.sizeDelta = new Vector2(1f, 1f);
+                t.textWrappingMode = TextWrappingModes.NoWrap;
+                t.GetComponent<MeshRenderer>().sortingOrder = 103;
+                _toolIcons.Add(t);
+            }
+            bool on = Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.5f;
+            for (int i = 0; i < _toolIcons.Count; i++)
+            {
+                var t = _toolIcons[i];
+                bool show = i < n;
+                if (t.gameObject.activeSelf != show)
+                    t.gameObject.SetActive(show);
+                if (!show)
+                    continue;
+                var p = _c.Builder.WorldToCellPoint(_toolSpots[i]);
+                t.transform.localPosition = new Vector3(p.x, p.y + 0.5f + 0.35f, p.z);
+                t.transform.rotation = _camera.transform.rotation; // 늘 카메라를 봄
+                t.SetText(SpaceStation.UI.HudTheme.Icon(icon));
+                t.alpha = on ? 1f : 0.45f; // 깜빡임 (밝기)
+            }
+        }
         private readonly List<Piece> _pieces = new List<Piece>();
         private MaterialPropertyBlock _mpb;
         private Transform _marker;
@@ -385,7 +472,7 @@ namespace SpaceStation.Interior
                 _large = !_large;
                 Layout();
             }
-            else if (_large && keyboard != null && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame)
+            else if (_large && _destSelected == null && keyboard != null && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame)
             {
                 InputGate.ConsumeEscape(); // 내부 나가기보다 먼저
                 _large = false;
@@ -443,6 +530,8 @@ namespace SpaceStation.Interior
                     }
                 float k = damaged ? (blinkOn ? 1.6f : 0.4f) // 손상 = 붉은색 + 밝기 깜빡임 (사용자 2026-11-29)
                     : here ? 1.7f : issues > 0 ? (blinkOn ? 1.8f : 0.35f) : sameFloor ? 0.6f : 0.25f; // 다른 층은 흐리게 (X-레이 층 겹침)
+                if (_destSelected != null && !damaged) // H5 목적지 고르기: 고른 방 깜빡임 · 갈 수 있는 방 밝게 · 나머지 아주 흐리게
+                    k = p.Module == _destSelected() ? (blinkOn ? 2.0f : 1.2f) : _destStops.Contains(p.Module) ? 0.9f : here ? 0.6f : 0.12f;
                 var color = damaged ? DamageRed : Holo;
                 Tint(p.Fill, color, k * 0.5f);
                 Tint(p.Lines, color, k);
@@ -456,11 +545,18 @@ namespace SpaceStation.Interior
                 _marker.localPosition = new Vector3(p.x, p.y + 0.5f + 1.2f / InteriorGeometry.CellSize, p.z);
                 _marker.localScale = Vector3.one * (_large ? 1f : 1.7f); // 작은 지도에선 점이 너무 작아짐
                 _halo.localScale = Vector3.one * (0.28f + 0.06f * Mathf.Sin(Time.unscaledTime * 6f)); // 핵은 그대로 · 번짐만 맥박
+                UpdateToolIcons();
             }
             string here_ = current?.Data != null ? current.Data.DisplayName : "";
+            if (_destSelected != null)
+            {
+                var sel = _destSelected();
+                _caption.SetText($"<b>→ {(sel?.Data != null ? sel.Data.DisplayName : "")}</b>\n<size=80%>{_destKeys}</size>");
+                return;
+            }
             _caption.SetText(alerts.Count > 0
-                ? $"<b>지금</b> {here_}  ·  <b>상황</b> {string.Join(" · ", alerts)}" + (_large ? "\n<size=80%>끌어서 돌리기 · 휠 확대 · M / ESC 작게</size>" : "")
-                : $"<b>지금</b> {here_}" + (_large ? "\n<size=80%>끌어서 돌리기 · 휠 확대 · M / ESC 작게</size>" : "  <size=80%>M 크게</size>"));
+                ? $"<b>지금</b> {here_}  ·  <b>상황</b> {string.Join(" · ", alerts)}" + (_large ? "\n<size=80%>끌어서 돌리기 · 휠 확대 · M / Esc 작게</size>" : "")
+                : $"<b>지금</b> {here_}" + (_large ? "\n<size=80%>끌어서 돌리기 · 휠 확대 · M / Esc 작게</size>" : "  <size=80%>M 크게</size>"));
         }
 
         private static readonly Color Holo = new Color(0.45f, 0.85f, 1f, 1f);

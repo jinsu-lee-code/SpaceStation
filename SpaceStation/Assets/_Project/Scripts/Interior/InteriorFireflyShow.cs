@@ -164,7 +164,7 @@ namespace SpaceStation.Interior
                 d.Pos = Home(d);
                 d.Root.gameObject.SetActive(true);
             }
-            Notice("경종이 울려요  ·  반딧불 드론이 공방에서 날아올라 가지 등불을 켜요", 4f);
+            Notice(SpaceStation.UI.ExperienceHints.Intro("fireflyshow", "경종이 울려요  ·  반딧불 드론이 공방에서 날아올라 가지 등불을 켜요") ?? "경종", 4f); // 8번 HUD H11
         }
 
         private void Update()
@@ -560,6 +560,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);

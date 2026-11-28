@@ -59,7 +59,7 @@ namespace SpaceStation.Core
 
     /// <summary>
     /// 7-5 조작키 설정: 동작 → 키. PlayerPrefs(`keys.{동작}`)에 저장, 바뀌면 <see cref="Changed"/>.
-    /// 고정 키(ESC, 숫자 1~9, F5 디버그)는 바꿀 수 없다. 같은 상황(또는 '항상')의 다른 동작과 겹치면 서로 맞바꾼다.
+    /// 고정 키(Esc, 숫자 1~9, F5 디버그)는 바꿀 수 없다. 같은 상황(또는 '항상')의 다른 동작과 겹치면 서로 맞바꾼다.
     /// Ctrl·Shift·Alt는 왼쪽/오른쪽을 같은 키로 본다.
     /// </summary>
     public static class KeyBindings
@@ -123,9 +123,9 @@ namespace SpaceStation.Core
             ("모듈 선택 · 배치", "왼쪽 클릭"),
             ("묶음에 더하기 · 빼기", "Shift + 왼쪽 클릭"),
             ("건설 메뉴 모듈 고르기", "숫자 1~9"),
-            ("배치 취소", "오른쪽 클릭 / ESC"),
-            ("선택 해제 · 창 닫기 · 메뉴", "ESC"),
-            ("내부 방문: 둘러보기 · 달리기 · 나가기", "마우스 · Shift · ESC"),
+            ("배치 취소", "오른쪽 클릭 / Esc"),
+            ("선택 해제 · 창 닫기 · 메뉴", "Esc"),
+            ("내부 방문: 둘러보기 · 달리기 · 나가기", "마우스 · Shift · Esc"),
         };
 
         private static Key[] _keys;
@@ -167,7 +167,7 @@ namespace SpaceStation.Core
             return keyboard[key].isPressed || (twin != Key.None && keyboard[twin].isPressed);
         }
 
-        /// <summary>바꿀 수 없는 키 (ESC = 취소·메뉴, 숫자 1~9 = 모듈 고르기, F5 = 개발 빌드 디버그).</summary>
+        /// <summary>바꿀 수 없는 키 (Esc = 취소·메뉴, 숫자 1~9 = 모듈 고르기, F5 = 개발 빌드 디버그).</summary>
         public static bool IsReserved(Key key)
         {
             return key == Key.None || key == Key.Escape || key == Key.F5 || (key >= Key.Digit1 && key <= Key.Digit9)

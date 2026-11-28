@@ -599,7 +599,7 @@ namespace SpaceStation.Interior
             string text = null;
             if (_phase == Phase.Dusk || _phase == Phase.Playing)
             {
-                text = $"반딧불이 {_caught}마리  ·  남은 시간 {Mathf.CeilToInt(Mathf.Max(0f, _timeLeft))}초\n"
+                text = $"반딧불이 {_caught}마리  ·  남은 시간 {SpaceStation.Core.TimeText.Clock(_timeLeft)}\n"
                      + $"<size=80%>빛날 때 가운데로 보고 {KeyBindings.Label(GameAction.Interact)} (2 m 안) · 가까이 가면 슬금슬금 달아나요</size>";
             }
             if (_noticeTimer > 0f && !string.IsNullOrEmpty(_notice))
@@ -632,6 +632,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);

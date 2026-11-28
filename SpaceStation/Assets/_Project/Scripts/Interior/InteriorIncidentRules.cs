@@ -204,6 +204,30 @@ namespace SpaceStation.Interior
             }
         }
 
+        /// <summary>8번 HUD H6 (사용자 2026-11-29): 사고 아이콘 = 사고 + 쓰는 도구를 한 그림에 (HudArtBuilder "inc_*").</summary>
+        public static string IconName(IncidentKind kind)
+        {
+            switch (kind)
+            {
+                case IncidentKind.Leak: return "inc_leak";
+                case IncidentKind.Breaker: return "inc_breaker";
+                case IncidentKind.Fire: return "inc_fire";
+                case IncidentKind.Filter: return "inc_filter";
+                case IncidentKind.HoloPanel: return "inc_holo";
+                case IncidentKind.CoolantCore: return "inc_coolant";
+                case IncidentKind.MaintBot: return "inc_bot";
+                case IncidentKind.RideStop: return "inc_ride";
+                case IncidentKind.DecoLights: return "inc_deco";
+                case IncidentKind.ScatteredToys: return "inc_toys";
+                case IncidentKind.WaterChannel: return "inc_water";
+                case IncidentKind.Lanterns: return "inc_lantern";
+                case IncidentKind.Vines: return "inc_vines";
+                case IncidentKind.SignalDrift: return "inc_signal";
+                case IncidentKind.StarLanterns: return "inc_star";
+                default: return "warning";
+            }
+        }
+
         public static string Hint(IncidentKind kind)
         {
             switch (kind)

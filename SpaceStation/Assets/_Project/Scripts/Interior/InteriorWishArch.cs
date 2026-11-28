@@ -10,9 +10,9 @@ namespace SpaceStation.Interior
     /// 심우주 통신기지 체험 "별똥별 아치 소원" (사용자 2026-11-17 체험 2안, 값 = <see cref="DeepSpaceComm"/>):
     /// 앞 별똥별 아치 꼭대기 별을 보고 F = 아치 앞에 서서 아치 너머 하늘을 올려다봄 → 별똥별 (<see cref="ShootingStar"/>)이 하늘을 가로질러 오른쪽 강 굽이로 떨어짐 →
     /// 떨어진 자리에서 은하수 강을 따라 별빛이 번져 강 전체가 환해졌다가 (MilkyRiver UV 강 별빛 번짐 — MPB) 천천히 가라앉고, 강 위 떠 있는 별 셋이 들썩임.
-    /// 소원 한 줄 (글)이 뜨고, 끝나면 (또는 F · ESC) 원래 자리로. 강 위 별 셋은 평소에도 물결에 천천히 흔들리며 돎. 실제 시간.
+    /// 소원 한 줄 (글)이 뜨고, 끝나면 (또는 F · Esc) 원래 자리로. 강 위 별 셋은 평소에도 물결에 천천히 흔들리며 돎. 실제 시간.
     /// </summary>
-    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 선 채 누른 F · ESC를 여기서 먼저 씀
+    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 선 채 누른 F · Esc를 여기서 먼저 씀
     public sealed class InteriorWishArch : MonoBehaviour
     {
         public const float StarDelay = 0.7f, WishSeconds = 8.5f, GlowSpread = 4.5f, GlowFade = 10f, GlowPeak = 1.8f;
@@ -281,7 +281,7 @@ namespace SpaceStation.Interior
             }
             string f = KeyBindings.Label(GameAction.Interact);
             string line = !_starDone ? "아치 너머 하늘을 올려다봐요. 별똥별이 지나가요" : Wishes[_wish];
-            _hint.Show(line + $"\n<size=80%>{f} · ESC = 돌아가기</size>");
+            _hint.Show(line + "\n<size=80%>" + SpaceStation.UI.ExperienceHints.Keys((f + " · Esc", "체험 종료")) + "</size>");
         }
     }
 }

@@ -170,7 +170,7 @@ namespace SpaceStation.Audio
             {
                 if (!s.StartsWith(w, StringComparison.OrdinalIgnoreCase))
                     continue;
-                // "Back"은 "BackButton" · "Back (ESC)"는 되고 "Backing"은 안 됨 (영문 낱말 경계)
+                // "Back"은 "BackButton" · "Back (Esc)"는 되고 "Backing"은 안 됨 (영문 낱말 경계)
                 if (s.Length == w.Length || !char.IsLower(s[w.Length]))
                     return true;
             }

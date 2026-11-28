@@ -385,7 +385,7 @@ namespace SpaceStation.Interior
             {
                 string key = KeyBindings.Label(GameAction.Interact);
                 _hintText.SetText(HintActive
-                    ? $"길잡이\n<size=60%>켜짐 · {Mathf.CeilToInt(Mathf.Max(0f, HintSeconds - _hintTime))}초</size>"
+                    ? $"길잡이\n<size=60%>켜짐 · {SpaceStation.Core.TimeText.Clock(HintSeconds - _hintTime)}</size>"
                     : $"길잡이\n<size=60%>{key} 누르면 길이 켜져요</size>");
             }
         }
@@ -425,6 +425,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
