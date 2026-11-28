@@ -58,6 +58,25 @@ namespace SpaceStation.Interior
 
         /// <summary>큰 지도가 열려 있음 (시점 · 이동 멈춤).</summary>
         public bool IsLarge => _large;
+
+        private bool _hidden;
+
+        /// <summary>8번 HUD H10: 체험하는 동안 지도를 숨김 (카메라도 쉼).</summary>
+        public void SetHidden(bool hidden)
+        {
+            if (_hidden == hidden)
+                return;
+            _hidden = hidden;
+            if (hidden && _large)
+            {
+                _large = false;
+                Layout();
+            }
+            if (_frame != null)
+                _frame.gameObject.SetActive(!hidden);
+            if (_camera != null)
+                _camera.enabled = !hidden;
+        }
         private RectTransform _resourcePanel; // 작은 지도는 이 창 아래 끝을 따라감 (줄 수가 바뀌어 높이가 변함)
         private readonly Vector3[] _corners = new Vector3[4];
         private TextMeshProUGUI _caption;

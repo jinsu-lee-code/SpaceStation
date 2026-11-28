@@ -160,6 +160,35 @@ namespace SpaceStation.Interior
         private TMP_Text _prompt;
         private TMP_Text _hint;
         private int _hintVersion = -1;
+
+        // 8번 HUD H10 (사용자 2026-11-29): 체험하는 동안 자원 창 · 작은 지도 · 걷기 안내 숨김 (경고 카드는 남음)
+        private bool _experienceHud;
+        private GameObject _hiddenResourcePanel;
+
+        private void SyncExperienceHud(bool experience)
+        {
+            if (experience == _experienceHud)
+                return;
+            _experienceHud = experience;
+            if (_hint != null)
+                _hint.gameObject.SetActive(!experience);
+            if (_xray != null)
+                _xray.SetHidden(experience);
+            if (experience)
+            {
+                var rp = FindFirstObjectByType<SpaceStation.UI.ResourcePanel>();
+                if (rp != null && rp.gameObject.activeSelf)
+                {
+                    rp.gameObject.SetActive(false);
+                    _hiddenResourcePanel = rp.gameObject; // 우리가 숨긴 것만 되돌림 (일시정지 숨김과 안 섞임)
+                }
+            }
+            else if (_hiddenResourcePanel != null)
+            {
+                _hiddenResourcePanel.SetActive(true);
+                _hiddenResourcePanel = null;
+            }
+        }
         private float _lookHintCooldown;
 
         /// <summary>8번 HUD H8: 내부 조작을 써 본 횟수 (안내에서 익숙해진 것을 뺌) — 누른 순간만 셈.</summary>
@@ -500,6 +529,7 @@ namespace SpaceStation.Interior
             if (!_inside || _busy)
                 return;
             ControlHints.Used("in.exit");
+            SyncExperienceHud(false);
             StartCoroutine(ExitRoutine(notice));
         }
 
@@ -621,6 +651,7 @@ namespace SpaceStation.Interior
             if (!_inside || _busy)
                 return;
             NoteControlsUsed();
+            SyncExperienceHud(InteriorExperienceOverlay.Active > 0);
             // 방 밖 빈 공간으로 떨어짐 (가장 긴 층 사이 낙하도 2초 안쪽): 있던 방 입구로 되돌림 — 개방형 방은 둘레 벽이 막으므로 마지막 안전장치
             if (_player.FallSeconds > FallRescueSeconds && _currentModule != null)
             {
