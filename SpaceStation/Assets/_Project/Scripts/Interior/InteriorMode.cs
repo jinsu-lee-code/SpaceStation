@@ -734,11 +734,51 @@ namespace SpaceStation.Interior
 
         // ---------------- 방·해치 ----------------
 
+        private string _titleFloorLine;
+        private object _floorSpanLayout;
+        private bool _multiFloor;
+
+        /// <summary>방 제목 = 이름 (+ 비활성 · 파손) + 둘째 줄 지금 층 ('방 N개 연결' 대신, 사용자 2026-11-29). 정거장이 한 층뿐이면 한 줄.</summary>
+        private void SetRoomTitle(ModuleInstance module, Vector3Int cell)
+        {
+            string name = module.Data != null ? module.Data.DisplayName : module.ToString();
+            string state = !_station.Connectivity.IsActive(module) ? $"  <color={HudText.Orange}>비활성</color>"
+                : _station.Simulation.Damage.TryGetInfo(module, out _) ? $"  <color={HudText.Red}>파손</color>" : "";
+            _titleFloorLine = FloorLine(cell);
+            _title.SetText(string.IsNullOrEmpty(_titleFloorLine) ? $"<b>{name}</b>{state}"
+                : $"<b>{name}</b>{state}\n<size=75%><color={HudText.Muted}>{_titleFloorLine}</color></size>");
+        }
+
+        /// <summary>지금 층 (위아래 장치 · X-레이 지도와 같은 정거장 층 — 1F · 2F · B1). 정거장 방이 모두 한 층이면 빈 글.</summary>
+        private string FloorLine(Vector3Int cell)
+        {
+            if (!ReferenceEquals(_floorSpanLayout, _layout))
+            {
+                _floorSpanLayout = _layout;
+                int minY = int.MaxValue, maxY = int.MinValue;
+                foreach (var r in _layout.Rooms)
+                    if (r.Module != null)
+                        foreach (var c in r.Module.Cells)
+                        {
+                            minY = Mathf.Min(minY, c.y);
+                            maxY = Mathf.Max(maxY, c.y);
+                        }
+                _multiFloor = maxY > minY;
+            }
+            return _multiFloor ? InteriorTransitRoutes.FloorLabel(cell.y) : string.Empty;
+        }
+
         private void UpdateRoomTitle()
         {
             var cell = _builder.WorldToCell(_player.transform.position + Vector3.up * FirstPersonController.EyeHeight);
-            if (!_layout.TryGetRoom(cell, out var room) || room.Module == _currentModule)
+            if (!_layout.TryGetRoom(cell, out var room))
                 return;
+            if (room.Module == _currentModule)
+            {
+                if (FloorLine(cell) != _titleFloorLine) // 사용자 2026-11-29: 둘째 줄 = 지금 층 — 층을 오르내리면 바로
+                    SetRoomTitle(room.Module, cell);
+                return;
+            }
             _currentModule = room.Module;
             var lib = AudioService.Instance != null ? AudioService.Instance.Library : null;
             _builder.TryGetTemplateRoom(room.Module, out var roomTemplate, out var roomRoot);
@@ -749,7 +789,7 @@ namespace SpaceStation.Interior
             string name =room.Module.Data != null ? room.Module.Data.DisplayName : room.Module.ToString();
             string state = !_station.Connectivity.IsActive(room.Module) ? $"  <color={HudText.Orange}>비활성</color>"
                 : _station.Simulation.Damage.TryGetInfo(room.Module, out _) ? $"  <color={HudText.Red}>파손</color>" : "";
-            _title.SetText($"<b>{name}</b>{state}\n<size=75%><color={HudText.Muted}>방 {_layout.Rooms.Count}개 연결</color></size>");
+            SetRoomTitle(room.Module, cell);
             if (room.Module != _bannerRoom)
             {
                 _bannerRoom = room.Module;
@@ -1700,8 +1740,8 @@ namespace SpaceStation.Interior
 
             _prompt = ui.Label(_overlay, "", 22f, TextAlignmentOptions.Center);
             var prt = _prompt.rectTransform;
-            prt.anchorMin = prt.anchorMax = new Vector2(0.5f, 0.5f);
-            prt.anchoredPosition = new Vector2(0f, -66f);
+            prt.anchorMin = prt.anchorMax = new Vector2(0.5f, 0f); // 사용자 2026-11-29: 화면 아래쪽 고정 자리 (조준점 바로 아래면 바라보는 버튼 글자 · 물건을 가림) — 체험 안내 상자 (아래 52 ~) 위
+            prt.anchoredPosition = new Vector2(0f, 236f);
             prt.sizeDelta = new Vector2(700f, 56f);
 
             // 11-17 길게 누르기 진행 막대 (조준점 바로 아래)
