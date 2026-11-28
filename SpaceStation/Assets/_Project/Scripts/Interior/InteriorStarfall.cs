@@ -76,6 +76,19 @@ namespace SpaceStation.Interior
         public bool Seated => _seated;
         public static int Best => _best;
 
+        private InteriorGunnerSeat _gunner;
+
+        /// <summary>같은 의자의 포수석 (템플릿이 붙임)이 지금 습격 중이라 앉을 수 있는지.</summary>
+        private bool GunnerReady
+        {
+            get
+            {
+                if (_gunner == null)
+                    _gunner = GetComponent<InteriorGunnerSeat>();
+                return _gunner != null && !_seated && _gunner.RaidNow;
+            }
+        }
+
         public void Configure(Transform turret, Collider seat, PrismBeamFx beam, Material streak, Material spark, TMP_FontAsset font)
         {
             _turret = turret;
@@ -97,8 +110,15 @@ namespace SpaceStation.Interior
             {
                 var use = _seat.gameObject.AddComponent<InteriorInteractable>();
                 use.Tap = true;
-                use.Prompt = () => "별똥별 막기" + (_best < 0 ? "" : $"  <size=80%>(최고 기록 {_best}개)</size>");
-                use.Completed = Sit;
+                // 외부 위협 X1d (사용자 결정 2026-11-24): 습격 중에는 같은 의자가 포수석 — 바깥 함대를 직접 쏨 (평소엔 별똥별 막기)
+                use.Prompt = () => GunnerReady ? "포수석 · 습격 함대를 쏨" : "별똥별 막기" + (_best < 0 ? "" : $"  <size=80%>(최고 기록 {_best}개)</size>");
+                use.Completed = () =>
+                {
+                    if (GunnerReady)
+                        _gunner.TryEnter();
+                    else
+                        Sit();
+                };
             }
         }
 

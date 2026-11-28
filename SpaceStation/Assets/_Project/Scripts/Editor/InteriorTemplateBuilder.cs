@@ -583,6 +583,8 @@ namespace SpaceStation.Editor
                     var lever = Pivot("LeverPivot", r, new Vector3(6.25f, F + 1.02f, 1f), N + "Lever");
                     root.AddComponent<InteriorFireworkShow>().Configure(seats.ToArray(), boxes.ToArray(), muzzles.ToArray(), 4, lever, new Vector3(KX, 8f, KZ),
                         AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.SparkPath));
+                    // 외부 위협 X1d 포수석: 앞 반월보 V자 끝 (성벽 길 0.5 — 바닥 재어 봄)에서 바깥 (−z)을 봄, 뒤 성벽 길 (z −0.59 ~ 0.42) 1 m 남김
+                    GunnerSeat(r, new Vector3(8f, 0.5f, -0.95f), 180f);
                 });
         }
 
@@ -2884,11 +2886,17 @@ namespace SpaceStation.Editor
             Build("EvoDefense", "Evolved/MD_Evo_DefenseBattery", sockets, new Vector3(2.4f, F, 1.6f), -125f, lights, orbits,
                 // 레이더 = 센서 어레이와 같은 실제 예보 (사용자 2026-10-30 "레이더는 기존에 있던 걸"): 유성우 · 포격이 오는 방향에 운석 점 · 쓸기 빛이 지날 때 밝아짐,
                 // 경광등 = 돛대 아래 미끼 표지 빛 고리, 예보 글 = 상황판 쪽 −z 책상의 어두운 화면 (db_builder)
-                configure: root => root.AddComponent<InteriorRadar>().Configure(
-                    new Vector3(8f, F + 0.958f, 0f), 0.9f,
-                    Child(root, "INT_EvoDefense_Sweep")?.GetComponent<InteriorOrbit>(),
-                    Child(root, "INT_EvoDefense_Beacon")?.GetComponent<Renderer>(),
-                    new Vector3(5.55f, F + 1.14f, -2.825f), Vector3.forward, Vector3.up, new Vector2(0.58f, 0.32f)));
+                configure: root =>
+                {
+                    root.AddComponent<InteriorRadar>().Configure(
+                        new Vector3(8f, F + 0.958f, 0f), 0.9f,
+                        Child(root, "INT_EvoDefense_Sweep")?.GetComponent<InteriorOrbit>(),
+                        Child(root, "INT_EvoDefense_Beacon")?.GetComponent<Renderer>(),
+                        new Vector3(5.55f, F + 1.14f, -2.825f), Vector3.forward, Vector3.up, new Vector2(0.58f, 0.32f));
+                    // 외부 위협 X1d 포수석: 사격 통제실 책상 (앞면 z ±2.41) 앞에서 틈 창을 봄 — 가운데 칸 문 (x 6.46 ~ 9.54) 밖 · 예보 글 책상 (5.55, −z)은 비움
+                    GunnerSeat(root.transform, new Vector3(5.54f, F, 1.8f), 0f);
+                    GunnerSeat(root.transform, new Vector3(10.46f, F, -1.8f), 180f);
+                });
         }
 
         /// <summary>
@@ -5485,6 +5493,7 @@ namespace SpaceStation.Editor
                     pso.ApplyModifiedPropertiesWithoutUndo();
                     root.AddComponent<InteriorStarfall>().Configure(Child(root, N + "Turret"), gunBox, prismBeam, ModuleFxMaterials.Get("FireworkLine"),
                         ModuleFxMaterials.Get("FireworkSpark"), font);
+                    root.AddComponent<InteriorGunnerSeat>().Configure(gunBox, font, shared: true);   // 외부 위협 X1d: 습격 중엔 같은 의자가 포수석
                     // 바다 동물 (critter_builder 바다 동물 — 귀여운 2등신, 얼굴 = 아틀라스): 묶음 배율 = CritterFx 움직임 크기 (게 옆걸음 0.31 m · 돌고래 2.4 m 뜀 · 흔들림 cm)
                     //  물범 · 아기 물범 = 물범 바위에서 숨 쉬며 고개 듦, 게 = 물가 모래를 따라 옆걸음, 돌고래 = 깊은 바다에서 뛰어오름, 거북 = 얕은 바다 고리 헤엄
                     //  (잔교 · 배 · 부표 · 물가 · 방파제를 비킴), 퍼핀 = 바다 · 조수 웅덩이 바위에서 휙 돌아봄 + 곶 풀 턱 둘은 숨만 쉼 (턱 폭 0.3 m)
@@ -6259,6 +6268,64 @@ namespace SpaceStation.Editor
         }
 
         private static Transform Child(GameObject root, string name) => root.transform.Find(name);
+
+        /// <summary>
+        /// 외부 위협 X1d 포수석 하나 (사용자 결정 2026-11-24 · 11-28 — 포탑 계통 모두): SM_Prop_GunnerSeat (gunner_builder — 원점 = 받침 바닥 가운데, 앞 = +z 조준기)
+        /// 조각을 내부 재질로 + 몸 충돌체 (보고 F, 통과 못 함) + <see cref="InteriorGunnerSeat"/>. floor = 바닥 자리 (템플릿 지역), yaw = 앉은 사람이 보는 쪽 (0 = +z).
+        /// </summary>
+        private static GameObject GunnerSeat(Transform parent, Vector3 floor, float yaw)
+        {
+            var go = new GameObject("GunnerSeat");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = floor;
+            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + "SM_Prop_GunnerSeat.fbx");
+            if (model == null)
+                Debug.LogWarning("[InteriorTemplateBuilder] SM_Prop_GunnerSeat.fbx 없음 · 포수석은 충돌체만");
+            else
+            {
+                var mats = new Dictionary<string, Material>
+                {
+                    { "Metal", AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.MetalPath) },
+                    { "HullDark", AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.InteriorHullDarkPath) },
+                    { "Device", AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.DevicePath) },
+                    { "Sofa", AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.SofaPath) },
+                    { "PropOrange", AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.PropOrangePath) },
+                    { "Screen", AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.ScreenPath) },
+                    { "Glass", AssetDatabase.LoadAssetAtPath<Material>(InteriorMaterials + "M_InteriorGlass.mat") },
+                };
+                foreach (var mf in model.GetComponentsInChildren<MeshFilter>())
+                {
+                    var part = mf.transform == model.transform ? go : new GameObject(mf.name);
+                    if (part != go)
+                    {
+                        part.transform.SetParent(go.transform, false);
+                        part.transform.localPosition = mf.transform.position;
+                        part.transform.localRotation = mf.transform.rotation;
+                        part.transform.localScale = mf.transform.lossyScale;
+                    }
+                    part.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+                    var r = part.AddComponent<MeshRenderer>();
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    var slots = mf.GetComponent<MeshRenderer>().sharedMaterials;
+                    var list = new Material[slots.Length];
+                    for (int i = 0; i < slots.Length; i++)
+                    {
+                        string slot = slots[i] != null ? slots[i].name : "";
+                        if (!mats.TryGetValue(slot, out list[i]) || list[i] == null)
+                            list[i] = AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.MetalPath);
+                    }
+                    r.sharedMaterials = list;
+                }
+            }
+            // 몸 상자 = 보고 F · 막힘 (의자 + 조준기 기둥: x ±0.36 · 높이 1.17 · z −0.36 ~ 0.59)
+            var box = go.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, 0.56f, 0.1f);
+            box.size = new Vector3(0.74f, 1.12f, 0.96f);
+            var font = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/_Project/Art/Fonts/Maplestory SDF.asset");
+            go.AddComponent<InteriorGunnerSeat>().Configure(box, font);
+            return go;
+        }
 
         /// <summary>12-5 모듈 강조색 도장 (발광 없음) `M_Paint_{모듈}.mat` — 강조 재질 바탕색을 따름. 강조 재질(발광)을 큰 소품에 쓰면 평평하게 빛났음.</summary>
         private static Material PaintFor(Material accent, string moduleName)
@@ -7262,7 +7329,10 @@ namespace SpaceStation.Editor
                 new OrbitSpec("INT_Turret_Pinion", new Vector3(1.3f + 1.3f * 8f / 48f, 0f, 0f), Vector3.up, -36f),
             };
             // 스폰 = 남쪽 문 앞에서 회전 받침을 바라봄
-            Build("Turret", "MD_Turret", sockets, new Vector3(0f, F, -2.6f), 0f, lights, orbits);
+            // 외부 위협 X1d 포수석 (사용자 결정 2026-11-24 · 11-28): 사격 통제 콘솔 (−x +z 모서리) 앞에서 콘솔을 봄 — 왼쪽 벽 판 (x −3.06)에 안 닿게 x −2.66,
+            //  돌림 난간 (반지름 1.82)과 의자 모서리 사이 통로 0.95 m (서쪽 문 ↔ 북쪽 문)
+            Build("Turret", "MD_Turret", sockets, new Vector3(0f, F, -2.6f), 0f, lights, orbits,
+                configure: root => GunnerSeat(root.transform, new Vector3(-2.66f, F, 1.9f), 0f));
         }
 
         /// <summary>

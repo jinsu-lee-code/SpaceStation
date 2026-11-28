@@ -129,6 +129,7 @@ namespace SpaceStation.UI
                 y -= crisis.Phase == SocialCrisisSystem.CrisisPhase.Warning ? 200f : 114f;
             if (_sim.Contact != null && _sim.Contact.Visiting)
                 y -= 206f;
+            y -= RaidFleetPanel.ShownHeight; // 외부 위협 습격 창 아래로
             return y;
         }
 

@@ -403,6 +403,64 @@ namespace SpaceStation.Editor
             Debug.Log($"[TycoonSetup] 상징 모듈: {symbol.DisplayName} · 씬 연결 완료");
         }
 
+        private const string RaidFleetPath = "Assets/_Project/Data/Tycoon/RaidFleetConfig.asset";
+
+        /// <summary>
+        /// 외부 위협 1차 엔드리스 (사용자 결정 2026-11-28): 함대 습격 = 방문 세력 규칙과 함께 · 세부 전투 켬 (호위함 손상 단계 · 기함 6파츠) ·
+        /// 함선 모델 (RaidFleetArtSetup) · 씬 연결 (바깥 표시 RaidFleetView · 습격 창 RaidFleetPanel) · 해금 선택 글.
+        /// </summary>
+        [MenuItem("SpaceStation/Tycoon/Setup Raid Fleet")]
+        public static void SetupRaidFleet()
+        {
+            EnsureFolder();
+            if (AssetDatabase.LoadAssetAtPath<RaidFleetConfig>(RaidFleetPath) == null)
+                AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<RaidFleetConfig>(), RaidFleetPath);
+            var fleet = AssetDatabase.LoadAssetAtPath<RaidFleetConfig>(RaidFleetPath);
+            fleet.EditorSetDetailed(true);
+            EditorUtility.SetDirty(fleet);
+            var contact = AssetDatabase.LoadAssetAtPath<ContactConfig>("Assets/_Project/Data/Contact/ContactConfig.asset");
+            var cso = new SerializedObject(contact);
+            cso.FindProperty("_fleet").objectReferenceValue = fleet;
+            cso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(contact);
+            AssetDatabase.SaveAssets();
+            BuildConfig(); // 방문 세력 = 접촉 + 함대 습격
+            var models = RaidFleetArtSetup.Setup();
+            var smoke = RaidFleetArtSetup.SmokeMaterial();
+
+            var scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            var station = Object.FindFirstObjectByType<StationController>();
+            var view = Object.FindFirstObjectByType<SpaceStation.Building.RaidFleetView>(FindObjectsInactive.Include);
+            if (view == null)
+            {
+                var go = new GameObject("RaidFleetView");
+                go.transform.SetParent(station.transform, false);
+                view = go.AddComponent<SpaceStation.Building.RaidFleetView>();
+            }
+            var vso = new SerializedObject(view);
+            vso.FindProperty("_station").objectReferenceValue = station;
+            var list = vso.FindProperty("_models");
+            list.arraySize = models.Count;
+            for (int i = 0; i < models.Count; i++)
+            {
+                var e = list.GetArrayElementAtIndex(i);
+                e.FindPropertyRelative("Class").enumValueIndex = (int)models[i].Class;
+                e.FindPropertyRelative("Faction").enumValueIndex = (int)models[i].Faction;
+                e.FindPropertyRelative("Prefab").objectReferenceValue = models[i].Prefab;
+            }
+            vso.FindProperty("_flashMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("MeteorFlash");
+            vso.FindProperty("_sparkMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("Spark");
+            vso.FindProperty("_smokeMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/FX/M_RaidSmoke.mat");
+            vso.FindProperty("_trailMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("MeteorTrail");
+            vso.FindProperty("_shieldMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("ShieldShell");
+            vso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(view);
+            AddPanel<SpaceStation.UI.RaidFleetPanel>("RaidFleetPanel");
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[TycoonSetup] 함대 습격: 세부 전투 켬 · 모델 {models.Count} · 연기 재질 {(smoke != null)} · 씬 연결 (바깥 표시 · 습격 창) 완료");
+        }
+
         private const string MidGradePath = "Assets/_Project/Data/Tycoon/MidGradeConfig.asset";
         private const string InteriorBonusPath = "Assets/_Project/Data/Tycoon/InteriorBonusConfig.asset";
         private const string GrowthPath = "Assets/_Project/Data/Tycoon/GrowthThreatConfig.asset";
@@ -557,9 +615,10 @@ namespace SpaceStation.Editor
                     new UnlockOption("synthesis3", "합성 3단계",
                         "가장 큰 진화 모듈을 만드는 3단계 이상 레시피가 열립니다.\n열림: 3단계 이상 레시피 (심우주 통신기지 등)",
                         StationRule.SynthesisStage3),
+                    // 외부 위협 1차 (사용자 결정 2026-11-28): 함대 습격은 방문 세력과 함께 — 정찰 → 함대 → 기함 (파츠를 노려 꺾기)
                     new UnlockOption("contact", "방문 세력",
-                        "위기: 무법 선단 습격 (포격 · 침입 드론)\n대응: 통신 중계소 건설 · 교역 · 협상 · 평판\n상인 연합 · 학술 함대와 교역할 수 있어요.",
-                        StationRule.Contact)),
+                        "위기: 무법 선단 습격 · 정찰 → 함대 → 기함 (기함은 주포 · 방패 · 격납고 · 엔진 · 함교를 하나씩 꺾음)\n대응: 통신 중계소 · 포탑 · 비장의 카드 · 교역 · 협상 · 평판\n상인 연합 · 학술 함대와 교역할 수 있어요.",
+                        StationRule.Contact | StationRule.FleetRaid)),
             });
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
