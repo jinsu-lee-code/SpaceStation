@@ -172,9 +172,36 @@ namespace SpaceStation.UI
 
         private static string K(GameAction action) => KeyBindings.Label(action);
 
-        /// <summary>대기 중 조작 안내 (현재 키 설정 반영).</summary>
-        private static string IdleHint =>
-            $"{K(GameAction.NextCategory)}: 건설 탭 전환  ·  숫자키 또는 아래 메뉴로 모듈 선택  ·  모듈 클릭: 선택  ·  휠 드래그: 카메라 회전";
+        /// <summary>대기 중 조작 안내 (현재 키 설정 반영) — 8번 HUD H8: 키 모양 칸 + 한 단어, 익숙해진 조작은 뺌 (고정이면 모두).</summary>
+        private string IdleHint(bool pinned) => ControlHints.Line(pinned,
+            ("out.tab", K(GameAction.NextCategory), "건설 탭"), ("out.slot", "1~9", "모듈"), ("out.select", "클릭", "선택"), ("out.orbit", "휠 드래그", "회전"));
+
+        private int _hintVersion = -1;
+
+        /// <summary>8번 HUD H8: 바깥 조작을 써 본 횟수 (누른 순간만).</summary>
+        private void NoteControlsUsed()
+        {
+            if (KeyBindings.WasPressed(GameAction.NextCategory))
+                ControlHints.Used("out.tab");
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard != null)
+                for (var k = UnityEngine.InputSystem.Key.Digit1; k <= UnityEngine.InputSystem.Key.Digit9; k++)
+                    if (keyboard[k].wasPressedThisFrame)
+                    {
+                        ControlHints.Used("out.slot");
+                        break;
+                    }
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame && _selection != null && _selection.Selected != null)
+                ControlHints.Used("out.select");
+            if (mouse != null && mouse.middleButton.wasPressedThisFrame)
+                ControlHints.Used("out.orbit");
+            if (_hintVersion != ControlHints.Version)
+            {
+                _hintVersion = ControlHints.Version;
+                _hintInitialized = false;
+            }
+        }
 
         private void HandleSaveNotice(string message, bool warning)
         {
@@ -207,6 +234,7 @@ namespace SpaceStation.UI
 
         private void Update()
         {
+            NoteControlsUsed();
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard != null && !InputGate.Blocked && KeyBindings.WasPressed(GameAction.ToggleHelp))
             {
@@ -293,7 +321,7 @@ namespace SpaceStation.UI
                     ? $"<b>묶음 {movingGroup.Count}개</b> 옮기기 ({HudText.Cost(_build.GroupCost)})  ·  좌클릭: 새 자리 확정  ·  {K(GameAction.Rotate)}: 회전 ({build.DisplayName} 중심)  ·  우클릭/ESC: 취소"
                     : moving != null
                     ? $"<b>{build.DisplayName}</b> 옮기기 ({HudText.Cost(_station.Simulation.GetMoveCost(moving))})  ·  좌클릭: 새 자리 확정  ·  {K(GameAction.Rotate)}: 회전  ·  우클릭/ESC: 취소"
-                    : $"<b>{build.DisplayName}</b> 배치  ·  좌클릭: 배치  ·  {K(GameAction.Rotate)}: 회전  ·  우클릭/ESC: 취소";
+                    : $"<b>{build.DisplayName}</b>    {ControlHints.Cap("좌클릭")} 배치    {ControlHints.Cap(K(GameAction.Rotate))} 회전    {ControlHints.Cap("우클릭 · Esc")} 취소";
                 if (hasTarget && result != PlacementResult.Valid)
                     text += $"\n<color={HudText.Red}>{(moving != null ? "옮기기" : "배치")} 불가: {HudText.PlacementReason(result)}</color>";
                 else if (hasTarget && movingGroup != null)
@@ -349,9 +377,10 @@ namespace SpaceStation.UI
                 // 5-8: 조작 안내는 처음 잠시만, 이후에는 작게 "H: 도움말" (5-10 설정: 항상 / 처음 1분 / 끔)
                 var hints = Settings.GameSettings.Hints;
                 bool full = _helpPinned || hints == Settings.HintMode.Always || (!_helpDismissed && hints == Settings.HintMode.FirstMinute);
-                _hintText.SetText(full
-                    ? $"{IdleHint}  <size=85%><color={HudText.Muted}>·  {K(GameAction.ToggleHelp)}: 안내 {(_helpPinned ? "숨기기" : "고정")}</color></size>"
-                    : $"<size=85%><color={HudText.Muted}>{HudTheme.Icon("info")} {K(GameAction.ToggleHelp)}: 조작 안내</color></size>");
+                string idle = full ? IdleHint(_helpPinned) : string.Empty; // 다 익숙해졌으면 비어서 접힌 안내만
+                _hintText.SetText(!string.IsNullOrEmpty(idle)
+                    ? $"{idle}    <size=85%><color={HudText.Muted}>{ControlHints.Cap(K(GameAction.ToggleHelp))} 안내 {(_helpPinned ? "숨기기" : "고정")}</color></size>"
+                    : $"<size=85%><color={HudText.Muted}>{HudTheme.Icon("info")} {ControlHints.Cap(K(GameAction.ToggleHelp))} 조작 안내</color></size>");
             }
         }
 

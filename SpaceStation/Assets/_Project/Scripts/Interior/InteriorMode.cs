@@ -159,6 +159,33 @@ namespace SpaceStation.Interior
         private float _tutorialRetry;
         private TMP_Text _prompt;
         private TMP_Text _hint;
+        private int _hintVersion = -1;
+        private float _lookHintCooldown;
+
+        /// <summary>8번 HUD H8: 내부 조작을 써 본 횟수 (안내에서 익숙해진 것을 뺌) — 누른 순간만 셈.</summary>
+        private void NoteControlsUsed()
+        {
+            if (KeyBindings.WasPressed(GameAction.CameraForward) || KeyBindings.WasPressed(GameAction.CameraBack)
+                || KeyBindings.WasPressed(GameAction.CameraLeft) || KeyBindings.WasPressed(GameAction.CameraRight))
+                ControlHints.Used("in.move");
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard != null && keyboard.leftShiftKey.wasPressedThisFrame)
+                ControlHints.Used("in.run");
+            if (KeyBindings.WasPressed(GameAction.Interact))
+                ControlHints.Used("in.use");
+            if (KeyBindings.WasPressed(GameAction.Pad))
+                ControlHints.Used("in.pad");
+            if (KeyBindings.WasPressed(GameAction.XRayMap))
+                ControlHints.Used("in.map");
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse != null && Time.unscaledTime >= _lookHintCooldown && mouse.delta.ReadValue().sqrMagnitude > 400f)
+            {
+                _lookHintCooldown = Time.unscaledTime + 1.5f; // 크게 둘러본 것을 1.5초에 한 번만
+                ControlHints.Used("in.look");
+            }
+            if (_hintVersion != ControlHints.Version)
+                RefreshHint();
+        }
         private CanvasGroup _fade;
         private InteriorEnterScreen _enterScreen;
 
@@ -472,6 +499,7 @@ namespace SpaceStation.Interior
         {
             if (!_inside || _busy)
                 return;
+            ControlHints.Used("in.exit");
             StartCoroutine(ExitRoutine(notice));
         }
 
@@ -592,6 +620,7 @@ namespace SpaceStation.Interior
             HoldToneDecay();
             if (!_inside || _busy)
                 return;
+            NoteControlsUsed();
             // 방 밖 빈 공간으로 떨어짐 (가장 긴 층 사이 낙하도 2초 안쪽): 있던 방 입구로 되돌림 — 개방형 방은 둘레 벽이 막으므로 마지막 안전장치
             if (_player.FallSeconds > FallRescueSeconds && _currentModule != null)
             {
@@ -1745,7 +1774,12 @@ namespace SpaceStation.Interior
             if (hint == null)
                 return;
             string move = $"{KeyBindings.Label(GameAction.CameraForward)}{KeyBindings.Label(GameAction.CameraLeft)}{KeyBindings.Label(GameAction.CameraBack)}{KeyBindings.Label(GameAction.CameraRight)}";
-            hint.SetText($"{move} 이동 · 마우스 둘러보기 · Shift 달리기 · {KeyBindings.Label(GameAction.Interact)} 작업 · 위아래 이동 · {KeyBindings.Label(GameAction.Pad)} 패드 · ESC 나가기");
+            // 8번 HUD H8 (사용자 2026-11-29): 키 모양 칸 + 한 단어, 몇 번 써 본 조작은 사라짐 (ControlHints)
+            _hintVersion = ControlHints.Version;
+            hint.SetText(ControlHints.Line(false,
+                ("in.move", move, "이동"), ("in.look", "마우스", "둘러보기"), ("in.run", "Shift", "달리기"),
+                ("in.use", KeyBindings.Label(GameAction.Interact), "작업"), ("in.pad", KeyBindings.Label(GameAction.Pad), "패드"),
+                ("in.map", KeyBindings.Label(GameAction.XRayMap), "지도"), ("in.exit", "Esc", "나가기")));
         }
 
         private IEnumerator Fade(float from, float to, float seconds)
