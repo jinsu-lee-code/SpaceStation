@@ -2062,7 +2062,7 @@ Claude Code에게는 "TASKS.md의 [현재 항목]을 진행해줘" 식으로 요
     - H11 구현 계획 (2026-11-29): 체험마다 글을 만드는 곳이 따로 (예 InteriorFlowerSwing.UpdateHint · Notice — 안내 = 2~3줄). 공통 도우미 `ExperienceHints` (UI: Keys((키, 한 단어)…) = ControlHints.Cap 키 모양 줄 · Chip(아이콘, 지금, 최대) 진행 칩 · Intro(id, 한 줄) = 그 체험을 처음 탈 때만 (PlayerPrefs "exp.intro.<id>")) → 체험 27곳 (sortingOrder 300 캔버스 · InteriorHintLine 쓰는 곳 포함) 안내 글을 [F] 울리기 · 종 0/6 · [Esc] 내리기 꼴로, 같은 말 반복 제거. 꽃 그네부터 틀을 잡고 나머지를 같은 꼴로
     - [x] H11 체험 설명 (2~3줄 문장 · 같은 말 반복, 예 꽃 그네): **키 모양 + 한 단어 + 진행 칩** ([F] 울리기 · 종 0/6 · [Esc] 내리기), 꼭 필요한 한 줄 설명은 처음 탈 때만
     - [x] H12 '새 시스템 선택' (해금 고르기) 상자가 내부에서도 위 가운데를 가림: **H2 경고 카드 줄에 한 장으로 합침**
-    - [ ] H13 유리 엘리베이터 버튼 (흰 네모뿐 · 이미 그 층이면 바라봐도 안내 없음): **3D 버튼 판에 층 숫자 + 지금 층 불빛**, 바라보면 "지금 이 층"도 안내
+    - [x] H13 (코드 · 층 글자 생성 확인 — 버튼 정면 화면 확인은 남음: 시험 카메라가 기둥을 봄, 엘리베이터 안에서 다시) 유리 엘리베이터 버튼 (흰 네모뿐 · 이미 그 층이면 바라봐도 안내 없음): **3D 버튼 판에 층 숫자 + 지금 층 불빛**, 바라보면 "지금 이 층"도 안내
     - 함께 고칠 것 (결정 필요 없음): 후반 판 자원 창 요구 줄이 창 밖으로 넘침 · "만족도 100 / 상한 0" 표시 (H1 때)
   - 착수 때 정할 것 (CONNECT_1121 173 ~ 180 · 253 · 324 ~ 340): 화면 시안 · 마주 보는 세 쌍 (가안 생산↔방어 · 에너지↔거주환경 · 건설↔유지보수) · 통합 연구 레벨 조건 (가안 Lv.3 / Lv.6) · 효과 수치 · 연계 연구마다 "해 봄" 기준 · 바깥 비용 · 새 기능 8 설계 (무료 몫 / 연구 몫) · 연구 포인트 수입 측정 · 밝기 · 모양 구분 · 행사 체크 4 · 이사 비용 표기 · 인접 건드리는 통합 연구는 인접 재정비와 · X-레이 지도 위치
   - 있는 코드: ResearchPanel · ResearchView · ResearchSystem · ResearchExpansionSystem (연계 연구 에셋 3) · RecipePanel · UnlockChoicePanel · HeatMapView (J) · PadMap · PadHologram (정팔면체 모형이 다시 쓸 방식) · InteriorStationMap · InteriorFocusMarker · HudLauncher · HudWindows · HoloUi
