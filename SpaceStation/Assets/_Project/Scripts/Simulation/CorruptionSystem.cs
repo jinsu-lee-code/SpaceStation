@@ -92,7 +92,10 @@ namespace SpaceStation.Simulation
         public float CommerceShortage => ShortageOf(ResidentNeed.Commerce);
 
         /// <summary>굴림 한 번의 발생 확률.</summary>
-        public float Chance => Mathf.Clamp01(_config.BaseChance + Shortage * _config.ShortageChance);
+        public float Chance => Mathf.Clamp01((_config.BaseChance + Shortage * _config.ShortageChance) * ChanceScale);
+
+        /// <summary>12-12 자유 건설 위기 약하게 = 0.5 (발생 확률 배율). 기본 1.</summary>
+        public float ChanceScale { get; set; } = 1f;
 
         /// <summary>파업 기준 만족도에 더하는 값 = 소비 부족 × 최대 + 방치한 비리 (사회 사건이 열린 판만).</summary>
         public float StrikeBonus => Open ? CommerceShortage * _config.CommerceStrikeMax + (_strikePending ? _config.IgnoredStrikeBonus : 0f) : 0f;

@@ -130,6 +130,18 @@ namespace SpaceStation.Building
                 _camera = Camera.main;
             if (_station != null)
                 _connectors = _station.GetComponent<StationConnectors>();
+            // 12-12 자유 건설 (사용자 결정 2026-11-29): 진화 모듈도 건설 메뉴에 바로 — 분류마다 "진화 …" 탭 (재료 없이 놓음, 합성도 그대로)
+            var sim = _station != null ? _station.Simulation : null;
+            if (sim != null && sim.FreeBuild && sim.Synthesis != null)
+            {
+                foreach (var recipe in sim.Synthesis.Recipes)
+                    if (recipe != null && recipe.Result != null && !_buildableModules.Contains(recipe.Result))
+                        _buildableModules.Add(recipe.Result);
+                var synthesis = sim.Synthesis;
+                BuildCategories.TabOf = m => synthesis.IsRecipeResult(m) ? m.Category.Evolved() : m.Category;
+            }
+            else
+                BuildCategories.TabOf = null;
             BuildCategories.GetAvailable(_buildableModules, _categories);
             _category = _categories.Count > 0 ? _categories[0] : default;
             BuildCategories.Filter(_buildableModules, _category, _categoryModules);
@@ -150,6 +162,7 @@ namespace SpaceStation.Building
 
         private void OnDestroy()
         {
+            BuildCategories.TabOf = null; // 12-12 판이 끝나면 탭 나누기 비움
             if (_station != null && _station.Grid != null)
             {
                 _station.Grid.ModulePlaced -= MarkLanesDirty;

@@ -239,7 +239,13 @@ namespace SpaceStation.UI
             _popSb.Clear();
             _popSb.Append("<size=118%>").Append(HudTheme.Icon("grade")).Append(" <b><color=").Append(HudTheme.AccentHex).Append('>')
                   .Append(p.Current.StationTitle).Append("</color></b></size>"); // 13-0: 시작 상태는 "등급 없음"
-            if (p.LimitedModule != null)
+            if (_station.Simulation != null && _station.Simulation.FreeBuild)
+            {
+                // 12-12 자유 건설: 한도 대신 판 설정 (글자 — 색약)
+                _popSb.Append("<pos=66%><size=80%><color=").Append(HudText.Muted).Append(">자유 건설 · 위기 ")
+                      .Append(SpaceStation.Data.SandboxCrisisExtensions.DisplayName(SpaceStation.Data.GameStartOptions.SandboxCrisis)).Append("</color></size>");
+            }
+            else if (p.LimitedModule != null)
             {
                 _popSb.Append("<pos=66%><size=80%><color=").Append(HudText.Muted).Append('>').Append(p.LimitedModule.DisplayName).Append(' ')
                       .Append(p.CountLimited(_station.Grid)).Append('/').Append(p.CurrentLimit(_station.Grid)).Append("</color></size>");

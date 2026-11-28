@@ -30,6 +30,10 @@ namespace SpaceStation.Save
         /// <summary>승리 등급(대형)보다 높은 등급에 도달 → 세이브 목록에 '★ (TopGradeName) 달성' 표시 (12-1: 도달한 가장 높은 등급).</summary>
         public bool ReachedTopGrade;
         public string TopGradeName;
+        /// <summary>12-12 자유 건설 판 (예전 저장 = false).</summary>
+        public bool Sandbox;
+        /// <summary>12-12 자유 건설 위기 세기 (<see cref="SpaceStation.Data.SandboxCrisis"/> 숫자).</summary>
+        public int SandboxCrisis;
 
         public DateTime SavedAt => new DateTime(SavedAtTicks, DateTimeKind.Local);
     }

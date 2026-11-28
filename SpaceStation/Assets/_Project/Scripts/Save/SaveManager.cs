@@ -120,6 +120,8 @@ namespace SpaceStation.Save
                 // 12-1: 승리 등급(대형) 위로 도달한 가장 높은 등급 ('★ 국가급 달성' 식)
                 ReachedTopGrade = _sim.Progression.HighestGradeIndex > _sim.Progression.VictoryGradeIndex,
                 TopGradeName = _sim.Progression.GetGrade(_sim.Progression.HighestGradeIndex).DisplayName,
+                Sandbox = _sim.FreeBuild, // 12-12 자유 건설 판 (붙이는 쪽이 FreeBuild를 켬)
+                SandboxCrisis = (int)GameStartOptions.SandboxCrisis,
             };
             if (_cameraController != null && _cameraController.Rig != null)
             {

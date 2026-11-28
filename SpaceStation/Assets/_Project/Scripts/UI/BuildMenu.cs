@@ -187,6 +187,23 @@ namespace SpaceStation.UI
             }
             _stateDirty = true;
             HideTooltip(); // 숨겨진 버튼의 툴팁이 남지 않도록
+            FitWidth();
+        }
+
+        /// <summary>
+        /// 12-12 버튼 줄이 화면 폭보다 길면 통째로 줄여 맞춤 (자유 건설 진화 탭은 14 ~ 15개 — 플레이 확인 2026-11-29: 양쪽이 화면 밖으로 잘렸음).
+        /// 짧으면 원래 크기.
+        /// </summary>
+        private void FitWidth()
+        {
+            var rt = (RectTransform)transform;
+            if (!(rt.parent is RectTransform parent))
+                return;
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
+            float max = parent.rect.width - 48f;
+            float width = rt.rect.width;
+            float scale = width > max && width > 1f ? max / width : 1f;
+            rt.localScale = new Vector3(scale, scale, 1f);
         }
 
         private int CountRevealed()

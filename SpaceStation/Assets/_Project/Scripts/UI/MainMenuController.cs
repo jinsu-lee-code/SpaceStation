@@ -39,6 +39,11 @@ namespace SpaceStation.UI
         private UiTween _mainTween;
         private UiTween _difficultyTween;
         private bool _choosingDifficulty;
+        // 12-12 자유 건설 (사용자 결정 2026-11-29): 난이도 화면 4번째 칸 → 같은 칸 셋이 위기 세기 (끔 · 약하게 · 보통)로 바뀜
+        private Button _sandboxButton;
+        private bool _sandboxMode;
+        private TMP_Text _difficultyHeader;
+        private string _difficultyHeaderText;
 
         private void Start()
         {
@@ -75,10 +80,80 @@ namespace SpaceStation.UI
                     _difficultyLabels[i].SetText($"<b>{d.DisplayName}</b>{tag}\n<size=68%><color=#AFC4D8>{d.Description}</color></size>");
                 }
             }
+            SetupSandboxButton();
             SetupSaveButtons();
             SetInteractable(_difficultyPanel, false);
             SetInteractable(_mainPanel, true);
             _mainTween.Play();
+        }
+
+        /// <summary>12-12: 마지막 난이도 칸을 복제해 "자유 건설" 칸을 바로 아래에 (메뉴 씬은 그대로).</summary>
+        private void SetupSandboxButton()
+        {
+            if (_difficultyButtons.Length == 0 || _difficultyButtons[_difficultyButtons.Length - 1] == null)
+                return;
+            var last = _difficultyButtons[_difficultyButtons.Length - 1];
+            _sandboxButton = Instantiate(last, last.transform.parent);
+            _sandboxButton.name = "Sandbox";
+            _sandboxButton.transform.SetSiblingIndex(last.transform.GetSiblingIndex() + 1);
+            _sandboxButton.onClick.RemoveAllListeners();
+            _sandboxButton.onClick.AddListener(ShowSandbox);
+            var label = _sandboxButton.GetComponentInChildren<TMP_Text>(true);
+            if (label != null)
+                label.SetText($"<b>자유 건설</b>  <size=70%><color={HudTheme.GreenHex}>새 게임 설정</color></size>\n<size=68%><color=#AFC4D8>자원 무한 · 모든 모듈 (진화 포함) · 규칙 모두 열림 · 게임 오버 없음</color></size>");
+            foreach (var t in _difficultyPanel.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (t.text.Contains("난이도"))
+                {
+                    _difficultyHeader = t;
+                    _difficultyHeaderText = t.text;
+                    break;
+                }
+            }
+        }
+
+        /// <summary>12-12: 난이도 칸 셋을 위기 세기 칸으로 (끔 · 약하게 · 보통).</summary>
+        private void ShowSandbox()
+        {
+            _sandboxMode = true;
+            AudioService.TryPlay(l => l.UiOpen);
+            if (_sandboxButton != null)
+                _sandboxButton.gameObject.SetActive(false);
+            if (_difficultyHeader != null)
+                _difficultyHeader.SetText("자유 건설 · 위기 세기");
+            string[] names = { "위기 끔", "위기 약하게", "위기 보통" };
+            string[] notes =
+            {
+                "이벤트 · 위기 · 습격이 오지 않음 · 모듈이 부서지지 않음",
+                "노멀보다 이벤트 간격 2배 · 운석 · 피해 절반",
+                "노멀과 같은 위기 (게임 오버만 없음)",
+            };
+            for (int i = 0; i < _difficultyLabels.Length && i < names.Length; i++)
+            {
+                if (_difficultyLabels[i] == null)
+                    continue;
+                string tag = i == (int)SandboxCrisis.Weak ? $"  <size=70%><color={HudTheme.AccentHex}>기본</color></size>" : "";
+                _difficultyLabels[i].SetText($"<b>{names[i]}</b>{tag}\n<size=68%><color=#AFC4D8>{notes[i]}</color></size>");
+            }
+        }
+
+        /// <summary>12-12: 위기 세기 칸 → 난이도 칸으로 되돌림.</summary>
+        private void HideSandbox()
+        {
+            _sandboxMode = false;
+            if (_sandboxButton != null)
+                _sandboxButton.gameObject.SetActive(true);
+            if (_difficultyHeader != null && _difficultyHeaderText != null)
+                _difficultyHeader.SetText(_difficultyHeaderText);
+            for (int i = 0; i < _difficultyLabels.Length && i < _difficulties.Length; i++)
+            {
+                if (_difficultyLabels[i] == null)
+                    continue;
+                var d = _difficulties[i];
+                string tag = i == _recommendedIndex ? $"  <size=70%><color={HudTheme.AccentHex}>기본</color></size>"
+                    : i == _firstTimeIndex ? $"  <size=70%><color={HudTheme.GreenHex}>처음이면 추천</color></size>" : "";
+                _difficultyLabels[i].SetText($"<b>{d.DisplayName}</b>{tag}\n<size=68%><color=#AFC4D8>{d.Description}</color></size>");
+            }
         }
 
         /// <summary>[이어하기] = 가장 최근 저장 (없으면 숨김), [불러오기] = 저장 창.</summary>
@@ -119,7 +194,15 @@ namespace SpaceStation.UI
                 || (_saveLoadPanel != null && _saveLoadPanel.IsOpen))
                 return;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && _choosingDifficulty)
-                ShowMain();
+            {
+                if (_sandboxMode)
+                {
+                    HideSandbox(); // 12-12 위기 세기 → 난이도 칸으로
+                    AudioService.TryPlay(l => l.UiClose);
+                }
+                else
+                    ShowMain();
+            }
         }
 
         private void ShowDifficulty()
@@ -134,6 +217,12 @@ namespace SpaceStation.UI
 
         private void ShowMain()
         {
+            if (_sandboxMode)
+            {
+                HideSandbox(); // 12-12 [뒤로] = 위기 세기 → 난이도 칸 (한 단계씩)
+                AudioService.TryPlay(l => l.UiClose);
+                return;
+            }
             _choosingDifficulty = false;
             _difficultyTween.Hide();
             SetInteractable(_difficultyPanel, false);
@@ -146,8 +235,19 @@ namespace SpaceStation.UI
         {
             if (SceneFader.Busy)
                 return;
-            GameStartOptions.Difficulty = _difficulties[index];
             SetInteractable(_difficultyPanel, false);
+            if (_sandboxMode)
+            {
+                // 12-12 자유 건설: 노멀 바탕 + 고른 위기 세기 (칸 순서 = 끔 · 약하게 · 보통)
+                var crisis = (SandboxCrisis)Mathf.Clamp(index, 0, 2);
+                GameStartOptions.Difficulty = _difficulties[Mathf.Clamp(_recommendedIndex, 0, _difficulties.Length - 1)];
+                GameStartOptions.Sandbox = true;
+                GameStartOptions.SandboxCrisis = crisis;
+                SceneFader.Load(SceneNames.Game, new LoadingCard { Title = "자유 건설", Detail = $"위기 {crisis.DisplayName()}" });
+                return;
+            }
+            GameStartOptions.Difficulty = _difficulties[index];
+            GameStartOptions.Sandbox = false;
             var d = _difficulties[index];
             SceneFader.Load(SceneNames.Game, new LoadingCard { Title = "새 정거장", Detail = d != null ? $"난이도 {d.DisplayName}" : null });
         }

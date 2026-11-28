@@ -13,6 +13,13 @@ namespace SpaceStation.Core
     {
         private static readonly ModuleCategory[] All = (ModuleCategory[])Enum.GetValues(typeof(ModuleCategory));
 
+        /// <summary>
+        /// 12-12 자유 건설 공통 고리: 모듈 → 탭 (null = 모듈의 분류 그대로). 자유 건설 판은 진화 모듈을 "진화 생산" 등 따로 탭에 (건설 화면이 판마다 정하고 끝나면 비움).
+        /// </summary>
+        public static Func<ModuleData, ModuleCategory> TabOf { get; set; }
+
+        private static ModuleCategory Tab(ModuleData m) => TabOf != null ? TabOf(m) : m.Category;
+
         /// <summary>보이는 모듈이 있는 분류만 enum 순서대로 (visible = null이면 모두).</summary>
         public static void GetAvailable(IReadOnlyList<ModuleData> modules, List<ModuleCategory> results, Func<ModuleData, bool> visible = null)
         {
@@ -21,7 +28,7 @@ namespace SpaceStation.Core
             {
                 foreach (var m in modules)
                 {
-                    if (m != null && m.Category == category && (visible == null || visible(m)))
+                    if (m != null && Tab(m) == category && (visible == null || visible(m)))
                     {
                         results.Add(category);
                         break;
@@ -40,7 +47,7 @@ namespace SpaceStation.Core
             results.Clear();
             foreach (var m in modules)
             {
-                if (m != null && m.Category == category && (visible == null || visible(m)))
+                if (m != null && Tab(m) == category && (visible == null || visible(m)))
                     results.Add(m);
             }
             if (unlockGrade == null || results.Count < 2)

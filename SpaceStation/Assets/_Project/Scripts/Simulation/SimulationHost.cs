@@ -69,8 +69,12 @@ namespace SpaceStation.Simulation
 
         public StationSimulation Simulation { get; private set; }
         public SimulationClock Clock => _clock;
-        /// <summary>이번 판에 적용된 난이도 (없으면 null = 에셋 값 그대로).</summary>
+        /// <summary>이번 판에 적용된 난이도 (없으면 null = 에셋 값 그대로). 자유 건설이면 노멀 바탕 판 전용 복사본.</summary>
         public DifficultyPreset Difficulty { get; private set; }
+        /// <summary>12-12 이번 판이 자유 건설인지 (게임 씬만).</summary>
+        public bool Sandbox { get; private set; }
+        /// <summary>12-12 자유 건설 위기 세기.</summary>
+        public SandboxCrisis SandboxCrisis { get; private set; }
         /// <summary>이번 판을 저장에서 불러왔으면 그 저장 (카메라 복원·알림용), 새 게임이면 null.</summary>
         public Save.SaveFile LoadedSave { get; private set; }
         /// <summary>불러올 때 찾지 못해 건너뛴 항목 수.</summary>
@@ -86,8 +90,15 @@ namespace SpaceStation.Simulation
                 var saved = FindDifficulty(pending.Meta.Difficulty);
                 if (saved != null)
                     GameStartOptions.Difficulty = saved; // 재시작해도 같은 난이도
+                GameStartOptions.Sandbox = pending.Meta.Sandbox; // 12-12 자유 건설은 저장 정보로 (예전 저장 = 엔드리스)
+                GameStartOptions.SandboxCrisis = (SandboxCrisis)pending.Meta.SandboxCrisis;
             }
             Difficulty = GameStartOptions.Difficulty != null ? GameStartOptions.Difficulty : _defaultDifficulty;
+            // 12-12 자유 건설 (게임 씬만 — 메인 메뉴 전시 정거장은 그대로): 노멀 바탕 + 위기 세기 · 게임 오버 끔
+            Sandbox = GameStartOptions.Sandbox && gameObject.scene.name == SceneNames.Game;
+            SandboxCrisis = Sandbox ? GameStartOptions.SandboxCrisis : SandboxCrisis.Normal;
+            if (Sandbox && Difficulty != null)
+                Difficulty = Difficulty.ForSandbox(SandboxCrisis, _balance, _grades);
             var balance = Difficulty != null ? Difficulty.ApplyTo(_balance) : _balance;
             var grades = Difficulty != null ? Difficulty.ApplyTo(_grades) : _grades;
             Simulation = new StationSimulation(new StationSimulationSettings
@@ -106,12 +117,13 @@ namespace SpaceStation.Simulation
                 Contact = _contact,
                 ResearchExpansion = _researchExpansion,
             });
-            if (_unlockChoices != null)
-                UnlockChoiceSystem.AttachTo(Simulation, _unlockChoices); // 13-1 타이쿤판 (세이브 복원 전에)
+            if (_unlockChoices != null && !Sandbox)
+                UnlockChoiceSystem.AttachTo(Simulation, _unlockChoices); // 13-1 타이쿤판 (세이브 복원 전에) · 자유 건설은 규칙 모두 열림 (SandboxSystem)
             if (_growthThreat != null)
                 GrowthThreatSystem.AttachTo(Simulation, _growthThreat, Difficulty != null ? _grades : null); // 13-2 타이쿤판 (13-7 난이도 간격 배율도 곡선에)
+            PlagueSystem plague = null;
             if (_plague != null)
-                PlagueSystem.AttachTo(Simulation, _plague, () => Random.value * 0.99999f); // 13-3 타이쿤판
+                plague = PlagueSystem.AttachTo(Simulation, _plague, () => Random.value * 0.99999f); // 13-3 타이쿤판
             if (_interiorBonus != null)
                 InteriorBonusSystem.AttachTo(Simulation, _interiorBonus); // 13-6 타이쿤판
             if (_midGrade != null)
@@ -122,14 +134,17 @@ namespace SpaceStation.Simulation
                 Simulation.Heat.Comfort = _heatPower; // CONNECT_1121 A10 온기 · A11 과부하 (타이쿤판)
             if (_heatPower != null)
                 EndlessHomeComfort.AttachTo(Simulation, _heatPower); // CONNECT_1121 7번 ① 방사선 힘든 주민 (보통 한도 + 특성)
+            CorruptionSystem corruption = null;
             if (_corruption != null)
-                CorruptionSystem.AttachTo(Simulation, _corruption, () => Random.value * 0.99999f); // CONNECT_1121 7번 ② 비리 · 파업 연결 (성장 위협 뒤 — 파업 기준 고리를 감쌈)
+                corruption = CorruptionSystem.AttachTo(Simulation, _corruption, () => Random.value * 0.99999f); // CONNECT_1121 7번 ② 비리 · 파업 연결 (성장 위협 뒤 — 파업 기준 고리를 감쌈)
             if (_supplyChain != null)
                 SupplyChainSystem.AttachTo(Simulation, _supplyChain); // CONNECT_1121 7번 ③ 공급 사슬 (광맥 뒤 — 생산 · 정보 창 고리를 감쌈)
             if (_symbol != null)
                 SymbolSystem.AttachTo(Simulation, _symbol); // CONNECT_1121 7번 ④ 상징 모듈 · 엔드리스 (공급 사슬 뒤)
+            if (Sandbox)
+                SandboxSystem.AttachTo(Simulation, SandboxCrisis, plague, corruption); // 12-12 자유 건설 (모든 붙이기 뒤 — 규칙 · 해금 · 위기 고리를 덮음)
             // Phase 9: 새 게임은 설정 값, 불러온 판은 저장에 진행 중 튜토리얼이 있을 때만 (게임 씬에서만)
-            if (_tutorial != null && gameObject.scene.name == SceneNames.Game)
+            if (_tutorial != null && gameObject.scene.name == SceneNames.Game && !Sandbox) // 12-12 자유 건설은 튜토리얼 없음
             {
                 bool start = pending != null
                     ? pending.Station != null && pending.Station.Tutorial != null && pending.Station.Tutorial.Active

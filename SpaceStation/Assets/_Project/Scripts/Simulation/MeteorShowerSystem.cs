@@ -358,7 +358,11 @@ namespace SpaceStation.Simulation
                * Sim.Adjacency.Multiplier(m, AdjacencyEffect.HitWeight); // CONNECT A8 요격 ← 장갑
 
         private float NextInterval()
-            => Sim.Balance.ShowerIntervalMin + _random01() * (Sim.Balance.ShowerIntervalMax - Sim.Balance.ShowerIntervalMin);
+            => (Sim.Balance.ShowerIntervalMin + _random01() * (Sim.Balance.ShowerIntervalMax - Sim.Balance.ShowerIntervalMin))
+               * (IntervalScale != null ? Mathf.Max(0.05f, IntervalScale()) : 1f);
+
+        /// <summary>12-12 자유 건설 공통 고리 (위기 약하게 = 2): 유성우 사이 간격 배율. null이면 1.</summary>
+        public Func<float> IntervalScale { get; set; }
 
         /// <summary>한글 마지막 글자에 받침이 있는지 (조사 이/가).</summary>
         private static bool HasFinalConsonant(string text)
