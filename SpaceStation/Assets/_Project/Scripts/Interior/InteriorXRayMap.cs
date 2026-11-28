@@ -117,13 +117,13 @@ namespace SpaceStation.Interior
             var dot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             Destroy(dot.GetComponent<Collider>());
             dot.transform.SetParent(_marker, false);
-            dot.transform.localScale = Vector3.one * 0.8f;
+            dot.transform.localScale = Vector3.one * 0.38f;
             dot.GetComponent<Renderer>().sharedMaterial = _c.Line;
             var stem = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             Destroy(stem.GetComponent<Collider>());
             stem.transform.SetParent(_marker, false);
             stem.transform.localPosition = new Vector3(0f, -0.75f, 0f);
-            stem.transform.localScale = new Vector3(0.06f, 0.75f, 0.06f);
+            stem.transform.localScale = new Vector3(0.04f, 0.75f, 0.04f);
             stem.GetComponent<Renderer>().sharedMaterial = _c.Line;
             Layout();
             Rebuild();
