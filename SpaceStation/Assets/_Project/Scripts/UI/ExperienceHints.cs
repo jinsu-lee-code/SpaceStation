@@ -24,6 +24,31 @@ namespace SpaceStation.UI
             return Sb.ToString();
         }
 
+        private static HoloArt _art;
+
+        /// <summary>
+        /// 체험 · 미니게임 안내 상자 바탕 = HUD 창과 같은 테크 틀 (사용자 2026-11-29 — 밋밋한 어두운 네모였음) + 글자 크기 고정 · 높이만 줄 수에 맞춤 (<see cref="ExperienceHintFit"/>).
+        /// 상자를 만든 직후 부름 (안내 글은 같은 캔버스 바로 아래에서 찾음).
+        /// </summary>
+        public static void Frame(UnityEngine.UI.Image back)
+        {
+            if (back == null)
+                return;
+            if (_art == null)
+            {
+                var all = Resources.FindObjectsOfTypeAll<HoloArt>();
+                _art = all.Length > 0 ? all[0] : null;
+            }
+            if (_art != null)
+            {
+                var ui = new HoloUi(_art, tech: true) { PanelLine = false };
+                ui.TechPanel(back.gameObject, HudTheme.PanelFill, HudTheme.AccentDim, null, 0.25f);
+            }
+            back.raycastTarget = false;
+            if (back.transform.parent != null)
+                back.transform.parent.gameObject.AddComponent<ExperienceHintFit>().Init(back.rectTransform);
+        }
+
         /// <summary>진행 칩 (한 단어 + 지금 / 최대, 지금은 굵게).</summary>
         public static string Chip(string word, int now, int max) => $"{word} <b>{now}</b><color={HudText.Muted}> / {max}</color>";
 
