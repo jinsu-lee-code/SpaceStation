@@ -215,6 +215,8 @@ namespace SpaceStation.UI
                 }
                 chips.Add($"{needs} {(fx != null ? fx.ServiceRadius(data) : data.ServiceRadius)}칸");
                 chips.Add($"{Icon("adj_seat")} {(count > 1 ? "각 " : "")}{data.ServiceCapacity}명"); // 맡는 주민 (요구마다)
+                if (fx != null && fx.ServiceHubRelay > 0)
+                    chips.Add($"{Icon("adj_relay")} 허브 중계 {fx.ServiceHubRelay}"); // 연구 화면 ⑦ 구역 계획: 반경 안 연결 허브에서 반경을 다시 셈 (단계 수)
             }
             if (data.GrowthIntervalMultiplier < 0.999f)
                 chips.Add($"{Icon("growth")} 간격 -{(1f - data.GrowthIntervalMultiplier) * 100f:0}%"); // 인구 증가 간격
@@ -243,7 +245,7 @@ namespace SpaceStation.UI
             if (data.ShelterCapacity > 0)
                 chips.Add($"{Icon("shield")} 폭풍 대피 {data.ShelterCapacity}명");
             if (data.AdjacencyRelay)
-                chips.Add($"{Icon("module")} 인접 중계");
+                chips.Add($"{Icon("module")} 인접 중계" + (fx != null && fx.ServiceHubRelay > 0 ? " · 서비스 반경" : "")); // ⑦ 구역 계획이면 서비스 반경도 이어 줌
             if (data.WarningBonus > 0f)
                 chips.Add($"{Icon("adj_meteor")} 예보 +{data.WarningBonus:0}초");     // 유성우 · 포격 예보
             if (data.ResearchSpeedBonus > 0f)

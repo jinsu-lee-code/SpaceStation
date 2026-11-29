@@ -238,6 +238,8 @@ namespace SpaceStation.Simulation
         public ImmigrationSystem Immigration { get; }
         /// <summary>12-4 연구 확장 (설정에 없으면 null).</summary>
         public ResearchExpansionSystem ResearchExpansion { get; }
+        /// <summary>연구 화면 ⑦ 대피 훈련 (다리 — 연구 확장 설정이 없으면 null, 마치지 않았으면 아무것도 안 함).</summary>
+        public EvacuationSystem Evacuation { get; }
 
         public StationSimulation(StationSimulationSettings settings)
         {
@@ -359,6 +361,8 @@ namespace SpaceStation.Simulation
             Immigration = AddSystem(new ImmigrationSystem(), TickStepNames.Population); // 12-5 여객 도킹 포트 (포트가 없으면 아무것도 안 함)
             if (settings.ResearchExpansion != null)
                 ResearchExpansion = AddSystem(new ResearchExpansionSystem(settings.ResearchExpansion), TickStepNames.Research); // 레벨 연구 바로 뒤
+            if (ResearchExpansion != null) // ⑦ 대피 훈련 (다리는 연구 확장에 있음): 인구 계산 전에 임시 거처 — 다리를 마치지 않았으면 아무것도 안 함
+                Evacuation = AddSystem(new EvacuationSystem(_stats.EffectiveHousing), TickStepNames.Needs);
             if (settings.Contact != null)
                 Contact = AddSystem(new ContactSystem(settings.Contact, settings.HazardRandom01), HeatSystem.SystemKey); // 지구급 전에는 아무것도 안 함
             if (Contact != null && settings.Contact.Fleet != null) // REVIEW_1115 6번 단계형 습격 (규칙 '함대 습격'이 열려야 넘겨받음)

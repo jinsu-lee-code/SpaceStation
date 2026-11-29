@@ -62,3 +62,6 @@ MonoBehaviour:
   _clampToGradeBand: 1
   _crowdingStart: 0.8
   _crowdingMaxThreshold: 10
+  _shellModules:
+  - {fileID: 11400000, guid: b7b4f6178f0f04042b3cff17e0bb328a, type: 2}
+  - {fileID: 11400000, guid: 4ab255fdd7b523f4c83419b6c491f16e, type: 2}

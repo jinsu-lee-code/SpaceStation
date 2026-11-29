@@ -65,6 +65,7 @@ namespace SpaceStation.Editor
                     new ModulePoint(120f, 2.4f),
                 },
                 0.8f, 10f);
+            config.SetShellModules(ShellModules());
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
 
@@ -464,6 +465,25 @@ namespace SpaceStation.Editor
         private const string MidGradePath = "Assets/_Project/Data/Tycoon/MidGradeConfig.asset";
         private const string InteriorBonusPath = "Assets/_Project/Data/Tycoon/InteriorBonusConfig.asset";
         private const string GrowthPath = "Assets/_Project/Data/Tycoon/GrowthThreatConfig.asset";
+
+        /// <summary>
+        /// 연구 화면 ⑦ 외곽 설계 (다리: 건설 × 방어, docs/DESIGN_research_screen.md 2-2 가안 · 사용자 결정 Q6 2026-11-29): 노출 면을 위협 규모 셈에서 덜 세는 모듈 =
+        /// 구조 프레임 · 장갑 격벽 (배율은 다리 에셋 BR_HullDesign의 FrameExposureScale).
+        /// </summary>
+        private static List<ModuleData> ShellModules()
+        {
+            var list = new List<ModuleData>();
+            foreach (var name in new[] { "MD_StructureFrame", "MD_ArmorBulkhead" })
+            {
+                var m = AssetDatabase.LoadAssetAtPath<ModuleData>($"Assets/_Project/Data/Modules/{name}.asset");
+                if (m != null)
+                    list.Add(m);
+                else
+                    Debug.LogWarning($"[TycoonSetup] 외곽 설계 모듈 없음: {name}");
+            }
+            return list;
+        }
+
         private const string PlaguePath = "Assets/_Project/Data/Tycoon/PlagueConfig.asset";
         private const int CityGrade = 4;
         private const int NationGrade = 5;

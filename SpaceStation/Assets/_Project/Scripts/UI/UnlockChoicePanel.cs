@@ -325,7 +325,9 @@ namespace SpaceStation.UI
             st.Append($"<color={Soft}><b>다음 등급 후보로 넘어감</b>  {Names(_choices.Carry)}</color>");
             var threat = _sim.GetSystem<GrowthThreatSystem>(); // 13-2 위기 크기 = 내 정거장 상태
             if (threat != null)
-                st.Append($"\n<b>위협 규모</b>  노출 면 {threat.Exposure} → 운석 {threat.MeteorHitsMin}~{threat.MeteorHitsMax}개 · 간격 ×{threat.EventIntervalMultiplier:0.00}"
+                st.Append($"\n<b>위협 규모</b>  노출 면 {threat.Exposure}"
+                          + (threat.ShellSaved > 0.01f ? $" (외곽 설계 -{threat.ShellSaved:0} → {threat.WeightedExposure:0})" : "") // 연구 화면 ⑦ 외곽 설계 (다리가 없으면 안 붙음)
+                          + $" → 운석 {threat.MeteorHitsMin}~{threat.MeteorHitsMax}개 · 간격 ×{threat.EventIntervalMultiplier:0.00}"
                           + $"  ·  모듈 {threat.ModuleCount} → 강도 ×{threat.EventIntensityMultiplier:0.0}"
                           + $"  ·  밀집도 {threat.Crowding * 100f:0}% → 파업 기준 +{threat.CrowdingThreshold:0}"
                           + (_sim.RuleOpen(StationRule.SocialCrisis, false) ? "" : $" <color={Soft}>(사회 사건이 열리면)</color>"));

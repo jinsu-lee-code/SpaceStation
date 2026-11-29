@@ -98,6 +98,8 @@ namespace SpaceStation.Simulation
 
         // 연구 화면 ① 통합 연구 (다리) 층: 다리만 정하는 새 값을 따로 읽는다 (Get과 달리 레벨 · 연계 값에 가려지지 않음).
         // ⑥ 읽는 곳: 원거리 채굴 = OreVeinSystem (타이쿤) · 열 회수 = HeatSystem.WarmMax · 피해 통제 = DamageSystem.Damage · StationEventEffects.HandleSpreadDue.
+        // ⑦ 읽는 곳: 부하 분산 = HeatSystem.GridRange · 대피 훈련 = EvacuationSystem (+ PopulationSimulation.OvercrowdingAllowance) · 구역 계획 = NeedsSystem (ServiceRelay) ·
+        //   외곽 설계 = GrowthThreatSystem.Refresh (타이쿤). 전력 배분 자동 (PowerPriorityAuto)은 기능이 아직 없어 값만 — ⑩ 전력 배분에서 읽음.
         // 그 값을 준 다리의 효과 규칙 (BridgeResearchData.RequiredRule)이 닫혀 있으면 읽는 그 순간 지금 값 (GetBridge). 다리가 없으면 모두 지금 값 그대로.
         /// <summary>채굴 도킹이 광맥에 닿는 거리 +칸 (원거리 채굴, 0 = 면으로 맞닿아야 함).</summary>
         public int OreVeinReach => Math.Max(0, (int)Math.Round(GetBridge(ResearchStat.OreVeinReach, 0f)));
@@ -105,7 +107,7 @@ namespace SpaceStation.Simulation
         public float WarmRangeMax(float baseMax) => Math.Max(baseMax, GetBridge(ResearchStat.WarmRangeMax, baseMax));
         /// <summary>배전 범위 +칸 (부하 분산).</summary>
         public int GridRangeBonus => Math.Max(0, (int)Math.Round(GetBridge(ResearchStat.GridRangeBonus, 0f)));
-        /// <summary>전력 부족 예측 때 끄는 순서를 저절로 정하는지 (부하 분산 1차).</summary>
+        /// <summary>전력 부족 예측 때 끄는 순서를 저절로 정하는지 (부하 분산 1차). ⑦ 기준 아직 읽는 곳 없음 — 전력 배분 우선순위 기능 (⑩)이 생기면 그쪽이 읽음.</summary>
         public bool PowerPriorityAuto => GetBridge(ResearchStat.PowerPriorityAuto, 0f) > 0.5f;
         /// <summary>파손 확산까지 (초, 피해 통제). 밸런스 값이 0(확산 없음)이면 그대로 0, 다리는 늘리기만 함.</summary>
         public float SpreadAfterSeconds => _config.SpreadAfterSeconds <= 0f ? 0f : Math.Max(_config.SpreadAfterSeconds, GetBridge(ResearchStat.SpreadDelaySeconds, 0f));

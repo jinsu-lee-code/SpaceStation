@@ -248,7 +248,7 @@ namespace SpaceStation.Interior
             }
             if (a.Kind == IncidentKind.Breaker && a.Overload && !Is(a, InnerFace.BreakerOneSwitch))
             {
-                Set($"배전 범위 밖이라 스위치가 하나 더 내려갔어요 (발전 · 배터리에서 {Sim.Heat.Comfort.GridRange}칸 넘음)", "배전 범위 밖 · 스위치 +1"); // CONNECT A11
+                Set($"배전 범위 밖이라 스위치가 하나 더 내려갔어요 (발전 · 배터리에서 {Sim.Heat.GridRange}칸 넘음{Sim.Heat.GridRangeNote})", "배전 범위 밖 · 스위치 +1"); // CONNECT A11
                 Visual(null, "power", false);
             }
             if (Is(a, InnerFace.FilterRadiation))
@@ -306,7 +306,7 @@ namespace SpaceStation.Interior
             if (a.Tutorial || Sim.Adjacency == null || a.Room?.Data == null)
                 return null;
             if (a.Kind == IncidentKind.Breaker && a.Overload) // CONNECT A11 — 이웃보다 먼저 (풀 수 있는 원인)
-                return $"{Sim.Heat.Comfort.GridRange}칸 안에 배터리를 두면 차단기가 덜 잦고 스위치도 덜 내려가요 (배전 범위)";
+                return $"{Sim.Heat.GridRange}칸 안에 배터리를 두면 차단기가 덜 잦고 스위치도 덜 내려가요 (배전 범위)";
             if (a.Kind == IncidentKind.Fire && a.HotRoom && NeighborWith(a, InnerFace.FireTwoFlames) == null) // CONNECT A10
                 return "방열판을 붙여 열을 내리면 불길이 한 곳으로 줄어요";
             InnerFace want;

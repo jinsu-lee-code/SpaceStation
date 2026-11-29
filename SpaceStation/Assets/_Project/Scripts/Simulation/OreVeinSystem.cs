@@ -69,7 +69,12 @@ namespace SpaceStation.Simulation
             explore.ReachCross = true; // 범위 선 = 십자 (곧은 방향만 닿음 — Within)
             explore.EffectText = system.Describe;
             explore.NameText = _ => "광맥";
-            sim.ModuleInfoText = system.DockInfo;
+            var info = sim.ModuleInfoText; // 연구 화면 ⑦: 앞서 붙은 줄 (성장 위협의 외곽 설계 한 줄)을 덮지 않고 이어 붙임 — 공급 사슬 · 상징 모듈과 같은 방식
+            sim.ModuleInfoText = m =>
+            {
+                string a = info?.Invoke(m), b = system.DockInfo(m);
+                return string.IsNullOrEmpty(a) ? b : string.IsNullOrEmpty(b) ? a : a + "\n" + b;
+            };
             sim.ModuleProductionScale = system.Scale;
             return system;
         }

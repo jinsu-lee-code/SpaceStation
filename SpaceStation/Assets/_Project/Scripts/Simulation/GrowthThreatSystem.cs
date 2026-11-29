@@ -56,6 +56,12 @@ namespace SpaceStation.Simulation
                 sim.Crisis.ThresholdModifier = () => system.CrowdingThreshold;
             if (sim.MeteorShower != null)
                 sim.MeteorShower.HitsMultiplier = () => system.ShowerMultiplier >= 0f ? system.ShowerMultiplier : sim.Balance.ShowerHitsMultiplier; // 작은 정거장 유성우 완화
+            var info = sim.ModuleInfoText; // ⑦ 외곽 설계 한 줄 (판 고리 — 앞서 붙은 줄 뒤에)
+            sim.ModuleInfoText = m =>
+            {
+                string a = info?.Invoke(m), b = system.ShellInfo(m);
+                return string.IsNullOrEmpty(a) ? b : string.IsNullOrEmpty(b) ? a : a + "\n" + b;
+            };
             return system;
         }
 
@@ -63,6 +69,14 @@ namespace SpaceStation.Simulation
         public GrowthThreatConfig Config => _config;
         /// <summary>우주로 노출된 면 총합.</summary>
         public int Exposure { get; private set; }
+        /// <summary>
+        /// 연구 화면 ⑦ 외곽 설계 (다리): 위협 규모를 정하는 노출 면 = 구조 프레임 · 장갑 격벽 (<see cref="GrowthThreatConfig.ShellModules"/>)의 면만 × <see cref="ResearchEffects.FrameExposureScale"/>
+        /// (1차 0.5 · 2차 0.25). 다리가 없으면 <see cref="Exposure"/>와 같음 (정수 합 그대로 → 운석 개수 · 간격 · 유성우가 예전 그대로).
+        /// 운석이 맞을 곳 무게 (<see cref="DamageSystem.ModuleMeteorWeight"/>)는 바꾸지 않음.
+        /// </summary>
+        public float WeightedExposure { get; private set; }
+        /// <summary>⑦ 외곽 설계가 덜 센 면 (= <see cref="Exposure"/> − <see cref="WeightedExposure"/>, 다리 없음 = 0).</summary>
+        public float ShellSaved => Math.Max(0f, Exposure - WeightedExposure);
         /// <summary>등급 조건으로 세는 모듈 수.</summary>
         public int ModuleCount { get; private set; }
         /// <summary>밀집도 = 인구 ÷ 거주 수용 (수용 0이면 0).</summary>
@@ -159,18 +173,37 @@ namespace SpaceStation.Simulation
         public void Refresh()
         {
             int count = Sim.Grid.Modules.Count;
-            if (!_dirty && count == _lastCount)
-                return; // 알림 없이 바뀐 경우(세이브 복원 등)도 개수로 잡음
+            float scale = Sim.Effects.FrameExposureScale; // ⑦ 외곽 설계 (다리 없음 = 1)
+            if (!_dirty && count == _lastCount && scale == _lastScale)
+                return; // 알림 없이 바뀐 경우(세이브 복원 등)도 개수로 잡음 · 다리를 마치면 배율로 잡음
             _dirty = false;
             _lastCount = count;
+            _lastScale = scale;
             int exposure = 0;
+            float weighted = 0f;
             foreach (var m in Sim.Grid.Modules)
-                exposure += DamageSystem.CountExposedFaces(Sim.Grid, m);
+            {
+                int faces = DamageSystem.CountExposedFaces(Sim.Grid, m);
+                exposure += faces;
+                weighted += scale < 1f && _config.IsShell(m.Data) ? faces * scale : faces;
+            }
             Exposure = exposure;
+            WeightedExposure = weighted;
             ModuleCount = StationProgression.CountGradeModules(Sim.Grid);
-            (_hitsMin, _hitsMax, _interval) = _config.AtExposure(exposure);
-            _shower = _config.ShowerAt(exposure);
+            (_hitsMin, _hitsMax, _interval) = _config.AtExposure(weighted);
+            _shower = _config.ShowerAt(weighted);
             _intensity = _config.IntensityAt(ModuleCount);
+        }
+
+        private float _lastScale = 1f;
+
+        /// <summary>⑦ 모듈 정보 창 한 줄: 외곽 설계로 위협 셈에서 덜 세는 모듈 (다리 없음 · 대상 아님 = null).</summary>
+        public string ShellInfo(ModuleInstance module)
+        {
+            float scale = Sim.Effects.FrameExposureScale;
+            if (module == null || scale >= 1f || !_config.IsShell(module.Data))
+                return null;
+            return $"외곽 설계: 위협 규모 셈 노출 면 ×{scale:0.##} (운석이 맞을 곳은 그대로)";
         }
     }
 }
