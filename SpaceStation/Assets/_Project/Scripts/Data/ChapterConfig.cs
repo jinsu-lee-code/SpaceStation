@@ -34,7 +34,22 @@ namespace SpaceStation.Data
         [Tooltip("엔딩의 마지막 송신 (줄마다 자막 하나 — 인간 미스터리의 답, T8)")]
         [SerializeField, TextArea(3, 8)] private string _finalTransmission = "";
 
+        [Header("14-7c 추모관 (사용자 결정 2026-11-30)")]
+        [Tooltip("추모관 모듈 (안에 떠난 주민의 이름 벽 · 꺼지지 않는 등)")]
+        [SerializeField] private ModuleData _memorialModule;
+        [Tooltip("추모관을 처음 지을 때 한 번 움직이는 코어 축 (상징 — 자원 효과 없음)")]
+        [SerializeField] private List<AxisShift> _memorialShifts = new List<AxisShift>();
+
         public float TimedEventGap => _timedEventGap;
+        public ModuleData MemorialModule => _memorialModule;
+        public IReadOnlyList<AxisShift> MemorialShifts => _memorialShifts;
+
+        public void EditorSetMemorial(ModuleData module, List<AxisShift> shifts)
+        {
+            _memorialModule = module;
+            _memorialShifts = shifts ?? new List<AxisShift>();
+        }
+
         public int EndingCleanMin => _endingCleanMin;
         public string FinalTransmission => _finalTransmission;
 

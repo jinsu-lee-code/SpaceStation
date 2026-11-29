@@ -540,6 +540,16 @@ MonoBehaviour:
     Pole: 0
     Axis: 0
     Text: "\uADF8\uB798\uB3C4 \uC774\uAC83\uC774 \uB0B4\uAC00 \uB9CC\uB4E0 \uC9C0\uAD6C\uB2E4."
+  - Key: memorial.built
+    Pole: 0
+    Axis: 0
+    Text: "\uCD94\uBAA8\uAD00\uC744 \uC9C0\uC5C8\uB2E4. \uB5A0\uB09C \uC774\uB4E4\uC758
+      \uC774\uB984\uC744 \uC774\uACF3\uC5D0 \uB0A8\uAE34\uB2E4."
+  - Key: memorial.built
+    Pole: 2
+    Axis: 3
+    Text: "\uCD94\uBAA8\uAD00\uC744 \uC9C0\uC5C8\uB2E4. \uC5B8\uC820\uAC00\uB294
+      \uC774 \uC774\uB984\uB4E4\uB3C4 \uB193\uC544 \uC918\uC57C\uACA0\uC9C0."
   - Key: ending.tour
     Pole: 0
     Axis: 0

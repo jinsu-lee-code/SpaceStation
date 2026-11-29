@@ -125,6 +125,7 @@ namespace SpaceStation.UI
             _interior =FindFirstObjectByType<Interior.InteriorMode>(FindObjectsInactive.Include);
             if (_interior != null)
                 _interior.InsideChanged += HandleInsideChanged;
+            Interior.MemorialRoom.Attach(_interior, _station, _chapters.Config.MemorialModule); // 14-7c 추모관 안 이름 벽 · 꺼지지 않는 등
             _cardTween.Play(restart: true);
             // 불러온 판이 전환 · 끝 상태면 그 화면부터
             if (_chapters.Phase == ChapterPhase.Transition)

@@ -132,6 +132,9 @@ namespace SpaceStation.Simulation
             // 14-5 서사판 7장 방문 세력 · 함대 습격 (목표 표시 · 위기 대함대, 장 틀 위에서만)
             if (Simulation.Contact != null && Simulation.Chapters != null && gameObject.scene.name == SceneNames.Game)
                 Simulation.AddSystem(new ChapterRaid(), TickStepNames.Events);
+            // 14-7c 서사판 추모관 (처음 지을 때 코어 축 · 혼잣말, 장 설정에 추모관이 있을 때)
+            if (Simulation.Chapters != null && Simulation.Chapters.Config.MemorialModule != null && gameObject.scene.name == SceneNames.Game)
+                Simulation.AddSystem(new MemorialSystem(Simulation.Chapters.Config), TickStepNames.Events);
             // Phase 9: 새 게임은 설정 값, 불러온 판은 저장에 진행 중 튜토리얼이 있을 때만 (게임 씬에서만)
             if (_tutorial != null && gameObject.scene.name == SceneNames.Game)
             {

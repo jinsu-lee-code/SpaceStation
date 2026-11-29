@@ -35,3 +35,8 @@ MonoBehaviour:
     \uB454\uB2E4. \uADF8 \uCE78\uC5D0 \uB204\uAC00 \uC774\uB984\uC744 \uC801\uB4E0,
     \uC774 \uBC29\uC8FC\uC758 \uC120\uD0DD\uC740 \uACB0\uAD6D \uC0AC\uB78C\uC758
     \uAC83\uC774\uB2E4."
+  _memorialModule: {fileID: 11400000, guid: d688a01634f41a046b3aa408dc09032b, type: 2}
+  _memorialShifts:
+  - Axis: 3
+    Toward: 1
+    Size: 0

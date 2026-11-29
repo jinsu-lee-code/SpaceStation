@@ -89,7 +89,7 @@ namespace SpaceStation.Editor
             // 13-6c 3장 구성 (사용자 결정 2026-10-18 · 19): 목표 = 필수 3(대형 · 첫 이민선 맞이하기 · 정책 하나 시행) + 선택 2(휴게실 가동 · 여객 도킹 포트 짓기),
             // 절정 = 대이주(예고 3분 · 배 3척 · 45초 간격 · 척당 5~7명 · 정리 90초), 여객 도킹 포트를 3장에서 엶 (D-11)
             ChapterThree(ch3);
-            AddUnlocks(ch3, M("MD_PassengerPort"));
+            AddUnlocks(ch3, M("MD_PassengerPort"), Memorial()); // 14-7c 추모관 (첫 '떠남'이 생기는 장)
 
             // 13-7a 꺼져 가는 지구의 불빛 (사용자 결정 2026-10-19: 장 안에서 서서히 + 장 전환 때 크게, 1장 100% → 3장 끝 약 48%)
             SetEarthLights(ch1, 1f, 0.92f, 900f);
@@ -113,6 +113,7 @@ namespace SpaceStation.Editor
                 AssetDatabase.CreateAsset(config, configPath);
             }
             SetChapterList(config, chapters);
+            MemorialConfig(config);
             AssetDatabase.SaveAssets();
 
             // 씬: 호스트 연결 + 장 화면
@@ -1772,6 +1773,67 @@ namespace SpaceStation.Editor
             EditorUtility.SetDirty(config);
         }
 
+        /// <summary>서사판 전용 모듈이라 장 데이터 곁에 (Data/Modules는 공통 기본 36종 · 진화 모듈 — 공통 시험이 그 폴더를 훑음).</summary>
+        private const string MemorialPath = Folder + "/MD_Memorial.asset";
+
+        /// <summary>
+        /// 14-7c 추모관 (사용자 결정 2026-11-30): 3장부터 짓는 1칸 생활 모듈 — 자원 효과 없음 (상징), 처음 지을 때 한 번 코어 기억 쪽 작게 (<see cref="MemorialConfig"/>),
+        /// 안에 떠난 주민 이름 벽 · 꺼지지 않는 등 (<c>Interior.MemorialRoom</c>). 값은 가안 (금속 60 · 전력 0.5). 외형 모델은 Blender 작업 뒤 연결 (그전엔 그레이박스).
+        /// </summary>
+        private static ModuleData Memorial()
+        {
+            var m = LoadOrCreate<ModuleData>(MemorialPath);
+            var so = new SerializedObject(m);
+            so.FindProperty("_displayName").stringValue = "추모관";
+            so.FindProperty("_category").enumValueIndex = (int)ModuleCategory.Life;
+            var cells = so.FindProperty("_cellOffsets");
+            cells.arraySize = 1;
+            cells.GetArrayElementAtIndex(0).vector3IntValue = Vector3Int.zero;
+            so.FindProperty("_removable").boolValue = true;
+            so.FindProperty("_countsTowardGrade").boolValue = true;
+            var cost = so.FindProperty("_buildCost");
+            cost.arraySize = 1;
+            cost.GetArrayElementAtIndex(0).FindPropertyRelative("Type").enumValueIndex = (int)ResourceType.Metal;
+            cost.GetArrayElementAtIndex(0).FindPropertyRelative("Amount").floatValue = 60f;
+            var use = so.FindProperty("_consumption");
+            use.arraySize = 1;
+            use.GetArrayElementAtIndex(0).FindPropertyRelative("Type").enumValueIndex = (int)ResourceType.Power;
+            use.GetArrayElementAtIndex(0).FindPropertyRelative("Amount").floatValue = 0.5f;
+            // 인접 태그 (기본 모듈은 하나 이상 — CONNECT A3): 정숙 (의료실 · 학교 · 연구소처럼 조용해야 하는 곳)
+            var tags = so.FindProperty("_adjacencyTags");
+            tags.arraySize = 1;
+            tags.GetArrayElementAtIndex(0).objectReferenceValue = AssetDatabase.LoadAssetAtPath<AdjacencyTag>("Assets/_Project/Data/Adjacency/Tags/AT_Quiet.asset");
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>14-7c 장 설정에 추모관 · 처음 지을 때 축 (기억 쪽 작게 — 축 점검 2026-11-30: 기억 55 · 망각 55 안팎).</summary>
+        private static void MemorialConfig(ChapterConfig config)
+        {
+            config.EditorSetMemorial(AssetDatabase.LoadAssetAtPath<ModuleData>(MemorialPath),
+                new List<AxisShift> { new AxisShift(CoreAxis.Memory, CorePole.First, ShiftSize.Small) });
+            EditorUtility.SetDirty(config);
+        }
+
+        /// <summary>14-7c 추모관만 따로 (1 ~ 3장을 다시 만들지 않고): 모듈 데이터 · 3장 해금 · 장 설정 · 코어 문장.</summary>
+        [MenuItem("SpaceStation/Chapters/Setup Memorial (14-7c 추모관)")]
+        public static void SetupMemorial()
+        {
+            var config = AssetDatabase.LoadAssetAtPath<ChapterConfig>(Folder + "/Chapters.asset");
+            var ch3 = AssetDatabase.LoadAssetAtPath<ChapterData>(Folder + "/CH_3.asset");
+            if (config == null || ch3 == null)
+            {
+                Debug.LogError("[ChapterSetup] 장 데이터가 없음 — SpaceStation/Chapters/Setup Greybox 먼저");
+                return;
+            }
+            AddUnlocks(ch3, Memorial());
+            MemorialConfig(config);
+            CoreLines();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ChapterSetup] 추모관: MD_Memorial · 3장 해금 · 장 설정");
+        }
+
         private const string RaidFleetPath = Folder + "/RaidFleetCampaign.asset";
         private const string ContactConfigPath = "Assets/_Project/Data/Contact/ContactConfig.asset";
 
@@ -2204,6 +2266,9 @@ namespace SpaceStation.Editor
                 ("ending.axis.none", CorePole.Neutral, CoreAxis.Care, "나는 어느 쪽으로도 크게 기울지 않았다. 그것도 하나의 선택이었다."),
                 ("ending.close", CorePole.Neutral, CoreAxis.Care, "이것이 내가 만든 또 하나의 지구다."),
                 ("ending.close.Alone", CorePole.Neutral, CoreAxis.Care, "그래도 이것이 내가 만든 지구다."),
+                // 14-7c 추모관을 처음 지었을 때 (확인용 초안)
+                ("memorial.built", CorePole.Neutral, CoreAxis.Care, "추모관을 지었다. 떠난 이들의 이름을 이곳에 남긴다."),
+                ("memorial.built", CorePole.Second, CoreAxis.Memory, "추모관을 지었다. 언젠가는 이 이름들도 놓아 줘야겠지."),
                 // 14-7 '홀로 남은 코어' 컷 — 빈 방을 1인칭으로 지나가며 (줄마다 자막, 방과 맞추지 않는 말로)
                 ("ending.tour", CorePole.Neutral, CoreAxis.Care, "방마다 불을 켜 두었다. 누가 돌아올지도 모르니까.\n아무것도 흐트러지지 않는다. 치울 일도 없다.\n들리는 건 공기 돌리는 소리뿐이다."),
                 // 13-8 ③ 보완 (사용자 결정 2026-10-25): 장 안에서 지구 불빛이 한 단계 줄 때 코어 혼잣말 (상태 줄 "코어 · " 머리 + 지구 깜빡임)
