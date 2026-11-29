@@ -156,6 +156,10 @@ namespace SpaceStation.Simulation
             if (s == null)
                 return 0;
             int missing = 0;
+            // 복원하는 동안은 게임 오버를 판정하지 않음 — 다 복원한 뒤 8번 Tick(0)에서 판정 (서사판 14-7: 주민 0명으로 끝난 판을 불러오면
+            // 새 판의 시작 인구로 '주민이 있었음'이 켜진 채 인구 0이 들어와, 빈 정거장을 허락하는 장 기록이 복원되기 전에 게임 오버가 났음)
+            bool noGameOver = sim.Session.NoGameOver;
+            sim.Session.NoGameOver = true;
 
             // 1. 연구 레벨 (저장 한도·수용 인원·배터리 용량이 먼저 맞아야 재고가 잘리지 않음)
             foreach (var lv in s.ResearchLevels)
@@ -299,6 +303,7 @@ namespace SpaceStation.Simulation
 
             // 8. 파생값 다시 계산 (시간은 흐르지 않음), 최고 등급 기록 · 구간 시작 값은 그 뒤에 덮어씀
             //    (복원 중 등급이 오르며 생긴 ★ · 결과 화면 구간 마감을 지움 — UI는 아직 구독 전)
+            sim.Session.NoGameOver = noGameOver;
             sim.Tick(0f);
             var prog = sim.Progression;
             int highest = s.HighestGrade;
