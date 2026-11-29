@@ -55,7 +55,7 @@ namespace SpaceStation.Editor
             CoreLines();
 
             // 13-3 이민선 시계 + 종족 (사용자 결정 2026-10-18: 시작 토끼 → 3장 곰, 2장부터 약 4분 · 4~6명 · 1분 전 예보, 2장부터 자연 증가 느리게)
-            var ark = ArkShips(out var rabbit, out var bear, out var fox, out var penguin, out var dog);
+            var ark = ArkShips(out var rabbit, out var bear, out var fox, out var penguin, out var dog, out var cat);
             Ships(ch1, false, null, 1f);
             Ships(ch2, true, null, 3f);
             Ships(ch3, true, bear, 3f);
@@ -103,7 +103,7 @@ namespace SpaceStation.Editor
 
             // 14-0 4~7장 틀 (그레이박스 — 실제 내용은 14-1 · 14-2 · 14-4 · 14-5)
             var chapters = new List<ChapterData> { ch1, ch2, ch3 };
-            chapters.AddRange(LaterChapters(grades, fox, penguin, dog));
+            chapters.AddRange(LaterChapters(grades, fox, penguin, dog, cat));
 
             var configPath = Folder + "/Chapters.asset";
             var config = AssetDatabase.LoadAssetAtPath<ChapterConfig>(configPath);
@@ -385,7 +385,7 @@ namespace SpaceStation.Editor
         /// 13-3 종족 2종 + 이민선 설정 (사용자 결정 2026-10-18 D-8: 기본값 = 사회 1 + 기술 1 + 견딤 1, 값은 그레이박스 초안).
         /// 토끼: 의료 중시 · 통제에 순응 · 식량 생산 + / 곰: 여가 중시 · 통제에 반발 · 수리 속도 + · 열에 강함.
         /// </summary>
-        private static ArkShipConfig ArkShips(out SpeciesData rabbit, out SpeciesData bear, out SpeciesData fox, out SpeciesData penguin, out SpeciesData dog)
+        private static ArkShipConfig ArkShips(out SpeciesData rabbit, out SpeciesData bear, out SpeciesData fox, out SpeciesData penguin, out SpeciesData dog, out SpeciesData cat)
         {
             rabbit = LoadOrCreate<SpeciesData>(Folder + "/SP_Rabbit.asset");
             rabbit.EditorSet("rabbit", "토끼", "겁이 많지만 부지런한 무리. 아플 때 돌봐 줄 곳을 먼저 찾고, 텃밭을 잘 가꾼다.",
@@ -541,8 +541,19 @@ namespace SpaceStation.Editor
                 ("ship.refuse", "코어 판단을 믿습니다! 그래도 저 배가 무사하면 좋겠습니다!"));
             EditorUtility.SetDirty(dog);
 
+            // 14-5a 7장 고양이 (사용자 결정 2026-11-30): 제 갈 길을 가는 무리 — 여가 중시 · 통제에 반발 · 요격 눈 (포탑 격추 확률 +2%/명, 최대 +10%) · 더위에 강함 · 방사선 보통,
+            // 한마디 = 느긋하고 도도한 반말 ('~거든.' '~려나.', 관심 없는 척하다 한마디씩 정곡) — 한마디는 14-5d. 문장은 확인용 초안
+            cat = LoadOrCreate<SpeciesData>(Folder + "/SP_Cat.asset");
+            cat.EditorSet("cat", "고양이", "제 갈 길을 가는 무리. 느긋하게 쉴 자리를 중시하고, 멀리서 다가오는 것을 누구보다 먼저 알아챈다.",
+                ResidentNeed.Recreation, 0.5f, -0.5f, ResidentTrait.Spotter, 0.02f, 0.1f, 0.5f, 0f);
+            cat.EditorSetShip(new Color(0.72f, 0.68f, 0.86f),
+                "배 한 척이 방주에 닿았다. 어느 세력의 표시도 달려 있지 않다.",
+                "고양이들이다. 세력 사이를 떠돌다 여기까지 왔다고 한다.",
+                "멀리서 오는 것을 먼저 본다고 한다. 지금은 그 눈이 필요하다.");
+            EditorUtility.SetDirty(cat);
+
             var ark = LoadOrCreate<ArkShipConfig>(ArkPath);
-            ark.EditorSet(rabbit, new List<SpeciesData> { rabbit, bear, fox, penguin, dog },
+            ark.EditorSet(rabbit, new List<SpeciesData> { rabbit, bear, fox, penguin, dog, cat },
                 new List<AxisShift> { new AxisShift(CoreAxis.Care, CorePole.Second, ShiftSize.Medium), new AxisShift(CoreAxis.Scope, CorePole.Second, ShiftSize.Small) },
                 new List<AxisShift> { new AxisShift(CoreAxis.Care, CorePole.First, ShiftSize.Small) },
                 new List<AxisShift> { new AxisShift(CoreAxis.Care, CorePole.First, ShiftSize.Medium), new AxisShift(CoreAxis.Scope, CorePole.First, ShiftSize.Small) });
@@ -1042,6 +1053,59 @@ namespace SpaceStation.Editor
             // 장 전환 연출의 옛 녹음 (확인용 초안)
             Transmission(chapter, "기록 31. 방주를 띄우기 전에 우리도 모여 물었다. 누가 타고 누가 남는가. 아무도 대답하지 못했다. 그래서 코어를 만들었다.");
             AddUnlocks(chapter, M("MD_Administration"));
+            EditorUtility.SetDirty(chapter);
+        }
+
+        /// <summary>
+        /// 14-5a 7장 '마지막 항로' (사용자 결정 2026-11-30): 방문 세력 + 함대 습격을 함께 엶 (준비 동안 평판이 낮은 세력이 정찰 → 함대로 옴) ·
+        /// 합성 3단계 · 방어 계통 진화 모듈 6종 (포수석 넷 모두) · 통신 중계소 · 고양이 첫 배.
+        /// 목표 = 필수 지구급 · 고양이 · 방어 포대 + 선택 '우호' 세력 (금속 +150) · 습격 함대 막아 내기 (기록 조각 +1).
+        /// 방향 = 보존 ↔ 확장 (축 점검 2026-11-30 — 1~6장 합 보존 20 · 확장 20 · 자율 25가 가장 적음).
+        /// 위기 '대함대'(평판 가장 낮은 세력의 기함 단계 · 세부 전투)는 14-5b — 지금은 그레이박스 운석 연타 그대로.
+        /// </summary>
+        private static void ChapterSeven(ChapterData chapter)
+        {
+            var so = new SerializedObject(chapter);
+            so.FindProperty("_subtitle").stringValue = "마지막 항로";
+            so.FindProperty("_rules").intValue = (int)(StationRule.Contact | StationRule.FleetRaid | StationRule.SynthesisStage3);
+
+            var names = new[] { "RC_DefenseBattery", "RC_Fortress", "RC_ShieldDome", "RC_OrbitalDefense", "RC_DroneDepot", "RC_DeepSpaceComm" };
+            var recipes = so.FindProperty("_recipes");
+            recipes.arraySize = names.Length;
+            for (int i = 0; i < names.Length; i++)
+                recipes.GetArrayElementAtIndex(i).objectReferenceValue = R(names[i]);
+
+            var goals = so.FindProperty("_goals");
+            goals.arraySize = 5;
+            var grade = goals.GetArrayElementAtIndex(0);
+            Clear(grade);
+            grade.FindPropertyRelative("_kind").enumValueIndex = (int)ChapterGoalKind.ReachGrade;
+            grade.FindPropertyRelative("_grade").intValue = 7;
+            FlagGoal(goals.GetArrayElementAtIndex(1), SpaceStation.Simulation.ArkShipSystem.MetFlag("cat"), "고양이 무리 맞이하기 (답은 무엇이든)", false);
+            var battery = goals.GetArrayElementAtIndex(2);
+            ModuleGoal(battery, M("Evolved/MD_Evo_DefenseBattery"), "방어 포대 만들기 (합성)");
+            battery.FindPropertyRelative("_optional").boolValue = false;
+            var friendly = goals.GetArrayElementAtIndex(3);
+            FlagGoal(friendly, SpaceStation.Simulation.ChapterSystem.ScopedFlag(SpaceStation.Simulation.ChapterRaid.FriendlyFlag, 7), "방문 세력 하나와 '우호' 쌓기", true);
+            var reward = friendly.FindPropertyRelative("_rewardResources");
+            reward.arraySize = 1;
+            reward.GetArrayElementAtIndex(0).FindPropertyRelative("Type").enumValueIndex = (int)ResourceType.Metal;
+            reward.GetArrayElementAtIndex(0).FindPropertyRelative("Amount").floatValue = 150f;
+            var held = goals.GetArrayElementAtIndex(4);
+            FlagGoal(held, SpaceStation.Simulation.ChapterSystem.ScopedFlag(SpaceStation.Simulation.ChapterRaid.FleetHeldFlag, 7), "습격 함대를 한 번 막아 내기", true);
+            held.FindPropertyRelative("_rewardFragments").intValue = 1;
+
+            // 방향 (보존 ↔ 확장): 지킨다 = 보존 크게 / 넓힌다 = 확장 크게 + 자율 작게
+            var choices = so.FindProperty("_choices");
+            choices.arraySize = 2;
+            SetChoice(choices.GetArrayElementAtIndex(0), "guard", "문을 닫고 지금을 지킨다", "남은 이들과 지금의 방주를 지키는 데 모든 것을 쓴다");
+            SetChoice(choices.GetArrayElementAtIndex(1), "reach", "손을 내밀어 더 넓힌다", "세력들과 손을 잡고, 갈 길은 주민들이 정하게 둔다");
+            so.ApplyModifiedPropertiesWithoutUndo();
+            Shifts(chapter, 0, (CoreAxis.Scope, CorePole.First, ShiftSize.Large));
+            Shifts(chapter, 1, (CoreAxis.Scope, CorePole.Second, ShiftSize.Large), (CoreAxis.Control, CorePole.Second, ShiftSize.Small));
+            // 장 전환 연출의 옛 녹음 (확인용 초안 — 14-5d 문구 검수)
+            Transmission(chapter, "기록 35. 바깥에도 배들이 있을 거라고 다들 짐작했다. 그들이 우리를 반길지는 아무도 몰랐다. 그래서 방주에 포대를 실었다.");
+            AddUnlocks(chapter, M("MD_CommRelay"));
             EditorUtility.SetDirty(chapter);
         }
 
@@ -1602,7 +1666,7 @@ namespace SpaceStation.Editor
         /// 이름은 임시 "(가제) …"(실제 이름은 장마다 착수 때 D-14), 방향 선택 없음, 이민선은 이어서 (새 종족은 D-15).
         /// 지구 불빛 = 7장 끝에 완전히 꺼짐: 4장 36 → 30% · 5장 26 → 20% · 6장 16 → 10% · 7장 7 → 2%, 마지막 연출에서 0%.
         /// </summary>
-        private static List<ChapterData> LaterChapters(StationGradeConfig grades, SpeciesData fox, SpeciesData penguin, SpeciesData dog)
+        private static List<ChapterData> LaterChapters(StationGradeConfig grades, SpeciesData fox, SpeciesData penguin, SpeciesData dog, SpeciesData cat)
         {
             SocialEvents(); // 14-4 사회 사건 · 연계 연구 '이웃 모임'
             var specs = new (string subtitle, int population, int waves, int hits, float start, float end, float final)[]
@@ -1625,7 +1689,7 @@ namespace SpaceStation.Editor
                 var ch = Chapter(number, grades, s.subtitle, "장 내용은 만드는 중",
                     optional: (ChapterGoalKind.Population, s.population, ResourceType.Metal, 0f, metalReward: 100f, research: 0, repairs: 0),
                     waves: s.waves, hits: s.hits, warning: 180f);
-                Ships(ch, true, number == 4 ? fox : number == 5 ? penguin : number == 6 ? dog : null, 3f); // 14-1b 4장 첫 배 = 여우 · 14-2b 5장 = 펭귄 · 14-4 6장 = 강아지
+                Ships(ch, true, number == 4 ? fox : number == 5 ? penguin : number == 6 ? dog : cat, 3f); // 14-1b 4장 첫 배 = 여우 · 14-2b 5장 = 펭귄 · 14-4 6장 = 강아지 · 14-5a 7장 = 고양이
                 SetEarthLights(ch, s.start, s.end, 1800f, s.final);
                 if (number == 4)
                 {
@@ -1636,6 +1700,8 @@ namespace SpaceStation.Editor
                     ChapterFive(ch);
                 if (number == 6)
                     ChapterSix(ch);
+                if (number == 7)
+                    ChapterSeven(ch);
                 list.Add(ch);
             }
             return list;
@@ -1655,9 +1721,9 @@ namespace SpaceStation.Editor
             var chapters = new List<ChapterData> { config.Chapters[0], config.Chapters[1], config.Chapters[2] };
             var ch3 = chapters[2];
             SetEarthLights(ch3, ch3.EarthLightsStart, ch3.EarthLightsEnd, ch3.EarthDimSeconds); // 마지막 장이 아니게 됨
-            ArkShips(out _, out _, out var fox, out var penguin, out var dog); // 14-1b 종족 (여우 · 펭귄 · 강아지) · 주민 한마디
+            ArkShips(out _, out _, out var fox, out var penguin, out var dog, out var cat); // 14-1b 종족 (여우 · 펭귄 · 강아지 · 고양이) · 주민 한마디
             CoreLines(); // 14-1d 4장 코어 문장
-            chapters.AddRange(LaterChapters(grades, fox, penguin, dog));
+            chapters.AddRange(LaterChapters(grades, fox, penguin, dog, cat));
             SetChapterList(config, chapters);
             AssetDatabase.SaveAssets();
             Debug.Log($"[ChapterSetup] 장 {chapters.Count}개 (4장 좁아진 하늘 · 5~7장 그레이박스)");

@@ -232,6 +232,8 @@ namespace SpaceStation.Editor.Balance
                 sim.AddSystem(new HomeComfortSystem(_a.Society), TickStepNames.Population);
             _social = _a.Society != null && _a.Society.Events != null && sim.Chapters != null
                 ? sim.AddSystem(new SocialEventSystem(_a.Society, _a.Society.Events), TickStepNames.Population) : null;
+            if (sim.Contact != null && sim.Chapters != null)
+                sim.AddSystem(new ChapterRaid(), TickStepNames.Events); // 14-5 7장 목표 표시 · 위기 대함대
             _chapters = sim.Chapters;
             if (_chapters != null)
             {

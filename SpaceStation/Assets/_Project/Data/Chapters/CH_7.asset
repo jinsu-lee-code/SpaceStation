@@ -13,16 +13,23 @@ MonoBehaviour:
   m_Name: CH_7
   m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.ChapterData
   _displayName: "7\uC7A5"
-  _subtitle: "(\uAC00\uC81C) \uBC29\uBB38 \uC138\uB825"
+  _subtitle: "\uB9C8\uC9C0\uB9C9 \uD56D\uB85C"
   _introSpeaker: 
   _introLines: []
   _interiorGuide: {fileID: 0}
   _guide: {fileID: 0}
   _unlocks:
   - {fileID: 11400000, guid: 193ceb353af58f74bb102086c4c06f6c, type: 2}
+  - {fileID: 11400000, guid: a47f6d5018907864bbb587dbebc0c6ab, type: 2}
   _newNeeds: 
-  _rules: 0
-  _recipes: []
+  _rules: 2208
+  _recipes:
+  - {fileID: 11400000, guid: b463d87be59a1fb4db9c6e08a5423752, type: 2}
+  - {fileID: 11400000, guid: 5d4a9626c783d6a4a8ba356f06a3d37f, type: 2}
+  - {fileID: 11400000, guid: c0c9dc995b04e7649869272ced6a9ab7, type: 2}
+  - {fileID: 11400000, guid: 510ea0f773d905a4a9d6ac27d94c9c87, type: 2}
+  - {fileID: 11400000, guid: b8e4ceea3a8d5824fa0d5db811b67e9c, type: 2}
+  - {fileID: 11400000, guid: 999cc53607a50074a8a489a81913ad75, type: 2}
   _meteorHitsMin: 8
   _meteorHitsMax: 11
   _eventIntervalMultiplier: 0.21
@@ -38,7 +45,7 @@ MonoBehaviour:
   _shipSizeMin: 4
   _shipSizeMax: 6
   _shipForecast: 60
-  _newSpecies: {fileID: 0}
+  _newSpecies: {fileID: 11400000, guid: 5158e26cbcec9b944aeccfe9d4efc344, type: 2}
   _growthIntervalScale: 3
   _signals: 
   _signalDistanceMin: 6
@@ -56,7 +63,10 @@ MonoBehaviour:
   _earthDimSeconds: 1800
   _earthLightsFinal: 0
   _earthDimNotices: 3
-  _transmission: 
+  _transmission: "\uAE30\uB85D 35. \uBC14\uAE65\uC5D0\uB3C4 \uBC30\uB4E4\uC774 \uC788\uC744
+    \uAC70\uB77C\uACE0 \uB2E4\uB4E4 \uC9D0\uC791\uD588\uB2E4. \uADF8\uB4E4\uC774
+    \uC6B0\uB9AC\uB97C \uBC18\uAE38\uC9C0\uB294 \uC544\uBB34\uB3C4 \uBAB0\uB790\uB2E4.
+    \uADF8\uB798\uC11C \uBC29\uC8FC\uC5D0 \uD3EC\uB300\uB97C \uC2E4\uC5C8\uB2E4."
   _goals:
   - _kind: 0
     _text: 
@@ -71,21 +81,61 @@ MonoBehaviour:
     _rewardResearchPoints: 0
     _rewardFreeRepairs: 0
     _rewardFragments: 0
-  - _kind: 2
-    _text: 
+  - _kind: 4
+    _text: "\uACE0\uC591\uC774 \uBB34\uB9AC \uB9DE\uC774\uD558\uAE30 (\uB2F5\uC740
+      \uBB34\uC5C7\uC774\uB4E0)"
+    _optional: 0
+    _grade: 0
+    _module: {fileID: 0}
+    _count: 360
+    _resource: 4
+    _amount: 0
+    _flag: ship.new.cat
+    _rewardResources: []
+    _rewardResearchPoints: 0
+    _rewardFreeRepairs: 0
+    _rewardFragments: 0
+  - _kind: 1
+    _text: "\uBC29\uC5B4 \uD3EC\uB300 \uB9CC\uB4E4\uAE30 (\uD569\uC131)"
+    _optional: 0
+    _grade: 0
+    _module: {fileID: 11400000, guid: 0f899a0091c93bb45b6732ea34a0adef, type: 2}
+    _count: 1
+    _resource: 4
+    _amount: 0
+    _flag: 
+    _rewardResources: []
+    _rewardResearchPoints: 0
+    _rewardFreeRepairs: 0
+    _rewardFragments: 0
+  - _kind: 4
+    _text: "\uBC29\uBB38 \uC138\uB825 \uD558\uB098\uC640 '\uC6B0\uD638' \uC313\uAE30"
     _optional: 1
     _grade: 0
     _module: {fileID: 0}
     _count: 360
     _resource: 4
     _amount: 0
-    _flag: 
+    _flag: contact.friendly@7
     _rewardResources:
     - Type: 4
-      Amount: 100
+      Amount: 150
     _rewardResearchPoints: 0
     _rewardFreeRepairs: 0
     _rewardFragments: 0
+  - _kind: 4
+    _text: "\uC2B5\uACA9 \uD568\uB300\uB97C \uD55C \uBC88 \uB9C9\uC544 \uB0B4\uAE30"
+    _optional: 1
+    _grade: 0
+    _module: {fileID: 0}
+    _count: 360
+    _resource: 4
+    _amount: 0
+    _flag: raid.fleetHeld@7
+    _rewardResources: []
+    _rewardResearchPoints: 0
+    _rewardFreeRepairs: 0
+    _rewardFragments: 1
   _climax:
     _kind: 1
     _title: "\uC6B4\uC11D \uC5F0\uD0C0 (\uC784\uC2DC \uC704\uAE30)"
@@ -134,4 +184,23 @@ MonoBehaviour:
     _cleanLabel: 
     _hurtLabel: 
     _lostLabel: 
-  _choices: []
+  _choices:
+  - _id: guard
+    _title: "\uBB38\uC744 \uB2EB\uACE0 \uC9C0\uAE08\uC744 \uC9C0\uD0A8\uB2E4"
+    _description: "\uB0A8\uC740 \uC774\uB4E4\uACFC \uC9C0\uAE08\uC758 \uBC29\uC8FC\uB97C
+      \uC9C0\uD0A4\uB294 \uB370 \uBAA8\uB4E0 \uAC83\uC744 \uC4F4\uB2E4"
+    _shifts:
+    - Axis: 2
+      Toward: 1
+      Size: 2
+  - _id: reach
+    _title: "\uC190\uC744 \uB0B4\uBC00\uC5B4 \uB354 \uB113\uD78C\uB2E4"
+    _description: "\uC138\uB825\uB4E4\uACFC \uC190\uC744 \uC7A1\uACE0, \uAC08 \uAE38\uC740
+      \uC8FC\uBBFC\uB4E4\uC774 \uC815\uD558\uAC8C \uB454\uB2E4"
+    _shifts:
+    - Axis: 2
+      Toward: 2
+      Size: 2
+    - Axis: 1
+      Toward: 2
+      Size: 0

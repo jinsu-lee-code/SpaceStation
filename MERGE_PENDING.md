@@ -22,6 +22,7 @@
 
 | # | 커밋 | 내용 | 바뀐 공통 파일 | 새 고리 | 예상 충돌 · 해결 |
 |---|---|---|---|---|---|
+| 7 | `8c84aa96` | **종족 기술 통로 '요격 눈'** (서사판 7장 고양이, 사용자 결정 2026-11-30) — `ResidentTrait.Spotter` (끝에 추가) · `ResearchEffects.TraitInterceptMultiplier` → `TurretInterceptMultiplier`에 곱함 · 시험 1 | `Data/ResidentConfig.cs` · `Data/SpeciesData.cs` · `Simulation/ResearchEffects.cs` · `Simulation/StationSimulation.cs` · `Tests/EditMode/DefenseTests.cs` | `ResidentTrait.Spotter` (종족 기술 · 개인 특성에 쓸 수 있음) | 없음 (쓰는 판이 없으면 배율 1). `StationSimulation.ApplyResidentEffects` 한 줄 · `ResidentTrait` enum 끝이라 위치만 맞춤 |
 | 6 | `1f4d1976` | **레시피 공개 레벨 시험이 서사판에서 실패** (M-390 시험) — 서사판 기록 연구 4갈래(`RC_Record*`, 4레벨)가 기본 분야 번호를 같이 써서, 에셋 읽는 순서에 따라 분야 최대 레벨이 4로 덮어써졌음 → 같은 분야 자료가 여럿이면 가장 높은 레벨 | `Tests/EditMode/SynthesisTests.cs` (`RecipeAssets_RevealLevelIsReachable` 한 줄) | 없음 | 없음 (main은 기록 연구가 없어 결과 같음) |
 
 옮길 때 같이 할 것: `MERGE_NOTES` M-364 · M-365 · M-367 ~ M-371의 `narrative 합칠 때` 칸 체크 (2026-11-30 서사판 씬에 Setup Tags · Setup Stage Incidents · Setup Branch Button 돌림 — 아래 14-5 기록)
