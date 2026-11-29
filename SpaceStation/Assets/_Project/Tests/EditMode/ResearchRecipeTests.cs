@@ -287,6 +287,35 @@ namespace SpaceStation.Tests
         }
 
         [Test]
+        public void Branch_GatedBy_StageRuleMarksSquares()
+        {
+            // ⑤ 해금 줄 칩에 마우스 → 그 규칙이 막는 네모 (합성 1단계 → 1단계 레시피 네모, ④ "해금 선택 필요" 배지가 붙는 것)
+            var sim = Sim(_expansion);
+            var rules = new Rules();
+            sim.SetRules(rules);
+            sim.Research.SetLevel(_production, 5);
+            var branch = Refresh(sim);
+            var gated = new List<int>();
+            branch.GatedBy(StationRule.Synthesis, gated);
+            CollectionAssert.AreEquivalent(new[] { branch.IndexOf(_auto), branch.IndexOf(_eco1), branch.IndexOf(_eco2) }, gated, "1단계 셋");
+            foreach (int i in gated)
+                Assert.IsTrue(branch.Node(i).RuleClosed, "막는 네모 = 해금 선택 필요 배지가 붙은 네모");
+            branch.GatedBy(StationRule.SynthesisStage2, gated);
+            CollectionAssert.AreEqual(new[] { branch.IndexOf(_eco3) }, gated, "2단계 하나");
+            branch.GatedBy(StationRule.Synthesis | StationRule.SynthesisStage2, gated);
+            Assert.AreEqual(4, gated.Count, "여러 규칙 = 합침");
+            branch.GatedBy(StationRule.Heat, gated);
+            Assert.AreEqual(0, gated.Count, "합성이 아닌 규칙 = 이 분야엔 막는 네모 없음");
+            branch.GatedBy(StationRule.None, gated);
+            Assert.AreEqual(0, gated.Count);
+            rules.Open = StationRule.Synthesis;
+            branch = Refresh(sim);
+            branch.GatedBy(StationRule.Synthesis, gated);
+            Assert.AreEqual(3, gated.Count, "열린 뒤에도 같은 목록 (그 칩이 연 네모)");
+            Assert.IsFalse(branch.Node(gated[0]).RuleClosed);
+        }
+
+        [Test]
         public void Card_RecipeText_CostReasonButtons()
         {
             var sim = Sim(_expansion);

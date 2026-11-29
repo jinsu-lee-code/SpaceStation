@@ -70,7 +70,10 @@ namespace SpaceStation.UI
     ///   ④ 줄기 오른쪽 = 레시피 가지 (네모, <see cref="ResearchRecipeBranch"/>): 클릭 = 고정 카드 ([해금 연구 시작] · [취소] · [합성 탭]), 더블클릭 · 고른 레시피에서 K = [합성] 탭 그 항목.
     ///   [합성] 탭 = 합성 창 (<see cref="RecipePanel"/>) 내용을 그대로 붙임 (<see cref="RecipePanel.Dock"/>, 자리 = <see cref="ResearchTreeLayout.SynthesisDock"/>),
     ///   T · [연구] 탭 · Backspace · [← 연구] = 연구 탭 같은 분야 (합성 탭에서 고른 레시피가 이 분야 것이면 그 네모를 고른 채, <see cref="ResearchScreenNav"/>).
-    ///   다리 ⑥ · 연계 가지 ⑧ · 자동화 줄 ⑨ · 해금 줄 ⑤는 다음 단계
+    ///   ⑤ 왼쪽 위 = 판 전용 줄 끼움 자리 (<see cref="ITopLeftRow"/>, partial <see cref="CreateTopLeftRow"/> — 타이쿤 = 해금 줄, main = 비어 있음 · 지금과 같은 화면):
+    ///   자리 = <see cref="ResearchTreeLayout.StackTopRow"/>, 펼친 목록이 내려오면 조기 경보 배너 칸이 그 아래로 (<see cref="RowBottomNow"/>), 칩에 마우스 = 막는 노드 숨쉬기
+    ///   (<see cref="ResearchTreeLayer.SetMarkedRule"/>), Esc = 고정 카드 → 펼친 줄 → 화면 닫기, 줄이 띄운 창 (해금 고르기)은 화면을 닫지 않고 위에 뜸.
+    ///   다리 ⑥ · 연계 가지 ⑧ · 자동화 줄 ⑨는 다음 단계
     /// - 회전: 배치 하나 = 회전값 Q (<see cref="ResearchScreenRotation"/>), 옮기기 0.55초 (<see cref="ResearchScreenTurn"/>), ←↑→↓ · 카메라 이동 키 = 그쪽 이웃.
     ///   층 미끄러짐 (1-3): 지금 층 = 누른 쪽 반대로 그 방향 화면 크기의 40 % 미끄러지며 흐려짐, 새 층 = 누른 쪽에서 들어오며 밝아짐 (같은 진행값 · smoothstep)
     /// - 배경 움직임 (② 후속 2026-11-29): 하늘은 가만히 있어도 아주 느리게 떠돎 (<see cref="ResearchSkyBackdrop.Drift"/>, 하늘 카메라에만 — Q에는 섞지 않음),
@@ -84,8 +87,41 @@ namespace SpaceStation.UI
     /// 공통 코드 (main): 판 전용 시스템을 부르지 않음.
     /// </summary>
     [DefaultExecutionOrder(-250)]
-    public sealed class ResearchScreen : MonoBehaviour
+    public sealed partial class ResearchScreen : MonoBehaviour
     {
+        /// <summary>
+        /// ⑤ 왼쪽 위 줄 끼움 자리 (설계 1-1 "해금 줄 · tycoon만"): 판 전용 줄이 붙음 (partial <see cref="CreateTopLeftRow"/>). [연구] 탭에만 보임 · 화면에 고정 (층과 함께 미끄러지지 않음).
+        /// 좌표 = 연구 화면 가운데 기준 (<see cref="ResearchTreeLayout"/>).
+        /// </summary>
+        public interface ITopLeftRow
+        {
+            /// <summary>화면 크기가 바뀜 (자리 = <see cref="ResearchTreeLayout.StackTopRow"/>).</summary>
+            void Place(ResearchTreeLayout layout);
+            /// <summary>0.25초마다 (글 · 모양은 바뀔 때만).</summary>
+            void Refresh();
+            /// <summary>프레임마다 (unscaled 시간 — 깜빡임 · 숨쉬기, 할당 없음).</summary>
+            void Tick(float time);
+            /// <summary>지금 보이는 줄 · 둘째 줄 (펼친 목록은 <see cref="Popup"/>) — 카드가 피함. 할당 없음.</summary>
+            void AddRects(List<Rect> list);
+            /// <summary>펼친 목록 칸 (접힘 = 너비 0) — 카드가 피함. 자리가 없는 낮은 화면 (UI 130 %)에서 카드가 뜨면 화면이 목록을 접음 (<see cref="Collapse"/>).</summary>
+            Rect Popup { get; }
+            /// <summary>지금 가장 아래 끝 (가운데 기준 y) — 조기 경보 배너 칸이 그 아래로.</summary>
+            float Bottom { get; }
+            /// <summary>마우스가 올라간 칩의 규칙 (없으면 None) — 지금 층에서 그 규칙이 막는 노드 윤곽이 숨쉼.</summary>
+            StationRule Marked { get; }
+            /// <summary>Esc: 펼친 목록을 접음 (접을 것이 없으면 false — 그때는 화면이 닫힘).</summary>
+            bool Collapse();
+            /// <summary>화면이 열림 · 닫힘 (접고 마우스 상태를 비움).</summary>
+            void Reset();
+            /// <summary>이 줄이 띄운 창이 화면 위에 떠 있음 (그동안 화면은 키를 받지 않음 — Esc는 그 창 몫).</summary>
+            bool Covering { get; }
+            /// <summary>이 창이 열려도 화면을 닫지 않음 (줄의 [고르기] 창 — 화면 위에 뜸).</summary>
+            bool KeepsOpen(object window);
+        }
+
+        /// <summary>⑤ 판 전용 왼쪽 위 줄을 만듦 (타이쿤 = ResearchScreen.Tycoon.cs, 없으면 줄 없음).</summary>
+        partial void CreateTopLeftRow(ref ITopLeftRow row);
+
         public sealed class Context
         {
             public StationSimulation Sim;
@@ -109,7 +145,10 @@ namespace SpaceStation.UI
         private static readonly Vector2 DimSize = new Vector2(1040f, 900f);
         private const float BracketInset = 14f;
         private const float NoticeMargin = 44f;      // 알림 칸 왼쪽 = 화면 왼쪽 끝에서 (모서리 꺾쇠 안)
-        private const float NoticeGap = 24f;         // 알림 칸 오른쪽 = 탭 머리 왼쪽 끝에서
+        /// <summary>알림 칸 오른쪽 = 탭 머리 왼쪽 끝에서 (⑤ 왼쪽 위 줄도 이 안에서 끝남).</summary>
+        public const float NoticeGap = 24f;
+        /// <summary>⑤ 왼쪽 위 줄 아래 끝 ↔ 알림 칸 위 끝 (줄이 탭 머리 높이보다 내려왔을 때).</summary>
+        public const float RowNoticeGap = 8f;
         /// <summary>층 미끄러짐 = 그 방향 화면 크기의 40 % (설계 1-3).</summary>
         public const float SlideShare = 0.4f;
 
@@ -139,6 +178,7 @@ namespace SpaceStation.UI
         private ResearchTreeLayer _front, _back;
         private ResearchOctaModel _octa;   // ③-나 정팔면체 모형 (오른쪽 아래)
         private ResearchChipRow _chips;    // ③-나 연구 칩 줄 (분야 이름 아래)
+        private ITopLeftRow _row;          // ⑤ 왼쪽 위 판 전용 줄 (타이쿤 = 해금 줄, main = null)
         private ResearchNodeCard _hoverCard, _pinnedCard;
         private int _pinned, _hovered;
         private bool _usePoint;      // 고정 카드의 연구 포인트 할인 (옛 창처럼 화면을 닫아도 남음)
@@ -189,6 +229,29 @@ namespace SpaceStation.UI
             left = -canvasWidth * 0.5f + NoticeMargin;
             right = TabHeadLeft - NoticeGap;
             top = TabsTop;
+        }
+
+        /// <summary>
+        /// ⑤ 위와 같고, 왼쪽 위 줄 (펼친 목록 포함) 아래 끝 rowBottom (캔버스 위 끝 기준 y, 음수 · 0 = 줄 없음)이 탭 머리 위 끝보다 내려오면 칸 위 끝 = 그 아래 - <see cref="RowNoticeGap"/>.
+        /// 접힌 줄은 탭 머리보다 위 (경고 카드 줄 위)라 칸은 제자리.
+        /// </summary>
+        public static void NoticeColumn(float canvasWidth, float rowBottom, out float left, out float right, out float top)
+        {
+            NoticeColumn(canvasWidth, out left, out right, out top);
+            if (rowBottom < 0f)
+                top = Mathf.Min(top, rowBottom - RowNoticeGap);
+        }
+
+        /// <summary>⑤ 지금 열린 연구 화면 [연구] 탭의 왼쪽 위 줄 아래 끝 (캔버스 위 끝 기준 y) — 없음 · 닫힘 · [합성] 탭 = 0. 조기 경보 배너가 읽음.</summary>
+        public static float RowBottomNow
+        {
+            get
+            {
+                var s = Instance;
+                if (s == null || !s._open || s._tab != ResearchScreenTab.Research || s._row == null || s._root == null)
+                    return 0f;
+                return Mathf.Min(0f, s._row.Bottom - s._root.rect.height * 0.5f);
+            }
         }
 
         /// <summary>왼쪽 이웃 노드의 위 끝 (캔버스 위 끝 기준 y, 음수) — 알림 칸은 이보다 위에서 끝나야 함.</summary>
@@ -282,6 +345,7 @@ namespace SpaceStation.UI
             HideHud();
             _turn.Reset(ResearchScreenRotation.ParseView(PlayerPrefs.GetString(ResearchScreenRotation.ViewKey, ""), _turn.Octahedron));
             ResetCards();
+            _row?.Reset(); // ⑤ 접힌 채로 열림
             _back.SetVisible(false);
             _front.SetVisible(true);
             _front.SetSlide(Vector2.zero, 1f, true);
@@ -320,6 +384,7 @@ namespace SpaceStation.UI
             if (_octa != null) // 장면을 내릴 때는 먼저 없어졌을 수 있음
                 _octa.SetShown(false);
             ResetCards();
+            _row?.Reset();
             RestoreHud();
             _tween.Hide();
             _pause.Close(resume: _c.Clock == null || !_c.Clock.InputLocked);
@@ -327,10 +392,10 @@ namespace SpaceStation.UI
                 AudioService.TryPlay(l => l.UiClose);
         }
 
-        /// <summary>다른 창이 열리면 소리 없이 닫힘 (여는 소리만 나게).</summary>
+        /// <summary>다른 창이 열리면 소리 없이 닫힘 (여는 소리만 나게). ⑤ 왼쪽 위 줄이 띄우는 창 (해금 고르기)은 화면 위에 뜨므로 그대로.</summary>
         private void HandleWindowOpened(object window)
         {
-            if (!ReferenceEquals(window, this))
+            if (!ReferenceEquals(window, this) && (_row == null || !_row.KeepsOpen(window)))
                 Close(sound: false);
         }
 
@@ -360,7 +425,10 @@ namespace SpaceStation.UI
             _researchPage.gameObject.SetActive(tab == ResearchScreenTab.Research);
             _synthesisPage.gameObject.SetActive(tab == ResearchScreenTab.Synthesis);
             if (tab != ResearchScreenTab.Research)
+            {
                 ResetCards();
+                _row?.Reset(); // ⑤ 페이지가 꺼지면 마우스 나감이 오지 않음 → 접고 비움
+            }
             RefreshTabs();
             if (returnPin != null && changed)
             {
@@ -591,6 +659,9 @@ namespace SpaceStation.UI
             // ③-나: 층 앞 (미끄러지는 층이 모형 · 칩 밑으로 지나감) · 카드 뒤
             _octa = ResearchOctaModel.Create(_c.Ui, _researchPage, PressCategory, ResearchOctahedron.Default);
             _chips = ResearchChipRow.Create(_c.Ui, _researchPage);
+            ITopLeftRow row = null;
+            CreateTopLeftRow(ref row); // ⑤ 판 전용 왼쪽 위 줄 (층 앞 · 카드 뒤, 없으면 null)
+            _row = row;
 
             // 왼쪽 아래 키 안내 한 줄 (키 모양 칸 + 한 단어, H8)
             _hint = _c.Ui.Label(_researchPage, "", 16f, TextAlignmentOptions.MidlineLeft);
@@ -701,13 +772,16 @@ namespace SpaceStation.UI
                 return;
             }
             var keyboard = Keyboard.current;
-            if (keyboard != null && !InputGate.Blocked)
+            bool covered = _row != null && _row.Covering; // ⑤ 줄이 띄운 창 (해금 고르기)이 위에 떠 있음 — 키 (Esc 포함)는 그 창 몫
+            if (keyboard != null && !InputGate.Blocked && !covered)
             {
                 if (keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame)
                 {
                     InputGate.ConsumeEscape(); // 일시정지 메뉴 · 선택 해제보다 먼저
                     if (_pinned > 0)
                         Unpin(sound: true); // 고정 카드가 있으면 카드만
+                    else if (_row != null && _row.Collapse())
+                        AudioService.TryPlay(l => l.UiClose); // ⑤ 그다음 펼친 왼쪽 위 줄
                     else
                         Close();
                     return;
@@ -739,6 +813,12 @@ namespace SpaceStation.UI
             _octa.Apply(_turn); // 같은 Q로 모형 카메라 (ModelView) · 꼭짓점 아이콘
             UpdateSlide();
             float now = Time.unscaledTime;
+            if (_row != null && _tab == ResearchScreenTab.Research)
+            {
+                _row.Tick(now);
+                _front.SetMarkedRule(_turn.Turning ? StationRule.None : _row.Marked); // ⑤ 칩이 막는 노드 숨쉬기 (지금 층만)
+                _back.SetMarkedRule(StationRule.None);
+            }
             _front.Tick(now, dt);
             if (_back.Visible)
                 _back.Tick(now, dt);
@@ -787,6 +867,7 @@ namespace SpaceStation.UI
             _dim.anchoredPosition = new Vector2(0f, _layout.MidY);
             _octa.Place(_layout);
             _chips.Place(_layout);
+            _row?.Place(_layout);
             _dockPlaced = false;
             PlaceDock(); // ④ [합성] 탭 합성 창
         }
@@ -1094,17 +1175,41 @@ namespace SpaceStation.UI
         {
             if (!_hasLayout || (!_pinnedCard.Visible && !_hoverCard.Visible))
                 return;
+            // ⑤ 펼친 왼쪽 위 목록 + 그 아래로 내려간 경보 배너 칸 때문에 카드 자리가 없으면 (UI 130 % 같은 낮은 화면) 목록을 접고 다시 놓음
+            if (!TryPlaceCards() && _row != null && _row.Collapse())
+                TryPlaceCards();
+        }
+
+        /// <summary>
+        /// 카드 놓기. 반환 = 펼친 왼쪽 위 목록이 있는데 카드가 무언가와 겹침 (false → 목록을 접고 다시) — 목록이 없으면 늘 true (옛 규칙 그대로).
+        /// 할당 없음.
+        /// </summary>
+        private bool TryPlaceCards()
+        {
             var canvas = _root.rect.size;
             _extra.Clear();
             if (TryResourceRect(out var resource))
                 _extra.Add(resource);
             _front.BranchRects(_extra); // ④ 레시피 가지 줄 (카드가 네모를 덮지 않게)
+            bool popup = false;
+            if (_row != null)
+            {
+                _row.AddRects(_extra);                             // ⑤ 왼쪽 위 줄 · 둘째 줄
+                _extra.Add(_layout.NoticeColumnAt(_row.Bottom)); // 펼친 목록 아래로 내려간 경보 배너 칸
+                var list = _row.Popup;
+                popup = list.width > 0f;
+                if (popup)
+                    _extra.Add(list);
+            }
+            bool clear = true;
             if (_pinnedCard.Visible)
             {
                 _layout.AvoidRects(_avoid, _front.RightY, _extra);
                 var p = CardSpot(_pinnedCard, canvas);
+                var rect = ResearchTreeLayout.CardRect(p, _pinnedCard.Size);
+                clear &= ResearchTreeLayout.IsClear(rect, _avoid);
                 _pinnedCard.SetPosition(p);
-                _extra.Add(ResearchTreeLayout.CardRect(p, _pinnedCard.Size));
+                _extra.Add(rect);
             }
             if (_hoverCard.Visible)
             {
@@ -1117,8 +1222,10 @@ namespace SpaceStation.UI
                     _layout.AvoidRects(_avoid, _front.RightY, _extra);
                     p = CardSpot(_hoverCard, canvas);
                 }
+                clear &= ResearchTreeLayout.IsClear(ResearchTreeLayout.CardRect(p, _hoverCard.Size), _avoid);
                 _hoverCard.SetPosition(p);
             }
+            return !popup || clear;
         }
 
         /// <summary>카드 자리: 레벨 노드 = 노드 옆, ④ 레시피 = 그 줄 오른쪽 끝 다음 또는 줄기 왼쪽 (피할 칸 = <see cref="_avoid"/>).</summary>
@@ -1169,6 +1276,7 @@ namespace SpaceStation.UI
             RefreshTabs();
             _octa.Refresh(_c.Sim);  // 다리 모서리 밝기 · 꼭짓점 이름 (돌 때도)
             _chips.Refresh(_c.Sim); // 연구소 · 레시피 슬롯 · 포인트
+            _row?.Refresh();        // ⑤ 왼쪽 위 줄 (해금 줄)
             if (!_turn.Turning)
                 RefreshResearch();
             if (_tab == ResearchScreenTab.Synthesis) // ④ 합성 창이 떨어져 나갔으면 (그 창이 꺼짐) 안내 한 장

@@ -189,6 +189,12 @@ namespace SpaceStation.UI
         /// <summary>숨쉬기 0 → 1 → 0 (2초, 부드럽게) — 노드 · 다음 노드로 가는 선이 같은 박자.</summary>
         public static float Breath(float time) => 0.5f - 0.5f * Mathf.Cos(time * (2f * Mathf.PI / BreatheSeconds));
 
+        /// <summary>⑤ 해금 줄 칩이 막는 노드 숨쉬기: 주기 (시작 가능 숨쉬기 2초보다 빠르게 — 다른 움직임으로 보이게) · 밝기를 끌어올리는 몫 · 더할 빛 번짐.</summary>
+        public const float MarkSeconds = 1.2f, MarkLift = 0.85f, MarkGlow = 0.35f;
+
+        /// <summary>⑤ 막는 노드 숨쉬기 0 → 1 → 0 (<see cref="MarkSeconds"/>, 부드럽게).</summary>
+        public static float Mark(float time) => 0.5f - 0.5f * Mathf.Cos(time * (2f * Mathf.PI / MarkSeconds));
+
         /// <summary>깜빡임 1 (켜짐) / 0 (꺼짐), 1초 주기 · 끝 0.08초는 부드럽게.</summary>
         public static float BlinkOn(float time)
         {
@@ -880,12 +886,15 @@ namespace SpaceStation.UI
         /// <param name="extraGlow">흐르는 빛 점이 지나갈 때 더할 빛 번짐</param>
         /// <param name="flash">완료 번쩍 (1 → 0)</param>
         /// <param name="hover">마우스 올림 (0 / 1)</param>
-        public void Animate(float time, float extraGlow = 0f, float flash = 0f, float hover = 0f)
+        /// <param name="mark">⑤ 해금 줄 칩이 막는 노드 숨쉬기 (0 → 1 → 0, <see cref="NodeLooks.Mark"/>) — 윤곽이 거의 가장 밝게 + 빛 번짐</param>
+        public void Animate(float time, float extraGlow = 0f, float flash = 0f, float hover = 0f, float mark = 0f)
         {
             if (!_hasLook)
                 return;
             float b = Mathf.Clamp01(_look.At(time) + 0.1f * hover);
-            float glow = Mathf.Clamp01(_look.Glow + extraGlow + 0.8f * flash);
+            if (mark > 0f)
+                b = Mathf.Lerp(b, 1f, NodeLooks.MarkLift * mark);
+            float glow = Mathf.Clamp01(_look.Glow + extraGlow + 0.8f * flash + NodeLooks.MarkGlow * mark);
             if (Mathf.Abs(b - _shownB) > 0.003f)
             {
                 _shownB = b;

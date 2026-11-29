@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using SpaceStation.Core;
+using SpaceStation.Data;
 using SpaceStation.Simulation;
 using TMPro;
 using UnityEngine;
@@ -18,6 +19,7 @@ namespace SpaceStation.UI
     ///   네모로 가는 선 = 그 네모 상태: 해금 = 밝은 실선 + 왼쪽 → 오른쪽으로 흐르는 빛, 해금 연구 가능 = 숨쉬기, 연구 중 · 멈춤 · 그림자 = 가는 실선, 공개 전 = 점선.
     ///   노드 번호 = <see cref="RecipeKey"/> + 가지 번호 (레벨 노드 1 ~ 8과 따로). 줄기 비용 칩은 그 줄에 네모가 있으면 아래 줄 사이로 (<see cref="ResearchTreeLayout.CostChipAnchor"/>)
     /// - 왼쪽 (⑧ 연계 가지) 자리는 비움 — 그 줄 높이 = <see cref="ResearchTreeLayout.Level"/>
+    /// - ⑤ 왼쪽 위 줄 (해금 줄) 칩에 마우스 = 그 규칙이 막는 네모 윤곽이 빠르게 숨쉼 (<see cref="SetMarkedRule"/>)
     /// 갱신 (<see cref="Show"/>)은 0.25초마다 · 돌 때만, 움직임 (<see cref="Tick"/>)은 프레임마다 (할당 없음, 바뀐 색만 씀).
     /// </summary>
     public sealed class ResearchTreeLayer
@@ -96,6 +98,8 @@ namespace SpaceStation.UI
         private readonly List<ResearchLink> _recipeLinks = new List<ResearchLink>();
         private readonly List<LinkLook> _recipeLinkLook = new List<LinkLook>();
         private readonly List<float> _recipeFlash = new List<float>();
+        private readonly List<StationRule> _recipeRule = new List<StationRule>(); // ⑤ 네모마다 합성 단계 규칙 (막는 칩 숨쉬기)
+        private StationRule _marked;
         private readonly ResearchTreeLayout.RecipeRowFit[] _fits = new ResearchTreeLayout.RecipeRowFit[ResearchTreeModel.Levels + 1];
         private readonly int[] _fitCounts = new int[ResearchTreeModel.Levels + 1];
         private readonly Image[] _recipeDots = new Image[MaxRecipeDots];
@@ -511,6 +515,7 @@ namespace SpaceStation.UI
                 g.SetPicture(node.Recipe.Result != null ? node.Recipe.Result.Icon : null, node.State != RecipeNodeState.Hidden); // 공개 전 = 그림 없음
                 g.SetCount(node.State == RecipeNodeState.Unlocked ? node.Count : 0);
                 g.SetRuleBadge(node.RuleClosed);
+                _recipeRule[i] = StationRules.ForSynthesisStage(node.Recipe.Stage);
                 var look = RecipeLinkLook(node.State);
                 if (look != _recipeLinkLook[i] && _hasLayout)
                     PlaceRecipeLink(i, look);
@@ -532,6 +537,7 @@ namespace SpaceStation.UI
                 _recipeLinks.Add(ResearchLink.Create(_linksParent, $"RecipeLink{index}"));
                 _recipeLinkLook.Add((LinkLook)(-1));
                 _recipeFlash.Add(0f);
+                _recipeRule.Add(StationRule.None);
             }
         }
 
@@ -688,6 +694,16 @@ namespace SpaceStation.UI
         public void SetHover(int level) => _hover = level;
         public void SetHoverNeighbor(ResearchScreenSide? side) => _hoverNeighbor = side.HasValue ? (int)side.Value : -1;
 
+        /// <summary>
+        /// ⑤ 왼쪽 위 줄 (해금 줄) 칩에 마우스 = 그 규칙이 막는 노드 윤곽이 숨쉼 (None = 없음). 지금은 레시피 네모 (합성 단계 규칙,
+        /// <see cref="ResearchRecipeBranch.GatedBy"/>와 같은 판정) — ⑥ 다리 (<c>RequiredRule</c>)도 이 값을 읽으면 됨. 프레임마다 불러도 됨.
+        /// </summary>
+        public void SetMarkedRule(StationRule rule) => _marked = rule;
+
+        /// <summary>⑤ 그 네모가 지금 숨쉬는지 (확인용).</summary>
+        public bool IsMarked(int recipeIndex)
+            => _marked != StationRule.None && recipeIndex >= 0 && recipeIndex < _recipeCount && (_recipeRule[recipeIndex] & _marked) != 0;
+
         /// <summary>완료 순간: 아래 노드에서 그 노드까지 빛이 달려가 닿으면 불이 들어옴.</summary>
         public void PlayCompletion(int level)
         {
@@ -789,6 +805,7 @@ namespace SpaceStation.UI
         {
             int dots = 0;
             float gap = FlowGap * scale, wave = time * FlowSpeed * scale;
+            float mark = _marked != StationRule.None ? NodeLooks.Mark(time) : 0f; // ⑤ 막는 칩 숨쉬기 (모두 같은 박자)
             for (int i = 0; i < _recipeCount; i++)
             {
                 var look = _recipeLinkLook[i];
@@ -796,7 +813,7 @@ namespace SpaceStation.UI
                 if (_recipeFlash[i] > 0f)
                     _recipeFlash[i] = Mathf.Max(0f, _recipeFlash[i] - dt / FlashSeconds);
                 float f = _recipeFlash[i] * _recipeFlash[i];
-                _recipes[i].Animate(time, 0f, f, _hover == RecipeKey + i ? 1f : 0f);
+                _recipes[i].Animate(time, 0f, f, _hover == RecipeKey + i ? 1f : 0f, (_recipeRule[i] & _marked) != 0 ? mark : 0f);
                 if (look != LinkLook.Lit || dots >= MaxRecipeDots)
                     continue;
                 var node = Model.Recipes.Node(i);

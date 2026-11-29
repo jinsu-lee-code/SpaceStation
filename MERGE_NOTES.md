@@ -4196,3 +4196,14 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드.
+
+## M-403. 연구 화면 ⑤ 공통 몫 — 왼쪽 위 줄 끼움 자리 (2026-11-30, `main` — 해금 줄 자체는 tycoon 전용)
+
+- `ResearchScreen` = partial + 끼움 자리 `ITopLeftRow` · `partial void CreateTopLeftRow` — main은 구현이 없어 **지금 화면 그대로**, tycoon은 `ResearchScreen.Tycoon.cs`가 해금 줄 (`UnlockRowView`)을 붙임
+- `ResearchTreeLayout` 왼쪽 위 줄 자리 · 배너 칸 (`StackTopRow` · `TopRow*` · `NoticeColumnAt`), `EarlyWarningView.ResearchFit` 3인자 (줄이 없거나 접혀 있으면 M-399 값 그대로), `ResearchTreeLayer.SetMarkedRule` (막는 노드 숨쉬기) · `ResearchNodeGraphic` 표시 숨쉬기, `ResearchRecipeBranch.GatedBy`
+- 시험 공통 2 (`ResearchTreeTests.Layout_TopLeftRowSlot_StackAndNoticeColumn` · `ResearchRecipeTests.Branch_GatedBy_StageRuleMarksSquares`)
+
+**확인 (tycoon)**: EditMode 140 통과, 3번 슬롯 플레이. main = 여덟 파일 모두 두 판이 같아 그대로 + csc 컴파일 (tycoon 전용 파일 없이).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `ResearchScreen.Tycoon.cs` · `UnlockRowView.cs` · `UnlockChoiceSystem` 기록 · `UnlockRowTests` · `UnlockChoiceTests` 추가분.
