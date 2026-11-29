@@ -29,6 +29,10 @@ namespace SpaceStation.Interior
             public readonly List<InnerHit> Hits = new List<InnerHit>();
             /// <summary>원인 한 줄 (알림 줄) · 말풍선 둘째 줄 — 비면 없음.</summary>
             public string Cause, CauseShort;
+            /// <summary>말풍선 그림 줄 (사용자 2026-11-29): 원인 이웃 방 (없으면 방 자체 — 과열 · 배전 범위 밖) · 원인 아이콘 · 도움이면 true (해가 되면 false).</summary>
+            public ModuleInstance CauseFrom;
+            public string CauseIcon;
+            public bool CauseHelps;
             /// <summary>나쁜 이웃 방에서 번져 온 사고 (다시 번지지 않음).</summary>
             public bool Spread;
             /// <summary>처리 시간 (초).</summary>
@@ -205,6 +209,16 @@ namespace SpaceStation.Interior
         private void WriteCause(Incident a)
         {
             a.Cause = a.CauseShort = null;
+            a.CauseFrom = null;
+            a.CauseIcon = null;
+            void Visual(ModuleInstance from, string icon, bool helps)
+            {
+                if (a.CauseIcon != null)
+                    return; // 그림은 첫 원인 하나만
+                a.CauseFrom = from;
+                a.CauseIcon = icon;
+                a.CauseHelps = helps;
+            }
             void Set(string line, string shortLine)
             {
                 if (a.Cause == null)
@@ -222,26 +236,56 @@ namespace SpaceStation.Interior
             if (Is(a, InnerFace.FireTwoFlames))
             {
                 if (NeighborWith(a, InnerFace.FireTwoFlames) == null && a.HotRoom)
+                {
                     Set("과열된 방이라 불길이 두 곳 · 시간이 짧아요", "과열 · 불길 두 곳"); // CONNECT A10
+                    Visual(null, "inc_fire", false);
+                }
                 else
+                {
                     Set($"옆방 {N(InnerFace.FireTwoFlames)}의 열로 불길이 두 곳 · 시간이 짧아요", "옆방 열 · 불길 두 곳");
+                    Visual(NeighborWith(a, InnerFace.FireTwoFlames), "inc_fire", false);
+                }
             }
             if (a.Kind == IncidentKind.Breaker && a.Overload && !Is(a, InnerFace.BreakerOneSwitch))
+            {
                 Set($"배전 범위 밖이라 스위치가 하나 더 내려갔어요 (발전 · 배터리에서 {Sim.Heat.Comfort.GridRange}칸 넘음)", "배전 범위 밖 · 스위치 +1"); // CONNECT A11
+                Visual(null, "power", false);
+            }
             if (Is(a, InnerFace.FilterRadiation))
+            {
                 Set($"옆 {N(InnerFace.FilterRadiation)}의 방사선 경보", "옆방 방사선");
+                Visual(NeighborWith(a, InnerFace.FilterRadiation), "warning", false);
+            }
             if (Is(a, InnerFace.FilterTwo))
+            {
                 Set($"옆 {N(InnerFace.FilterTwo)}의 먼지로 필터 두 장", "필터 두 장");
+                Visual(NeighborWith(a, InnerFace.FilterTwo), "inc_filter", false);
+            }
             if (Is(a, InnerFace.LeakNeighborValve) && a.Valve2 != null)
+            {
                 Set($"옆방 {RoomName(a.Valve2Room)}에서도 잠글 수 있어요 (물 회수)", "옆방 밸브로도 잠금");
+                Visual(a.Valve2Room, "inc_leak", true);
+            }
             if (Is(a, InnerFace.FireDoorExtinguisher) && a.Bottles.Count > 1)
+            {
                 Set($"옆 {N(InnerFace.FireDoorExtinguisher)} 덕에 문 옆에 소화기가 하나 더", "문 옆 소화기");
+                Visual(NeighborWith(a, InnerFace.FireDoorExtinguisher), "inc_fire", true);
+            }
             if (Is(a, InnerFace.BreakerOneSwitch))
+            {
                 Set($"옆 {N(InnerFace.BreakerOneSwitch)}{Josa(N(InnerFace.BreakerOneSwitch), "이", "가")} 받쳐 스위치 하나만 내려갔어요", "스위치 하나만");
+                Visual(NeighborWith(a, InnerFace.BreakerOneSwitch), "inc_breaker", true);
+            }
             if (Is(a, InnerFace.BreakerForgiving))
+            {
                 Set($"옆 {N(InnerFace.BreakerForgiving)}{Josa(N(InnerFace.BreakerForgiving), "이", "가")} 정상 스위치를 알려 줘요 (틀려도 그대로)", "틀려도 그대로");
+                Visual(NeighborWith(a, InnerFace.BreakerForgiving), "inc_breaker", true);
+            }
             if (Is(a, InnerFace.FilterEasy))
+            {
                 Set($"옆 {N(InnerFace.FilterEasy)} 덕에 필터 교체 없이 환기구만", "환기구만");
+                Visual(NeighborWith(a, InnerFace.FilterEasy), "inc_filter", true);
+            }
         }
 
         /// <summary>해결했을 때 한 줄: 도와준 이웃 · 아니면 "옆에 ○○가 있었다면 …" (없으면 null).</summary>
