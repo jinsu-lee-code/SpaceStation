@@ -181,6 +181,7 @@ namespace SpaceStation.UI
             if (link == "population")
             {
                 return $"<b>{HudTheme.Icon("population")} 인구</b>\n주민 {_sim.Population} / 수용 {_sim.HousingCapacity}\n" +
+                       (_population.OvercrowdingAllowance > 0 ? $"{HudTheme.Icon("house_full")} 대피 훈련: 임시 거처 {_population.OvercrowdingAllowance}명 (새 집이 생기면 들어가요)\n" : "") + // ⑦ 집이 부서졌지만 미리 대피한 주민
                        $"<color={HudText.Muted}>거주 모듈로 수용 인구를 늘리고, 만족도가 높을수록 빨리 늘어납니다</color>";
             }
             foreach (var type in StockOrder)

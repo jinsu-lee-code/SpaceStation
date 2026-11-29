@@ -53,8 +53,8 @@ namespace SpaceStation.Editor
             new Def
             {
                 File = "BR_LoadBalancing", Name = "부하 분산", Icon = "adj_charge", A = ResearchCategory.Energy, B = ResearchCategory.Maintenance,
-                Answer = BridgeAnswer.Foresight, Rule = StationRule.Heat,
-                Tier1Text = "배전 범위 3 → 4칸, 전력이 모자랄 것 같으면 끄는 순서를 저절로 정함",
+                Answer = BridgeAnswer.Foresight, Rule = StationRule.None, // 과부하는 열 규칙과 상관없이 처음부터 돎 → 규칙 없이 늘 효과 (사용자 결정 2026-11-30)
+                Tier1Text = "배전 범위 3 → 4칸 · 끄는 순서 자동 (준비 중)", // 끄는 순서 자동 (PowerPriorityAuto) = 전력 배분 기능과 함께 ⑩ (사용자 결정 2026-11-30: 카드에 "준비 중")
                 Tier1 = new[] { M(ResearchStat.GridRangeBonus, 1f), M(ResearchStat.PowerPriorityAuto, 1f) },
                 Tier2Text = "배전 범위 5칸", Tier2 = new[] { M(ResearchStat.GridRangeBonus, 2f) },
             },

@@ -62,7 +62,7 @@ namespace SpaceStation.UI
                     {
                         if (sim.Heat.IsOverloaded(m))
                         {
-                            SystemIntroCards.Offer("overload", "power", "배전 범위", "발전기 · 배터리에서 3칸 밖 모듈은 차단기가 자주 내려가요");
+                            SystemIntroCards.Offer("overload", "power", "배전 범위", $"발전기 · 배터리에서 {sim.Heat.GridRange}칸 밖 모듈은 차단기가 자주 내려가요"); // 판 설정값 (타이쿤 3) + 연구 화면 ⑦ 부하 분산
                             break;
                         }
                     }

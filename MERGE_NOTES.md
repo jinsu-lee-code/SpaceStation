@@ -4235,3 +4235,19 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드. tycoon만: `OreVeinSystem` 곧은 방향 · `ReachCross` 켬 · `OreVeinTests` 추가분.
+
+## M-406. 연구 화면 ⑦ — 다리 효과 넷 중 공통 셋 (부하 분산 · 대피 훈련 · 구역 계획) (2026-11-30, `main` — 외곽 설계는 tycoon 전용)
+
+사용자 결정 (2026-11-30): 대피 = 임시 거처 · 시간 제한 없음 / 부하 분산 = 규칙 없이 늘 효과 / 구역 계획 = 모든 서비스.
+
+- 부하 분산: `HeatSystem.GridRange` (= `Comfort.GridRange` + `GridRangeBonus`)를 판정 · 정보 창 · 배치 안내 · 방 칩 · 안쪽 사고 글 · 처음 알림 카드가 읽음, `BR_LoadBalancing` 규칙 Heat → None · 1차 글 "끄는 순서 자동 (준비 중)" (`BridgeResearchSetup` 같이). main은 `Comfort`가 없으면 배전 범위 0 그대로
+- 대피 훈련: 새 `Simulation/EvacuationSystem` + `PopulationSimulation.OvercrowdingAllowance` 고리 (기본 0), 글 `EarlyWarningView` · `ResourcePanel`
+- 구역 계획: `NeedsSystem` 서비스 반경 허브 중계 (`RelayedHabitats` · `RelayedServed`), 글 `HudText` · `StatusBar`
+- `StationSimulation` 대피 시스템 붙이기, `ResearchEffects` 주석
+- 시험 `ResearchBridgeEffectTests` 4
+- 다리가 없으면 결과 · 글 · 세이브 = 지금 그대로
+
+**확인 (tycoon)**: EditMode 921 통과, 3번 슬롯 플레이 (다리 넷 2차, 오류 0). main = 여덟 파일은 두 판이 같아 그대로 + 다섯 (ResearchEffects · StationSimulation · HudText · StatusBar · ResourcePanel)은 3-way 충돌 없음 + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: 외곽 설계 (`GrowthThreatSystem` · `GrowthThreatConfig._shellModules` · `TycoonSetup` · `UnlockChoicePanel` · `OreVeinSystem` 정보 줄 잇기) · `ResearchBridgeHullTests` 2.

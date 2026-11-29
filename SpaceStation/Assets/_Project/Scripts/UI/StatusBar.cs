@@ -352,9 +352,10 @@ namespace SpaceStation.UI
                     if (build.IsService) // 4-9: 범위 안 거주 모듈·주민
                     {
                         var cells = StationGrid.ResolveCells(build.CellOffsets, targetCell, rotation);
-                        int habitats = _resources.Needs.CountHabitatsInRange(_station.Grid, build, cells, _resources.Simulation.Population, out float residents);
+                        int habitats = _resources.Needs.CountHabitatsInRange(_station.Grid, build, cells, _resources.Simulation.Population, out float residents, out int relayed);
                         string color = habitats > 0 ? "#7CFF9A" : HudText.Orange;
-                        text += $"\n<size=90%><color={color}>{build.ServiceNeedsText()} 범위 (반경 {_station.Simulation.Effects.ServiceRadius(build)}칸): 거주 모듈 {habitats}개 · 주민 약 {residents:0}명 (담당 최대 {build.ServiceCapacity}명)</color></size>";
+                        string relay = relayed > 0 ? $" · 허브 중계 {relayed}개" : ""; // 연구 화면 ⑦ 구역 계획 (다리가 없으면 늘 0)
+                        text += $"\n<size=90%><color={color}>{build.ServiceNeedsText()} 범위 (반경 {_station.Simulation.Effects.ServiceRadius(build)}칸): 거주 모듈 {habitats}개{relay} · 주민 약 {residents:0}명 (담당 최대 {build.ServiceCapacity}명)</color></size>";
                     }
                 }
                 _hintText.SetText(text);
