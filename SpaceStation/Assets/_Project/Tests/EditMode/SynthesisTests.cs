@@ -533,7 +533,8 @@ namespace SpaceStation.Tests
             foreach (var guid in AssetDatabase.FindAssets("t:ResearchCategoryData", new[] { "Assets/_Project/Data" }))
             {
                 var c = AssetDatabase.LoadAssetAtPath<ResearchCategoryData>(AssetDatabase.GUIDToAssetPath(guid));
-                maxLevel[c.Category] = c.Levels.Count;
+                // 같은 분야 자료가 여럿이면 (서사판 기록 연구 4갈래 = 기본 분야 번호를 같이 씀 · 4레벨) 가장 높은 레벨 — 읽는 순서에 따라 덮어쓰지 않게
+                maxLevel[c.Category] = System.Math.Max(maxLevel.TryGetValue(c.Category, out int had) ? had : 0, c.Levels.Count);
             }
             var stuck = new List<string>();
             foreach (var guid in AssetDatabase.FindAssets("t:RecipeData", new[] { "Assets/_Project/Data" }))
