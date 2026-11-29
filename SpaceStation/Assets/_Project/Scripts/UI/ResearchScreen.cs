@@ -26,9 +26,12 @@ namespace SpaceStation.UI
     /// - [연구] 탭 (자리 표시): 가운데 = 지금 분야 아이콘 · 이름 크게, 상하좌우 끝 = 이웃 네 분야 (아이콘 · 이름 · 지금 Lv, 누르면 그쪽으로 회전).
     ///   기둥 · 노드 · 다리 · 정팔면체 모형은 ③ 이후. [합성] 탭 = 자리 표시 한 장 (합성 창 내용은 ④)
     /// - 회전: 배치 하나 = 회전값 Q (<see cref="ResearchScreenRotation"/>), 옮기기 0.55초 (<see cref="ResearchScreenTurn"/>), ←↑→↓ · 카메라 이동 키 = 그쪽 이웃
+    /// - 배경 움직임 (② 후속 2026-11-29): 하늘은 가만히 있어도 아주 느리게 떠돎 (<see cref="ResearchSkyBackdrop.Drift"/>, 하늘 카메라에만 — Q에는 섞지 않음),
+    ///   돌 때만 하늘 바로 앞에 가까운 별 한 겹이 누른 쪽 반대로 빠르게 스쳐 감 (<see cref="ResearchTurnStars"/>)
     /// - 열린 동안 <see cref="HudWindows.FullScreen"/> = true (정거장 카메라 · 건설 · 선택 · 옮기기 멈춤, 일시정지 · 배속 키만 통과),
-    ///   건설 바 · 조작 안내 줄 · 진행 추적기 · 고른 모듈 창 · 관리 메뉴는 숨기고, 경고 카드 줄 · 알림 줄 · 자원 창 · 배속 단추 · 사건 배너는 이 화면 위에 보임
-    ///   (HUD 캔버스 안에서 이 화면을 그것들 바로 앞 순서에 끼움 — 따로 캔버스 · sortingOrder를 쓰지 않아 일시정지 메뉴 · 결과 화면 · 경고 상자도 그대로 위)
+    ///   건설 바 · 조작 안내 줄 · 진행 추적기 · 고른 모듈 창 · 관리 메뉴는 숨기고, 경고 카드 줄 · 알림 줄 · 자원 창 · 배속 단추 · 사건 배너 · 조기 경보 배너는 이 화면 위에 보임
+    ///   (HUD 캔버스 안에서 이 화면을 그것들 바로 앞 순서에 끼움 — 따로 캔버스 · sortingOrder를 쓰지 않아 일시정지 메뉴 · 결과 화면 · 경고 상자도 그대로 위).
+    ///   조기 경보 배너는 열린 동안 탭 머리 왼쪽 빈 칸 (<see cref="NoticeColumn"/>)으로 비키고 정거장 위 "운석 예상" 표시는 숨음 (<see cref="EarlyWarningView"/>)
     /// - 열린 동안 시간: 설정 "연구 화면이 열린 동안" (<see cref="GameSettings.ResearchPause"/>, 기본 = 그대로 흐름), 우리가 멈춘 경우에만 닫을 때 되돌림
     /// 씬에 놓지 않음: <see cref="ResearchPanel"/>이 처음 열 때 만든다 (② 동안은 숨은 스위치 research.newScreen = 1일 때만).
     /// 공통 코드 (main): 판 전용 시스템을 부르지 않음.
@@ -62,6 +65,8 @@ namespace SpaceStation.UI
         private const float DimAlpha = 0.35f;
         private static readonly Vector2 DimSize = new Vector2(1040f, 900f);
         private const float BracketInset = 14f;
+        private const float NoticeMargin = 44f;      // 알림 칸 왼쪽 = 화면 왼쪽 끝에서 (모서리 꺾쇠 안)
+        private const float NoticeGap = 24f;         // 알림 칸 오른쪽 = 탭 머리 왼쪽 끝에서
 
         private static Texture2D _softCircle;
 
@@ -70,6 +75,7 @@ namespace SpaceStation.UI
         private CanvasGroup _group;
         private UiTween _tween;
         private ResearchSkyBackdrop _sky;
+        private ResearchTurnStars _stars;
         private ResearchScreenTurn _turn;
         private readonly PauseWhileOpen _pause = new PauseWhileOpen();
         private bool _open;
@@ -101,8 +107,29 @@ namespace SpaceStation.UI
         /// <summary>지금 열린 연구 화면 (없으면 null).</summary>
         public static ResearchScreen Instance { get; private set; }
 
+        /// <summary>연구 화면이 만들어져 있고 열려 있음 (다른 HUD가 비킬 때 읽음).</summary>
+        public static bool IsOpenNow => Instance != null && Instance._open;
+
         public bool IsOpen => _open;
         public ResearchScreenTab Tab => _tab;
+
+        /// <summary>탭 머리 [연구 | 합성]의 왼쪽 끝 (캔버스 위 가운데 기준 x).</summary>
+        public static float TabHeadLeft => -(TabWidth + 8f) * 0.5f - TabWidth * 0.5f;
+
+        /// <summary>
+        /// 열린 동안 이 화면 위에 보이는 알림 (조기 경보 배너, <see cref="EarlyWarningView"/>)이 설 칸 = 탭 머리 왼쪽 빈자리 (캔버스 위 가운데 기준, 캔버스 단위).
+        /// 왼쪽 끝 = 화면 왼쪽 끝 + 44 (모서리 꺾쇠 안), 오른쪽 끝 = 탭 머리 왼쪽 끝 - 24, 위 = 탭 머리 위 끝 (경고 카드 줄 아래).
+        /// 위 이웃 탭 (가운데) · 왼쪽 이웃 탭 (세로 가운데) · 자원 창 (오른쪽 위)과 겹치지 않음.
+        /// </summary>
+        public static void NoticeColumn(float canvasWidth, out float left, out float right, out float top)
+        {
+            left = -canvasWidth * 0.5f + NoticeMargin;
+            right = TabHeadLeft - NoticeGap;
+            top = TabsTop;
+        }
+
+        /// <summary>왼쪽 이웃 탭의 위 끝 (캔버스 위 끝 기준 y, 음수) — 알림 칸은 이보다 위에서 끝나야 함.</summary>
+        public static float LeftNeighborTop(float canvasHeight) => -canvasHeight * 0.5f + NeighborSize.y * 0.5f;
 
         /// <summary>회전값 Q (배경 카메라 그대로 · ③ 정팔면체 모형은 ResearchScreenRotation.ModelView(Q) · 2D 층 미끄러짐은 <see cref="Turn"/>.LastSide).</summary>
         /// <summary>회전 한 프레임 최대 시간 (초) — 한 프레임이 길게 끊겨도 0.55초 회전이 한 번에 건너뛰지 않게.</summary>
@@ -181,6 +208,7 @@ namespace SpaceStation.UI
             _sky.Rotation = _turn.Rotation;
             PlayerPrefs.SetString(ResearchScreenRotation.ViewKey, ResearchScreenRotation.ViewText(_turn.Layout));
             _sky.Hide();
+            _stars.Hide();
             RestoreHud();
             _tween.Hide();
             _pause.Close(resume: _c.Clock == null || !_c.Clock.InputLocked);
@@ -233,6 +261,7 @@ namespace SpaceStation.UI
             backImage.raycastTarget = true;
 
             _sky = ResearchSkyBackdrop.Create(_root, _c.Sky);
+            _stars = ResearchTurnStars.Create(_root); // 하늘 바로 앞 · 글 · 탭 뒤 (돌 때만 보임)
 
             // 가운데 기둥 뒤만 둥글게 옅은 어둠 (부드러운 원)
             var dim = HoloUi.Rect("CenterDim", _root);
@@ -266,6 +295,7 @@ namespace SpaceStation.UI
 
             var start = ResearchScreenRotation.ParseView(PlayerPrefs.GetString(ResearchScreenRotation.ViewKey, ""), ResearchOctahedron.Default);
             _turn = new ResearchScreenTurn(ResearchOctahedron.Default, start);
+            _turn.Started += (from, to, side) => _stars.Begin(side);
             var rp = FindFirstObjectByType<ResourcePanel>(FindObjectsInactive.Include);
             _resourcePanel = rp != null ? (RectTransform)rp.transform : null;
             _researchPage.gameObject.SetActive(true);
@@ -277,9 +307,9 @@ namespace SpaceStation.UI
         }
 
         /// <summary>
-        /// HUD 캔버스 안 순서: 위에 보여야 할 것 (배속 단추 · 자원 창 · 상태 표시줄의 알림 줄 · 사건 배너) 가운데 가장 앞의 것 바로 앞에 끼움.
+        /// HUD 캔버스 안 순서: 위에 보여야 할 것 (조기 경보 배너 · 배속 단추 · 자원 창 · 상태 표시줄의 알림 줄 · 사건 배너) 가운데 가장 앞의 것 바로 앞에 끼움.
         /// 경고 카드 줄 · 관리 메뉴는 실행 중에 맨 뒤에 붙으므로 늘 위, 일시정지 메뉴 · 결과 화면 · 다른 창은 씬에서 더 뒤라 그대로 위.
-        /// 덮이는 것 = 파손 · 인접 표시 · 조기 경보 배너 (그 앞 순서).
+        /// 덮이는 것 = 파손 · 인접 표시 (그 앞 순서). 조기 경보 쪽의 정거장 위 "운석 예상" 표시는 열린 동안 그쪽이 스스로 숨김 (② 후속 2026-11-29).
         /// </summary>
         private void PlaceInHud()
         {
@@ -297,6 +327,7 @@ namespace SpaceStation.UI
                 if (index < 0 || i < index)
                     index = i;
             }
+            Consider(FindFirstObjectByType<EarlyWarningView>(FindObjectsInactive.Include)); // 운석 · 태양 폭풍 · 유성우 예보 (열린 동안 탭 머리 왼쪽으로 비킴)
             Consider(FindFirstObjectByType<TimeControlPanel>(FindObjectsInactive.Include));
             Consider(FindFirstObjectByType<ResourcePanel>(FindObjectsInactive.Include));
             Consider(FindFirstObjectByType<StatusBar>(FindObjectsInactive.Include));
@@ -438,6 +469,7 @@ namespace SpaceStation.UI
             }
             _turn.Tick(Mathf.Min(Time.unscaledDeltaTime, MaxTurnStep)); // 일시정지 중에도 돎, 끊긴 프레임은 0.05초까지만 (회전이 건너뛰지 않게)
             _sky.Rotation = _turn.Rotation;
+            _stars.Apply(_turn, _root.rect.size); // 돌 때만 가까운 별 한 겹
             UpdateTurnFade();
             if (Time.unscaledTime >= _nextRefresh)
             {
