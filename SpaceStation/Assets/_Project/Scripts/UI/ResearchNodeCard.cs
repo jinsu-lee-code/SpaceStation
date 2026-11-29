@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using SpaceStation.Core;
 using SpaceStation.Data;
@@ -98,11 +99,13 @@ namespace SpaceStation.UI
         }
     }
 
-    /// <summary>고정 카드 버튼 상태.</summary>
+    /// <summary>고정 카드 버튼 상태 (셋째 단추 = 연구 포인트 할인, ④ 레시피 카드에서는 [합성 탭]).</summary>
     public struct ResearchCardButtons
     {
         public bool Start, StartEnabled, Cancel, CancelArmed, Point, PointOn;
         public string PointText;
+        /// <summary>시작 단추 글 (null = "연구 시작", ④ 레시피 = "해금 연구 시작").</summary>
+        public string StartText;
     }
 
     /// <summary>
@@ -117,24 +120,33 @@ namespace SpaceStation.UI
         private const float Pad = 20f;
         private const float ButtonHeight = 44f, NoteHeight = 22f;
         private const float BodySize = 16f;
+        /// <summary>④ 그림 칩 줄 (슬롯을 주는 모듈): 높이 · 칩 사이 · 가장 많이.</summary>
+        public const float PictureHeight = 34f, PictureGap = 6f;
+        public const int MaxPictures = 5;
 
         private readonly RectTransform _rect;
         private readonly TMP_Text _text, _note;
         private readonly Button _start, _cancel, _point;
         private readonly TMP_Text _startLabel, _cancelLabel, _pointLabel;
         private readonly bool _pinned;
+        private readonly HoloUi _ui;
         private string _shownText, _shownNote;
         private ResearchCardButtons _shownButtons;
         private bool _hasButtons;
+        // ④ 그림 칩 (모듈 그림 + 이름)
+        private RectTransform _pictureRow;
+        private readonly List<(RectTransform Rect, Image Icon, TMP_Text Name)> _pictures = new List<(RectTransform, Image, TMP_Text)>();
+        private readonly List<ModuleData> _pictureData = new List<ModuleData>();
 
         public RectTransform Rect => _rect;
         public bool Visible => _rect.gameObject.activeSelf;
         public Vector2 Size => _rect.sizeDelta;
-        /// <summary>카드가 보고 있는 레벨 (0 = 없음).</summary>
+        /// <summary>카드가 보고 있는 노드 (0 = 없음, 레벨 1 ~ 8 또는 ④ <see cref="ResearchTreeLayer.RecipeKey"/> + 번호).</summary>
         public int Level { get; set; }
 
-        private ResearchNodeCard(RectTransform rect, TMP_Text text, TMP_Text note, Button start, Button cancel, Button point, bool pinned)
+        private ResearchNodeCard(HoloUi ui, RectTransform rect, TMP_Text text, TMP_Text note, Button start, Button cancel, Button point, bool pinned)
         {
+            _ui = ui;
             _rect = rect;
             _text = text;
             _note = note;
@@ -187,7 +199,7 @@ namespace SpaceStation.UI
                 nrt.sizeDelta = new Vector2(Width - 2f * Pad, NoteHeight);
             }
             rect.gameObject.SetActive(false);
-            return new ResearchNodeCard(rect, text, note, s, c, p, pinned);
+            return new ResearchNodeCard(ui, rect, text, note, s, c, p, pinned);
         }
 
         private static void Place(Button b, Vector2 position, Vector2 size)
@@ -228,6 +240,7 @@ namespace SpaceStation.UI
                     _shownButtons = buttons;
                     SetActive(_start, buttons.Start);
                     _start.interactable = buttons.StartEnabled;
+                    _startLabel.SetText(buttons.StartText ?? "연구 시작");
                     SetActive(_cancel, buttons.Cancel);
                     _cancelLabel.SetText(buttons.CancelArmed ? "<b>취소 확인</b> (Enter)" : "취소");
                     SetActive(_point, buttons.Point);
@@ -243,7 +256,7 @@ namespace SpaceStation.UI
 
         private static bool Same(ResearchCardButtons a, ResearchCardButtons b)
             => a.Start == b.Start && a.StartEnabled == b.StartEnabled && a.Cancel == b.Cancel && a.CancelArmed == b.CancelArmed
-               && a.Point == b.Point && a.PointOn == b.PointOn && a.PointText == b.PointText;
+               && a.Point == b.Point && a.PointOn == b.PointOn && a.PointText == b.PointText && a.StartText == b.StartText;
 
         private static void SetActive(Button b, bool on)
         {
@@ -251,11 +264,84 @@ namespace SpaceStation.UI
                 b.gameObject.SetActive(on);
         }
 
+        /// <summary>
+        /// ④ 글 아래 그림 칩 줄 (모듈 그림 + 이름 — 레시피 슬롯이 0일 때 "슬롯을 주는 모듈"). null · 빈 목록 = 없음. 바뀔 때만 다시 놓고 크기를 맞춤.
+        /// </summary>
+        public void SetPictures(IReadOnlyList<ModuleData> modules)
+        {
+            int n = modules != null ? Mathf.Min(modules.Count, MaxPictures) : 0;
+            bool changed = n != _pictureData.Count;
+            for (int i = 0; !changed && i < n; i++)
+                changed = _pictureData[i] != modules[i];
+            if (!changed)
+                return;
+            _pictureData.Clear();
+            for (int i = 0; i < n; i++)
+                _pictureData.Add(modules[i]);
+            if (n > 0 && _pictureRow == null)
+            {
+                _pictureRow = HoloUi.Rect("Pictures", _rect);
+                HoloUi.Place(_pictureRow, new Vector2(Pad, -Pad), new Vector2(Width - 2f * Pad, PictureHeight));
+            }
+            float chip = n > 0 ? (Width - 2f * Pad - (n - 1) * PictureGap) / n : 0f;
+            for (int i = 0; i < Mathf.Max(n, _pictures.Count); i++)
+            {
+                if (i >= _pictures.Count)
+                    _pictures.Add(CreatePicture(i));
+                var p = _pictures[i];
+                bool on = i < n;
+                if (p.Rect.gameObject.activeSelf != on)
+                    p.Rect.gameObject.SetActive(on);
+                if (!on)
+                    continue;
+                HoloUi.Place(p.Rect, new Vector2(i * (chip + PictureGap), 0f), new Vector2(chip, PictureHeight));
+                var data = _pictureData[i];
+                p.Icon.sprite = data.Icon;
+                p.Icon.enabled = data.Icon != null;
+                p.Name.SetText(data.DisplayName);
+            }
+            if (_pictureRow != null && _pictureRow.gameObject.activeSelf != n > 0)
+                _pictureRow.gameObject.SetActive(n > 0);
+            Fit();
+        }
+
+        private (RectTransform, Image, TMP_Text) CreatePicture(int index)
+        {
+            var rt = HoloUi.Rect($"Picture{index}", _pictureRow);
+            var back = rt.gameObject.AddComponent<Image>();
+            back.sprite = _ui.ButtonSprite;
+            back.type = Image.Type.Sliced;
+            back.color = new Color(0.02f, 0.06f, 0.1f, 0.85f);
+            back.raycastTarget = false;
+            var icon = HoloUi.Rect("Icon", rt);
+            icon.anchorMin = icon.anchorMax = icon.pivot = new Vector2(0f, 0.5f);
+            icon.anchoredPosition = new Vector2(4f, 0f);
+            icon.sizeDelta = new Vector2(PictureHeight - 6f, PictureHeight - 6f);
+            var image = icon.gameObject.AddComponent<Image>();
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            var name = _ui.Label(rt, "", 13f, TextAlignmentOptions.MidlineLeft);
+            var nrt = name.rectTransform;
+            nrt.anchorMin = Vector2.zero;
+            nrt.anchorMax = Vector2.one;
+            nrt.offsetMin = new Vector2(PictureHeight + 2f, 0f);
+            nrt.offsetMax = new Vector2(-3f, 0f);
+            name.enableAutoSizing = true; // 칩이 좁으면 (넷 · 다섯) 글을 줄임
+            name.fontSizeMin = 9f;
+            name.fontSizeMax = 13f;
+            return (rt, image, name);
+        }
+
         private void Fit()
         {
             float w = Width - 2f * Pad;
             float h = Mathf.Ceil(_text.GetPreferredValues(_shownText ?? "", w, 0f).y) + 4f;
             _text.rectTransform.sizeDelta = new Vector2(w, h);
+            if (_pictureData.Count > 0 && _pictureRow != null)
+            {
+                _pictureRow.anchoredPosition = new Vector2(Pad, -(Pad + h + 4f));
+                h += PictureHeight + 8f;
+            }
             float foot = 0f;
             if (_pinned)
             {
@@ -355,6 +441,156 @@ namespace SpaceStation.UI
                     ? $"{HudTheme.Icon("warning")} <color={HudText.Orange}>한 번 더 Enter = 취소 · 진행률과 시작 비용을 잃습니다</color>"
                     : $"<color={HudText.Muted}>취소하면 진행률과 시작 비용을 잃습니다</color>";
             return $"<color={HudText.Muted}>{ResearchActions.NoRefundLine}</color>";
+        }
+
+        // ---------------- ④ 레시피 카드 ----------------
+
+        /// <summary>
+        /// 레시피 네모 카드 글: 첫 줄 = 아이콘 + 이름 + 상태, 둘째 줄 = 단계 · 결과 모듈, 해금 = 재료 · 정거장 개수 / 그림자 = 해금 연구 비용 (자원 + 연구 포인트 + 전력 + 시간) ·
+        /// 막힌 까닭 (합성 창과 같은 글) · 슬롯이 없으면 "슬롯을 주는 모듈" (그림은 <see cref="SetPictures"/>), 합성 잠김 (해금 선택 · 등급) 한 줄, 키 줄.
+        /// 재료 · 결과 효과는 합성 창과 같이 해금 뒤에만 보임 (그림자 = 이름 + 실루엣).
+        /// </summary>
+        public static string RecipeContent(StationSimulation sim, ResearchTreeModel model, ResearchRecipeNode node, bool pinned, bool cancelArmed)
+        {
+            if (node == null || node.Recipe == null)
+                return "";
+            var r = node.Recipe;
+            bool hidden = node.State == RecipeNodeState.Hidden;
+            var sb = new StringBuilder(512);
+            sb.Append(HudTheme.Icon("module")).Append(" <b>").Append(hidden ? "공개 전 레시피" : r.DisplayName).Append("</b>  <size=82%>")
+              .Append(RecipeStateText(node)).Append("</size>");
+            string field = ResearchStatIcons.FieldName(model != null ? model.Data : null, model != null ? model.Category : r.ResearchCategory);
+            if (hidden)
+                sb.Append($"\n<size=84%><color={HudText.Muted}>{r.Stage}단계 진화 · {field} Lv.{node.RevealLevel} 완료 시 그림자로 공개</color></size>");
+            else
+            {
+                string cells = r.Result != null ? $" · {r.Result.CellOffsets.Count}칸" : "";
+                sb.Append($"\n<size=84%><color={HudText.Muted}>{r.Stage}단계 진화 · 결과 {(r.Result != null ? r.Result.DisplayName : "?")}{cells}</color></size>");
+            }
+
+            if (node.State == RecipeNodeState.Unlocked)
+            {
+                sb.Append($"\n<size=82%><color={HudText.Muted}>재료</color></size>  ");
+                bool first = true;
+                foreach (var ing in r.Ingredients)
+                {
+                    if (ing.Module == null)
+                        continue;
+                    if (!first)
+                        sb.Append(" + ");
+                    first = false;
+                    sb.Append("<nobr>").Append(ing.Module.DisplayName).Append(" ×").Append(ing.Count).Append("</nobr>");
+                }
+                if (node.Count > 0)
+                    sb.Append($"\n<size=82%><color={HudText.Muted}>정거장에</color></size>  {node.Count}개");
+            }
+            else if (!hidden)
+            {
+                sb.Append($"\n<size=82%><color={HudText.Muted}>재료 · 결과 효과는 해금 연구를 마치면 공개됩니다</color></size>");
+                AppendRecipeCost(sb, sim, node);
+                if (node.State == RecipeNodeState.Shadow && !string.IsNullOrEmpty(node.Reason))
+                    sb.Append($"\n{HudTheme.Icon("warning")} <color={HudText.Orange}>{node.Reason}</color>");
+                if (node.NoSlots)
+                    sb.Append($"\n<size=82%><color={HudText.Muted}>레시피 연구 슬롯을 주는 모듈 (합성해 가동하면 슬롯)</color></size>");
+            }
+            if (node.RuleClosed)
+                sb.Append($"\n{HudTheme.Icon("warning")} <color={HudText.Orange}>합성은 {ResearchActions.RecipeLockText(sim, r)}</color>");
+            sb.Append($"\n<size=78%><color={HudText.Muted}>{RecipeKeyLine(node, pinned, cancelArmed)}</color></size>");
+            return sb.ToString();
+        }
+
+        /// <summary>레시피 고정 카드 단추: 그림자 · 시작 가능 = [해금 연구 시작], 연구 중 · 멈춤 = [취소], 공개 뒤 = [합성 탭] (셋째 단추).</summary>
+        public static ResearchCardButtons RecipeButtons(ResearchRecipeNode node, bool cancelArmed)
+        {
+            var b = new ResearchCardButtons();
+            if (node == null || node.Recipe == null)
+                return b;
+            bool researching = node.State == RecipeNodeState.Researching || node.State == RecipeNodeState.Paused;
+            b.Cancel = researching;
+            b.CancelArmed = researching && cancelArmed;
+            b.Start = node.State == RecipeNodeState.Shadow || node.State == RecipeNodeState.Startable;
+            b.StartEnabled = node.CanStartNow;
+            b.StartText = "해금 연구 시작";
+            b.Point = node.State != RecipeNodeState.Hidden;
+            b.PointText = b.Point ? $"합성 탭 ({KeyBindings.Label(GameAction.Recipes)})" : null;
+            return b;
+        }
+
+        /// <summary>레시피 고정 카드 작은 줄 (해금 연구 = 돌려받지 않음 · 취소 확인).</summary>
+        public static string RecipeNote(ResearchRecipeNode node, bool cancelArmed)
+        {
+            if (node == null)
+                return null;
+            if (node.State == RecipeNodeState.Researching || node.State == RecipeNodeState.Paused)
+                return cancelArmed
+                    ? $"{HudTheme.Icon("warning")} <color={HudText.Orange}>한 번 더 Enter = 취소 · 진행률과 시작 비용을 잃습니다</color>"
+                    : $"<color={HudText.Muted}>취소하면 진행률과 시작 비용을 잃습니다</color>";
+            if (node.State == RecipeNodeState.Shadow || node.State == RecipeNodeState.Startable)
+                return $"<color={HudText.Muted}>{ResearchActions.NoRefundLine}</color>";
+            return null;
+        }
+
+        private static string RecipeStateText(ResearchRecipeNode node)
+        {
+            switch (node.State)
+            {
+                case RecipeNodeState.Hidden: return $"<color={HudText.Muted}>공개 전</color>";
+                case RecipeNodeState.Shadow: return $"<color={HudText.Yellow}>그림자</color>";
+                case RecipeNodeState.Startable: return $"<color={HudTheme.GreenHex}>해금 연구 가능</color>";
+                case RecipeNodeState.Researching:
+                    return $"<color={HudTheme.AccentHex}>해금 연구 {node.Progress * 100f:0}% · 남은 {ResearchActions.FormatTime(node.RemainingSeconds)}</color>"
+                           + (node.Rate < 0.999f ? $" <color={HudText.Yellow}>(전력 {node.Rate * 100f:0}%)</color>" : "");
+                case RecipeNodeState.Paused:
+                    return $"{HudTheme.Icon("pause")} <color={HudText.Orange}>멈춤 {node.Progress * 100f:0}% ({node.Reason})</color>";
+                default: return $"<color={HudTheme.GreenHex}>해금</color>";
+            }
+        }
+
+        /// <summary>해금 연구 비용 칩: 자원 (모자라면 경고 아이콘) · 연구 포인트 · 전력 · 시간 (합성 창 그림자 상세와 같은 값).</summary>
+        private static void AppendRecipeCost(StringBuilder sb, StationSimulation sim, ResearchRecipeNode node)
+        {
+            var cost = node.Cost;
+            sb.Append($"\n<size=82%><color={HudText.Muted}>해금 연구</color></size>  ");
+            if (cost == null)
+            {
+                sb.Append("무료");
+                return;
+            }
+            var res = sim.Resources;
+            for (int i = 0; i < cost.StartCost.Count; i++)
+            {
+                var a = cost.StartCost[i];
+                if (i > 0)
+                    sb.Append(HudText.ChipGap);
+                bool lacking = !res.Unlimited && ResourceSimulation.IsStock(a.Type) && res.GetStock(a.Type) < a.Amount;
+                string chip = $"{HudTheme.Icon(a.Type)} {a.Amount:0.#}";
+                sb.Append(lacking ? $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{chip}</color></nobr>" : $"<nobr>{chip}</nobr>");
+            }
+            if (cost.ResearchPoints > 0)
+            {
+                if (cost.StartCost.Count > 0)
+                    sb.Append(HudText.ChipGap);
+                bool lacking = sim.Supply.ResearchPoints < cost.ResearchPoints;
+                string chip = $"<color={HudText.Muted}>포인트</color> {cost.ResearchPoints}";
+                sb.Append(lacking ? $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>포인트 {cost.ResearchPoints}</color></nobr>" : $"<nobr>{chip}</nobr>");
+            }
+            sb.Append(HudText.ChipGap).Append($"<nobr>{HudTheme.Icon(ResourceType.Power)} +{cost.PowerDemand:0}</nobr>");
+            sb.Append(HudText.ChipGap).Append($"<nobr><color={HudText.Muted}>시간</color> {TimeText.Clock(cost.Duration)}</nobr>");
+        }
+
+        private static string RecipeKeyLine(ResearchRecipeNode node, bool pinned, bool cancelArmed)
+        {
+            string k = ControlHints.Cap(KeyBindings.Label(GameAction.Recipes));
+            bool hidden = node.State == RecipeNodeState.Hidden;
+            if (!pinned)
+                return $"{ControlHints.Cap("클릭")} 고르기" + (hidden ? "" : $"   {ControlHints.Cap("더블클릭")} 합성 탭");
+            bool researching = node.State == RecipeNodeState.Researching || node.State == RecipeNodeState.Paused;
+            string tab = hidden ? "" : $"   {k} 합성 탭";
+            if (researching)
+                return (cancelArmed ? $"{ControlHints.Cap("Enter")} 취소" : $"{ControlHints.Cap("Enter")} 취소 확인") + tab + $"   {ControlHints.Cap("Esc")} 닫기";
+            if (node.State == RecipeNodeState.Shadow || node.State == RecipeNodeState.Startable)
+                return $"{ControlHints.Cap("Enter")} 해금 연구 시작" + tab + $"   {ControlHints.Cap("Esc")} 닫기";
+            return tab.TrimStart() + (hidden ? "" : "   ") + $"{ControlHints.Cap("Esc")} 닫기";
         }
 
         private static string StateText(ResearchLevelNode node)

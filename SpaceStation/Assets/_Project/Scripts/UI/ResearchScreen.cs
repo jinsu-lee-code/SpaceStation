@@ -20,6 +20,45 @@ namespace SpaceStation.UI
     }
 
     /// <summary>
+    /// 연구 화면 ④ 탭 오가기 규칙 (사용자 결정 Q2: T 하나에 탭 둘 + 레시피 더블클릭으로도 합성 탭 그 항목으로). 순수 (시험: ResearchRecipeTests).
+    /// - T (연구) · K (합성) = 그 탭 (그 탭이 열려 있으면 닫기), Backspace = 합성 탭에서만 연구 탭으로
+    /// - 합성 탭으로 갈 때 고를 레시피 = 더블클릭한 레시피, 아니면 (K) 고른 레시피 노드, 둘 다 없으면 합성 창이 고른 그대로 (null)
+    /// - 연구 탭으로 돌아올 때 고를 레시피 노드 = 합성 탭에서 고른 레시피가 지금 분야 것이면 그것, 아니면 떠날 때 골라 둔 것 (분야는 그대로)
+    /// </summary>
+    public static class ResearchScreenNav
+    {
+        public enum Key
+        {
+            /// <summary>T · [연구] 탭 머리.</summary>
+            Research,
+            /// <summary>K · [합성] 탭 머리 · [관리] 메뉴 합성 칸.</summary>
+            Recipes,
+            /// <summary>Backspace · 합성 창의 [← 연구].</summary>
+            Back,
+        }
+
+        /// <summary>누른 뒤 탭 (null = 닫힘). open = 지금 열려 있는지, tab = 지금 탭.</summary>
+        public static ResearchScreenTab? Next(bool open, ResearchScreenTab tab, Key key)
+        {
+            if (!open)
+                return key == Key.Research ? ResearchScreenTab.Research : key == Key.Recipes ? ResearchScreenTab.Synthesis : (ResearchScreenTab?)null;
+            switch (key)
+            {
+                case Key.Research: return tab == ResearchScreenTab.Research ? (ResearchScreenTab?)null : ResearchScreenTab.Research;
+                case Key.Recipes: return tab == ResearchScreenTab.Synthesis ? (ResearchScreenTab?)null : ResearchScreenTab.Synthesis;
+                default: return ResearchScreenTab.Research; // Backspace: 합성 탭 → 연구 탭, 연구 탭 = 그대로
+            }
+        }
+
+        /// <summary>합성 탭으로 갈 때 고를 레시피 (null = 합성 창이 고른 그대로).</summary>
+        public static RecipeData SynthesisPick(RecipeData doubleClicked, RecipeData pinned) => doubleClicked != null ? doubleClicked : pinned;
+
+        /// <summary>연구 탭으로 돌아올 때 고를 레시피 노드 (null = 없음).</summary>
+        public static RecipeData ReturnPin(RecipeData synthesisSelected, RecipeData leftWith, ResearchCategory center)
+            => synthesisSelected != null && synthesisSelected.ResearchCategory == center ? synthesisSelected : leftWith;
+    }
+
+    /// <summary>
     /// 연구 화면 (docs/DESIGN_research_screen.md 1-1 · 1-2 · 1-3 · 1-6 · 1-8 · 1-9 · ③ 모양 결정): 창 틀 없이 화면 전체를 덮는 우주 + 모서리 꺾쇠.
     /// - 맨 뒤 = 우주 배경 (<see cref="ResearchSkyBackdrop"/>, 지금 게임 하늘) · 줄기 뒤만 둥글게 옅은 어둠 (알파 0.35, 글 읽힘용 — 격자 · 줄무늬 없음)
     /// - 위 가운데 (경고 카드 줄 아래) = 탭 머리 [연구 | 합성], 오른쪽 아래 = [Esc 닫기] 키 모양, 왼쪽 아래 = 키 안내 한 줄
@@ -28,7 +67,10 @@ namespace SpaceStation.UI
     ///   ([시작] · [취소] · 연구 포인트, <see cref="ResearchNodeCard"/> · 시작 · 취소는 옛 창과 같은 <see cref="ResearchActions"/>), Enter = 고른 노드 시작 (진행 중이면 취소 확인).
     ///   ③-나: 오른쪽 아래 = 정팔면체 모형 (<see cref="ResearchOctaModel"/> — 꼭짓점 분야 아이콘을 누르면 그 분야로, 정반대 = 90° 두 번 <see cref="ResearchScreenTurn.PressToward"/>),
     ///   분야 이름 아래 = 연구 칩 줄 (<see cref="ResearchChipRow"/>: 연구소 · 레시피 슬롯 · 연구 포인트).
-    ///   레시피 가지 ④ · 다리 ⑥ · 연계 가지 ⑧ · 자동화 줄 ⑨ · 해금 줄 ⑤. [합성] 탭 = 자리 표시 한 장 (합성 창 내용은 ④)
+    ///   ④ 줄기 오른쪽 = 레시피 가지 (네모, <see cref="ResearchRecipeBranch"/>): 클릭 = 고정 카드 ([해금 연구 시작] · [취소] · [합성 탭]), 더블클릭 · 고른 레시피에서 K = [합성] 탭 그 항목.
+    ///   [합성] 탭 = 합성 창 (<see cref="RecipePanel"/>) 내용을 그대로 붙임 (<see cref="RecipePanel.Dock"/>, 자리 = <see cref="ResearchTreeLayout.SynthesisDock"/>),
+    ///   T · [연구] 탭 · Backspace · [← 연구] = 연구 탭 같은 분야 (합성 탭에서 고른 레시피가 이 분야 것이면 그 네모를 고른 채, <see cref="ResearchScreenNav"/>).
+    ///   다리 ⑥ · 연계 가지 ⑧ · 자동화 줄 ⑨ · 해금 줄 ⑤는 다음 단계
     /// - 회전: 배치 하나 = 회전값 Q (<see cref="ResearchScreenRotation"/>), 옮기기 0.55초 (<see cref="ResearchScreenTurn"/>), ←↑→↓ · 카메라 이동 키 = 그쪽 이웃.
     ///   층 미끄러짐 (1-3): 지금 층 = 누른 쪽 반대로 그 방향 화면 크기의 40 % 미끄러지며 흐려짐, 새 층 = 누른 쪽에서 들어오며 밝아짐 (같은 진행값 · smoothstep)
     /// - 배경 움직임 (② 후속 2026-11-29): 하늘은 가만히 있어도 아주 느리게 떠돎 (<see cref="ResearchSkyBackdrop.Drift"/>, 하늘 카메라에만 — Q에는 섞지 않음),
@@ -56,8 +98,8 @@ namespace SpaceStation.UI
             public Func<string> Title;
             /// <summary>열린 동안 숨길 것 (부르는 쪽 몫: 연구 진행 추적기 · 관리 메뉴).</summary>
             public readonly List<GameObject> Hide = new List<GameObject>();
-            /// <summary>[합성] 탭 자리 표시의 [합성 창 열기] (null = 버튼 없음).</summary>
-            public Action OpenRecipes;
+            /// <summary>④ [합성] 탭에 붙일 합성 창 (null = 레시피 없는 장면 → 안내 한 장).</summary>
+            public RecipePanel Recipes;
         }
 
         private const float RefreshSeconds = 0.25f;
@@ -104,11 +146,13 @@ namespace SpaceStation.UI
         private ResearchTreeLayout _layout;
         private bool _hasLayout;
         private Vector2 _layoutSize;
-        private readonly List<Rect> _avoid = new List<Rect>(16);
-        private readonly List<Rect> _extra = new List<Rect>(2);
+        private readonly List<Rect> _avoid = new List<Rect>(24);
+        private readonly List<Rect> _extra = new List<Rect>(12);
+        private readonly List<ModuleData> _slotModules = new List<ModuleData>(6);
+        private RecipeData _returnPin; // ④ 합성 탭으로 떠날 때 고른 레시피 (돌아오면 다시 고름)
 
         // [합성] 탭
-        private RectTransform _synthesisPage;
+        private RectTransform _synthesisPage, _synthesisPlaceholder;
 
         // HUD 숨김 (우리가 숨긴 것만 되돌림)
         private readonly List<GameObject> _hidden = new List<GameObject>();
@@ -192,13 +236,33 @@ namespace SpaceStation.UI
 
         // ---------------- 열기 · 닫기 ----------------
 
-        /// <summary>그 탭이 열린 화면이면 닫고, 다른 탭이 열려 있으면 그 탭으로, 닫혀 있으면 그 탭으로 엶.</summary>
-        public void Toggle(ResearchScreenTab tab)
+        /// <summary>그 탭이 열린 화면이면 닫고, 다른 탭이 열려 있으면 그 탭으로, 닫혀 있으면 그 탭으로 엶 (T · K, <see cref="ResearchScreenNav"/>).</summary>
+        public void Toggle(ResearchScreenTab tab) => Navigate(tab == ResearchScreenTab.Research ? ResearchScreenNav.Key.Research : ResearchScreenNav.Key.Recipes);
+
+        private RecipeData _synthesisPick; // ④ 합성 탭에 들어가며 고를 레시피 (한 번 쓰고 비움)
+
+        /// <summary>④ 탭 오가기 (T · K · Backspace · 더블클릭): 다음 탭은 <see cref="ResearchScreenNav.Next"/>, 합성 탭으로 가면 고른 레시피 · 더블클릭한 레시피를 그 항목으로.</summary>
+        private void Navigate(ResearchScreenNav.Key key, RecipeData doubleClicked = null)
         {
-            if (_open && _tab == tab)
-                Close();
-            else
-                Open(tab);
+            var next = ResearchScreenNav.Next(_open, _tab, key);
+            if (next == null)
+            {
+                if (_open)
+                    Close();
+                return;
+            }
+            if (next.Value == ResearchScreenTab.Synthesis)
+                _synthesisPick = ResearchScreenNav.SynthesisPick(doubleClicked, _open && _tab == ResearchScreenTab.Research ? PinnedRecipe() : null);
+            Open(next.Value);
+        }
+
+        /// <summary>고정 카드가 보고 있는 레시피 (공개 전 = 없음 — 합성 창 목록에 없는 레시피).</summary>
+        private RecipeData PinnedRecipe()
+        {
+            if (!ResearchTreeLayer.IsRecipe(_pinned))
+                return null;
+            var node = _front.Model.Recipes.Node(ResearchTreeLayer.RecipeIndex(_pinned));
+            return node != null && node.State != RecipeNodeState.Hidden ? node.Recipe : null;
         }
 
         public void Open(ResearchScreenTab tab)
@@ -248,6 +312,9 @@ namespace SpaceStation.UI
             _turn.Finish();
             _sky.Rotation = _turn.Rotation;
             PlayerPrefs.SetString(ResearchScreenRotation.ViewKey, ResearchScreenRotation.ViewText(_turn.Layout));
+            _c.Recipes?.Undock(); // ④ 합성 창을 제자리로 (닫힌 채)
+            _returnPin = null;
+            _synthesisPick = null;
             _sky.Hide();
             _stars.Hide();
             if (_octa != null) // 장면을 내릴 때는 먼저 없어졌을 수 있음
@@ -279,15 +346,73 @@ namespace SpaceStation.UI
             if (tab == ResearchScreenTab.Research && _open && _tab != tab && !CanResearch(notice: true))
                 return;
             bool changed = _tab != tab;
+            var from = _tab;
+            RecipeData returnPin = null;
+            if (tab == ResearchScreenTab.Synthesis && changed && _open)
+                _returnPin = PinnedRecipe(); // 돌아오면 다시 고름
+            if (tab == ResearchScreenTab.Research && from == ResearchScreenTab.Synthesis && _open)
+                returnPin = ResearchScreenNav.ReturnPin(_c.Recipes != null && _c.Recipes.Docked ? _c.Recipes.Selected : null, _returnPin, _turn.Layout.Center);
             _tab = tab;
+            if (tab == ResearchScreenTab.Synthesis && _open)
+                DockRecipes();
+            else
+                _c.Recipes?.Undock(); // 페이지를 끄기 전에 (꺼진 페이지 아래에서는 제자리로 바로 못 감)
             _researchPage.gameObject.SetActive(tab == ResearchScreenTab.Research);
             _synthesisPage.gameObject.SetActive(tab == ResearchScreenTab.Synthesis);
             if (tab != ResearchScreenTab.Research)
                 ResetCards();
             RefreshTabs();
+            if (returnPin != null && changed)
+            {
+                _returnPin = null;
+                RefreshResearch(); // 모델을 지금 분야로 채운 뒤 그 네모를 고름
+                int index = _front.Model.Recipes.IndexOf(returnPin);
+                if (index >= 0)
+                    Pin(ResearchTreeLayer.RecipeKey + index, sound: false);
+            }
             if (sound && changed)
                 AudioService.TryPlay(l => l.UiTab);
         }
+
+        /// <summary>④ [합성] 탭: 합성 창 내용을 붙임 (없으면 안내 한 장), 들어가며 고를 레시피가 있으면 그 항목을 고름.</summary>
+        private void DockRecipes()
+        {
+            var recipes = _c.Recipes;
+            bool wasDocked = recipes != null && recipes.Docked;
+            bool docked = recipes != null && recipes.Dock(_synthesisPage,
+                leave: () => Close(sound: false),                       // [위치 지정] = 화면을 닫고 위치 지정
+                back: () => Navigate(ResearchScreenNav.Key.Back));      // [← 연구]
+            _synthesisPlaceholder.gameObject.SetActive(!docked);
+            if (docked)
+            {
+                if (!wasDocked)
+                    _dockPlaced = false; // 새로 붙임 = 자리를 꼭 다시
+                PlaceDock();
+                if (_synthesisPick != null)
+                    recipes.ShowRecipe(_synthesisPick);
+            }
+            _synthesisPick = null;
+        }
+
+        /// <summary>붙인 합성 창 자리 · 배율 (화면 크기 · 자원 창에 맞춤).</summary>
+        private void PlaceDock()
+        {
+            if (!_hasLayout || _c.Recipes == null || !_c.Recipes.Docked)
+                return;
+            if (!TryResourceRect(out var resource))
+                resource = default;
+            _layout.SynthesisDock(RecipePanel.WindowSize, resource, out var center, out float scale);
+            if (_dockPlaced && (center - _dockCenter).sqrMagnitude < 0.25f && Mathf.Abs(scale - _dockScale) < 1e-3f)
+                return; // 같은 자리 (자원 창 높이가 바뀔 때만 다시)
+            _dockPlaced = true;
+            _dockCenter = center;
+            _dockScale = scale;
+            _c.Recipes.PlaceDocked(center, scale);
+        }
+
+        private bool _dockPlaced;
+        private Vector2 _dockCenter;
+        private float _dockScale;
 
         // ---------------- 구성 ----------------
 
@@ -355,6 +480,8 @@ namespace SpaceStation.UI
             Instance = this;
             HudWindows.Opened += HandleWindowOpened;
             _c.Sim.Research.Completed += HandleCompleted;
+            if (_c.Sim.ResearchExpansion != null)
+                _c.Sim.ResearchExpansion.RecipeUnlocked += HandleRecipeUnlocked;
         }
 
         /// <summary>
@@ -391,7 +518,12 @@ namespace SpaceStation.UI
         {
             float x = -(TabWidth + 8f) * 0.5f;
             _researchTabButton = TabButton(x, () => SetTab(ResearchScreenTab.Research, sound: true), out _researchTabLabel);
-            _synthesisTabButton = TabButton(-x, () => SetTab(ResearchScreenTab.Synthesis, sound: true), out _synthesisTabLabel);
+            _synthesisTabButton = TabButton(-x, () =>
+            {
+                if (_tab == ResearchScreenTab.Research)
+                    _synthesisPick = PinnedRecipe(); // ④ 고른 레시피 노드가 있으면 K처럼 그 항목으로
+                SetTab(ResearchScreenTab.Synthesis, sound: true);
+            }, out _synthesisTabLabel);
             // 고른 탭 = 아래 밝은 굵은 막대 + 굵은 글 (색이 아니라 모양 · 굵기 · 밝기로 — 색약)
             _tabMark = HoloUi.Rect("TabMark", _root);
             _tabMark.anchorMin = _tabMark.anchorMax = _tabMark.pivot = new Vector2(0.5f, 1f);
@@ -446,6 +578,11 @@ namespace SpaceStation.UI
                     }
                 },
                 NeighborExit = side => _front.SetHoverNeighbor(null),
+                // ④ 레시피 네모: 올림 = 안내 카드, 클릭 = 고정 카드, 더블클릭 = [합성] 탭 그 항목
+                RecipeEnter = index => HoverNode(ResearchTreeLayer.RecipeKey + index),
+                RecipeExit = index => UnhoverNode(ResearchTreeLayer.RecipeKey + index),
+                RecipeClick = index => ClickNode(ResearchTreeLayer.RecipeKey + index),
+                RecipeDoubleClick = DoubleClickRecipe,
             };
             _back = ResearchTreeLayer.Create(_c.Ui, _researchPage, "LayerB", hooks);
             _front = ResearchTreeLayer.Create(_c.Ui, _researchPage, "LayerA", hooks);
@@ -469,29 +606,23 @@ namespace SpaceStation.UI
             _hoverCard = ResearchNodeCard.Create(_c.Ui, _researchPage, pinned: false);
         }
 
+        /// <summary>[합성] 탭 (④): 합성 창 내용이 붙는 자리 + 붙일 것이 없을 때 (레시피 없는 장면) 안내 한 장.</summary>
         private void BuildSynthesisPage()
         {
             _synthesisPage = HoloUi.Rect("SynthesisPage", _root);
             HoloUi.Stretch(_synthesisPage);
-            var card = HoloUi.Rect("Card", _synthesisPage);
+            var card = HoloUi.Rect("Placeholder", _synthesisPage);
             card.anchorMin = card.anchorMax = card.pivot = new Vector2(0.5f, 0.5f);
             card.anchoredPosition = new Vector2(0f, 10f);
-            card.sizeDelta = new Vector2(620f, 250f);
+            card.sizeDelta = new Vector2(620f, 200f);
             _c.Ui.Panel(card.gameObject, new Color(0.03f, 0.07f, 0.11f, 0.85f), HudTheme.AccentDim);
+            _synthesisPlaceholder = card;
 
             var title = _c.Ui.Label(card, $"{HudTheme.Icon("module")} <b>합성</b>", 30f, TextAlignmentOptions.Center);
             HoloUi.Place(title.rectTransform, new Vector2(0f, -28f), new Vector2(620f, 44f));
             HoloUi.Glow(title, 0.45f);
-            var body = _c.Ui.Label(card, $"<color={HudText.Muted}>준비 중 · 합성 레시피는 이 탭으로 옮겨 올 예정입니다</color>", 17f, TextAlignmentOptions.Center, wrap: true);
-            HoloUi.Place(body.rectTransform, new Vector2(40f, -84f), new Vector2(540f, 60f));
-            if (_c.OpenRecipes != null)
-            {
-                var open = _c.Ui.TechButton(card, "합성 창 열기", 18f, () => _c.OpenRecipes());
-                var ort = (RectTransform)open.transform;
-                ort.anchorMin = ort.anchorMax = ort.pivot = new Vector2(0.5f, 0f);
-                ort.anchoredPosition = new Vector2(0f, 28f);
-                ort.sizeDelta = new Vector2(220f, 48f);
-            }
+            var body = _c.Ui.Label(card, $"<color={HudText.Muted}>이 판에는 합성 레시피가 없습니다</color>", 17f, TextAlignmentOptions.Center, wrap: true);
+            HoloUi.Place(body.rectTransform, new Vector2(40f, -96f), new Vector2(540f, 60f));
         }
 
         // ---------------- 돌기 · 층 미끄러짐 ----------------
@@ -581,6 +712,11 @@ namespace SpaceStation.UI
                         Close();
                     return;
                 }
+                if (_tab == ResearchScreenTab.Synthesis && keyboard.backspaceKey.wasPressedThisFrame)
+                {
+                    Navigate(ResearchScreenNav.Key.Back); // ④ 합성 탭 → 연구 탭 같은 분야 (고른 레시피 노드)
+                    return;
+                }
                 if (_tab == ResearchScreenTab.Research)
                 {
                     if (KeyBindings.WasPressed(GameAction.CameraForward) || keyboard.upArrowKey.wasPressedThisFrame)
@@ -651,18 +787,28 @@ namespace SpaceStation.UI
             _dim.anchoredPosition = new Vector2(0f, _layout.MidY);
             _octa.Place(_layout);
             _chips.Place(_layout);
+            _dockPlaced = false;
+            PlaceDock(); // ④ [합성] 탭 합성 창
         }
 
-        /// <summary>오른쪽 이웃 노드가 자원 창 (줄 수에 따라 길어짐)과 겹치면 그 아래로 비킴 (연결선도 따라감).</summary>
+        /// <summary>
+        /// 오른쪽 이웃 노드가 자원 창 (줄 수에 따라 길어짐)과 겹치면 그 아래로 비킴 (연결선도 따라감).
+        /// ④ 레시피 가지 줄 · [합성] 탭 합성 창도 실제 자원 창 자리를 피함 (바뀔 때만 다시 놓음).
+        /// </summary>
         private void AvoidResourcePanel()
         {
             if (!_hasLayout)
                 return;
             float y = _layout.MidY;
-            if (TryResourceRect(out var rect))
+            bool has = TryResourceRect(out var rect);
+            if (has)
                 y = _layout.RightNeighborY(rect.yMin);
             _front.SetRightY(y);
             _back.SetRightY(y);
+            _front.SetAvoid(has ? rect : default);
+            _back.SetAvoid(has ? rect : default);
+            if (_tab == ResearchScreenTab.Synthesis)
+                PlaceDock();
         }
 
         /// <summary>자원 창 자리 (연구 화면 가운데 기준).</summary>
@@ -708,16 +854,39 @@ namespace SpaceStation.UI
                 Pin(level, sound: true);
         }
 
-        private void Pin(int level, bool sound)
+        /// <param name="key">레벨 1 ~ 8 또는 ④ 레시피 <see cref="ResearchTreeLayer.RecipeKey"/> + 번호</param>
+        private void Pin(int key, bool sound)
         {
-            if (level < 1 || level > ResearchTreeModel.Levels)
+            if (!ValidKey(key))
                 return;
             if (sound)
                 AudioService.TryPlay(l => l.UiClick);
-            _pinned = level;
+            _pinned = key;
             _cancelArmed = false;
-            _front.SetSelected(level);
+            _front.SetSelected(key);
             RefreshCards();
+        }
+
+        private bool ValidKey(int key)
+            => ResearchTreeLayer.IsRecipe(key) ? ResearchTreeLayer.RecipeIndex(key) < _front.RecipeCount : key >= 1 && key <= ResearchTreeModel.Levels;
+
+        /// <summary>④ 그 노드 번호의 레시피 네모 (레벨 노드 · 없음 = null).</summary>
+        private ResearchRecipeNode RecipeNodeAt(int key)
+            => ResearchTreeLayer.IsRecipe(key) ? _front.Model.Recipes.Node(ResearchTreeLayer.RecipeIndex(key)) : null;
+
+        /// <summary>④ 레시피 네모 더블클릭: 고른 채 [합성] 탭 그 항목으로 (공개 전 레시피는 합성 창 목록에 없어 고르기만).</summary>
+        private void DoubleClickRecipe(int index)
+        {
+            if (!_open || _turn.Turning)
+                return;
+            var node = _front.Model.Recipes.Node(index);
+            if (node == null)
+                return;
+            if (_pinned != ResearchTreeLayer.RecipeKey + index)
+                Pin(ResearchTreeLayer.RecipeKey + index, sound: false); // 첫 클릭이 놓았으면 다시 고름
+            if (node.State == RecipeNodeState.Hidden)
+                return;
+            Navigate(ResearchScreenNav.Key.Recipes, node.Recipe);
         }
 
         private void Unpin(bool sound)
@@ -756,6 +925,11 @@ namespace SpaceStation.UI
                     Pin(model.NextLevel, sound: true); // 고른 것이 없으면 다음 레벨을 고름 (시작은 한 번 더)
                 return;
             }
+            if (ResearchTreeLayer.IsRecipe(_pinned))
+            {
+                PressEnterRecipe(RecipeNodeAt(_pinned));
+                return;
+            }
             var node = model.Node(_pinned);
             if (node == null || _pinned != model.NextLevel)
             {
@@ -777,8 +951,39 @@ namespace SpaceStation.UI
             StartPinned();
         }
 
+        /// <summary>④ 레시피 고정 카드에서 Enter: 해금 연구 시작 · 진행 중이면 취소 확인 → 한 번 더 = 취소 (레벨 노드와 같은 손버릇).</summary>
+        private void PressEnterRecipe(ResearchRecipeNode node)
+        {
+            if (node == null || node.State == RecipeNodeState.Hidden || node.State == RecipeNodeState.Unlocked)
+            {
+                AudioService.TryPlay(l => l.UiError);
+                return;
+            }
+            if (node.State == RecipeNodeState.Researching || node.State == RecipeNodeState.Paused)
+            {
+                if (_cancelArmed)
+                    CancelPinned();
+                else
+                {
+                    _cancelArmed = true;
+                    AudioService.TryPlay(l => l.UiTab);
+                    RefreshCards();
+                }
+                return;
+            }
+            StartPinned();
+        }
+
         private void StartPinned()
         {
+            var recipe = RecipeNodeAt(_pinned);
+            if (recipe != null)
+            {
+                ResearchActions.StartRecipe(_c.Sim, recipe.Recipe); // ④ 합성 창 "해금 연구 시작"과 같음 (비용 · 포인트 · 슬롯 · 소리)
+                _cancelArmed = false;
+                RefreshResearch();
+                return;
+            }
             var model = _front.Model;
             if (model.Data == null || _pinned == 0 || _pinned != model.NextLevel)
                 return;
@@ -789,15 +994,27 @@ namespace SpaceStation.UI
 
         private void CancelPinned()
         {
-            var model = _front.Model;
-            if (model.Data != null)
-                ResearchActions.Cancel(_c.Sim, model.Data); // 옛 창 "취소"와 같음 (진행률 · 비용 잃음)
+            var recipe = RecipeNodeAt(_pinned);
+            if (recipe != null)
+                ResearchActions.CancelRecipe(_c.Sim, recipe.Recipe); // ④ 합성 창 "연구 취소"와 같음 (비용 · 포인트 환급 없음)
+            else
+            {
+                var model = _front.Model;
+                if (model.Data != null)
+                    ResearchActions.Cancel(_c.Sim, model.Data); // 옛 창 "취소"와 같음 (진행률 · 비용 잃음)
+            }
             _cancelArmed = false;
             RefreshResearch();
         }
 
+        /// <summary>고정 카드 셋째 단추: 레벨 = 연구 포인트 할인 켜고 끄기, ④ 레시피 = [합성 탭] (그 항목).</summary>
         private void TogglePoint()
         {
+            if (ResearchTreeLayer.IsRecipe(_pinned))
+            {
+                Navigate(ResearchScreenNav.Key.Recipes);
+                return;
+            }
             _usePoint = !_usePoint;
             RefreshResearch();
         }
@@ -809,29 +1026,67 @@ namespace SpaceStation.UI
                 return;
             var model = _front.Model;
             bool idle = _open && _tab == ResearchScreenTab.Research && !_turn.Turning && _front.HasShown;
+            if (_pinned > 0 && !ValidKey(_pinned))
+            {
+                _pinned = 0; // 가지가 줄어 (다른 판 데이터 등) 고른 네모가 없어짐
+                _front.SetSelected(0);
+            }
             if (_cancelArmed && _pinned > 0)
             {
-                var node = model.Node(_pinned);
-                if (node == null || (node.State != ResearchNodeState.Researching && node.State != ResearchNodeState.Paused))
+                var recipe = RecipeNodeAt(_pinned);
+                bool researching = recipe != null
+                    ? recipe.State == RecipeNodeState.Researching || recipe.State == RecipeNodeState.Paused
+                    : model.Node(_pinned) is ResearchLevelNode node && (node.State == ResearchNodeState.Researching || node.State == ResearchNodeState.Paused);
+                if (!researching)
                     _cancelArmed = false; // 연구가 끝났거나 취소됨
             }
             if (idle && _pinned > 0)
             {
                 _pinnedCard.Level = _pinned;
-                _pinnedCard.SetContent(ResearchNodeCard.Content(_c.Sim, model, _pinned, true, _usePoint, _cancelArmed),
-                    ResearchNodeCard.Note(model, _pinned, _cancelArmed), ResearchNodeCard.Buttons(_c.Sim, model, _pinned, _usePoint, _cancelArmed));
+                var recipe = RecipeNodeAt(_pinned);
+                if (recipe != null)
+                {
+                    _pinnedCard.SetContent(ResearchNodeCard.RecipeContent(_c.Sim, model, recipe, true, _cancelArmed),
+                        ResearchNodeCard.RecipeNote(recipe, _cancelArmed), ResearchNodeCard.RecipeButtons(recipe, _cancelArmed));
+                    _pinnedCard.SetPictures(SlotPictures(recipe));
+                }
+                else
+                {
+                    _pinnedCard.SetContent(ResearchNodeCard.Content(_c.Sim, model, _pinned, true, _usePoint, _cancelArmed),
+                        ResearchNodeCard.Note(model, _pinned, _cancelArmed), ResearchNodeCard.Buttons(_c.Sim, model, _pinned, _usePoint, _cancelArmed));
+                    _pinnedCard.SetPictures(null);
+                }
                 _pinnedCard.Show(true);
             }
             else
                 _pinnedCard.Show(false);
-            if (idle && _hovered > 0 && _hovered != _pinned)
+            if (idle && _hovered > 0 && _hovered != _pinned && ValidKey(_hovered))
             {
                 _hoverCard.Level = _hovered;
-                _hoverCard.SetContent(ResearchNodeCard.Content(_c.Sim, model, _hovered, false, _usePoint, false), null, default);
+                var recipe = RecipeNodeAt(_hovered);
+                if (recipe != null)
+                {
+                    _hoverCard.SetContent(ResearchNodeCard.RecipeContent(_c.Sim, model, recipe, false, false), null, default);
+                    _hoverCard.SetPictures(SlotPictures(recipe));
+                }
+                else
+                {
+                    _hoverCard.SetContent(ResearchNodeCard.Content(_c.Sim, model, _hovered, false, _usePoint, false), null, default);
+                    _hoverCard.SetPictures(null);
+                }
                 _hoverCard.Show(true);
             }
             else
                 _hoverCard.Show(false);
+        }
+
+        /// <summary>④ 레시피 연구 슬롯이 0이면 "슬롯을 주는 모듈" 그림 칩 (데이터에서 찾음), 아니면 없음.</summary>
+        private List<ModuleData> SlotPictures(ResearchRecipeNode node)
+        {
+            if (node == null || !node.NoSlots)
+                return null;
+            ResearchRecipeBranch.SlotModules(_c.Sim, _slotModules);
+            return _slotModules;
         }
 
         /// <summary>카드 자리: 노드 옆, 화면 끝 · 탭 머리 · 경보 배너 칸 · 이웃 노드 · 자원 창 · Esc · 안내 줄을 피함 (안내 카드는 고정 카드도 피함).</summary>
@@ -840,22 +1095,40 @@ namespace SpaceStation.UI
             if (!_hasLayout || (!_pinnedCard.Visible && !_hoverCard.Visible))
                 return;
             var canvas = _root.rect.size;
-            float half = _layout.NodeHalfWidth;
             _extra.Clear();
             if (TryResourceRect(out var resource))
                 _extra.Add(resource);
+            _front.BranchRects(_extra); // ④ 레시피 가지 줄 (카드가 네모를 덮지 않게)
             if (_pinnedCard.Visible)
             {
                 _layout.AvoidRects(_avoid, _front.RightY, _extra);
-                var p = ResearchTreeLayout.PlaceCard(_front.NodePosition(_pinnedCard.Level), half, _pinnedCard.Size, canvas, _avoid);
+                var p = CardSpot(_pinnedCard, canvas);
                 _pinnedCard.SetPosition(p);
                 _extra.Add(ResearchTreeLayout.CardRect(p, _pinnedCard.Size));
             }
             if (_hoverCard.Visible)
             {
                 _layout.AvoidRects(_avoid, _front.RightY, _extra);
-                _hoverCard.SetPosition(ResearchTreeLayout.PlaceCard(_front.NodePosition(_hoverCard.Level), half, _hoverCard.Size, canvas, _avoid));
+                var p = CardSpot(_hoverCard, canvas);
+                if (_pinnedCard.Visible && !ResearchTreeLayout.IsClear(ResearchTreeLayout.CardRect(p, _hoverCard.Size), _avoid))
+                {
+                    // ④ 가지 줄까지 피하면 고정 카드 옆에 자리가 없는 화면: 안내 카드는 고정 카드만 덮어도 됨 (마우스가 노드 위에 있는 동안만, HUD · 가지 · 줄기는 안 덮음)
+                    _extra.RemoveAt(_extra.Count - 1);
+                    _layout.AvoidRects(_avoid, _front.RightY, _extra);
+                    p = CardSpot(_hoverCard, canvas);
+                }
+                _hoverCard.SetPosition(p);
             }
+        }
+
+        /// <summary>카드 자리: 레벨 노드 = 노드 옆, ④ 레시피 = 그 줄 오른쪽 끝 다음 또는 줄기 왼쪽 (피할 칸 = <see cref="_avoid"/>).</summary>
+        private Vector2 CardSpot(ResearchNodeCard card, Vector2 canvas)
+        {
+            int key = card.Level;
+            var node = _front.NodePosition(key);
+            if (ResearchTreeLayer.IsRecipe(key))
+                return ResearchTreeLayout.PlaceRecipeCard(node, _front.RecipeRowRect(ResearchTreeLayer.RecipeIndex(key)), _layout.NodeHalfWidth, card.Size, canvas, _avoid);
+            return ResearchTreeLayout.PlaceCard(node, _layout.NodeHalfWidth, card.Size, canvas, _avoid);
         }
 
         // ---------------- 완료 연출 ----------------
@@ -878,6 +1151,17 @@ namespace SpaceStation.UI
             }
         }
 
+        /// <summary>④ 레시피 해금 (해금 연구 완료): 지금 분야의 네모면 한 번 번쩍.</summary>
+        private void HandleRecipeUnlocked(RecipeData recipe)
+        {
+            if (!_open || recipe == null || _tab != ResearchScreenTab.Research || _turn.Turning || !_front.HasShown)
+                return;
+            RefreshResearch();
+            int index = _front.Model.Recipes.IndexOf(recipe);
+            if (index >= 0)
+                _front.FlashRecipe(index);
+        }
+
         // ---------------- 표시 ----------------
 
         private void Refresh()
@@ -887,6 +1171,12 @@ namespace SpaceStation.UI
             _chips.Refresh(_c.Sim); // 연구소 · 레시피 슬롯 · 포인트
             if (!_turn.Turning)
                 RefreshResearch();
+            if (_tab == ResearchScreenTab.Synthesis) // ④ 합성 창이 떨어져 나갔으면 (그 창이 꺼짐) 안내 한 장
+            {
+                bool placeholder = _c.Recipes == null || !_c.Recipes.Docked;
+                if (_synthesisPlaceholder.gameObject.activeSelf != placeholder)
+                    _synthesisPlaceholder.gameObject.SetActive(placeholder);
+            }
         }
 
         private string Title => _c.Title?.Invoke() ?? "연구";
@@ -999,7 +1289,11 @@ namespace SpaceStation.UI
         {
             HudWindows.Opened -= HandleWindowOpened;
             if (_c?.Sim != null)
+            {
                 _c.Sim.Research.Completed -= HandleCompleted;
+                if (_c.Sim.ResearchExpansion != null)
+                    _c.Sim.ResearchExpansion.RecipeUnlocked -= HandleRecipeUnlocked;
+            }
             if (_open)
             {
                 _open = false;

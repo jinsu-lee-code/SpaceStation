@@ -607,6 +607,9 @@ namespace SpaceStation.Simulation
         /// <summary>CONNECT M7 묶음 이동 비용 = 모듈마다 이동 비용의 합.</summary>
         public List<ResourceAmount> GetGroupMoveCost(IReadOnlyList<ModuleInstance> group) => _construction.GetGroupMoveCost(group);
 
+        /// <summary>연구 화면 ④ 합성 재료를 옮겨 오는 비용 합 = 재료마다 이동 비용 × 개수 (묶음 옮기기와 같은 계산, BALANCE 33번).</summary>
+        public List<ResourceAmount> GetIngredientMoveCost(RecipeData recipe) => _construction.GetIngredientMoveCost(recipe != null ? recipe.Ingredients : null);
+
         /// <summary>CONNECT M7 묶음 옮길 자리 판정 (모양 그대로 한 덩어리). cut = 옮기면 코어에서 끊기는 모듈 수 (경고만).</summary>
         public PlacementResult EvaluateGroupMove(IReadOnlyList<ModuleInstance> group, IReadOnlyList<UnityEngine.Vector3Int> origins, IReadOnlyList<int> rotations, out int cut)
             => _construction.EvaluateGroupMove(group, origins, rotations, out cut);

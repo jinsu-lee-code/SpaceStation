@@ -14,7 +14,10 @@ namespace SpaceStation.UI
     /// - 선: 마친 길 = 밝은 실선 + 그 위를 아래 → 위로 천천히 흐르는 부드러운 빛 점 (선 굵기만 한 둥근 빛, 듬성듬성 — 가는 빛줄기 · 작은 점 빽빽 금지),
     ///   시작 가능한 다음 노드까지 = 실선 숨쉬기 (노드와 같은 박자 2초), 그 뒤 = 흐린 점선, 줄기 ↔ 이웃 = 흐린 점선 (가운데는 ⑥ 다리 마름모 자리로 비움)
     /// - 완료 순간 (<see cref="PlayCompletion"/>): 빛 하나가 아래 노드에서 그 노드까지 선을 따라 달려가 닿으면 불이 들어옴 (짧은 번짐 + 살짝 커짐)
-    /// - 오른쪽 (④ 레시피 가지) · 왼쪽 (⑧ 연계 가지) 자리는 비움 — 그 줄 높이 = <see cref="ResearchTreeLayout.Level"/>
+    /// - ④ 오른쪽 = 레시피 가지: 레시피가 공개되는 레벨 줄에서 줄기 → 첫 네모 → 다음 네모를 선으로 이음 (자리 = <see cref="ResearchTreeLayout.FitRecipeRow"/>).
+    ///   네모로 가는 선 = 그 네모 상태: 해금 = 밝은 실선 + 왼쪽 → 오른쪽으로 흐르는 빛, 해금 연구 가능 = 숨쉬기, 연구 중 · 멈춤 · 그림자 = 가는 실선, 공개 전 = 점선.
+    ///   노드 번호 = <see cref="RecipeKey"/> + 가지 번호 (레벨 노드 1 ~ 8과 따로). 줄기 비용 칩은 그 줄에 네모가 있으면 아래 줄 사이로 (<see cref="ResearchTreeLayout.CostChipAnchor"/>)
+    /// - 왼쪽 (⑧ 연계 가지) 자리는 비움 — 그 줄 높이 = <see cref="ResearchTreeLayout.Level"/>
     /// 갱신 (<see cref="Show"/>)은 0.25초마다 · 돌 때만, 움직임 (<see cref="Tick"/>)은 프레임마다 (할당 없음, 바뀐 색만 씀).
     /// </summary>
     public sealed class ResearchTreeLayer
@@ -23,7 +26,16 @@ namespace SpaceStation.UI
         {
             public Action<int> Enter, Exit, Click;
             public Action<ResearchScreenSide> NeighborEnter, NeighborExit, NeighborClick;
+            /// <summary>④ 레시피 네모 (가지 번호 0 ~): 올림 · 내림 · 클릭 · 더블클릭 (합성 탭).</summary>
+            public Action<int> RecipeEnter, RecipeExit, RecipeClick, RecipeDoubleClick;
         }
+
+        /// <summary>④ 레시피 노드 번호 = 이 값 + 가지 번호 (레벨 노드 = 1 ~ 8).</summary>
+        public const int RecipeKey = 100;
+
+        public static bool IsRecipe(int key) => key >= RecipeKey;
+        public static int RecipeIndex(int key) => key - RecipeKey;
+        private const int MaxRecipeDots = 16;
 
         // 선 굵기 (캔버스 단위, 배율 전)
         public const float LitThickness = 5f, NextThickness = 3f, DashThickness = 2.5f;
@@ -75,6 +87,22 @@ namespace SpaceStation.UI
         private readonly TMP_Text _chipText;
         private TMP_Text _title;
         private readonly Dictionary<TMP_Text, string> _texts = new Dictionary<TMP_Text, string>();
+
+        // ④ 레시피 가지 (네모는 그 분야 레시피 수만큼 처음 필요할 때 만들고 지우지 않음)
+        private HoloUi _ui;
+        private Hooks _hooks;
+        private RectTransform _nodesParent, _glowsParent, _linksParent;
+        private readonly List<ResearchNodeGraphic> _recipes = new List<ResearchNodeGraphic>();
+        private readonly List<ResearchLink> _recipeLinks = new List<ResearchLink>();
+        private readonly List<LinkLook> _recipeLinkLook = new List<LinkLook>();
+        private readonly List<float> _recipeFlash = new List<float>();
+        private readonly ResearchTreeLayout.RecipeRowFit[] _fits = new ResearchTreeLayout.RecipeRowFit[ResearchTreeModel.Levels + 1];
+        private readonly int[] _fitCounts = new int[ResearchTreeModel.Levels + 1];
+        private readonly Image[] _recipeDots = new Image[MaxRecipeDots];
+        private Image _selectSquare;
+        private Rect _resource;
+        private bool _hasResource;
+        private int _recipeCount;
 
         private ResearchTreeLayout _layout;
         private bool _hasLayout;
@@ -139,6 +167,19 @@ namespace SpaceStation.UI
             chip.gameObject.SetActive(false);
 
             var layer = new ResearchTreeLayer(root, group, runner, select, chip, chipText);
+            layer._ui = ui;
+            layer._hooks = hooks;
+            layer._nodesParent = nodes;
+            layer._glowsParent = glows;
+            layer._linksParent = links;
+            layer._selectSquare = Img(nodes, "SelectedRecipe", ResearchNodeSprites.SquareOutline(NodeOutline.Thin), ResearchNodeSprites.ImageSize(ResearchTreeLayout.RecipeSize + 16f));
+            layer._selectSquare.color = NodeLooks.Tint(1f, 0.9f);
+            layer._selectSquare.enabled = false;
+            for (int i = 0; i < MaxRecipeDots; i++)
+            {
+                layer._recipeDots[i] = Img(flow, $"RecipeFlow{i}", ResearchNodeSprites.Dot, FlowDotSize);
+                layer._recipeDots[i].enabled = false;
+            }
 
             for (int i = 0; i < layer._stem.Length; i++)
                 layer._stem[i] = ResearchLink.Create(links, $"Stem{i + 1}");
@@ -235,6 +276,11 @@ namespace SpaceStation.UI
             _runner.rectTransform.sizeDelta = Vector2.one * RunnerSize * layout.Scale;
             foreach (var dot in _dots)
                 dot.rectTransform.sizeDelta = Vector2.one * FlowDotSize * layout.Scale;
+            foreach (var dot in _recipeDots)
+                dot.rectTransform.sizeDelta = Vector2.one * FlowDotSize * layout.Scale;
+            if (!_hasResource)
+                _resource = layout.ResourceNominal(); // 실제 자원 창 자리는 화면이 SetAvoid로
+            PlaceRecipes();
             PlaceSelect();
             PlaceChip();
             _title.rectTransform.anchoredPosition = layout.TitleAnchor;
@@ -247,6 +293,19 @@ namespace SpaceStation.UI
                 return;
             _rightY = y;
             PlaceNeighbor(ResearchScreenSide.Right);
+            PlaceRecipes(); // ④ 가지 줄이 오른쪽 이웃 · 다리 자리를 피함
+        }
+
+        /// <summary>④ 실제 자원 창 자리 (줄 수에 따라 길어짐) — 레시피 가지 줄이 그 아래 · 왼쪽에서 끝나게. 바뀔 때만 다시 놓음.</summary>
+        public void SetAvoid(Rect resource)
+        {
+            if (_hasResource && Mathf.Abs(resource.xMin - _resource.xMin) < 0.5f && Mathf.Abs(resource.yMin - _resource.yMin) < 0.5f
+                && Mathf.Abs(resource.width - _resource.width) < 0.5f && Mathf.Abs(resource.height - _resource.height) < 0.5f)
+                return;
+            _resource = resource;
+            _hasResource = true;
+            if (_hasLayout)
+                PlaceRecipes();
         }
 
         private Vector2 NeighborCenter(ResearchScreenSide side)
@@ -276,8 +335,43 @@ namespace SpaceStation.UI
             }
         }
 
-        /// <summary>그 레벨 노드 가운데 (연구 화면 가운데 기준, 지금 미끄러진 만큼 포함).</summary>
-        public Vector2 NodePosition(int level) => _layout.Level(level) + _root.anchoredPosition;
+        /// <summary>그 노드 가운데 (레벨 1 ~ 8 또는 ④ 레시피 <see cref="RecipeKey"/> + 번호, 연구 화면 가운데 기준, 지금 미끄러진 만큼 포함).</summary>
+        public Vector2 NodePosition(int key)
+            => (IsRecipe(key) ? RecipeCenter(RecipeIndex(key)) : _layout.Level(key)) + _root.anchoredPosition;
+
+        /// <summary>④ 레시피 네모 가운데 (층 안 좌표).</summary>
+        private Vector2 RecipeCenter(int index)
+        {
+            var node = Model.Recipes.Node(index);
+            return node != null ? _fits[node.Row].Node(node.Slot) : Vector2.zero;
+        }
+
+        /// <summary>④ 그 레시피 네모가 있는 줄 상자 (배지 포함, 미끄러짐 포함) — 레시피 카드가 그 줄 오른쪽 끝 다음에 섬.</summary>
+        public Rect RecipeRowRect(int index)
+        {
+            var node = Model.Recipes.Node(index);
+            if (node == null)
+                return default;
+            var r = _fits[node.Row].Rect;
+            r.position += _root.anchoredPosition;
+            return r;
+        }
+
+        /// <summary>④ 지금 그린 레시피 가지 줄 상자들 (카드가 피함, 미끄러짐 포함). 할당 없음.</summary>
+        public void BranchRects(List<Rect> list)
+        {
+            for (int row = 1; row <= ResearchTreeModel.Levels; row++)
+            {
+                if (_fitCounts[row] <= 0)
+                    continue;
+                var r = _fits[row].Rect;
+                r.position += _root.anchoredPosition;
+                list.Add(r);
+            }
+        }
+
+        /// <summary>④ 레시피 네모 수 (지금 분야).</summary>
+        public int RecipeCount => _recipeCount;
 
         /// <summary>이웃 노드 가운데 (미끄러짐 포함).</summary>
         public Vector2 NeighborPosition(ResearchScreenSide side) => NeighborCenter(side) + _root.anchoredPosition;
@@ -315,6 +409,8 @@ namespace SpaceStation.UI
                 _runner.enabled = false;
                 for (int i = 0; i < _flash.Length; i++)
                     _flash[i] = 0f;
+                for (int i = 0; i < _recipeFlash.Count; i++)
+                    _recipeFlash[i] = 0f;
             }
             _shown = layout;
             _hasShown = true;
@@ -343,6 +439,7 @@ namespace SpaceStation.UI
                 }
                 _stemLook[i] = look;
             }
+            ShowRecipes(); // ④ 칩 자리가 가지 줄을 보므로 먼저
             ShowChip();
             foreach (var side in ResearchScreenLayout.Sides)
             {
@@ -381,6 +478,116 @@ namespace SpaceStation.UI
                 }
             }
             return LinkLook.Future;
+        }
+
+        // ---------------- ④ 레시피 가지 ----------------
+
+        /// <summary>모델의 레시피 가지를 네모 · 선으로 (0.25초마다). 줄 모양 (줄마다 수)이 바뀌면 자리를 다시.</summary>
+        private void ShowRecipes()
+        {
+            var branch = Model.Recipes;
+            int n = branch.Count;
+            EnsureRecipes(n);
+            _recipeCount = n;
+            bool shape = false;
+            for (int row = 1; row <= ResearchTreeModel.Levels; row++)
+                if (_fitCounts[row] != branch.RowCount(row))
+                    shape = true;
+            if (shape)
+                PlaceRecipes();
+            for (int i = 0; i < _recipes.Count; i++)
+            {
+                var g = _recipes[i];
+                if (i >= n)
+                {
+                    g.SetVisible(false);
+                    _recipeLinks[i].Set(Vector2.zero, Vector2.zero, 1f, false); // 길이 0 = 숨김
+                    _recipeLinkLook[i] = (LinkLook)(-1); // 다시 쓰일 때 선을 꼭 다시 놓음
+                    continue;
+                }
+                var node = branch.Node(i);
+                g.SetVisible(true);
+                g.SetLook(NodeLooks.For(node.State), node.Progress);
+                g.SetPicture(node.Recipe.Result != null ? node.Recipe.Result.Icon : null, node.State != RecipeNodeState.Hidden); // 공개 전 = 그림 없음
+                g.SetCount(node.State == RecipeNodeState.Unlocked ? node.Count : 0);
+                g.SetRuleBadge(node.RuleClosed);
+                var look = RecipeLinkLook(node.State);
+                if (look != _recipeLinkLook[i] && _hasLayout)
+                    PlaceRecipeLink(i, look);
+                _recipeLinkLook[i] = look;
+            }
+        }
+
+        /// <summary>네모 · 선을 필요한 만큼 (처음 필요할 때 한 번).</summary>
+        private void EnsureRecipes(int n)
+        {
+            while (_recipes.Count < n)
+            {
+                int index = _recipes.Count;
+                var node = ResearchNodeGraphic.Create(_ui, _nodesParent, _glowsParent, ResearchNodeGraphic.Shape.Square, ResearchTreeLayout.RecipeSize, 22f, $"Recipe{index}");
+                node.Listen(() => _hooks?.RecipeEnter?.Invoke(index), () => _hooks?.RecipeExit?.Invoke(index), () => _hooks?.RecipeClick?.Invoke(index),
+                    () => _hooks?.RecipeDoubleClick?.Invoke(index));
+                node.SetVisible(false);
+                _recipes.Add(node);
+                _recipeLinks.Add(ResearchLink.Create(_linksParent, $"RecipeLink{index}"));
+                _recipeLinkLook.Add((LinkLook)(-1));
+                _recipeFlash.Add(0f);
+            }
+        }
+
+        /// <summary>줄마다 자리를 계산해 네모 · 선을 놓음 (화면 크기 · 가지 모양 · 자원 창 · 오른쪽 이웃이 바뀔 때만).</summary>
+        private void PlaceRecipes()
+        {
+            if (!_hasLayout)
+                return;
+            var branch = Model.Recipes;
+            for (int row = 1; row <= ResearchTreeModel.Levels; row++)
+                _fitCounts[row] = branch.RowCount(row);
+            _layout.FitRecipeRows(_fitCounts, _resource, _rightY, _fits); // 모든 줄이 같은 틈 · 사이 (네모가 세로로 줄을 맞춤)
+            int n = Mathf.Min(branch.Count, _recipes.Count);
+            for (int i = 0; i < n; i++)
+            {
+                var node = branch.Node(i);
+                _recipes[i].Place(_fits[node.Row].Node(node.Slot), _layout.Scale);
+                if ((int)_recipeLinkLook[i] >= 0)
+                    PlaceRecipeLink(i, _recipeLinkLook[i]);
+            }
+            PlaceSelect();
+            PlaceChip();
+        }
+
+        /// <summary>네모로 가는 선 (줄기 노드 오른쪽 끝 또는 앞 네모 오른쪽 끝 → 이 네모 왼쪽 끝).</summary>
+        private void PlaceRecipeLink(int index, LinkLook look)
+        {
+            var node = Model.Recipes.Node(index);
+            if (node == null)
+                return;
+            var fit = _fits[node.Row];
+            float half = fit.Size * 0.5f;
+            var to = fit.Node(node.Slot) - new Vector2(half, 0f);
+            var from = node.Slot == 0 ? new Vector2(_layout.NodeHalfWidth, fit.Y) : fit.Node(node.Slot - 1) + new Vector2(half, 0f);
+            _recipeLinks[index].Set(from, to, Thickness(look) * _layout.Scale, Dashed(look));
+        }
+
+        /// <summary>네모로 가는 선 = 그 네모 상태 (해금 = 켜진 길, 시작 가능 = 숨쉬기, 연구 중 · 멈춤 · 그림자 = 다음 칸, 공개 전 = 점선).</summary>
+        private static LinkLook RecipeLinkLook(RecipeNodeState state)
+        {
+            switch (state)
+            {
+                case RecipeNodeState.Unlocked: return LinkLook.Lit;
+                case RecipeNodeState.Startable: return LinkLook.Breathe;
+                case RecipeNodeState.Researching: return LinkLook.Active;
+                case RecipeNodeState.Paused: return LinkLook.Paused;
+                case RecipeNodeState.Shadow: return LinkLook.Waiting;
+                default: return LinkLook.Future;
+            }
+        }
+
+        /// <summary>④ 레시피가 해금됨: 그 네모가 한 번 번쩍 (지금 분야일 때).</summary>
+        public void FlashRecipe(int index)
+        {
+            if (index >= 0 && index < _recipeFlash.Count)
+                _recipeFlash[index] = 1f;
         }
 
         private static float Thickness(LinkLook look)
@@ -446,25 +653,36 @@ namespace SpaceStation.UI
         {
             if (!_hasLayout || _chipLevel <= 0)
                 return;
-            _chip.anchoredPosition = _layout.Level(_chipLevel) + new Vector2(_layout.NodeHalfWidth + 10f, 0f);
+            // ④ 그 줄에 레시피 네모가 있으면 아래 줄 사이 틈으로 (네모 · 선을 가리지 않게)
+            _chip.anchoredPosition = _layout.CostChipAnchor(_chipLevel, Model.Recipes.RowCount(_chipLevel) > 0);
             _chip.localScale = new Vector3(_layout.Scale, _layout.Scale, 1f);
         }
 
-        /// <summary>고른 노드 테두리 (0 = 없음).</summary>
-        public void SetSelected(int level)
+        /// <summary>고른 노드 테두리 (0 = 없음, 레벨 1 ~ 8 또는 ④ 레시피 <see cref="RecipeKey"/> + 번호).</summary>
+        public void SetSelected(int key)
         {
-            _selected = level;
+            _selected = key;
             PlaceSelect();
         }
 
         private void PlaceSelect()
         {
-            bool on = _selected >= 1 && _selected <= ResearchTreeModel.Levels && _hasLayout;
-            _select.enabled = on;
-            if (!on)
+            bool level = _selected >= 1 && _selected <= ResearchTreeModel.Levels && _hasLayout;
+            _select.enabled = level;
+            if (level)
+            {
+                _select.rectTransform.anchoredPosition = _layout.Level(_selected);
+                _select.rectTransform.localScale = new Vector3(_layout.Scale, _layout.Scale, 1f);
+            }
+            bool recipe = IsRecipe(_selected) && _hasLayout && RecipeIndex(_selected) < _recipeCount;
+            if (_selectSquare == null)
                 return;
-            _select.rectTransform.anchoredPosition = _layout.Level(_selected);
-            _select.rectTransform.localScale = new Vector3(_layout.Scale, _layout.Scale, 1f);
+            _selectSquare.enabled = recipe;
+            if (recipe)
+            {
+                _selectSquare.rectTransform.anchoredPosition = RecipeCenter(RecipeIndex(_selected));
+                _selectSquare.rectTransform.localScale = new Vector3(_layout.Scale, _layout.Scale, 1f);
+            }
         }
 
         public void SetHover(int level) => _hover = level;
@@ -563,6 +781,44 @@ namespace SpaceStation.UI
                     _neighborFlash[i] = Mathf.Max(0f, _neighborFlash[i] - dt / FlashSeconds);
                 _neighbors[i].Animate(time, 0f, _neighborFlash[i] * _neighborFlash[i] * 0.6f, _hoverNeighbor == i ? 1f : 0f);
             }
+            TickRecipes(time, dt, scale);
+        }
+
+        /// <summary>④ 레시피 네모 밝기 · 선 숨쉬기 · 해금된 네모로 가는 선 위 흐르는 빛 (왼쪽 → 오른쪽, 한 물결이 줄을 따라 이어짐 — 듬성듬성).</summary>
+        private void TickRecipes(float time, float dt, float scale)
+        {
+            int dots = 0;
+            float gap = FlowGap * scale, wave = time * FlowSpeed * scale;
+            for (int i = 0; i < _recipeCount; i++)
+            {
+                var look = _recipeLinkLook[i];
+                _recipeLinks[i].SetColor(NodeLooks.Tint(LinkBrightness(look, time)));
+                if (_recipeFlash[i] > 0f)
+                    _recipeFlash[i] = Mathf.Max(0f, _recipeFlash[i] - dt / FlashSeconds);
+                float f = _recipeFlash[i] * _recipeFlash[i];
+                _recipes[i].Animate(time, 0f, f, _hover == RecipeKey + i ? 1f : 0f);
+                if (look != LinkLook.Lit || dots >= MaxRecipeDots)
+                    continue;
+                var node = Model.Recipes.Node(i);
+                var fit = _fits[node.Row];
+                float half = fit.Size * 0.5f;
+                float a = node.Slot == 0 ? _layout.NodeHalfWidth : fit.Node(node.Slot - 1).x + half;
+                float length = fit.Node(node.Slot).x - half - a;
+                if (length <= 1f)
+                    continue;
+                float fade = Mathf.Min(FlowFade * scale, length * 0.35f);
+                for (float d = Mathf.Repeat(wave - a, gap); d <= length && dots < MaxRecipeDots; d += gap)
+                {
+                    var dot = _recipeDots[dots++];
+                    dot.rectTransform.anchoredPosition = new Vector2(a + d, fit.Y);
+                    dot.color = NodeLooks.Tint(1f, FlowAlpha * Mathf.Clamp01(Mathf.Min(d, length - d) / Mathf.Max(1f, fade)));
+                    if (!dot.enabled)
+                        dot.enabled = true;
+                }
+            }
+            for (int i = dots; i < MaxRecipeDots; i++)
+                if (_recipeDots[i].enabled)
+                    _recipeDots[i].enabled = false;
         }
 
         private bool SetText(TMP_Text label, string text)
