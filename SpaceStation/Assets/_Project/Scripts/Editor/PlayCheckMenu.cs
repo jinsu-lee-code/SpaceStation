@@ -63,6 +63,11 @@ namespace SpaceStation.Editor
         [MenuItem(Menu + "11. 6장 결과 → 장 전환 연출 → 7장 시작", priority = 11)]
         private static void ChapterSixResult() => Start("6장 결과 창", 6, chapter: 5, ChapterPhase.Transition);
 
+        /// <summary>14-5c 7장 위기 '대함대' 15초 전 — 봇은 지구급에 거의 닿지 못해 대륙급 정거장 (7장이 시작되는 등급)으로, 목표는 채운 것으로 덮어씀.</summary>
+        [MenuItem(Menu + "12. 7장 위기 '대함대' 15초 전", priority = 12)]
+        private static void ChapterSevenClimax() => Start("7장 위기 15초 전", 6, chapter: 6, ChapterPhase.Warning, keepLifeSupport: true);
+
+        [MenuItem(Menu + "12. 7장 위기 '대함대' 15초 전", true)]
         [MenuItem(Menu + "10. 6장 위기 '물음의 시간' 15초 전", true)]
         [MenuItem(Menu + "11. 6장 결과 → 장 전환 연출 → 7장 시작", true)]
         [MenuItem(Menu + "8. 5장 위기 '항성 폭풍' 15초 전", true)]
