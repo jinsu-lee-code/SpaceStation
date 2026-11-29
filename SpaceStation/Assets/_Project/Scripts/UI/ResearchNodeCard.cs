@@ -593,6 +593,234 @@ namespace SpaceStation.UI
             return tab.TrimStart() + (hidden ? "" : "   ") + $"{ControlHints.Cap("Esc")} 닫기";
         }
 
+        // ---------------- ⑥ 다리 카드 ----------------
+
+        /// <summary>통합 연구가 답하는 중심 문장의 답 (설계 2-2 "넓게 · 촘촘하게 · 단단하게 · 미리 알고").</summary>
+        public static string AnswerText(BridgeAnswer answer)
+        {
+            var sb = new StringBuilder(64);
+            void Add(BridgeAnswer flag, string word)
+            {
+                if ((answer & flag) == 0)
+                    return;
+                if (sb.Length > 0)
+                    sb.Append(HudText.ChipGap);
+                sb.Append("<nobr>정거장을 <b>").Append(word).Append("</b></nobr>");
+            }
+            Add(BridgeAnswer.Wide, "넓게");
+            Add(BridgeAnswer.Dense, "촘촘하게");
+            Add(BridgeAnswer.Sturdy, "단단하게");
+            Add(BridgeAnswer.Foresight, "미리 알고");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// 다리 카드 글 (⑥, 안내 · 고정): 첫 줄 = 다리 아이콘 + 이름 + 답 칩, 단계마다 (1차 = 안 마름모 · 2차 = 바깥 테) 상태 + 효과 글 (<see cref="BridgeTier.Description"/>),
+        /// 다음 단계의 조건 칩 (두 분야 Lv · 앞 단계) · 비용 칩 (분야 A의 Lv.4 / Lv.7 값 — 자원 · 전력 · 시간, 연구 포인트 없음은 작은 줄 <see cref="BridgeNoRefundLine"/>),
+        /// 효과 규칙이 닫혀 있으면 한 줄, 막힌 까닭, 지나는 레시피, 키 줄. 빈 다리 자리 = 두 분야 + "아직 없음" + 지나는 레시피 (그림은 <see cref="BridgePictures"/>).
+        /// 카드를 짧게 (다리 자리는 화면 위 · 아래 끝 · 좌우 가운데라 둘레가 좁음 — 1920 왼쪽 다리 둘레 약 280).
+        /// </summary>
+        public static string BridgeContent(StationSimulation sim, ResearchBridgeNode node, bool pinned, bool cancelArmed)
+        {
+            if (node == null)
+                return "";
+            var research = sim?.Research;
+            var dataA = research?.Find(node.Center);
+            var dataB = research?.Find(node.Neighbor);
+            string pair = $"{HudTheme.Icon(ResearchStatIcons.Field(dataA, node.Center))} {ResearchStatIcons.FieldName(dataA, node.Center)} × " +
+                          $"{HudTheme.Icon(ResearchStatIcons.Field(dataB, node.Neighbor))} {ResearchStatIcons.FieldName(dataB, node.Neighbor)}";
+            var sb = new StringBuilder(768);
+            if (node.IsEmpty)
+            {
+                sb.Append(HudTheme.Icon("research")).Append(" <b>빈 다리 자리</b>  <size=82%>").Append($"<color={HudText.Muted}>준비 중</color>").Append("</size>");
+                sb.Append($"\n<size=84%><color={HudText.Muted}>{pair}</color></size>");
+                sb.Append($"\n<size=84%><color={HudText.Muted}>이 두 분야를 잇는 통합 연구는 아직 없습니다</color></size>");
+                AppendCross(sb, node, "두 분야를 함께 지나는 레시피", true);
+                sb.Append($"\n<size=78%><color={HudText.Muted}>{(pinned ? $"{ControlHints.Cap("Esc")} 닫기" : $"{ControlHints.Cap("클릭")} 고르기")}</color></size>");
+                return sb.ToString();
+            }
+            var bridge = node.Bridge;
+            // 첫 줄 = 아이콘 + 이름 + 답 칩 (두 분야는 화면에서 마름모가 잇는 두 노드, 상태는 단계 줄마다 — 카드를 짧게: 다리 자리는 화면 위 · 아래 끝 · 좌우 가운데라 자리가 좁음)
+            sb.Append(HudTheme.Icon(string.IsNullOrEmpty(bridge.Icon) ? "research" : bridge.Icon)).Append(" <b>").Append(bridge.DisplayName).Append("</b>");
+            string answer = AnswerText(bridge.Answer);
+            if (answer.Length > 0)
+                sb.Append("  <size=82%>").Append(answer).Append("</size>");
+
+            // 단계마다 (1차 = 안 마름모, 2차 = 바깥 테): 상태 + 효과 글 (BridgeTier.Description — 효과 칩은 글과 같은 말이라 줄임)
+            for (int t = 1; t <= 2; t++)
+            {
+                var tier = node.Tier(t);
+                if (tier == null || tier.Data == null)
+                    continue;
+                sb.Append($"\n<b>{t}차</b> <size=82%><color={HudText.Muted}>({(t == 1 ? "안" : "바깥 테")})</color> {TierStateText(tier)}</size>");
+                if (!string.IsNullOrEmpty(tier.Data.Description))
+                    sb.Append($"\n<size=84%>{tier.Data.Description}</size>");
+            }
+
+            var next = node.Next;
+            var running = node.Running;
+            if (next != null)
+            {
+                AppendBridgeConditions(sb, sim, node, next, dataA, dataB);
+                AppendBridgeCost(sb, sim, next);
+            }
+            if (node.RuleClosed)
+                sb.Append($"\n{HudTheme.Icon("warning")} <color={HudText.Orange}>{ResearchActions.BridgeRuleText(node.Rule)}</color>");
+            if (next != null && running == null && !string.IsNullOrEmpty(next.Reason))
+                sb.Append($"\n{HudTheme.Icon("warning")} <color={HudText.Orange}>{next.Reason}</color>");
+            AppendCross(sb, node, "지나는 레시피", false);
+            sb.Append($"\n<size=78%><color={HudText.Muted}>{BridgeKeyLine(node, pinned, cancelArmed)}</color></size>");
+            return sb.ToString();
+        }
+
+        /// <summary>다리 고정 카드 단추: 다음 단계 = [N차 연구 시작] (지금 못 하면 흐림), 진행 중 · 멈춤 = [취소], 연구 포인트 단추 없음 (포인트를 받지 않음). 빈자리 = 없음.</summary>
+        public static ResearchCardButtons BridgeButtons(ResearchBridgeNode node, bool cancelArmed)
+        {
+            var b = new ResearchCardButtons();
+            if (node == null || node.IsEmpty)
+                return b;
+            var running = node.Running;
+            b.Cancel = running != null;
+            b.CancelArmed = running != null && cancelArmed;
+            var next = node.Next;
+            b.Start = running == null && next != null;
+            b.StartEnabled = b.Start && next.CanStartNow;
+            b.StartText = next != null ? $"{next.Tier}차 연구 시작" : null;
+            return b;
+        }
+
+        /// <summary>다리 고정 카드 작은 줄 (시작 전 = 돌려받지 않음, 진행 중 = 취소하면 잃음 · 취소 확인).</summary>
+        public static string BridgeNote(ResearchBridgeNode node, bool cancelArmed)
+        {
+            if (node == null || node.IsEmpty)
+                return null;
+            if (node.Running != null)
+                return cancelArmed
+                    ? $"{HudTheme.Icon("warning")} <color={HudText.Orange}>한 번 더 Enter = 취소 · 진행률과 시작 비용을 잃습니다</color>"
+                    : $"<color={HudText.Muted}>취소하면 진행률과 시작 비용을 잃습니다 (마친 단계는 그대로)</color>";
+            return node.Next != null ? $"<color={HudText.Muted}>{BridgeNoRefundLine}</color>" : null;
+        }
+
+        /// <summary>다리 시작 전 작은 줄 (연구 포인트를 받지 않음 + 돌려받지 않음 — 카드 한 줄 안).</summary>
+        public const string BridgeNoRefundLine = "연구 포인트 없음 · 시작 비용은 돌려받지 않습니다";
+
+        /// <summary>
+        /// 빈 다리 자리 카드의 그림 칩 = 지나는 레시피의 결과 모듈 (공개된 것만 — 공개 전은 글로만 "공개 전 레시피"). 다리가 있는 자리는 글 한 줄만 (카드를 짧게).
+        /// 할당 없음 (results를 비우고 채움).
+        /// </summary>
+        public static void BridgePictures(ResearchBridgeNode node, List<ModuleData> results)
+        {
+            results.Clear();
+            if (node == null || !node.IsEmpty)
+                return;
+            for (int i = 0; i < node.Cross.Count && results.Count < MaxPictures; i++)
+            {
+                var r = node.Cross[i];
+                if (r != null && r.Result != null && i < node.CrossState.Count && node.CrossState[i] != RecipeState.Hidden && !results.Contains(r.Result))
+                    results.Add(r.Result);
+            }
+        }
+
+        private static void AppendCross(StringBuilder sb, ResearchBridgeNode node, string title, bool sayNone)
+        {
+            if (node.Cross.Count == 0)
+            {
+                if (sayNone)
+                    sb.Append($"\n<size=82%><color={HudText.Muted}>두 분야를 함께 지나는 레시피도 아직 없습니다</color></size>");
+                return;
+            }
+            sb.Append($"\n<size=82%><color={HudText.Muted}>{title}</color></size>  ");
+            int hidden = 0;
+            bool first = true;
+            for (int i = 0; i < node.Cross.Count; i++)
+            {
+                var r = node.Cross[i];
+                bool shown = r != null && i < node.CrossState.Count && node.CrossState[i] != RecipeState.Hidden;
+                if (!shown)
+                {
+                    hidden++;
+                    continue;
+                }
+                if (!first)
+                    sb.Append(" · ");
+                first = false;
+                sb.Append("<nobr>").Append(r.DisplayName).Append("</nobr>");
+            }
+            if (hidden > 0)
+                sb.Append(first ? "" : " · ").Append($"<nobr><color={HudText.Muted}>공개 전 레시피 {hidden}</color></nobr>");
+        }
+
+        private static string TierStateText(ResearchBridgeTier tier)
+        {
+            switch (tier.State)
+            {
+                case ResearchNodeState.Lit: return $"<color={HudTheme.GreenHex}>완료</color>";
+                case ResearchNodeState.Researching:
+                    return $"<color={HudTheme.AccentHex}>연구 중 {tier.Progress * 100f:0}% · 남은 {ResearchActions.FormatTime(tier.RemainingSeconds)}</color>"
+                           + (tier.Rate < 0.999f ? $" <color={HudText.Yellow}>(전력 {tier.Rate * 100f:0}%)</color>" : "");
+                case ResearchNodeState.Paused:
+                    return $"{HudTheme.Icon("pause")} <color={HudText.Orange}>멈춤 {tier.Progress * 100f:0}% ({tier.Reason})</color>";
+                case ResearchNodeState.Startable:
+                    return tier.CanStartNow ? $"<color={HudTheme.GreenHex}>시작 가능</color>" : $"<color={HudText.Orange}>시작 가능 · 지금은 못 함</color>";
+                case ResearchNodeState.Empty: return $"<color={HudText.Muted}>준비 중</color>";
+                default: return $"<color={HudText.Muted}>아직</color>";
+            }
+        }
+
+        /// <summary>다음 단계 조건 칩: 두 분야 Lv.N (지금 Lv) · 2차는 1차 완료 (채운 것 = 흐림, 아닌 것 = 경고 아이콘 + 주황).</summary>
+        private static void AppendBridgeConditions(StringBuilder sb, StationSimulation sim, ResearchBridgeNode node, ResearchBridgeTier tier,
+            ResearchCategoryData dataA, ResearchCategoryData dataB)
+        {
+            sb.Append($"\n<size=82%><color={HudText.Muted}>조건</color></size>  ");
+            void Add(bool met, string text, bool first)
+            {
+                if (!first)
+                    sb.Append(HudText.ChipGap);
+                sb.Append(met ? $"<nobr><color={HudText.Muted}>{text}</color></nobr>" : $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{text}</color></nobr>");
+            }
+            // 채운 쪽 = "분야 Lv.N", 못 채운 쪽 = 경고 + "(지금 M)" (칩 줄이 카드 한 줄 안에 들게)
+            Add(tier.CenterMet, $"{ResearchStatIcons.FieldName(dataA, node.Center)} Lv.{tier.RequiredLevel}{(tier.CenterMet ? "" : $" (지금 {node.CenterLevel})")}", true);
+            Add(tier.NeighborMet, $"{ResearchStatIcons.FieldName(dataB, node.Neighbor)} Lv.{tier.RequiredLevel}{(tier.NeighborMet ? "" : $" (지금 {node.NeighborLevel})")}", false);
+            if (tier.Tier > 1)
+                Add(tier.PreviousDone, $"{tier.Tier - 1}차 완료", false);
+        }
+
+        /// <summary>다음 단계 비용 칩: 자원 (모자라면 경고 아이콘) · 전력 · 시간 + "연구 포인트 없음".</summary>
+        private static void AppendBridgeCost(StringBuilder sb, StationSimulation sim, ResearchBridgeTier tier)
+        {
+            sb.Append($"\n<size=82%><color={HudText.Muted}>비용</color></size>  ");
+            if (!tier.HasCost)
+            {
+                sb.Append($"<color={HudText.Muted}>비용을 읽을 분야가 없음</color>");
+                return;
+            }
+            var res = sim.Resources;
+            if (tier.Cost.Count == 0)
+                sb.Append("무료");
+            for (int i = 0; i < tier.Cost.Count; i++)
+            {
+                var a = tier.Cost[i];
+                if (i > 0)
+                    sb.Append(HudText.ChipGap);
+                bool lacking = !res.Unlimited && ResourceSimulation.IsStock(a.Type) && res.GetStock(a.Type) < a.Amount;
+                string chip = $"{HudTheme.Icon(a.Type)} {a.Amount:0.#}";
+                sb.Append(lacking ? $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{chip}</color></nobr>" : $"<nobr>{chip}</nobr>");
+            }
+            sb.Append(HudText.ChipGap).Append($"<nobr>{HudTheme.Icon(ResourceType.Power)} +{tier.PowerDemand:0}</nobr>");
+            sb.Append(HudText.ChipGap).Append($"<nobr><color={HudText.Muted}>시간</color> {TimeText.Clock(tier.Duration)}</nobr>"); // 비용 = 분야 A의 Lv.4 / Lv.7 연구 값 (Q7), 연구 포인트 없음 = 작은 줄
+        }
+
+        private static string BridgeKeyLine(ResearchBridgeNode node, bool pinned, bool cancelArmed)
+        {
+            if (!pinned)
+                return $"{ControlHints.Cap("클릭")} 고르기";
+            if (node.Running != null)
+                return cancelArmed ? $"{ControlHints.Cap("Enter")} 취소   {ControlHints.Cap("Esc")} 닫기" : $"{ControlHints.Cap("Enter")} 취소 확인   {ControlHints.Cap("Esc")} 닫기";
+            if (node.Next != null)
+                return $"{ControlHints.Cap("Enter")} {node.Next.Tier}차 시작   {ControlHints.Cap("Esc")} 닫기";
+            return $"{ControlHints.Cap("Esc")} 닫기";
+        }
+
         private static string StateText(ResearchLevelNode node)
         {
             switch (node.State)

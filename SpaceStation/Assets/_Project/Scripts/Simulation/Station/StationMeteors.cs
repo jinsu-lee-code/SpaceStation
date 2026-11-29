@@ -220,7 +220,8 @@ namespace SpaceStation.Simulation
                 return;
             }
             string head = prefix + (_candidates.Count > 1 ? $"운석 {_candidates.Count}개 충돌! " : "") + interceptText + "파손: ";
-            string spread = balance.SpreadAfterSeconds > 0f ? $", {balance.SpreadAfterSeconds:0}초 방치 시 이웃으로 확산" : "";
+            float spreadAfter = _sim.Effects.SpreadAfterSeconds; // 연구 화면 ⑥ 피해 통제 (다리가 없으면 밸런스 값 그대로)
+            string spread = spreadAfter > 0f ? $", {spreadAfter:0}초 방치 시 이웃으로 확산" : "";
             _sim.Report($"{head}{sb}  ·  {SpaceStation.Core.TimeText.Clock(balance.DestroyAfterSeconds)} 안에 수리 (선택 후 R){spread}", false);
         }
 

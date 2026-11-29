@@ -19,7 +19,8 @@ namespace SpaceStation.UI
     ///   네모로 가는 선 = 그 네모 상태: 해금 = 밝은 실선 + 왼쪽 → 오른쪽으로 흐르는 빛, 해금 연구 가능 = 숨쉬기, 연구 중 · 멈춤 · 그림자 = 가는 실선, 공개 전 = 점선.
     ///   노드 번호 = <see cref="RecipeKey"/> + 가지 번호 (레벨 노드 1 ~ 8과 따로). 줄기 비용 칩은 그 줄에 네모가 있으면 아래 줄 사이로 (<see cref="ResearchTreeLayout.CostChipAnchor"/>)
     /// - 왼쪽 (⑧ 연계 가지) 자리는 비움 — 그 줄 높이 = <see cref="ResearchTreeLayout.Level"/>
-    /// - ⑤ 왼쪽 위 줄 (해금 줄) 칩에 마우스 = 그 규칙이 막는 네모 윤곽이 빠르게 숨쉼 (<see cref="SetMarkedRule"/>)
+    /// - ⑥ 줄기 ↔ 이웃 선 가운데 = 다리 마름모 두 겹 (<see cref="ResearchBridgeView"/>, 노드 번호 = <see cref="BridgeKey"/> + 쪽): 빈 다리 자리 = 점선 마름모 + 지나는 레시피 그림
+    /// - ⑤ 왼쪽 위 줄 (해금 줄) 칩에 마우스 = 그 규칙이 막는 네모 · 다리 윤곽이 빠르게 숨쉼 (<see cref="SetMarkedRule"/>)
     /// 갱신 (<see cref="Show"/>)은 0.25초마다 · 돌 때만, 움직임 (<see cref="Tick"/>)은 프레임마다 (할당 없음, 바뀐 색만 씀).
     /// </summary>
     public sealed class ResearchTreeLayer
@@ -30,13 +31,20 @@ namespace SpaceStation.UI
             public Action<ResearchScreenSide> NeighborEnter, NeighborExit, NeighborClick;
             /// <summary>④ 레시피 네모 (가지 번호 0 ~): 올림 · 내림 · 클릭 · 더블클릭 (합성 탭).</summary>
             public Action<int> RecipeEnter, RecipeExit, RecipeClick, RecipeDoubleClick;
+            /// <summary>⑥ 다리 마름모 (상하좌우): 올림 · 내림 · 클릭.</summary>
+            public Action<ResearchScreenSide> BridgeEnter, BridgeExit, BridgeClick;
         }
 
         /// <summary>④ 레시피 노드 번호 = 이 값 + 가지 번호 (레벨 노드 = 1 ~ 8).</summary>
         public const int RecipeKey = 100;
+        /// <summary>⑥ 다리 마름모 노드 번호 = 이 값 + 쪽 (상 0 · 하 1 · 좌 2 · 우 3). 레시피 번호 (100 ~)와 겹치지 않게 (한 분야 레시피는 100개보다 훨씬 적음).</summary>
+        public const int BridgeKey = 200;
 
-        public static bool IsRecipe(int key) => key >= RecipeKey;
+        public static bool IsRecipe(int key) => key >= RecipeKey && key < BridgeKey;
         public static int RecipeIndex(int key) => key - RecipeKey;
+        public static bool IsBridge(int key) => key >= BridgeKey && key < BridgeKey + 4;
+        public static ResearchScreenSide BridgeSide(int key) => (ResearchScreenSide)(key - BridgeKey);
+        public static int BridgeKeyOf(ResearchScreenSide side) => BridgeKey + (int)side;
         private const int MaxRecipeDots = 16;
 
         // 선 굵기 (캔버스 단위, 배율 전)
@@ -58,7 +66,8 @@ namespace SpaceStation.UI
         private const int MaxDots = 6;
         private const float NeighborSize = ResearchTreeLayout.NeighborRadius * 2f;
 
-        private enum LinkLook
+        /// <summary>선 모양 (⑥ 다리 선도 같은 표 — <see cref="ResearchBridgeView"/>).</summary>
+        public enum LinkLook
         {
             Empty,
             Future,
@@ -78,7 +87,7 @@ namespace SpaceStation.UI
         private readonly LinkLook[] _stemLook = new LinkLook[ResearchTreeModel.Levels - 1];
         private readonly ResearchNodeGraphic[] _neighbors = new ResearchNodeGraphic[4];
         private readonly TMP_Text[] _neighborLabels = new TMP_Text[4];
-        private readonly ResearchLink[] _neighborA = new ResearchLink[4], _neighborB = new ResearchLink[4];
+        private ResearchBridgeView _bridges; // ⑥ 줄기 ↔ 이웃 선 + 가운데 다리 마름모
         private readonly ResearchNeighborNode[] _info = new ResearchNeighborNode[4];
         private readonly float[] _neighborFlash = new float[4];
         private readonly Image[] _dots = new Image[MaxDots];
@@ -187,11 +196,9 @@ namespace SpaceStation.UI
 
             for (int i = 0; i < layer._stem.Length; i++)
                 layer._stem[i] = ResearchLink.Create(links, $"Stem{i + 1}");
-            for (int i = 0; i < 4; i++)
-            {
-                layer._neighborA[i] = ResearchLink.Create(links, $"Link{(ResearchScreenSide)i}A");
-                layer._neighborB[i] = ResearchLink.Create(links, $"Link{(ResearchScreenSide)i}B");
-            }
+            // ⑥ 줄기 ↔ 이웃 선 (가운데 틈 = 다리 마름모) — 레벨 노드보다 먼저 (같은 노드 묶음에서 뒤)
+            layer._bridges = ResearchBridgeView.Create(ui, nodes, glows, links, flow,
+                side => hooks?.BridgeEnter?.Invoke(side), side => hooks?.BridgeExit?.Invoke(side), side => hooks?.BridgeClick?.Invoke(side));
             for (int i = 0; i < MaxDots; i++)
             {
                 layer._dots[i] = Img(flow, $"Flow{i}", ResearchNodeSprites.Dot, FlowDotSize);
@@ -284,6 +291,7 @@ namespace SpaceStation.UI
                 dot.rectTransform.sizeDelta = Vector2.one * FlowDotSize * layout.Scale;
             if (!_hasResource)
                 _resource = layout.ResourceNominal(); // 실제 자원 창 자리는 화면이 SetAvoid로
+            _bridges.SetResource(_resource);
             PlaceRecipes();
             PlaceSelect();
             PlaceChip();
@@ -308,6 +316,7 @@ namespace SpaceStation.UI
                 return;
             _resource = resource;
             _hasResource = true;
+            _bridges.SetResource(resource); // ⑥ 지나는 레시피 그림 수 (낮은 화면)
             if (_hasLayout)
                 PlaceRecipes();
         }
@@ -321,27 +330,26 @@ namespace SpaceStation.UI
             var center = NeighborCenter(side);
             _neighbors[i].Place(center, 1f);
             _neighborLabels[i].rectTransform.anchoredPosition = center + ResearchTreeLayout.LabelOffset(side);
-            _layout.NeighborLink(side, _rightY, out var a, out var b);
-            var d = b - a;
-            float length = d.magnitude;
-            float gap = ResearchTreeLayout.BridgeGap;
-            if (length > gap + 12f)
-            {
-                var dir = d / length;
-                var mid = (a + b) * 0.5f;
-                _neighborA[i].Set(a, mid - dir * gap * 0.5f, DashThickness, true);
-                _neighborB[i].Set(mid + dir * gap * 0.5f, b, DashThickness, true);
-            }
-            else
-            {
-                _neighborA[i].Set(a, b, DashThickness, true);
-                _neighborB[i].Set(b, b, DashThickness, true);
-            }
+            _bridges.Place(_layout, side, _rightY); // ⑥ 선 (가운데 틈 = 마름모) · 마름모 · 지나는 레시피 그림
         }
 
-        /// <summary>그 노드 가운데 (레벨 1 ~ 8 또는 ④ 레시피 <see cref="RecipeKey"/> + 번호, 연구 화면 가운데 기준, 지금 미끄러진 만큼 포함).</summary>
+        /// <summary>그 노드 가운데 (레벨 1 ~ 8 · ④ 레시피 <see cref="RecipeKey"/> + 번호 · ⑥ 다리 <see cref="BridgeKey"/> + 쪽, 연구 화면 가운데 기준, 지금 미끄러진 만큼 포함).</summary>
         public Vector2 NodePosition(int key)
-            => (IsRecipe(key) ? RecipeCenter(RecipeIndex(key)) : _layout.Level(key)) + _root.anchoredPosition;
+            => (IsBridge(key) ? _bridges.Center(BridgeSide(key)) : IsRecipe(key) ? RecipeCenter(RecipeIndex(key)) : _layout.Level(key)) + _root.anchoredPosition;
+
+        /// <summary>⑥ 그 다리 마름모 + 지나는 레시피 그림 칸 (미끄러짐 포함) — 다리 카드가 그 옆에 섬.</summary>
+        public Rect BridgeArea(ResearchScreenSide side)
+        {
+            var r = _bridges.Area(side);
+            r.position += _root.anchoredPosition;
+            return r;
+        }
+
+        /// <summary>⑥ 다리 마름모 넷 + 빈자리의 지나는 레시피 그림 칸 (미끄러짐 포함, 카드가 피함). 할당 없음.</summary>
+        public void BridgeRects(List<Rect> list) => _bridges.AddRects(list, _root.anchoredPosition);
+
+        /// <summary>⑥ 다리 한 단계가 끝남: 그 마름모가 한 번 번쩍.</summary>
+        public void FlashBridge(ResearchScreenSide side) => _bridges.Flash(side);
 
         /// <summary>④ 레시피 네모 가운데 (층 안 좌표).</summary>
         private Vector2 RecipeCenter(int index)
@@ -415,10 +423,11 @@ namespace SpaceStation.UI
                     _flash[i] = 0f;
                 for (int i = 0; i < _recipeFlash.Count; i++)
                     _recipeFlash[i] = 0f;
+                _bridges.ClearFlash();
             }
             _shown = layout;
             _hasShown = true;
-            Model.Refresh(sim, layout.Center, usePoint);
+            Model.Refresh(sim, layout, usePoint); // 줄기 · 레시피 가지 + ⑥ 다리 넷
             string fieldIcon = ResearchStatIcons.Field(Model.Data, layout.Center);
             SetText(_title, $"<size=125%>{HudTheme.Icon(fieldIcon)}</size> <b>{ResearchStatIcons.FieldName(Model.Data, layout.Center)}</b>\n" +
                             $"<size=70%><color={HudText.Muted}>{(Model.Data != null ? $"Lv.{Model.Level} / {Model.MaxLevel}" : "준비 중")}</color></size>");
@@ -457,6 +466,7 @@ namespace SpaceStation.UI
                 string lv = info.Data != null ? $"Lv.{info.Level} / {info.MaxLevel}" : "준비 중";
                 SetText(_neighborLabels[i], $"<b>{name}</b>\n<size=82%><color={HudText.Muted}>{lv}</color></size>");
             }
+            _bridges.Show(Model.Bridges, _info); // ⑥ 다리 마름모 · 선 · 지나는 레시피 그림
         }
 
         private void ApplyNode(int level)
@@ -596,12 +606,12 @@ namespace SpaceStation.UI
                 _recipeFlash[index] = 1f;
         }
 
-        private static float Thickness(LinkLook look)
+        internal static float Thickness(LinkLook look)
             => look == LinkLook.Lit ? LitThickness : look == LinkLook.Empty || look == LinkLook.Future ? DashThickness : NextThickness;
 
-        private static bool Dashed(LinkLook look) => look == LinkLook.Empty || look == LinkLook.Future;
+        internal static bool Dashed(LinkLook look) => look == LinkLook.Empty || look == LinkLook.Future;
 
-        private static float LinkBrightness(LinkLook look, float time)
+        internal static float LinkBrightness(LinkLook look, float time)
         {
             switch (look)
             {
@@ -664,11 +674,12 @@ namespace SpaceStation.UI
             _chip.localScale = new Vector3(_layout.Scale, _layout.Scale, 1f);
         }
 
-        /// <summary>고른 노드 테두리 (0 = 없음, 레벨 1 ~ 8 또는 ④ 레시피 <see cref="RecipeKey"/> + 번호).</summary>
+        /// <summary>고른 노드 테두리 (0 = 없음, 레벨 1 ~ 8 · ④ 레시피 <see cref="RecipeKey"/> + 번호 · ⑥ 다리 <see cref="BridgeKey"/> + 쪽).</summary>
         public void SetSelected(int key)
         {
             _selected = key;
             PlaceSelect();
+            _bridges.SetSelected(IsBridge(key) ? (int)BridgeSide(key) : -1);
         }
 
         private void PlaceSelect()
@@ -695,14 +706,18 @@ namespace SpaceStation.UI
         public void SetHoverNeighbor(ResearchScreenSide? side) => _hoverNeighbor = side.HasValue ? (int)side.Value : -1;
 
         /// <summary>
-        /// ⑤ 왼쪽 위 줄 (해금 줄) 칩에 마우스 = 그 규칙이 막는 노드 윤곽이 숨쉼 (None = 없음). 지금은 레시피 네모 (합성 단계 규칙,
-        /// <see cref="ResearchRecipeBranch.GatedBy"/>와 같은 판정) — ⑥ 다리 (<c>RequiredRule</c>)도 이 값을 읽으면 됨. 프레임마다 불러도 됨.
+        /// ⑤ 왼쪽 위 줄 (해금 줄) 칩에 마우스 = 그 규칙이 막는 노드 윤곽이 숨쉼 (None = 없음): 레시피 네모 (합성 단계 규칙,
+        /// <see cref="ResearchRecipeBranch.GatedBy"/>와 같은 판정) · ⑥ 다리 마름모 (효과 규칙 <see cref="BridgeResearchData.RequiredRule"/>). 프레임마다 불러도 됨.
         /// </summary>
         public void SetMarkedRule(StationRule rule) => _marked = rule;
 
         /// <summary>⑤ 그 네모가 지금 숨쉬는지 (확인용).</summary>
         public bool IsMarked(int recipeIndex)
             => _marked != StationRule.None && recipeIndex >= 0 && recipeIndex < _recipeCount && (_recipeRule[recipeIndex] & _marked) != 0;
+
+        /// <summary>⑥ 그 다리 마름모가 지금 숨쉬는지 (확인용).</summary>
+        public bool IsBridgeMarked(ResearchScreenSide side)
+            => _marked != StationRule.None && (Model.Bridges.Node(side).Rule & _marked) != 0;
 
         /// <summary>완료 순간: 아래 노드에서 그 노드까지 빛이 달려가 닿으면 불이 들어옴.</summary>
         public void PlayCompletion(int level)
@@ -728,12 +743,8 @@ namespace SpaceStation.UI
             float scale = _layout.Scale;
             for (int i = 0; i < _stem.Length; i++)
                 _stem[i].SetColor(NodeLooks.Tint(LinkBrightness(_stemLook[i], time)));
-            for (int i = 0; i < 4; i++)
-            {
-                var c = NodeLooks.Tint(_info[i].Data != null ? 0.34f : 0.2f);
-                _neighborA[i].SetColor(c);
-                _neighborB[i].SetColor(c);
-            }
+            // ⑥ 줄기 ↔ 이웃 선 · 다리 마름모 (해금 줄 칩이 막는 규칙 = 그 다리도 숨쉼)
+            _bridges.Tick(time, dt, _marked, IsBridge(_hover) ? (int)BridgeSide(_hover) : -1);
 
             // 마친 길 위 흐르는 빛 (Lv.1 가운데 → 마친 가장 높은 레벨 가운데)
             int lit = Mathf.Min(Model.Level, ResearchTreeModel.Levels);

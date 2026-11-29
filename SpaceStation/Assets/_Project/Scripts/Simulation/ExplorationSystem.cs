@@ -68,6 +68,15 @@ namespace SpaceStation.Simulation
         /// <summary>닿음 판정을 판이 바꿈 (null = 반경 안에 코어에 연결된 모듈 — 서사판). 엔드리스 광맥 = 채굴 모듈이 맞닿음 등.</summary>
         public Func<ExploreSite, bool> ReachRule { get; set; }
 
+        /// <summary>
+        /// 연구 화면 ⑥ 공통 고리: 닿는 범위 표시 (지점 둘레 상자, 칸)를 판이 바꿈 (null = 설정 <see cref="ExplorationConfig.ReachRadius"/> — 서사판 그대로).
+        /// 엔드리스 광맥 = 맞닿음 1칸 + 원거리 채굴 (다리) 닿는 거리.
+        /// </summary>
+        public Func<int> ReachRadiusRule { get; set; }
+
+        /// <summary>지금 닿는 범위 표시 (칸) — <see cref="ReachRadiusRule"/>, 없으면 설정값.</summary>
+        public int ReachRadius => ReachRadiusRule != null ? Math.Max(0, ReachRadiusRule()) : _config.ReachRadius;
+
         /// <summary>CONNECT_1121 M6 공통 고리: 지점을 만들자마자 밝힘 (탐사선 없음 — 엔드리스 광맥 "위치는 바로 보임"). 기본 꺼짐 = 서사판 그대로.</summary>
         public bool AutoReveal { get; set; }
 

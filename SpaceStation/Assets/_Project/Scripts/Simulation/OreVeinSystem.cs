@@ -11,6 +11,7 @@ namespace SpaceStation.Simulation
     /// - 중형(<see cref="OreVeinConfig.StartGrade"/>)부터 제자리 채굴 도킹은 캔 양이 쌓일수록 생산이 줄어 바닥값(40%)에서 멈춤 — 도킹마다 따로,
     ///   같은 자리 재건축 · 이동은 이어받고, 새로 지은 도킹은 지금 제자리 도킹들의 평균 고갈에서 시작 (철거 · 새로 짓기로 되살리지 못하게, 사용자 결정 2026-11-27).
     /// - 광맥 칸에 면이 맞닿은 도킹은 원래의 2배를 캐고 그만큼 광맥 매장량이 줄어듦. 다 캐면 붙어 있던 도킹은 바닥값.
+    ///   연구 화면 ⑥ 원거리 채굴 (다리 건설 × 생산): 광맥에서 1칸 (2차 2칸) 떨어져도 닿음 (<see cref="Within"/>) — 라벨 · 범위 선 · 알림 글도 같은 값.
     /// - 신호: 중형부터 등급이 오를 때 + 광맥 하나를 다 캔 뒤 <see cref="OreVeinConfig.RespawnDelay"/>초. 위치는 바로 보임(<see cref="ExplorationSystem.AutoReveal"/>),
     ///   남은 매장량 숫자는 감지 모듈(센서 어레이)이 가동 중일 때만.
     /// 생산 배율은 공통 고리 <see cref="StationSimulation.ModuleProductionScale"/>로 건다 (자원 틱 · 모듈 효율).
@@ -63,6 +64,7 @@ namespace SpaceStation.Simulation
             explore.Signals = system;
             explore.AutoReveal = true;
             explore.ReachRule = system.Touches;
+            explore.ReachRadiusRule = () => 1 + system.Reach; // 연구 화면 ⑥ 범위 선 = 맞닿음 1칸 + 원거리 채굴
             explore.EffectText = system.Describe;
             explore.NameText = _ => "광맥";
             sim.ModuleInfoText = system.DockInfo;
@@ -137,6 +139,12 @@ namespace SpaceStation.Simulation
         public ExploreSite VeinOf(ModuleInstance module) =>
             module != null && _onVein.TryGetValue(module, out var site) && site.Reserve > 0f ? site : null;
 
+        /// <summary>
+        /// 연구 화면 ⑥ 원거리 채굴 (다리): 광맥에서 이 칸 수만큼 떨어져도 닿음 (<see cref="ResearchEffects.OreVeinReach"/>, 0 = 면으로 맞닿아야 함 — 다리가 없으면 지금 그대로).
+        /// </summary>
+        public int Reach => Sim != null ? Sim.Effects.OreVeinReach : 0;
+
+
         /// <summary>도킹 정보 한 줄 (선택 창 등). 도킹이 아니면 null.</summary>
         public string DockInfo(ModuleInstance module)
         {
@@ -150,7 +158,10 @@ namespace SpaceStation.Simulation
                 return SensorActive
                     ? $"광맥 채굴 · 생산 {_config.VeinMultiplier * 100f:0}%\n남은 매장량 {vein.Reserve:N0}"
                     : $"광맥 채굴 · 생산 {_config.VeinMultiplier * 100f:0}%\n매장량은 센서 어레이가 있어야 보임";
-            return $"제자리 채굴 · 생산 {InPlaceScale(module) * 100f:0}% (바닥 {_config.Floor * 100f:0}%)\n광맥에 맞닿게 옮기면 {_config.VeinMultiplier * 100f:0}%";
+            int reach = Reach;
+            return reach <= 0
+                ? $"제자리 채굴 · 생산 {InPlaceScale(module) * 100f:0}% (바닥 {_config.Floor * 100f:0}%)\n광맥에 맞닿게 옮기면 {_config.VeinMultiplier * 100f:0}%"
+                : $"제자리 채굴 · 생산 {InPlaceScale(module) * 100f:0}% (바닥 {_config.Floor * 100f:0}%)\n광맥에서 {reach}칸 떨어져도 {_config.VeinMultiplier * 100f:0}%";
         }
 
         /// <summary>측정용: 지금 광맥을 캐는 도킹 수 · 제자리 도킹 생산 비율 평균 (제자리 도킹이 없으면 1).</summary>
@@ -172,33 +183,42 @@ namespace SpaceStation.Simulation
             inPlaceAverage = n > 0 ? sum / n : 1f;
         }
 
-        /// <summary>광맥 칸에 면이 맞닿은 가동 중 도킹이 있는지 (탐사 틀의 닿음 판정).</summary>
+        /// <summary>광맥 칸에 닿은 가동 중 도킹이 있는지 (탐사 틀의 닿음 판정 — 면으로 맞닿음, 원거리 채굴을 마치면 그 칸 수만큼 떨어져도).</summary>
         public bool Touches(ExploreSite site)
         {
+            int reach = Reach;
             foreach (var m in _docks)
-                if (Sim.Connectivity.IsActive(m) && Adjacent(m, site.Cell))
+                if (Sim.Connectivity.IsActive(m) && Within(m, site.Cell, reach))
                     return true;
             return false;
         }
 
-        private static bool Adjacent(ModuleInstance m, Vector3Int cell)
+        /// <summary>
+        /// 도킹이 광맥 칸에 닿는지: 칸 거리 (가로 + 세로 + 높이) 1 = 면으로 맞닿음 (지금 규칙),
+        /// reach &gt; 0 (원거리 채굴)이면 거리 1 + reach까지 = 사이에 빈칸이 reach개까지 (연구 화면 ⑥, 다리가 없으면 지금과 같음).
+        /// </summary>
+        public static bool Within(ModuleInstance m, Vector3Int cell, int reach)
         {
             foreach (var c in m.Cells)
             {
                 var d = c - cell;
-                if (Math.Abs(d.x) + Math.Abs(d.y) + Math.Abs(d.z) == 1)
+                int distance = Math.Abs(d.x) + Math.Abs(d.y) + Math.Abs(d.z);
+                if (distance == 1 || (reach > 0 && distance <= 1 + reach))
                     return true;
             }
             return false;
         }
 
-        /// <summary>탐사 틀의 효과 문구 (닿을 때 알림 · 탐사 창).</summary>
+        /// <summary>탐사 틀의 효과 문구 (닿을 때 알림 · 탐사 창 · 광맥 라벨).</summary>
         public string Describe(ExploreSite site)
         {
             if (site.Reserve == 0f)
                 return "다 캠";
             string reserve = SensorActive && site.Reserve > 0f ? $" · 매장량 {site.Reserve:N0}" : "";
-            return $"맞닿은 채굴 도킹 생산 {_config.VeinMultiplier * 100f:0}%{reserve}";
+            int reach = Reach;
+            return reach <= 0
+                ? $"맞닿은 채굴 도킹 생산 {_config.VeinMultiplier * 100f:0}%{reserve}"
+                : $"채굴 도킹 생산 {_config.VeinMultiplier * 100f:0}% ({reach}칸 떨어져도){reserve}"; // 원거리 채굴: 광맥에서 그 칸 수만큼 떨어져도 닿음
         }
 
         private float AverageMined()
@@ -299,7 +319,8 @@ namespace SpaceStation.Simulation
             }
             if (found == 0)
                 return;
-            Sim.Report($"새 광맥 신호 {found}개 · {string.Join(" · ", dirs)} · 채굴 도킹을 광맥에 맞닿게 지으면 {_config.VeinMultiplier * 100f:0}% 생산", true);
+            string where = Reach <= 0 ? "광맥에 맞닿게" : $"광맥에서 {Reach}칸 떨어진 곳까지"; // 연구 화면 ⑥ 원거리 채굴
+            Sim.Report($"새 광맥 신호 {found}개 · {string.Join(" · ", dirs)} · 채굴 도킹을 {where} 지으면 {_config.VeinMultiplier * 100f:0}% 생산", true);
             SignalsFound?.Invoke(_round);
             _veinCheck = 0f;
         }
@@ -307,12 +328,13 @@ namespace SpaceStation.Simulation
         private void RefreshVeins()
         {
             _onVein.Clear();
+            int reach = Reach; // 연구 화면 ⑥ 원거리 채굴 (0 = 맞닿음만)
             foreach (var site in _explore.Sites)
             {
                 if (site.Kind != SiteKind.Asteroid || site.Reserve <= 0f)
                     continue;
                 foreach (var m in _docks)
-                    if (!_onVein.ContainsKey(m) && Sim.Connectivity.IsActive(m) && Adjacent(m, site.Cell))
+                    if (!_onVein.ContainsKey(m) && Sim.Connectivity.IsActive(m) && Within(m, site.Cell, reach))
                         _onVein[m] = site;
             }
         }

@@ -1,3 +1,4 @@
+using System;
 using SpaceStation.Audio;
 using SpaceStation.Data;
 using SpaceStation.Simulation;
@@ -120,6 +121,64 @@ namespace SpaceStation.UI
             string grade = recipe.UnlockGrade < sim.Progression.GradeCount ? sim.Progression.GetGrade(recipe.UnlockGrade).DisplayName : "?";
             return $"{grade} 등급부터";
         }
+
+        // ---------------- 통합 연구 (다리, 연구 화면 ⑥) ----------------
+
+        /// <summary>다리 다음 단계 시작 (<see cref="ResearchExpansionSystem.TryStart(BridgeResearchData)"/> — 시작 비용 1회 · 환급 없음 · 연구 포인트 없음, 소리 포함).</summary>
+        public static ExpansionStartResult StartBridge(StationSimulation sim, BridgeResearchData bridge)
+        {
+            var ex = sim?.ResearchExpansion;
+            if (ex == null || bridge == null)
+                return ExpansionStartResult.Unknown;
+            var result = ex.TryStart(bridge);
+            AudioService.TryPlay(l => result == ExpansionStartResult.Ok ? l.BuildSelect : l.UiError);
+            return result;
+        }
+
+        /// <summary>진행 중인 다리 단계 취소 (진행률 · 시작 비용 잃음, 마친 단계는 그대로). 반환 = 취소했는지.</summary>
+        public static bool CancelBridge(StationSimulation sim, BridgeResearchData bridge)
+        {
+            var ex = sim?.ResearchExpansion;
+            if (ex == null || bridge == null || !ex.Cancel(bridge))
+                return false;
+            AudioService.TryPlay(l => l.UiClose);
+            return true;
+        }
+
+        private static readonly string[] NeedLevelText = new string[10], PreviousTierText = new string[4];
+
+        /// <summary>작은 수 글을 한 번 만들고 다시 씀 (0.25초마다 다리 넷 · 단계 둘을 다시 채울 때 할당 없게).</summary>
+        private static string Cached(string[] cache, int n, Func<int, string> make)
+        {
+            if (n < 0 || n >= cache.Length)
+                return make(n);
+            return cache[n] ??= make(n);
+        }
+
+        /// <summary>다리 단계를 시작할 수 없는 사유 (없으면 null).</summary>
+        public static string BridgeReason(StationSimulation sim, ExpansionStartResult result, BridgeResearchData bridge, int tier)
+        {
+            switch (result)
+            {
+                case ExpansionStartResult.LevelTooLow:
+                    var def = bridge != null ? bridge.GetTier(tier) : null;
+                    return Cached(NeedLevelText, def != null ? def.RequiredLevel : 0, n => $"두 분야 모두 Lv.{n} 필요");
+                case ExpansionStartResult.PreviousTierMissing:
+                    return Cached(PreviousTierText, Mathf.Max(1, tier - 1), n => $"{n}차 먼저");
+                case ExpansionStartResult.NoFreeSlot:
+                    return sim != null && sim.Research.LabSlots == 0 ? "연구소 필요" : "빈 연구소 없음";
+                case ExpansionStartResult.InsufficientResources:
+                    return "자원 부족";
+                case ExpansionStartResult.Unknown:
+                    return "이 판에 없는 분야";
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>효과 규칙이 닫힌 다리 한 줄 ("'칸 단위 열' 시스템이 열리면 효과가 켜집니다").</summary>
+        public static string BridgeRuleText(StationRule rule)
+            => $"'{StationRules.DisplayName(rule)}' 시스템이 열리면 효과가 켜집니다";
 
         /// <summary>남은 시간 "분:초" (멈춤 · 아주 긴 시간 = "-") — 옛 창 글 그대로.</summary>
         public static string FormatTime(float seconds)

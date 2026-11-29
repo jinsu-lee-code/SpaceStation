@@ -97,7 +97,8 @@ namespace SpaceStation.Simulation
         public int ServiceRadiusExtra => (int)Math.Round(Get(ResearchStat.ServiceRadiusExtra, 0f));
 
         // 연구 화면 ① 통합 연구 (다리) 층: 다리만 정하는 새 값을 따로 읽는다 (Get과 달리 레벨 · 연계 값에 가려지지 않음).
-        // 효과가 실제 규칙에 걸리는 것은 ⑥ · ⑦ 단계 (읽는 곳 = docs/DESIGN_research_screen.md 2-2 표). 다리가 없으면 모두 지금 값 그대로.
+        // ⑥ 읽는 곳: 원거리 채굴 = OreVeinSystem (타이쿤) · 열 회수 = HeatSystem.WarmMax · 피해 통제 = DamageSystem.Damage · StationEventEffects.HandleSpreadDue.
+        // 그 값을 준 다리의 효과 규칙 (BridgeResearchData.RequiredRule)이 닫혀 있으면 읽는 그 순간 지금 값 (GetBridge). 다리가 없으면 모두 지금 값 그대로.
         /// <summary>채굴 도킹이 광맥에 닿는 거리 +칸 (원거리 채굴, 0 = 면으로 맞닿아야 함).</summary>
         public int OreVeinReach => Math.Max(0, (int)Math.Round(GetBridge(ResearchStat.OreVeinReach, 0f)));
         /// <summary>온기 구간 위 끝 (열 회수). baseMax = 판 설정값, 다리는 올리기만 함.</summary>
@@ -187,20 +188,58 @@ namespace SpaceStation.Simulation
         }
 
         private readonly Dictionary<ResearchStat, float> _bridges = new Dictionary<ResearchStat, float>();
-
-        /// <summary>통합 연구(다리) 층의 값 (없으면 fallback). 레벨 · 연계 층과 섞지 않는다.</summary>
-        public float GetBridge(ResearchStat stat, float fallback) => _bridges.TryGetValue(stat, out var v) ? v : fallback;
+        private readonly Dictionary<ResearchStat, StationRule> _bridgeRules = new Dictionary<ResearchStat, StationRule>();
 
         /// <summary>
-        /// 연구 화면 ① 지금 마친 통합 연구 단계의 효과로 바꿈 (ResearchExpansionSystem이 넣음).
+        /// ⑥ 다리 효과가 걸리는 규칙이 지금 열렸는지 (StationSimulation이 넣음 = <see cref="StationSimulation.EffectRuleOpen"/>, null = 늘 열림).
+        /// 읽을 때마다 물으므로 규칙이 열리는 순간 효과가 켜짐 (따로 다시 넣지 않음).
+        /// </summary>
+        public Func<StationRule, bool> BridgeRuleOpen { get; set; }
+
+        /// <summary>통합 연구(다리) 층의 값 (없으면 fallback). 레벨 · 연계 층과 섞지 않는다. 그 값을 준 다리의 효과 규칙이 닫혀 있으면 fallback.</summary>
+        public float GetBridge(ResearchStat stat, float fallback)
+        {
+            if (!_bridges.TryGetValue(stat, out var v))
+                return fallback;
+            if (BridgeRuleOpen != null && _bridgeRules.TryGetValue(stat, out var rule) && rule != StationRule.None && !BridgeRuleOpen(rule))
+                return fallback; // ⑥ 규칙 닫힘 = 효과 없음 (연구는 마친 채로 남음)
+            return v;
+        }
+
+        /// <summary>그 값을 준 다리의 효과 규칙 (없으면 None) — 카드 · 시험용.</summary>
+        public StationRule BridgeRule(ResearchStat stat) => _bridgeRules.TryGetValue(stat, out var rule) ? rule : StationRule.None;
+
+        /// <summary>
+        /// 연구 화면 ① 지금 마친 통합 연구 단계의 효과로 바꿈 (규칙 없음 — 늘 켜짐).
         /// 순서대로 넣으므로 같은 값은 뒤(높은 단계)가 덮어씀 — 레벨 표와 같은 "그 단계에서의 최종값".
         /// </summary>
         public void SetBridges(IEnumerable<ResearchModifier> modifiers)
         {
             _bridges.Clear();
+            _bridgeRules.Clear();
             if (modifiers != null)
                 foreach (var m in modifiers)
                     _bridges[m.Stat] = m.Value;
+            Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// ⑥ 위와 같고, 값마다 그 다리의 효과 규칙 (rules[i] = modifiers[i]의 규칙, ResearchExpansionSystem이 넣음).
+        /// 규칙이 닫혀 있는 동안 그 값은 <see cref="GetBridge"/>에서 fallback (= 지금 값).
+        /// </summary>
+        public void SetBridges(IReadOnlyList<ResearchModifier> modifiers, IReadOnlyList<StationRule> rules)
+        {
+            _bridges.Clear();
+            _bridgeRules.Clear();
+            if (modifiers != null)
+            {
+                for (int i = 0; i < modifiers.Count; i++)
+                {
+                    var m = modifiers[i];
+                    _bridges[m.Stat] = m.Value;
+                    _bridgeRules[m.Stat] = rules != null && i < rules.Count ? rules[i] : StationRule.None;
+                }
+            }
             Changed?.Invoke();
         }
 

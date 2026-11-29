@@ -440,8 +440,9 @@ namespace SpaceStation.Tests
             var hull = Bridge("BR_HullDesign");     // 건설 × 방어
             Assert.AreEqual(ExpansionStartResult.Ok, ex.CanStart(mining));
             Assert.AreEqual(ExpansionStartResult.Ok, ex.CanStart(hull));
-            Assert.AreEqual(2, ResearchStartable.Count(two), "⑥ 전 기본값 = 다리는 빼고 셈 (건설 · 생산 Lv.4만)");
+            Assert.AreEqual(2, ResearchStartable.Count(two, includeBridges: false), "다리를 빼면 건설 · 생산 Lv.4만");
             Assert.AreEqual(4, ResearchStartable.Count(two, includeBridges: true), "건설 · 생산 Lv.4 + 다리 둘 (나머지 다리는 분야가 없어 못 시작)");
+            Assert.AreEqual(4, ResearchStartable.Count(two), "⑥ 기본값 = 다리도 셈 (새 화면에 다리 마름모가 생김)");
 
             Assert.AreEqual(ExpansionStartResult.Ok, ex.TryStart(mining)); // 슬롯 하나를 씀 → 하나 남음
             Assert.IsTrue(two.Research.HasFreeSlot);

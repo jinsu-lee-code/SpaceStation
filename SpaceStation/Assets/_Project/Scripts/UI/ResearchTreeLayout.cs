@@ -12,6 +12,9 @@ namespace SpaceStation.UI
     /// - 이웃 노드 넷: 위 = 탭 머리 아래, 아래 = 화면 아래 끝, 왼 · 오른 = 화면 끝에서 <see cref="SideInset"/> · 줄기 가운데 높이.
     ///   위 · 아래 이웃의 이름은 노드 오른쪽 (세로 자리가 모자라서), 왼 · 오른 이웃의 이름은 노드 아래
     /// - 줄기 끝 ↔ 이웃 노드 = 점선 (가운데 <see cref="BridgeGap"/>는 ⑥ 다리 마름모 자리로 비움, <see cref="BridgeSlot"/>)
+    /// - ⑥ 다리 마름모 = 연결선 가운데 <see cref="BridgeSize"/> × 배율 (예약 칸 <see cref="BridgeRect"/> = <see cref="BridgeReserve"/>), 빈 다리 자리의 지나는 레시피 그림 =
+    ///   <see cref="CrossNode"/> (위 · 아래 = 마름모 오른쪽, 왼 · 오른 = 선을 따라 이웃 쪽) · 늘 셋 자리를 비켜 둠 (<see cref="CrossRect"/>, 실제 수 = <see cref="CrossFit"/>),
+    ///   다리 카드 = <see cref="PlaceBridgeCard"/>
     /// - 줄기 오른쪽 (④ 레시피 가지) · 왼쪽 (⑧ 연계 가지)은 비워 둠 — 나중 단계는 <see cref="Level"/>로 그 줄 높이를 읽음
     /// - 카드 (<see cref="PlaceCard"/>): 노드 옆 (오른쪽 먼저), 화면 끝 · 피할 칸 (탭 머리 · 경보 배너 칸 · 이웃 노드 · 자원 창 · Esc · 안내 줄 · 정팔면체 모형 · 연구 칩 줄)과 안 겹치게 위아래로 비킴
     /// - ③-나 정팔면체 모형 (<see cref="OctaRect"/>, 설계 1-1 · 1-5 ⑧): 오른쪽 아래 약 260. 후보 둘 = Esc 왼쪽 (아래 끝 = 화면 아래 + <see cref="OctaBottom"/>) ·
@@ -65,8 +68,13 @@ namespace SpaceStation.UI
         public const float OctaSize = 260f, OctaMinSize = 150f, OctaCaption = 26f;
         /// <summary>Esc 왼쪽에 둘 때: Esc와의 틈 · 아래 끝 (화면 아래에서 — 아래 알림 줄 띠 위). Esc 위에 둘 때: Esc 위 끝과의 틈.</summary>
         public const float OctaGap = 12f, OctaBottom = 64f, OctaAboveEsc = 10f;
-        /// <summary>⑥ 다리 마름모 자리 (연결선 가운데) 한 변 — 모형이 비켜 둠.</summary>
+        /// <summary>⑥ 다리 마름모 자리 (연결선 가운데) 한 변 — 모형 · 레시피 가지 · 카드가 비켜 둠 (마름모 꼭짓점 사이 <see cref="BridgeSize"/> × 배율 + 틈).</summary>
         public const float BridgeReserve = 44f;
+        /// <summary>⑥ 다리 마름모 꼭짓점 사이 (배율 1): 바깥 테 (2차) · 안 마름모 (1차). 1080에서 줄기 끝 ↔ 위 · 아래 이웃 사이 52 안에 들어감.</summary>
+        public const float BridgeSize = 40f, BridgeInnerSize = 22f;
+        /// <summary>⑥ 빈 다리 자리의 지나는 레시피 그림 (작은 네모 한 변 · 사이 · 마름모 자리와의 틈, 배율 1) · 가장 많이 (설계 Q8 "그림 작게").</summary>
+        public const float CrossSize = 20f, CrossGap = 4f;
+        public const int MaxCross = ResearchBridgeNode.MaxCross;
         /// <summary>열린 동안 아래 가운데 알림 줄 (상태 표시줄 Message) 띠: 너비 1400 (씬) · 높이 어림 34 · 아래 끝 = <see cref="ResearchScreen.NoticeBottomY"/>.</summary>
         public const float StatusWidth = 1400f, StatusHeight = 34f;
         /// <summary>오른쪽 이웃이 모형 위에 설 때 모형 위 끝과의 틈.</summary>
@@ -179,8 +187,8 @@ namespace SpaceStation.UI
             {
                 var center = side == ResearchScreenSide.Right ? new Vector2(SideX, rightY) : Neighbor(side);
                 obstacles.Add(NeighborRect(side, center));
-                var slot = BridgeSlot(side, rightY);
-                obstacles.Add(new Rect(slot.x - BridgeReserve * 0.5f, slot.y - BridgeReserve * 0.5f, BridgeReserve, BridgeReserve));
+                obstacles.Add(BridgeRect(side, rightY));
+                obstacles.Add(CrossRect(side, rightY)); // ⑥ 빈 다리 자리의 지나는 레시피 그림 (늘 셋 자리)
             }
             var screen = new Rect(-Canvas.x * 0.5f + Margin, Bottom + Margin, Canvas.x - 2f * Margin, Canvas.y - 2f * Margin);
             var esc = Esc;
@@ -308,6 +316,66 @@ namespace SpaceStation.UI
 
         public Vector2 BridgeSlot(ResearchScreenSide side) => BridgeSlot(side, MidY);
 
+        /// <summary>⑥ 다리 마름모 자리 상자 (<see cref="BridgeReserve"/> 한 변, 연결선 가운데).</summary>
+        public Rect BridgeRect(ResearchScreenSide side, float rightY)
+        {
+            var slot = BridgeSlot(side, rightY);
+            float r = BridgeReserve * 0.5f;
+            return new Rect(slot.x - r, slot.y - r, 2f * r, 2f * r);
+        }
+
+        /// <summary>
+        /// ⑥ 빈 다리 자리의 지나는 레시피 그림 i번째 가운데 (0 ~ <see cref="MaxCross"/> - 1): 마름모 자리 바로 옆에서 바깥으로 한 줄.
+        /// 위 · 아래 자리 = 오른쪽으로 (줄기 끝 ↔ 이웃 사이가 좁아 세로 자리가 없음 — 이웃 이름 칸 · 줄기 Lv.8 · Lv.1 가지 줄과 높이가 다름),
+        /// 왼 · 오른 자리 = 연결선을 따라 이웃 쪽으로 ("그 쌍을 지나는" 그림이 선 위에 — 레시피 가지 · 정팔면체 모형 · 자원 창과 높이 · 자리가 다름).
+        /// </summary>
+        public Vector2 CrossNode(ResearchScreenSide side, float rightY, int index)
+        {
+            var slot = BridgeSlot(side, rightY);
+            float s = Scale, size = CrossSize * s, step = size + CrossGap * s;
+            float start = BridgeReserve * 0.5f + CrossGap * s + size * 0.5f;
+            Vector2 dir;
+            if (side == ResearchScreenSide.Up || side == ResearchScreenSide.Down)
+                dir = Vector2.right;
+            else
+            {
+                NeighborLink(side, rightY, out var a, out var b);
+                var d = b - a;
+                dir = d.sqrMagnitude > 1e-4f ? d.normalized : (side == ResearchScreenSide.Left ? Vector2.left : Vector2.right);
+            }
+            return slot + dir * (start + index * step);
+        }
+
+        /// <summary>
+        /// ⑥ 그 자리에 실제로 그릴 지나는 레시피 그림 수 (want 이하): 정팔면체 모형 · 자원 창 (실제 자리, 없으면 default) · Esc · 화면 끝에 닿지 않는 만큼.
+        /// 모형 · 레시피 가지는 늘 셋 자리를 비켜 두지만, 낮은 화면 (UI 130 %)에서 자원 창이 길어져 오른쪽 이웃이 내려오면 모자랄 수 있음 — 그때는 그림을 줄임 (카드 글에는 다 나옴).
+        /// </summary>
+        public int CrossFit(ResearchScreenSide side, float rightY, Rect resource, int want = MaxCross)
+        {
+            var screen = new Rect(-Canvas.x * 0.5f + Margin, Bottom + Margin, Canvas.x - 2f * Margin, Canvas.y - 2f * Margin);
+            for (int n = Mathf.Min(want, MaxCross); n > 0; n--)
+            {
+                var r = CrossRect(side, rightY, n);
+                if (r.xMin < screen.xMin || r.xMax > screen.xMax || r.yMin < screen.yMin || r.yMax > screen.yMax)
+                    continue;
+                if ((OctaRect.width > 0f && r.Overlaps(OctaRect)) || (resource.width > 0f && r.Overlaps(resource)) || r.Overlaps(Esc))
+                    continue;
+                return n;
+            }
+            return 0;
+        }
+
+        /// <summary>⑥ 지나는 레시피 그림 count개가 차지하는 칸 (0개 = 너비 0) — 레시피 가지 · 모형 · 카드가 피함 (자리 계산은 늘 <see cref="MaxCross"/>개로 잡음).</summary>
+        public Rect CrossRect(ResearchScreenSide side, float rightY, int count = MaxCross)
+        {
+            if (count <= 0)
+                return default;
+            float half = CrossSize * Scale * 0.5f;
+            var a = CrossNode(side, rightY, 0);
+            var b = CrossNode(side, rightY, Mathf.Min(count, MaxCross) - 1);
+            return Rect.MinMaxRect(Mathf.Min(a.x, b.x) - half, Mathf.Min(a.y, b.y) - half, Mathf.Max(a.x, b.x) + half, Mathf.Max(a.y, b.y) + half);
+        }
+
         /// <summary>
         /// 오른쪽 이웃 높이: 자원 창 아래 끝 (캔버스 가운데 기준 y)보다 14 아래로 비킴, 아래 이웃 · Esc 단추보다는 위,
         /// 정팔면체 모형이 같은 세로 줄에 있으면 (Esc 위에 둔 화면) 모형 위 끝 + <see cref="OctaNeighborGap"/>보다 위 (③-나).
@@ -406,7 +474,7 @@ namespace SpaceStation.UI
 
         private static readonly List<Rect> RecipeObstacleList = new List<Rect>(20);
 
-        /// <summary>레시피 가지가 피할 칸 (모형 · 이웃 넷 · 다리 자리 넷 · 자원 창 · 탭 머리 · 경보 배너 칸 · Esc · 안내 줄 · 알림 줄 띠).</summary>
+        /// <summary>레시피 가지가 피할 칸 (모형 · 이웃 넷 · 다리 자리 넷 + ⑥ 지나는 레시피 그림 칸 · 자원 창 · 탭 머리 · 경보 배너 칸 · Esc · 안내 줄 · 알림 줄 띠).</summary>
         public void RecipeObstacles(List<Rect> list, Rect resource, float rightY)
         {
             list.Clear();
@@ -415,8 +483,8 @@ namespace SpaceStation.UI
             {
                 var center = side == ResearchScreenSide.Right ? new Vector2(SideX, rightY) : Neighbor(side);
                 list.Add(NeighborRect(side, center));
-                var slot = BridgeSlot(side, rightY);
-                list.Add(new Rect(slot.x - BridgeReserve * 0.5f, slot.y - BridgeReserve * 0.5f, BridgeReserve, BridgeReserve));
+                list.Add(BridgeRect(side, rightY));
+                list.Add(CrossRect(side, rightY));
             }
             if (resource.width > 0f)
                 list.Add(resource);
@@ -709,6 +777,26 @@ namespace SpaceStation.UI
         public static Vector2 PlaceRecipeCard(Vector2 node, Rect row, float stemHalfWidth, Vector2 card, Vector2 canvas, IReadOnlyList<Rect> avoid)
             => PlaceBeside(row.xMax + CardGapRight + card.x * 0.5f, -stemHalfWidth - CardGapLeft - card.x * 0.5f, node.y, card, canvas, avoid,
                 stemHalfWidth + CardGapRight + card.x * 0.5f);
+
+        /// <summary>
+        /// ⑥ 다리 카드 가운데 자리: 마름모 자리 (+ 빈자리면 지나는 레시피 그림 칸, area) 오른쪽 · 왼쪽 가운데 마름모 높이에 가깝고 안 겹치는 것
+        /// (높이 · 비키기 · 점수는 <see cref="PlaceCard"/>와 같음). 위 · 아래 다리는 줄기와 같은 세로 줄이라 줄기 (Lv 글 포함) 양옆에서,
+        /// 왼 · 오른 다리는 셋째 후보 = 줄기 건너편 (오른쪽 다리 → 줄기 왼쪽, 1920 타이쿤처럼 오른쪽이 가지 · 모형 · 자원 창으로 차 있을 때).
+        /// </summary>
+        public Vector2 PlaceBridgeCard(ResearchScreenSide side, Vector2 node, Rect area, Vector2 card, IReadOnlyList<Rect> avoid)
+        {
+            float left = area.xMin, right = area.xMax;
+            var stem = StemRect;
+            float third = float.NaN;
+            if (side == ResearchScreenSide.Up || side == ResearchScreenSide.Down)
+            {
+                left = Mathf.Min(left, stem.xMin);
+                right = Mathf.Max(right, stem.xMax);
+            }
+            else
+                third = side == ResearchScreenSide.Right ? stem.xMin - CardGapLeft - card.x * 0.5f : stem.xMax + CardGapRight + card.x * 0.5f;
+            return PlaceBeside(right + CardGapRight + card.x * 0.5f, left - CardGapRight - card.x * 0.5f, node.y, card, Canvas, avoid, third);
+        }
 
         /// <summary>후보 (오른쪽 x · 왼쪽 x · 있으면 셋째 x) 가운데 노드 높이에 가깝고 덜 겹치는 쪽 (왼쪽은 +60 — 오른쪽 먼저).</summary>
         private static Vector2 PlaceBeside(float rightX, float leftX, float nodeY, Vector2 card, Vector2 canvas, IReadOnlyList<Rect> avoid, float thirdX = float.NaN)

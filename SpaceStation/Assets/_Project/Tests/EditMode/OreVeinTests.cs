@@ -124,6 +124,50 @@ namespace SpaceStation.Tests
             Assert.AreEqual(1, restored.Round, "세이브: 묶음 번호");
         }
 
+        /// <summary>
+        /// 연구 화면 ⑥ 원거리 채굴 (다리 건설 × 생산): 광맥에서 1칸 (2차 2칸) 떨어져도 닿음 — 다리가 없으면 면으로 맞닿아야 함 (지금 그대로),
+        /// 범위 선 (탐사 틀 ReachRadius) · 광맥 라벨 · 도킹 정보 글도 같은 값.
+        /// </summary>
+        [Test]
+        public void RemoteMining_ReachTwoCells_LabelAndRangeFollow()
+        {
+            var sim = NewSim(out var veins);
+            Tick(sim, 2);
+            var site = veins.Exploration.Sites[0]; // 코어에서 그 방향 2칸
+            // 도킹 = 코어 반대쪽 → 광맥 칸까지 거리 3 (사이에 빈칸 · 코어 둘)
+            Assert.IsTrue(sim.Grid.TryPlace(_dock, -site.Direction, 0, out var dock));
+            Tick(sim, 2);
+            Assert.AreEqual(0, veins.Reach, "다리 없음 = 맞닿아야 함");
+            Assert.IsNull(veins.VeinOf(dock), "거리 3 = 닿지 않음 (지금 규칙 그대로)");
+            Assert.IsFalse(veins.Touches(site));
+            Assert.AreEqual(1, veins.Exploration.ReachRadius, "범위 선 = 맞닿음 1칸");
+            StringAssert.Contains("맞닿은", veins.Describe(site));
+
+            sim.Effects.SetBridges(new[] { new ResearchModifier { Stat = ResearchStat.OreVeinReach, Value = 1f } }); // 1차
+            Tick(sim, 2);
+            Assert.AreEqual(1, veins.Reach);
+            Assert.IsNull(veins.VeinOf(dock), "1칸 떨어져도 = 거리 2까지 (여기는 3)");
+            Assert.AreEqual(2, veins.Exploration.ReachRadius, "범위 선도 넓어짐");
+            StringAssert.Contains("1칸 떨어져도", veins.DockInfo(dock));
+            StringAssert.Contains("1칸 떨어져도", veins.Describe(site));
+
+            sim.Effects.SetBridges(new[] { new ResearchModifier { Stat = ResearchStat.OreVeinReach, Value = 2f } }); // 2차
+            Tick(sim, 2);
+            Assert.AreSame(site, veins.VeinOf(dock), "2칸 떨어져도 닿음");
+            Assert.IsTrue(veins.Touches(site));
+            Assert.IsTrue(veins.Exploration.IsWithinReach(site));
+            Assert.AreEqual(2f, veins.Scale(dock), 1e-4f, "닿으면 광맥 배율 (매장량은 그대로)");
+            Assert.AreEqual(3, veins.Exploration.ReachRadius);
+
+            // 판정 자체: 다리 없음 = 거리 1만 (같은 칸 0은 아님 — 지금 그대로), 닿는 거리 r = 거리 1 + r까지 (가로 + 세로 + 높이)
+            var far = site.Direction * 2;
+            Assert.IsTrue(OreVeinSystem.Within(dock, Vector3Int.zero, 0), "면으로 맞닿음 = 거리 1");
+            Assert.IsFalse(OreVeinSystem.Within(dock, -site.Direction, 0), "같은 칸 (거리 0)은 지금처럼 아님");
+            Assert.IsFalse(OreVeinSystem.Within(dock, far, 0));
+            Assert.IsFalse(OreVeinSystem.Within(dock, far, 1), "거리 3 > 1 + 1");
+            Assert.IsTrue(OreVeinSystem.Within(dock, far, 2), "거리 3 ≤ 1 + 2");
+        }
+
         private StationSimulation NewSim(out OreVeinSystem veins)
         {
             var sim = new StationSimulation(new StationSimulationSettings

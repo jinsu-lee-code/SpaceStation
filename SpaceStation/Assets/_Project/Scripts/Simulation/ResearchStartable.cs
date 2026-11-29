@@ -7,14 +7,15 @@ namespace SpaceStation.Simulation
     /// - 판정은 옛 연구 창 (<c>ResearchView</c>)과 같음: <see cref="StationSimulation.CanStartResearch"/> (등급 · 인구 · 판 고리 막음 · 자원, 연구 포인트 할인 없이),
     ///   연계 연구는 판 고리가 연계 칸을 숨기면 셈하지 않고 (<see cref="ResearchSystem.ShowLinked"/>) 분야 목록에 있는 것만, 다리는 <see cref="ResearchExpansionSystem.CanStart(BridgeResearchData)"/>
     /// 순수 함수 (시험: ResearchBridgeTests). 튜토리얼 판정은 화면 쪽 (TutorialGate)이 넘김.
-    /// - 다리는 <paramref name="includeBridges"/>일 때만 (2026-11-29: 다리를 시작할 화면이 ⑥에서 생기므로 그 전까지 배지에서 뺌 — 누를 곳 없는 숫자가 섞이지 않게, ⑥에서 기본값을 켬)
+    /// - 다리는 <paramref name="includeBridges"/>일 때 (⑥ 2026-11-30: 새 화면에 다리 마름모가 생겨 기본 = 셈. 옛 창에는 다리를 시작할 곳이 없어 [관리] 배지 · 추적기는
+    ///   새 화면 스위치가 켜졌을 때만 다리를 셈 — <c>ResearchPanel</c>이 넘김)
     /// 공통 코드 (main): 판 전용 시스템을 부르지 않음.
     /// </summary>
     public static class ResearchStartable
     {
         /// <param name="tutorialAllowed">튜토리얼이 연구를 허락하는지 (false = 0)</param>
-        /// <param name="includeBridges">통합 연구 (다리)도 셀지 (⑥ 전 기본 = 뺌)</param>
-        public static int Count(StationSimulation sim, bool tutorialAllowed = true, bool includeBridges = false)
+        /// <param name="includeBridges">통합 연구 (다리)도 셀지 (⑥부터 기본 = 셈)</param>
+        public static int Count(StationSimulation sim, bool tutorialAllowed = true, bool includeBridges = true)
         {
             if (sim == null || !tutorialAllowed)
                 return 0;
@@ -43,7 +44,7 @@ namespace SpaceStation.Simulation
         /// 연구 화면 ③: 분야 하나에서 지금 시작 가능한 수 (이웃 노드 숨쉬기, 설계 1-5 ⑤) — <see cref="Count"/>와 같은 판정을 그 분야 것만:
         /// 다음 레벨 + 그 분야 연계 연구 (+ <paramref name="includeBridges"/>면 그 분야가 낀 다리).
         /// </summary>
-        public static int CountIn(StationSimulation sim, SpaceStation.Data.ResearchCategoryData category, bool tutorialAllowed = true, bool includeBridges = false)
+        public static int CountIn(StationSimulation sim, SpaceStation.Data.ResearchCategoryData category, bool tutorialAllowed = true, bool includeBridges = true)
         {
             if (sim == null || category == null || !tutorialAllowed)
                 return 0;
