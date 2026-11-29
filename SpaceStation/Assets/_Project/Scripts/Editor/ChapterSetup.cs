@@ -1827,11 +1827,73 @@ namespace SpaceStation.Editor
                 Debug.LogError("[ChapterSetup] 장 데이터가 없음 — SpaceStation/Chapters/Setup Greybox 먼저");
                 return;
             }
-            AddUnlocks(ch3, Memorial());
+            var memorial = Memorial();
+            AddUnlocks(ch3, memorial);
             MemorialConfig(config);
             CoreLines();
+            bool modeled = MemorialPrefab(memorial);
             AssetDatabase.SaveAssets();
-            Debug.Log("[ChapterSetup] 추모관: MD_Memorial · 3장 해금 · 장 설정");
+            Debug.Log("[ChapterSetup] 추모관: MD_Memorial · 3장 해금 · 장 설정 · 프리팹 " + (modeled ? "(모델)" : "(그레이박스)"));
+        }
+
+        private const string MemorialPrefabPath = "Assets/_Project/Prefabs/Modules/PF_Memorial.prefab";
+        private const string MemorialAccentPath = "Assets/_Project/Art/Materials/M_Accent_Memorial.mat";
+
+        /// <summary>
+        /// 14-7c 추모관 프리팹 (진화 모듈 `RecipeSetup.MakePrefab`과 같은 틀): 칸 상자 (배치 판정) · 선택 상자 + 외형 모델
+        /// (`Art/Models/Modules/SM_Memorial.fbx` — BlenderWork/Memorial/memorial_builder.py, 없으면 강조 재질 상자).
+        /// 기본 모듈 조립 (`StationArtBuilder.RebuildModules`)은 `Data/Modules`만 훑어 따로 만듦 — 다른 모듈 프리팹은 건드리지 않음.
+        /// 강조 재질 = 연보라 (통신 중계소 강조 재질을 복사해 색만). 통로 깊이는 모델 표면까지 다시 잼.
+        /// </summary>
+        private static bool MemorialPrefab(ModuleData module)
+        {
+            var accent = AssetDatabase.LoadAssetAtPath<Material>(MemorialAccentPath);
+            if (accent == null && AssetDatabase.CopyAsset("Assets/_Project/Art/Materials/M_Accent_CommRelay.mat", MemorialAccentPath))
+            {
+                accent = AssetDatabase.LoadAssetAtPath<Material>(MemorialAccentPath);
+                var c = new Color(0.62f, 0.5f, 0.86f);
+                accent.SetColor("_BaseColor", c);
+                if (accent.HasProperty("_EmissionColor"))
+                    accent.SetColor("_EmissionColor", c * 0.25f);
+                EditorUtility.SetDirty(accent);
+            }
+            var root = new GameObject("PF_Memorial");
+            bool modeled;
+            try
+            {
+                root.AddComponent<ModuleView>();
+                var visual = new GameObject("Visual");
+                visual.transform.SetParent(root.transform, false);
+                var box = visual.AddComponent<BoxCollider>(); // 배치 판정용 칸 상자
+                box.size = Vector3.one;
+                modeled = StationArtBuilder.AttachModel(root.transform, "Memorial", accent);
+                var pick = new GameObject(ModulePick.ChildName);
+                pick.transform.SetParent(root.transform, false);
+                if (ModulePick.Layer >= 0)
+                    pick.layer = ModulePick.Layer;
+                pick.AddComponent<BoxCollider>().size = Vector3.one * 0.92f;
+                if (!modeled)
+                {
+                    var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    Object.DestroyImmediate(cube.GetComponent<Collider>());
+                    cube.name = "Greybox";
+                    cube.transform.SetParent(visual.transform, false);
+                    cube.transform.localScale = Vector3.one * 0.92f;
+                    cube.GetComponent<MeshRenderer>().sharedMaterial = accent;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(MemorialPrefabPath));
+                PrefabUtility.SaveAsPrefabAsset(root, MemorialPrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+            var so = new SerializedObject(module);
+            so.FindProperty("_prefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(MemorialPrefabPath);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            ConnectorDepthBaker.Measure(module); // 모델 표면까지 통로 깊이
+            EditorUtility.SetDirty(module);
+            return modeled;
         }
 
         private const string RaidFleetPath = Folder + "/RaidFleetCampaign.asset";

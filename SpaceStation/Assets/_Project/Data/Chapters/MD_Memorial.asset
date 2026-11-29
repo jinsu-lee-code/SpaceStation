@@ -16,7 +16,7 @@ MonoBehaviour:
   _category: 1
   _cellOffsets:
   - {x: 0, y: 0, z: 0}
-  _prefab: {fileID: 0}
+  _prefab: {fileID: 5475946233062158805, guid: 7ea2156701d6277418298bfbad505b41, type: 3}
   _icon: {fileID: 0}
   _removable: 1
   _terminalOnly: 0
@@ -24,7 +24,55 @@ MonoBehaviour:
   _approachLaneLength: 2
   _keepClearCells: []
   _upperSidesNeedSupport: 0
-  _faceDepths: []
+  _faceDepths:
+  - Cell: {x: 0, y: 0, z: 0}
+    Direction: {x: 1, y: 0, z: 0}
+    Depth: 0.38637698
+    Linked: 1
+    Deck: 0.44000003
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
+  - Cell: {x: 0, y: 0, z: 0}
+    Direction: {x: -1, y: 0, z: 0}
+    Depth: 0.38637698
+    Linked: 1
+    Deck: 0.44000003
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
+  - Cell: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    Depth: 0.47019532
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
+  - Cell: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: -1, z: 0}
+    Depth: 0.5
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
+  - Cell: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 0, z: 1}
+    Depth: 0.38637698
+    Linked: 1
+    Deck: 0.44000003
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
+  - Cell: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 0, z: -1}
+    Depth: 0.38637698
+    Linked: 1
+    Deck: 0.44000003
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   _closedFaces: []
   _buildCost:
   - Type: 4
