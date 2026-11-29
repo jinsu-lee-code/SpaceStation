@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using SpaceStation.Data;
 using SpaceStation.Interior;
+using SpaceStation.UI;
 using UnityEditor;
 using UnityEngine;
 
@@ -40,7 +41,8 @@ namespace SpaceStation.Tests
             var lines = new List<string>();
             InteriorStatusScreens.AppendLines(lines, data, null);
 
-            Assert.AreEqual(new[] { "실드 반경 3칸 · 운석 70% 빗겨냄", "전력 수요 15" }, lines.ToArray());
+            // 2026-11-29 "글이 너무 많다" → 아이콘 + 짧은 값 칩 (실드 반경 · 운석 빗겨냄 · 전력 수요)
+            Assert.AreEqual(new[] { HudTheme.Icon("shield") + " 3칸", HudTheme.Icon("adj_meteor") + " -70%", HudTheme.Icon("power") + " -15" }, lines.ToArray());
         }
 
         [Test]
@@ -64,15 +66,11 @@ namespace SpaceStation.Tests
             var lines = new List<string>();
             InteriorStatusScreens.AppendLines(lines, data, null);
 
-            Assert.AreEqual(3, lines.Count);
-            StringAssert.StartsWith("생산  ", lines[0]);
-            StringAssert.Contains("+2/초", lines[0]);
-            StringAssert.StartsWith("소비  ", lines[1]);
-            StringAssert.Contains("0.3/초", lines[1]);
-            Assert.AreEqual("전력 수요 7", lines[2]);
+            Assert.AreEqual(new[] { HudTheme.Icon(ResourceType.Metal) + " +2/s", HudTheme.Icon(ResourceType.Water) + " -0.3/s", HudTheme.Icon(ResourceType.Power) + " -7" },
+                lines.ToArray(), "생산 → 소비 → 전력 수요, 칩 하나에 자원 하나");
         }
 
-        /// <summary>게임의 모든 모듈 (기본 · 진화 단계 전부): 화면 글꼴에 없는 "−"(U+2212) · "×"가 없고, 효과가 있는 모듈은 한 줄 이상.</summary>
+        /// <summary>게임의 모든 모듈 (기본 · 진화 단계 전부): 화면 글꼴에 없는 "−"(U+2212) · "×" · "—" · "≈"가 없고, 효과가 있는 모듈은 칩 하나 이상.</summary>
         [Test]
         public void Lines_AllModules_NoMissingGlyphs()
         {
@@ -84,7 +82,7 @@ namespace SpaceStation.Tests
                 InteriorStatusScreens.AppendLines(lines, data, null);
                 foreach (var line in lines)
                 {
-                    Assert.IsFalse(line.Contains("−") || line.Contains("×"), $"{data.name}: '{line}'");
+                    Assert.IsFalse(line.Contains("−") || line.Contains("×") || line.Contains("—") || line.Contains("≈"), $"{data.name}: '{line}'");
                     Assert.IsFalse(string.IsNullOrWhiteSpace(line), data.name);
                 }
                 if (data.Production.Count > 0 || data.Consumption.Count > 0)

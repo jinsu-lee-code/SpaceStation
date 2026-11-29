@@ -57,5 +57,21 @@ namespace SpaceStation.UI
                 default: return "event";
             }
         }
+
+        /// <summary>주민 요구 아이콘 이름 (자원 패널 요구 칩 · 방 안 상태 화면 서비스 칩 공용).</summary>
+        public static string IconName(ResidentNeed need)
+        {
+            switch (need)
+            {
+                case ResidentNeed.Medical: return "need_medical";
+                case ResidentNeed.Recreation: return "need_fun";
+                case ResidentNeed.Education: return "need_edu";
+                case ResidentNeed.Quarantine: return "need_quar";
+                case ResidentNeed.Commerce: return "need_shop";
+                case ResidentNeed.Administration: return "need_admin";
+                case ResidentNeed.Diet: return "need_diet";
+                default: return "satisfaction";
+            }
+        }
     }
 }

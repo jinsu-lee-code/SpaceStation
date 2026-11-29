@@ -259,7 +259,7 @@ namespace SpaceStation.Tests
             Assert.IsFalse(sim.Heat.IsCoolRoom(far));
             var lines = new List<string>();
             sim.Heat.AppendRoomLines(lines, room);
-            Assert.That(lines, Has.Some.Contains("서늘한 방"));
+            Assert.That(lines, Has.Some.Contains(SpaceStation.UI.HudTheme.Icon("inc_coolant")), "서늘한 방 칩 (냉각 · 차단기 ↓)");
         }
 
         [Test]
@@ -313,7 +313,7 @@ namespace SpaceStation.Tests
             var lines = new List<string>();
             sim.Heat.AppendRoomLines(lines, hot);
             Assert.Greater(sim.Heat.HeatOf(hot), 6f);
-            Assert.That(lines, Has.Some.Contains("과열"));
+            Assert.IsTrue(lines.Exists(l => l.StartsWith(SpaceStation.UI.HudTheme.Icon("inc_fire")) && l.EndsWith("▲")), "과열 칩 = 열 / 한도 + ▲ (색이 아니라 모양)");
             lines.Clear();
             Assert.IsFalse(sim.Heat.IsWarm(w), "옆에 발열원 셋 = 더움");
         }

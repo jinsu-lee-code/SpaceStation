@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using SpaceStation.Core;
 using SpaceStation.Data;
 using UnityEngine;
+using HudTheme = SpaceStation.UI.HudTheme;
 
 namespace SpaceStation.Simulation
 {
@@ -142,19 +143,26 @@ namespace SpaceStation.Simulation
             return fixedCount > 0 ? $"배전 범위에 넣음 {fixedCount}곳 (방 안 차단기 보통으로)" : null;
         }
 
-        /// <summary>방 안 상태 화면 줄 (CONNECT ⑤ — "온기 · …" · "위험 · …" · "도움 · …", 색이 아니라 글로).</summary>
+        /// <summary>
+        /// 방 안 상태 화면 칩 (CONNECT ⑤ · 피드백 "글이 너무 많다" 2026-11-29 — 문장 대신 아이콘 + 짧은 값, 리스트 한 칸 = 칩 하나).
+        /// 나쁜 쪽은 모양으로 (색이 아니라 ▲ · warning 아이콘 — 색약):
+        /// - 따뜻한 방 "♨ {만족도} ↑" = 부탁 가볍게 · 보상 ↑
+        /// - 과열 "{화재} 4.8/4 ▲" = 열 / 한도 — 화재 잦음 · 불길 두 곳
+        /// - 서늘한 방 "{냉각}{차단기} ↓" = 옆 방열판 덕에 차단기 덜 내려감
+        /// - 배전 범위 밖 "{경고}{차단기} ↑ {배터리} 3칸 밖" = 차단기 잦음 · 스위치 하나 더 (그 칸 안에 배터리를 두면 풀림)
+        /// </summary>
         public void AppendRoomLines(List<string> lines, ModuleInstance module)
         {
             if (Comfort == null || module == null)
                 return;
             if (IsWarm(module))
-                lines.Add("온기 · ♨ 따뜻한 방: 부탁 가볍게 · 보상 ↑");
+                lines.Add($"♨ {HudTheme.Icon("satisfaction")} ↑");
             if (Active && IsOverheated(module))
-                lines.Add($"위험 · 과열 (열 {HeatOf(module):0.0} / 한도 {LimitOf(module):0.#}): 화재 잦음 · 불길 두 곳");
+                lines.Add($"{HudTheme.Icon("inc_fire")} {HeatOf(module):0.0}/{LimitOf(module):0.#} ▲");
             if (IsCoolRoom(module))
-                lines.Add("도움 · 서늘한 방 (옆 방열판): 차단기 덜 내려감");
+                lines.Add($"{HudTheme.Icon("inc_coolant")}{HudTheme.Icon("inc_breaker")} ↓");
             if (IsOverloaded(module))
-                lines.Add($"위험 · 배전 범위 밖: 차단기 잦음 · 스위치 하나 더 ({Comfort.GridRange}칸 안에 배터리)");
+                lines.Add($"{HudTheme.Icon("warning")}{HudTheme.Icon("inc_breaker")} ↑ {HudTheme.Icon("battery")} {Comfort.GridRange}칸 밖");
         }
     }
 }

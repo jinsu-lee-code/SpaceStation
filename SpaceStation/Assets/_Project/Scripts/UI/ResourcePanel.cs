@@ -277,20 +277,7 @@ namespace SpaceStation.UI
         /// <summary>묶음 접기 단추 (눌러서 접고 폄 — 모양 ▼ / ▶로 구분).</summary>
         private string Fold(string group) => $"<link=g.{group}><size=70%><color={HudText.Muted}>{(Folded(group) ? "▶" : "▼")}</color></size></link> ";
 
-        private static string NeedIcon(ResidentNeed need)
-        {
-            switch (need)
-            {
-                case ResidentNeed.Medical: return "need_medical";
-                case ResidentNeed.Recreation: return "need_fun";
-                case ResidentNeed.Education: return "need_edu";
-                case ResidentNeed.Quarantine: return "need_quar";
-                case ResidentNeed.Commerce: return "need_shop";
-                case ResidentNeed.Administration: return "need_admin";
-                case ResidentNeed.Diet: return "need_diet";
-                default: return "satisfaction";
-            }
-        }
+        private static string NeedIcon(ResidentNeed need) => HudTheme.IconName(need); // 방 안 상태 화면과 같은 표 (HudTheme)
 
         private void Refresh()
         {
