@@ -50,6 +50,28 @@ namespace SpaceStation.Simulation
             }
         }
 
+        // ---------------- ③-나 정반대 분야로 (설계 1-3: 90° 두 번) ----------------
+
+        /// <summary>
+        /// 정반대 분야로 가는 두 칸 (첫 칸 · 둘째 칸 = 누를 쪽). 끝 배치 = Step(Step(from, 첫 칸), 둘째 칸), 가운데 분야 = from의 정반대.
+        /// - <see cref="ResearchOppositeRoute.ViaUp"/> (설계 1-3 "위 이웃을 거쳐"): 첫 칸 = 위. 가운데 넷 = 위 · 위 (끝 = Layout(정반대) 그대로),
+        ///   극 = 위 · 아래 (끝 = 정반대 극, 들어온 분야 = 거쳐 간 분야). 두 칸 가운데 한 칸이 극 → 넘어가기라 180° 굴림이 섞임 (가운데 넷 = 둘째 칸, 극 = 첫 칸).
+        /// - <see cref="ResearchOppositeRoute.NoRoll"/> (굴림 없는 길): 가운데 넷 = 왼 · 왼, 위 극 = 아래 · 아래, 아래 극 = 위 · 위 (극은 들어온 분야를 거쳐).
+        /// </summary>
+        public static void OppositeRoute(ResearchOctahedron octahedron, ResearchScreenLayout from, ResearchOppositeRoute route,
+            out ResearchScreenSide first, out ResearchScreenSide second)
+        {
+            octahedron ??= ResearchOctahedron.Default;
+            if (route == ResearchOppositeRoute.NoRoll)
+                first = !octahedron.IsPole(from.Center) ? ResearchScreenSide.Left
+                    : from.Center == octahedron.Top ? ResearchScreenSide.Down : ResearchScreenSide.Up;
+            else
+                first = ResearchScreenSide.Up;
+            var mid = octahedron.Step(from, first);
+            if (!mid.TryFind(octahedron.Opposite(from.Center), out second)) // 이웃의 이웃 = 정반대가 늘 있음 (정팔면체)
+                throw new InvalidOperationException($"{from} → {first}: 정반대가 이웃에 없음");
+        }
+
         // ---------------- 마지막 본 분야 (PlayerPrefs research.view, 설계 2-8 — 세이브 아님) ----------------
 
         public const string ViewKey = "research.view";
@@ -75,21 +97,40 @@ namespace SpaceStation.Simulation
         }
     }
 
+    /// <summary>정반대 분야로 가는 길 (<see cref="ResearchScreenRotation.OppositeRoute"/>).</summary>
+    public enum ResearchOppositeRoute
+    {
+        /// <summary>위 이웃을 거쳐 (설계 1-3) — 두 칸 가운데 한 칸에 180° 굴림이 섞임.</summary>
+        ViaUp,
+        /// <summary>굴림 없는 길 (가운데 넷 = 왼쪽 두 번, 극 = 들어온 분야를 거쳐).</summary>
+        NoRoll,
+    }
+
     /// <summary>
     /// 연구 화면 ② 이웃 옮기기 (설계 1-3): 0.55초 · smoothstep · unscaled 시간 (일시정지 중에도 — 부르는 쪽이 넘김).
     /// 앞은 대원을 따라 90° (Slerp), 극에서 옆 · 넘어가기로 갈 때의 굴림은 같은 시간에 앞축으로 함께 → 앞이 휘어 돌지 않음.
     /// 돌고 있는 동안 누른 쪽은 하나만 쌓아 두고 (더 누르면 버림) 지금 회전이 끝나면 이어서.
-    /// 순수 C# (시험: ResearchScreenTests). <see cref="Rotation"/>을 배경 카메라 · 정팔면체 (③) · 2D 층 (③)이 같이 씀.
+    /// ③-나: 정반대 분야 (<see cref="PressOpposite"/> · <see cref="PressToward"/>) = 90° 두 번 (한 칸 <see cref="OppositeStepSeconds"/>초, 둘째 칸은 쌓아 둔 자리에).
+    /// 순수 C# (시험: ResearchScreenTests · ResearchOctaTests). <see cref="Rotation"/>을 배경 카메라 · 정팔면체 (③) · 2D 층 (③)이 같이 씀.
     /// </summary>
     public sealed class ResearchScreenTurn
     {
         public const float Seconds = 0.55f;
+        /// <summary>정반대 분야로 갈 때 한 칸 시간 (90° 두 번 = 0.45초 × 2, 설계 1-3).</summary>
+        public const float OppositeStepSeconds = 0.45f;
+        /// <summary>
+        /// 정반대 분야로 가는 길 = <see cref="ResearchOppositeRoute.NoRoll"/> (2026-11-30 결정: 설계 1-3의 "위 이웃을 거쳐"는 두 칸 중 한 칸에 화면이 180° 뒤집히며 굴러
+        /// 방향을 잃기 쉬움 → 옆으로 90° 두 번, 굴림 없이). 설계안으로 돌리려면 <see cref="ResearchOppositeRoute.ViaUp"/>.
+        /// </summary>
+        public const ResearchOppositeRoute OppositeRoute = ResearchOppositeRoute.NoRoll;
 
         private readonly ResearchOctahedron _octahedron;
         private Quaternion _from, _mid, _to;
         private float _roll;
         private float _t = 1f;
+        private float _seconds = Seconds;
         private ResearchScreenSide? _queued;
+        private float _queuedSeconds = Seconds;
 
         /// <summary>도착할 배치 (돌고 있지 않으면 지금 배치).</summary>
         public ResearchScreenLayout Layout { get; private set; }
@@ -113,6 +154,9 @@ namespace SpaceStation.Simulation
 
         public ResearchScreenSide? Queued => _queued;
 
+        /// <summary>이번 칸 시간 (초): 이웃 = <see cref="Seconds"/>, 정반대로 가는 두 칸 = <see cref="OppositeStepSeconds"/>.</summary>
+        public float StepSeconds => _seconds;
+
         public ResearchOctahedron Octahedron => _octahedron;
 
         /// <summary>한 칸 돌기 시작 (전 배치 · 새 배치 · 누른 쪽).</summary>
@@ -132,6 +176,7 @@ namespace SpaceStation.Simulation
             _to = _from = _mid = ResearchScreenRotation.For(_octahedron, layout);
             _roll = 0f;
             _t = 1f;
+            _seconds = Seconds;
             _queued = null;
             Rotation = _to;
         }
@@ -144,10 +189,41 @@ namespace SpaceStation.Simulation
                 if (_queued.HasValue)
                     return false;
                 _queued = side;
+                _queuedSeconds = Seconds;
                 return true;
             }
-            Begin(side);
+            Begin(side, Seconds);
             return true;
+        }
+
+        /// <summary>
+        /// 정반대 분야로 (모형 뒤 꼭짓점): 90° 두 번 (<see cref="OppositeStepSeconds"/>초씩, 길 = <see cref="OppositeRoute"/>) — 첫 칸은 바로, 둘째 칸은 쌓아 둔 자리에.
+        /// 돌고 있으면 받지 않음 (쌓을 자리가 하나뿐 = 두 칸이 들어가지 않음). 반환 = 받았는지.
+        /// </summary>
+        public bool PressOpposite() => PressOpposite(OppositeRoute);
+
+        public bool PressOpposite(ResearchOppositeRoute route)
+        {
+            if (Turning)
+                return false;
+            ResearchScreenRotation.OppositeRoute(_octahedron, Layout, route, out var first, out var second);
+            Begin(first, OppositeStepSeconds);
+            _queued = second;
+            _queuedSeconds = OppositeStepSeconds;
+            return true;
+        }
+
+        /// <summary>
+        /// 그 분야 쪽으로 (모형 꼭짓점 누름): 도착할 배치 기준 이웃 = 한 칸 (<see cref="Press"/>), 정반대 = 두 칸 (<see cref="PressOpposite()"/>),
+        /// 지금 분야 · 정팔면체에 없는 분야 = 아무것도 안 함. 반환 = 받았는지.
+        /// </summary>
+        public bool PressToward(ResearchCategory target)
+        {
+            if (!_octahedron.Contains(target) || target == Layout.Center)
+                return false;
+            if (Layout.TryFind(target, out var side))
+                return Press(side);
+            return PressOpposite();
         }
 
         /// <summary>시간을 넘김 (초, unscaled).</summary>
@@ -155,13 +231,13 @@ namespace SpaceStation.Simulation
         {
             if (!Turning)
                 return;
-            _t = Mathf.Clamp01(_t + Mathf.Max(0f, seconds) / Seconds);
+            _t = Mathf.Clamp01(_t + Mathf.Max(0f, seconds) / _seconds);
             Apply();
             if (_t >= 1f && _queued.HasValue)
             {
                 var next = _queued.Value;
                 _queued = null;
-                Begin(next);
+                Begin(next, _queuedSeconds);
             }
         }
 
@@ -175,13 +251,14 @@ namespace SpaceStation.Simulation
             Apply();
         }
 
-        private void Begin(ResearchScreenSide side)
+        private void Begin(ResearchScreenSide side, float seconds)
         {
             var from = Layout;
             var to = _octahedron.Step(from, side);
             Previous = from;
             Layout = to;
             LastSide = side;
+            _seconds = Mathf.Max(0.01f, seconds);
             _from = Rotation;
             _to = ResearchScreenRotation.For(_octahedron, to);
             // 앞을 대원 따라 돌리는 몫 + 남은 굴림 (앞축) — 극에서 옆 · 넘어가기로 갈 때만 0이 아님
