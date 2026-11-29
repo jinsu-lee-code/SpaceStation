@@ -4109,3 +4109,19 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-29 같은 변경.
+
+## M-397. 연구 화면 ① 데이터 틀 — 정팔면체 · 통합 연구 (다리) (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29, 연구 화면 ④ 질문 12개): 설계 = tycoon `docs/DESIGN_research_screen.md` (11단계 중 ①). 화면 · UI 없음.
+
+- 새 파일 `Simulation/ResearchOctahedron` (분야 6 = 꼭짓점, 이웃 4 · 정반대 · 다리 자리 12 · 지구본 배치 `Layout(가운데, 들어온 분야)` · `Step` — 건설 위 · 유지보수 아래 · 생산 → 거주환경 → 방어 → 에너지)
+- 새 파일 `Data/BridgeResearchData` (분야 쌍 · 답 칩 · 1차 · 2차 단계 = 조건 레벨 3 / 6 · 비용 레벨 4 / 7 · 효과 · 효과가 걸리는 규칙) + `Editor/BridgeResearchSetup` (메뉴 SpaceStation/Research/Setup Bridges → BR_ 7개 + `ResearchExpansionConfig._bridges`)
+- `ResearchStat` 끝에 9개 (OreVeinReach · WarmRangeMax · GridRangeBonus · SpreadDelaySeconds · SpreadDamage · EvacuationShare · ServiceHubRelay · FrameExposureScale · PowerPriorityAuto = 31 ~ 39)
+- `ResearchEffects` 다리 층 (`SetBridges` · `GetBridge`, 레벨 · 연계 값과 따로) + 읽을 자리 (아직 읽는 규칙 없음 = ⑥ · ⑦)
+- `ResearchExpansionSystem` 다리 시작 · 진행 · 완료 · 취소 (`BridgeCompleted`, 시작 못 하는 까닭 `LevelTooLow` · `PreviousTierMissing` 끝에), 일반 슬롯 (레벨 → 연계 → 다리), 세이브 칸 `Bridges` · `BridgeProjects` 끝에 (버전 그대로)
+- 시험 `ResearchBridgeTests` 12
+
+**확인 (tycoon)**: EditMode 60 통과, 3번 슬롯 불러와 다리 7 · 효과 기본값 · 오류 0. main = csc 컴파일 (ResearchCategoryData · ResearchEffects · ResearchExpansionSystem · ResearchExpansionConfig.asset은 판마다 달라 바뀐 부분만).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드. tycoon `ResearchStat`에 M-127 값 셋이 이름만 먼저 들어가 있음 (main과 같은 번호) — 합칠 때 겹치면 main 쪽 줄 하나로.
