@@ -9,7 +9,8 @@ namespace SpaceStation.UI
     /// - 하늘 재질 = 연구 화면 전용 복사본 (칸이 비면 처음 열 때 지금 게임 하늘 RenderSettings.skybox를 복사 — 사용자 결정 2026-11-29),
     ///   노출 (_Exposure, 있을 때만) 0.8 고정 = 낮밤 영향 없음
     /// - 열려 있을 때만 카메라가 돎 (<see cref="Show"/> · <see cref="Hide"/>). 화면 해상도가 바뀌면 텍스처를 다시 만듦. 정거장 카메라 (Camera.main)는 건드리지 않음
-    /// - 회전 = <see cref="Rotation"/> (연구 화면이 프레임마다 넣는 Q)
+    /// - 회전 = <see cref="Rotation"/> (연구 화면이 프레임마다 넣는 Q) × 아주 느린 흔들림 <see cref="Drift"/> (② 후속 2026-11-29: 가만히 있어도 하늘이 제자리에서 천천히 떠돎,
+    ///   하늘 카메라에만 — Q · ③ 정팔면체 모형에는 섞지 않음)
     /// 캔버스가 Screen Space Overlay라 연구 화면의 지지직 페이드 (CanvasGroup)에 배경도 함께 흐려짐.
     /// </summary>
     [RequireComponent(typeof(RawImage))]
@@ -17,7 +18,13 @@ namespace SpaceStation.UI
     {
         public static readonly Vector3 Origin = new Vector3(0f, 6500f, 0f);
         private const float Exposure = 0.8f;
-        private const float FieldOfView = 60f;
+        /// <summary>하늘 카메라 세로 시야각 (°) — 돌 때 가까운 별 (<see cref="ResearchTurnStars"/>)의 이동 거리도 이것으로 잼.</summary>
+        public const float FieldOfView = 60f;
+
+        /// <summary>흔들림 좌우 · 위아래 최대 (°).</summary>
+        public const float DriftYaw = 3f, DriftPitch = 2f;
+        /// <summary>흔들림 큰 물결 주기 (초) — 더 느린 물결 (131 · 109초) · 펄린 (23 · 29초)이 섞여 되풀이가 눈에 띄지 않음.</summary>
+        public const float DriftYawPeriod = 84f, DriftPitchPeriod = 72f;
         /// <summary>
         /// 하늘 비틀기 (2026-11-29 확인): 분야 방향 여섯 = 하늘 상자 면 한가운데라 지금 하늘 (Purple_2K)에서는 거의 별만 보임 →
         /// 처음 여는 생산 화면에 은하 중심이 왼쪽 위 1/4 (가운데 기둥 · 왼쪽 이웃 탭을 피함), 왼쪽 이웃 에너지로 돌면 성운 끝이 이어지게 돌려 둠. 다른 하늘이면 값만 다시 고름.
@@ -30,9 +37,40 @@ namespace SpaceStation.UI
         private Camera _camera;
         private RenderTexture _texture;
         private RawImage _image;
+        private float _shownAt;
 
-        /// <summary>배경 카메라 회전 (연구 화면의 Q).</summary>
+        /// <summary>배경 카메라 회전 (연구 화면의 Q, 흔들림은 섞지 않은 값).</summary>
         public Quaternion Rotation { get; set; } = Quaternion.identity;
+
+        /// <summary>
+        /// 연 뒤 지난 시간 (초, unscaled)의 흔들림 = 카메라 기준 위아래 (x) · 좌우 (y) 각 (°). 0초 = 0 (처음 여는 화면의 은하 자리 그대로),
+        /// 늘 ±<see cref="DriftPitch"/> · ±<see cref="DriftYaw"/> 안 (쌓여서 멀리 가지 않고 제자리에서 떠돎). 순수 함수 (시험: ResearchScreenTests).
+        /// </summary>
+        public static Vector2 DriftAngles(float seconds)
+        {
+            float t = Mathf.Max(0f, seconds);
+            float pitch = Wave(t, DriftPitchPeriod, 109f, 29f, 5.1f, 7.9f);
+            float yaw = Wave(t, DriftYawPeriod, 131f, 23f, 11.3f, 3.7f);
+            return new Vector2(pitch * DriftPitch, yaw * DriftYaw);
+        }
+
+        /// <summary>흔들림 회전 (카메라 기준 — Q 뒤에 곱함).</summary>
+        public static Quaternion Drift(float seconds)
+        {
+            var a = DriftAngles(seconds);
+            return Quaternion.Euler(a.x, a.y, 0f);
+        }
+
+        /// <summary>-1 ~ 1: 느린 사인 (0.5) + 더 느린 사인 (0.3) + 펄린 (0.2, 0초 값을 빼서) — 셋 다 0초에 0.</summary>
+        private static float Wave(float t, float period, float slowPeriod, float noiseSeconds, float seedX, float seedY)
+        {
+            const float Tau = Mathf.PI * 2f;
+            float noise = Mathf.PerlinNoise(seedX + t / noiseSeconds, seedY) - Mathf.PerlinNoise(seedX, seedY);
+            float v = 0.5f * Mathf.Sin(Tau * t / period) + 0.3f * Mathf.Sin(Tau * t / slowPeriod) + 0.2f * Mathf.Clamp(noise, -1f, 1f);
+            return Mathf.Clamp(v, -1f, 1f);
+        }
+
+        private Quaternion CameraRotation => SkyOffset * Rotation * Drift(Time.unscaledTime - _shownAt);
 
         public Camera Camera => _camera;
 
@@ -57,7 +95,8 @@ namespace SpaceStation.UI
             if (!EnsureCamera())
                 return;
             EnsureTexture();
-            _camera.transform.SetPositionAndRotation(Origin, SkyOffset * Rotation);
+            _shownAt = Time.unscaledTime; // 흔들림은 열 때마다 0에서
+            _camera.transform.SetPositionAndRotation(Origin, CameraRotation);
             _camera.enabled = true;
             _image.enabled = true;
         }
@@ -74,7 +113,7 @@ namespace SpaceStation.UI
             if (_camera == null || !_camera.enabled)
                 return;
             EnsureTexture();
-            _camera.transform.SetPositionAndRotation(Origin, SkyOffset * Rotation);
+            _camera.transform.SetPositionAndRotation(Origin, CameraRotation);
         }
 
         private bool EnsureCamera()

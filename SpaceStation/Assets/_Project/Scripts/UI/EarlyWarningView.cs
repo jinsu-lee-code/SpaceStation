@@ -14,10 +14,18 @@ namespace SpaceStation.UI
     /// Phase 6 조기 경보 (방어 연구 Lv.1~2).
     /// - 상단 배너: "운석 접근 · 0:12" / "태양 폭풍 접근 · 0:12" + 경보음, 남은 시간이 줄어들고 테두리가 깜빡임
     /// - 방어 Lv.2: 맞을 예정인 모듈 위에 "운석 예상" 표시 (예정 대상이 철거되면 다시 뽑힌 곳으로 옮겨감)
+    /// - 연구 화면 ② 후속 (사용자 결정 2026-11-29): 화면 전체 연구 화면이 열린 동안에도 배너는 그 위에 보임 (연구 화면이 이 오브젝트 앞 순서에 끼움).
+    ///   열린 동안만 배너 둘을 탭 머리 왼쪽 빈 칸 (<see cref="ResearchScreen.NoticeColumn"/>)으로 옮기고 (좁은 화면은 줄여서), 닫으면 원래 자리로.
+    ///   정거장 위 "운석 예상" 표시는 열린 동안 숨김 (덮여서 의미 없음)
     /// 내용은 코드로 만든다 (씬에는 글꼴·스프라이트만 연결된 빈 오브젝트).
     /// </summary>
     public sealed class EarlyWarningView : MonoBehaviour
     {
+        /// <summary>배너 자리 · 크기 (캔버스 위 가운데 기준) — 경보 배너 · 그 아래 유성우 배너.</summary>
+        public const float BannerTop = -150f, BannerWidth = 560f, ShowerTop = -232f, ShowerWidth = 620f, BannerHeight = 74f;
+        /// <summary>연구 화면이 열린 동안 배너를 가장 작게 줄이는 배율 (4:3 1440 너비 = 약 0.74).</summary>
+        public const float MinResearchScale = 0.6f;
+
         [SerializeField] private StationController _station;
         [SerializeField] private TMP_FontAsset _font;
         [SerializeField] private Sprite _fillSprite;
@@ -34,6 +42,8 @@ namespace SpaceStation.UI
 
         private HoloUi _ui;
         private StationSimulation _sim;
+        private RectTransform _banners; // 배너 둘의 묶음 (화면 전체 · 기준점 위 가운데) — 연구 화면이 열린 동안 이것만 옮기고 줄임 (배너의 등장 미끄러짐은 그대로)
+        private bool _researchFit;
         private RectTransform _banner;
         private CanvasGroup _group;
         private Image _frame;
@@ -62,6 +72,9 @@ namespace SpaceStation.UI
             if (_camera == null)
                 _camera = Camera.main;
             _ui = new HoloUi(_font, _fillSprite, _frameSprite, null);
+            _banners = HoloUi.Rect("Banners", transform); // 대상 표시 (나중에 만들어짐)보다 앞 = 지금처럼 배너 위에 대상 표시
+            HoloUi.Stretch(_banners);
+            _banners.pivot = new Vector2(0.5f, 1f);
             BuildBanner();
             _shower = _sim.MeteorShower;
             BuildShowerBanner();
@@ -82,10 +95,10 @@ namespace SpaceStation.UI
 
         private void BuildBanner()
         {
-            _banner = HoloUi.Rect("WarningBanner", transform);
+            _banner = HoloUi.Rect("WarningBanner", _banners);
             _banner.anchorMin = _banner.anchorMax = _banner.pivot = new Vector2(0.5f, 1f);
-            _banner.anchoredPosition = new Vector2(0f, -150f);
-            _banner.sizeDelta = new Vector2(560f, 74f);
+            _banner.anchoredPosition = new Vector2(0f, BannerTop);
+            _banner.sizeDelta = new Vector2(BannerWidth, BannerHeight);
             _ui.Panel(_banner.gameObject, new Color(0.16f, 0.05f, 0.03f, 0.9f), HudTheme.Negative);
             _banner.GetComponent<Image>().raycastTarget = false;
             _frame = _banner.Find("Frame").GetComponent<Image>();
@@ -102,10 +115,10 @@ namespace SpaceStation.UI
 
         private void BuildShowerBanner()
         {
-            var banner = HoloUi.Rect("ShowerBanner", transform);
+            var banner = HoloUi.Rect("ShowerBanner", _banners);
             banner.anchorMin = banner.anchorMax = banner.pivot = new Vector2(0.5f, 1f);
-            banner.anchoredPosition = new Vector2(0f, -232f);
-            banner.sizeDelta = new Vector2(620f, 74f);
+            banner.anchoredPosition = new Vector2(0f, ShowerTop);
+            banner.sizeDelta = new Vector2(ShowerWidth, BannerHeight);
             _ui.Panel(banner.gameObject, new Color(0.18f, 0.04f, 0.02f, 0.9f), HudTheme.Negative);
             banner.GetComponent<Image>().raycastTarget = false;
             _showerFrame = banner.Find("Frame").GetComponent<Image>();
@@ -198,10 +211,18 @@ namespace SpaceStation.UI
 
         private void LateUpdate()
         {
+            bool covered = ResearchScreen.IsOpenNow; // 화면 전체 연구 화면 (② 후속)
+            FitToResearchScreen(covered);
             if (_camera == null)
                 return;
             foreach (var m in _markers)
             {
+                if (covered) // 정거장이 덮여 있는 동안 정거장 위 표시는 숨김
+                {
+                    if (m.Rect.gameObject.activeSelf)
+                        m.Rect.gameObject.SetActive(false);
+                    continue;
+                }
                 Vector3 screen = _camera.WorldToScreenPoint(m.World);
                 bool on = screen.z > 0f;
                 if (m.Rect.gameObject.activeSelf != on)
@@ -209,6 +230,41 @@ namespace SpaceStation.UI
                 if (on)
                     m.Rect.position = new Vector3(screen.x, screen.y, 0f);
             }
+        }
+
+        /// <summary>연구 화면이 열린 동안: 배너 묶음을 탭 머리 왼쪽 칸으로 (해상도가 바뀌어도 프레임마다 맞춤), 닫히면 원래대로.</summary>
+        private void FitToResearchScreen(bool open)
+        {
+            if (_banners == null)
+                return;
+            if (!open)
+            {
+                if (_researchFit)
+                {
+                    _researchFit = false;
+                    _banners.localScale = Vector3.one;
+                    _banners.anchoredPosition = Vector2.zero;
+                }
+                return;
+            }
+            _researchFit = true;
+            ResearchFit(((RectTransform)transform).rect.width, out float scale, out var offset);
+            var s = new Vector3(scale, scale, 1f);
+            if (_banners.localScale != s)
+                _banners.localScale = s;
+            if (_banners.anchoredPosition != offset)
+                _banners.anchoredPosition = offset;
+        }
+
+        /// <summary>
+        /// 연구 화면이 열린 동안 배너 묶음 (기준점 = 캔버스 위 가운데)의 배율 · 옮김: 두 배너가 <see cref="ResearchScreen.NoticeColumn"/> 칸의 가운데에,
+        /// 경보 배너 위 끝 = 탭 머리 위 끝, 칸이 넓은 배너 (유성우 620)보다 좁으면 줄임 (최소 <see cref="MinResearchScale"/>). 순수 함수 (시험: ResearchScreenTests).
+        /// </summary>
+        public static void ResearchFit(float canvasWidth, out float scale, out Vector2 offset)
+        {
+            ResearchScreen.NoticeColumn(canvasWidth, out float left, out float right, out float top);
+            scale = Mathf.Clamp((right - left) / Mathf.Max(BannerWidth, ShowerWidth), MinResearchScale, 1f);
+            offset = new Vector2((left + right) * 0.5f, top - BannerTop * scale);
         }
 
         private void Refresh()

@@ -253,6 +253,8 @@ namespace SpaceStation.UI
                 Key = "research", Order = HudLauncher.Order.Research, Name = Title, // M-19 판 고리: 이름 · 열림 (없으면 "연구" · 늘 열림)
                 KeyLabel = () => KeyBindings.Label(GameAction.Research), IsOpen = () => IsOpen, Click = Toggle, // ② 스위치가 켜지면 Toggle이 새 화면을 엶
                 Visible = () => _sim.Research.IsOpen,
+                // ② 후속 (2026-11-29): 지금 시작할 수 있는 연구 수 (연구소 슬롯이 비었을 때만 · 옛 창 · 새 화면 같은 판정, 0.5초마다)
+                Count = () => ResearchStartable.Count(_sim, TutorialGate.IsAllowed(TutorialAction.Research)),
             });
             _tracker = _ui.Label(root, "", 15f, TextAlignmentOptions.TopLeft);
             HoloUi.Place(_tracker.rectTransform, new Vector2(28f, -76f), new Vector2(420f, 120f));
@@ -328,9 +330,13 @@ namespace SpaceStation.UI
             var research = _sim.Research;
             var ex = _sim.ResearchExpansion;
             int linked = ex != null ? ex.LinkedProjects.Count : 0;
+            // ② 후속 (2026-11-29): 메뉴가 접혀 있어도 보이게 — 연구소 슬롯이 비고 시작할 수 있는 연구가 있으면 "시작 가능 N" (메뉴 연구 칸 숫자 배지와 같은 수)
+            int startable = ResearchStartable.Count(_sim, TutorialGate.IsAllowed(TutorialAction.Research));
+            string startLine = startable > 0 ? $"{HudTheme.Icon("research")} 시작 가능 {(startable > 9 ? "9+" : startable.ToString())} <color={HudText.Muted}>({KeyBindings.Label(GameAction.Research)})</color>" : null;
             if (research.Projects.Count == 0 && linked == 0)
             {
-                _tracker.SetText(research.LabSlots > 0 && research.IsOpen ? $"<color={HudText.Muted}>진행 중인 {Title} 없음</color>" : "");
+                string idle = research.LabSlots > 0 && research.IsOpen ? $"<color={HudText.Muted}>진행 중인 {Title} 없음</color>" : "";
+                _tracker.SetText(startLine != null ? (idle.Length > 0 ? idle + "\n" + startLine : startLine) : idle);
                 return;
             }
             var sb = new System.Text.StringBuilder();
@@ -352,6 +358,8 @@ namespace SpaceStation.UI
                     sb.Append(p.Paused ? $" <color={HudText.Orange}>멈춤</color>" : $" <color={HudText.Muted}>{ResearchView.FormatTime(p.RemainingSeconds)}</color>");
                 }
             }
+            if (startLine != null)
+                sb.Append('\n').Append(startLine);
             _tracker.SetText(sb.ToString());
         }
     }

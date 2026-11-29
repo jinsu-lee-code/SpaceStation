@@ -4140,3 +4140,17 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-29 같은 코드.
+
+## M-399. 연구 화면 ② 후속 — 경보 배너 위로 · 하늘 흔들림 · 돌 때 별 · 시작 가능 배지 (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29, ② 정할 것): 조기 경보 배너 = 연구 화면 위로, 창 키 Y · O · U = 그대로 (그 창으로 넘어감), 배경 = 아주 느린 흔들림 + 돌 때 가까운 별, [관리] 연구 칸 = 시작 가능 수 숫자 배지.
+
+- `EarlyWarningView`: 연구 화면이 열린 동안 배너 묶음을 탭 머리 왼쪽 칸으로 옮기고 줄임, 정거장 위 "운석 예상" 숨김 (`ResearchScreen`이 `EarlyWarning` 앞 순서에 끼움)
+- `ResearchSkyBackdrop.Drift` (±3° · ±2°, 열 때 0부터) · 새 `UI/ResearchTurnStars` (돌 때만 보이는 듬성듬성한 별 한 겹)
+- 새 `Simulation/ResearchStartable.Count` (다음 레벨 + 연계, 다리는 `includeBridges` — ⑥ 전 기본 뺌) · `HudLauncher.Entry.Count` (일반 숫자 배지) · `ResearchPanel` 연구 칸 배지 + 추적기 줄 "시작 가능 N (T)"
+- 시험 5 (배지 · 흔들림 · 별 · 배너 자리)
+
+**확인 (tycoon)**: EditMode 60 통과, 3번 슬롯 플레이 (배지 "9+" · 접힌 메뉴 아래 추적기 줄 · 유성우 배너 자리 · 돌 때 별). main = 일곱 파일 모두 두 판이 같아 그대로 + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.

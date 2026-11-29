@@ -15,6 +15,7 @@ namespace SpaceStation.Tests
     /// 연구 화면 ① 데이터 틀 (docs/DESIGN_research_screen.md 2-1 · 2-2 · 2-7 · 2-8):
     /// 정팔면체 (이웃 4 · 마주 보는 쌍 · 지구본 배치 · 옮겼다 돌아오면 제자리) · 다리 정의 7 (이웃 쌍만 · 단계 규칙) ·
     /// 다리 조건 (둘 다 Lv.3 전엔 못 시작 · 2차는 1차 뒤 + Lv.6) · 비용 = Lv.4 / Lv.7 값 · 일반 연구소 슬롯 · 다리 효과 층 · 세이브 왕복 · 옛 세이브 · ResearchStat 끝에만 덧붙임.
+    /// ② 후속 (2026-11-29): [관리] 연구 칸 숫자 배지 = 지금 시작할 수 있는 연구 수 (<see cref="ResearchStartable"/>: 슬롯 꽉 참 = 0 · 다음 레벨 + 다리 · 진행 중은 뺌).
     /// </summary>
     public class ResearchBridgeTests
     {
@@ -396,6 +397,72 @@ namespace SpaceStation.Tests
             Assert.AreEqual(0, ex.BridgeProjects.Count);
             Assert.AreEqual(0, sim.Effects.OreVeinReach);
             Assert.AreEqual(60f, sim.Effects.SpreadAfterSeconds, 1e-4f);
+        }
+
+        // ---------------- [관리] 연구 칸 숫자 배지 (② 후속 2026-11-29) ----------------
+
+        [Test]
+        public void StartableCount_NoFreeLabSlot_IsZero()
+        {
+            var sim = Sim();
+            sim.Tick(0.1f);
+            Assert.AreEqual(0, sim.Research.LabSlots);
+            Assert.AreEqual(0, ResearchStartable.Count(sim), "연구소가 없으면 배지 없음");
+
+            Place(sim, _lab, new Vector3Int(-1, 0, 0)); // 슬롯 1
+            sim.Tick(0.1f);
+            Assert.AreEqual(3, ResearchStartable.Count(sim), "세 분야 모두 Lv.1 시작 가능");
+            Assert.AreEqual(0, ResearchStartable.Count(sim, tutorialAllowed: false), "튜토리얼이 막으면 0");
+
+            Assert.AreEqual(ResearchStartResult.Ok, sim.TryStartResearch(_construction));
+            Assert.IsFalse(sim.Research.HasFreeSlot);
+            Assert.AreEqual(ResearchStartResult.NoFreeLab, sim.CanStartResearch(_production));
+            Assert.AreEqual(0, ResearchStartable.Count(sim), "슬롯이 꽉 차면 0 (배지 없음)");
+        }
+
+        [Test]
+        public void StartableCount_NextLevelsAndBridges_SameAsCanStart()
+        {
+            var sim = Sim();
+            Place(sim, _lab, new Vector3Int(-1, 0, 0)); // 슬롯 1
+            sim.Tick(0.1f);
+            sim.Research.SetLevel(_defense, _defense.MaxLevel); // 최고 레벨 = 다음 레벨 없음
+            Assert.AreEqual(2, ResearchStartable.Count(sim), "시작 가능 둘 (건설 · 생산 Lv.1) = 2");
+
+            var two = Sim();
+            Place(two, _lab2, new Vector3Int(-1, 0, 0)); // 슬롯 2
+            two.Tick(0.1f);
+            two.Research.SetLevel(_construction, 3);
+            two.Research.SetLevel(_production, 3);
+            two.Research.SetLevel(_defense, _defense.MaxLevel);
+            var ex = two.ResearchExpansion;
+            var mining = Bridge("BR_RemoteMining"); // 건설 × 생산
+            var hull = Bridge("BR_HullDesign");     // 건설 × 방어
+            Assert.AreEqual(ExpansionStartResult.Ok, ex.CanStart(mining));
+            Assert.AreEqual(ExpansionStartResult.Ok, ex.CanStart(hull));
+            Assert.AreEqual(2, ResearchStartable.Count(two), "⑥ 전 기본값 = 다리는 빼고 셈 (건설 · 생산 Lv.4만)");
+            Assert.AreEqual(4, ResearchStartable.Count(two, includeBridges: true), "건설 · 생산 Lv.4 + 다리 둘 (나머지 다리는 분야가 없어 못 시작)");
+
+            Assert.AreEqual(ExpansionStartResult.Ok, ex.TryStart(mining)); // 슬롯 하나를 씀 → 하나 남음
+            Assert.IsTrue(two.Research.HasFreeSlot);
+            Assert.AreEqual(3, ResearchStartable.Count(two, includeBridges: true), "진행 중인 다리는 빼고 셈");
+            Assert.AreEqual(ExpansionStartResult.Ok, ex.TryStart(hull));
+            Assert.AreEqual(0, ResearchStartable.Count(two, includeBridges: true), "다리 둘이 슬롯 둘을 다 씀 = 0");
+
+            // 판정이 옛 창과 같은지: 분야마다 CanStartResearch, 다리마다 CanStart를 센 값과 같음
+            var three = Sim();
+            Place(three, _lab2, new Vector3Int(-1, 0, 0));
+            three.Tick(0.1f);
+            three.Research.SetLevel(_construction, 6);
+            three.Research.SetLevel(_production, 2);
+            int expected = 0;
+            foreach (var c in three.Research.Categories)
+                if (three.CanStartResearch(c) == ResearchStartResult.Ok)
+                    expected++;
+            foreach (var b in three.ResearchExpansion.Bridges)
+                if (three.ResearchExpansion.CanStart(b) == ExpansionStartResult.Ok)
+                    expected++;
+            Assert.AreEqual(expected, ResearchStartable.Count(three, includeBridges: true));
         }
 
         // ---------------- ResearchStat 번호 ----------------
