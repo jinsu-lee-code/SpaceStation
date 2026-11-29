@@ -113,7 +113,8 @@ namespace SpaceStation.UI
                 _interiorLookup = Time.unscaledTime + 2f;
                 _interior = FindFirstObjectByType<SpaceStation.Interior.InteriorMode>();
             }
-            return _interior != null && _interior.IsInside;
+            // 연구 화면 ② 같은 화면 전체 창이 열린 동안도 기다림 (떠 있던 카드는 잠깐 숨김, 닫으면 다시)
+            return HudWindows.FullScreen || (_interior != null && _interior.IsInside);
         }
 
         private void Show(Card card)

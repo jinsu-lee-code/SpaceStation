@@ -382,38 +382,8 @@ namespace SpaceStation.Interior
             return r;
         }
 
-        private static readonly Color BorderLine = new Color(0.45f, 0.85f, 1f, 0.45f);
-        private static readonly Color BorderCorner = new Color(0.62f, 0.93f, 1f, 1f);
-
-        /// <summary>지도 테두리 = 옅은 가는 선 네 변 + 밝은 모서리 꺾쇠 (홀로 창 느낌, 색이 아니라 밝기로 구분).</summary>
-        private void BuildBorder()
-        {
-            const float line = 1.5f, corner = 3f, arm = 22f;
-            Strip(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, line), BorderLine);
-            Strip(new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, line), BorderLine);
-            Strip(new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(line, 0f), BorderLine);
-            Strip(new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(line, 0f), BorderLine);
-            for (int i = 0; i < 4; i++)
-            {
-                var a = new Vector2(i % 2, i / 2); // 네 모서리
-                Strip(a, a, a, new Vector2(arm, corner), BorderCorner);
-                Strip(a, a, a, new Vector2(corner, arm), BorderCorner);
-            }
-        }
-
-        private void Strip(Vector2 min, Vector2 max, Vector2 pivot, Vector2 size, Color color)
-        {
-            var rt = new GameObject("Border", typeof(RectTransform)).GetComponent<RectTransform>();
-            rt.SetParent(_frame, false);
-            rt.anchorMin = min;
-            rt.anchorMax = max;
-            rt.pivot = pivot;
-            rt.anchoredPosition = Vector2.zero;
-            rt.sizeDelta = size;
-            var img = rt.gameObject.AddComponent<Image>();
-            img.color = color;
-            img.raycastTarget = false;
-        }
+        /// <summary>지도 테두리 = 옅은 가는 선 네 변 + 밝은 모서리 꺾쇠 (홀로 창 느낌, 색이 아니라 밝기로 구분) — 연구 화면 ②와 같은 함수 (HoloUi.CornerBrackets).</summary>
+        private void BuildBorder() => SpaceStation.UI.HoloUi.CornerBrackets(_frame, arm: 22f, thickness: 3f, edge: 1.5f);
 
         /// <summary>작은 지도 자리 = 자원 창 아래 끝 + 12 (오른쪽 끝 맞춤), 자원 창이 숨었으면 오른쪽 위 배속 단추 아래.</summary>
         private Vector2 SmallPosition()

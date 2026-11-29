@@ -65,6 +65,9 @@ namespace SpaceStation.UI
 
         public bool IsOpen => _open;
 
+        /// <summary>왼쪽 위 합성 진행 추적기 (연구 화면 ②가 열린 동안 숨김, 아직 없으면 null).</summary>
+        public GameObject TrackerObject => _tracker != null ? _tracker.gameObject : null;
+
         private void Start()
         {
             _sim = _station != null ? _station.Simulation : null;
@@ -102,7 +105,7 @@ namespace SpaceStation.UI
             var keyboard = Keyboard.current;
             if (keyboard != null && !InputGate.Blocked)
             {
-                if (KeyBindings.WasPressed(GameAction.Recipes))
+                if (KeyBindings.WasPressed(GameAction.Recipes) && !ResearchPanel.RoutesRecipeKey) // 연구 화면 ② 숨은 스위치가 켜지면 K = 새 화면 [합성] 탭 (ResearchPanel이 받음)
                     Toggle();
                 else if (_open && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame)
                 {

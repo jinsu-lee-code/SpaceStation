@@ -52,6 +52,7 @@ namespace SpaceStation.Settings
         private static bool _transitRide = true;
         private static float _interiorLook = 1f;
         private static float _interiorMoveSpeed = 1f;
+        private static bool _researchPause; // 연구 화면 ② (사용자 결정 2026-11-29 Q3): 기본 = 시간 그대로 흐름
 
         /// <summary>11-17에서 기본값을 '끔'으로 바꾸며 키 이름을 바꿈 — 옛 저장값(켜짐)은 한 번 버리고 새 기본값을 쓴다.</summary>
         private const string InteriorPauseKey = "interiorPause2";
@@ -97,6 +98,9 @@ namespace SpaceStation.Settings
 
         /// <summary>REVIEW_1115 1-8: 1인칭 걷기 · 달리기 속도 배율.</summary>
         public static float InteriorMoveSpeed { get { Load(); return _interiorMoveSpeed; } set => Set(ref _interiorMoveSpeed, Mathf.Clamp(value, 0.6f, 1.5f), "interiorMove"); }
+
+        /// <summary>연구 화면 ② "연구 화면이 열린 동안": false = 시간 그대로 흐름 (기본), true = 일시정지 (옛 연구 창 · 새 연구 화면 둘 다, 닫을 때 우리가 멈춘 것만 되돌림).</summary>
+        public static bool ResearchPause { get { Load(); return _researchPause; } set => Set(ref _researchPause, value, "researchPause"); }
 
         public static int FrameLimit => FrameLimits[FrameLimitIndex];
         public static int AutosaveMinutes => AutosaveChoices[AutosaveIndex];
@@ -150,6 +154,7 @@ namespace SpaceStation.Settings
             _transitRide = true;
             _interiorLook = 1f;
             _interiorMoveSpeed = 1f;
+            _researchPause = false;
             SaveAll();
             Changed?.Invoke();
         }
@@ -184,6 +189,7 @@ namespace SpaceStation.Settings
             _transitRide = PlayerPrefs.GetInt(Prefix + "transitRide", _transitRide ? 1 : 0) == 1;
             _interiorLook = Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "interiorLook", _interiorLook), 0.25f, 3f);
             _interiorMoveSpeed = Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "interiorMove", _interiorMoveSpeed), 0.6f, 1.5f);
+            _researchPause = PlayerPrefs.GetInt(Prefix + "researchPause", _researchPause ? 1 : 0) == 1;
         }
 
         private static void SaveAll()
@@ -211,6 +217,7 @@ namespace SpaceStation.Settings
             PlayerPrefs.SetInt(Prefix + "transitRide", _transitRide ? 1 : 0);
             PlayerPrefs.SetFloat(Prefix + "interiorLook", _interiorLook);
             PlayerPrefs.SetFloat(Prefix + "interiorMove", _interiorMoveSpeed);
+            PlayerPrefs.SetInt(Prefix + "researchPause", _researchPause ? 1 : 0);
             PlayerPrefs.Save();
         }
 

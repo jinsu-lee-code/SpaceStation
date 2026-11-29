@@ -98,7 +98,7 @@ namespace SpaceStation.Building
         {
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
-            if (keyboard == null || mouse == null || InputGate.Blocked)
+            if (keyboard == null || mouse == null || InputGate.Blocked || SpaceStation.UI.HudWindows.FullScreen) // 연구 화면 ②: 모듈 선택 멈춤
                 return;
 
             if ((_build != null && _build.Selected != null) || (_synthesis != null && _synthesis.Active))

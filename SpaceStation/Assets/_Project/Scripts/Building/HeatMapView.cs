@@ -201,7 +201,7 @@ namespace SpaceStation.Building
 
         private void Update()
         {
-            if (!InputGate.Blocked && KeyBindings.WasPressed(GameAction.HeatMap) && AnyActive)
+            if (!InputGate.Blocked && !SpaceStation.UI.HudWindows.FullScreen && KeyBindings.WasPressed(GameAction.HeatMap) && AnyActive) // 연구 화면 ②: 덮인 정거장 보기 키도 멈춤
             {
                 _mapOn = !_mapOn;
                 _dirty = true;
