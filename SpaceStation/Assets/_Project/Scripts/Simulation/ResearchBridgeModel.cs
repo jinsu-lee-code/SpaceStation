@@ -263,7 +263,8 @@ namespace SpaceStation.Simulation
     /// - 레시피가 지나는 분야 = 그 레시피의 담당 분야 (<see cref="RecipeData.ResearchCategory"/>) + 재료 모듈마다의 분야.
     /// - 재료 모듈의 분야: 진화 모듈 (어느 레시피의 결과) = 그 레시피의 담당 분야. 기본 모듈 = 그 모듈을 재료로 쓰는 레시피들의 담당 분야 가운데
     ///   쓰는 개수 합이 가장 많은 분야, 같으면 (단계 → 목록 순서로) 먼저 쓰는 레시피의 분야 (= 계통표의 시작 재료, PHASESET C2-1 — 제련소 = 광물 처리 · 생산).
-    /// - 두 분야를 모두 지나면 그 쌍의 "지나는 레시피". 순서 = 단계 → 목록 순서.
+    /// - 두 분야를 모두 지나면 그 쌍의 "지나는 레시피", 단 지구급 (단계 <see cref="SymbolStage"/> 이상 — 심우주 통신기지 · 항성 프리즘처럼 여러 분야를 다 지나는 최종 모듈)은 뺌
+    ///   (사용자 결정 2026-11-30 — 그 쌍만의 성격이 드러나는 레시피만, 생산 × 거주환경 · 유지보수 × 거주환경은 점선만). 순서 = 단계 → 목록 순서.
     /// 레시피 목록이 바뀔 때만 다시 구움 (<see cref="Ensure"/>), 찾기는 할당 없음. 순수 C# (시험: ResearchBridgeScreenTests).
     /// </summary>
     public sealed class ResearchBridgeCross
@@ -278,6 +279,9 @@ namespace SpaceStation.Simulation
         public int Version { get; private set; }
 
         public static int Bit(ResearchCategory category) => 1 << (int)category;
+
+        /// <summary>이 단계 이상 (지구급 — 심우주 통신기지 · 항성 프리즘) 레시피는 지나는 레시피에서 뺌 (분야 비트는 그대로 셈).</summary>
+        public const int SymbolStage = 4;
 
         /// <summary>레시피 목록이 바뀌었으면 (다른 목록 · 수) 다시 구움.</summary>
         public void Ensure(IReadOnlyList<RecipeData> recipes)
@@ -307,7 +311,7 @@ namespace SpaceStation.Simulation
             return 0;
         }
 
-        /// <summary>두 분야를 함께 지나는 레시피를 results에 (비우고, 최대 max, 단계 → 목록 순서). 할당 없음.</summary>
+        /// <summary>두 분야를 함께 지나는 레시피 (지구급 뺌)를 results에 (비우고, 최대 max, 단계 → 목록 순서). 할당 없음.</summary>
         public void Find(ResearchCategory a, ResearchCategory b, List<RecipeData> results, int max)
         {
             results.Clear();
@@ -315,7 +319,7 @@ namespace SpaceStation.Simulation
                 return;
             int need = Bit(a) | Bit(b);
             for (int i = 0; i < _ordered.Count && results.Count < max; i++)
-                if ((_masks[i] & need) == need)
+                if ((_masks[i] & need) == need && _ordered[i].Stage < SymbolStage)
                     results.Add(_ordered[i]);
         }
 

@@ -125,8 +125,8 @@ namespace SpaceStation.Tests
         }
 
         /// <summary>
-        /// 연구 화면 ⑥ 원거리 채굴 (다리 건설 × 생산): 광맥에서 1칸 (2차 2칸) 떨어져도 닿음 — 다리가 없으면 면으로 맞닿아야 함 (지금 그대로),
-        /// 범위 선 (탐사 틀 ReachRadius) · 광맥 라벨 · 도킹 정보 글도 같은 값.
+        /// 연구 화면 ⑥ 원거리 채굴 (다리 건설 × 생산): 광맥에서 곧은 방향으로 1칸 (2차 2칸) 떨어져도 닿음 — 다리가 없으면 면으로 맞닿아야 함 (지금 그대로),
+        /// 범위 선 (탐사 틀 ReachRadius · 십자) · 광맥 라벨 · 도킹 정보 글도 같은 값. 대각은 <see cref="RemoteMining_StraightOnly_DiagonalNeverTouches"/>.
         /// </summary>
         [Test]
         public void RemoteMining_ReachTwoCells_LabelAndRangeFollow()
@@ -141,6 +141,7 @@ namespace SpaceStation.Tests
             Assert.IsNull(veins.VeinOf(dock), "거리 3 = 닿지 않음 (지금 규칙 그대로)");
             Assert.IsFalse(veins.Touches(site));
             Assert.AreEqual(1, veins.Exploration.ReachRadius, "범위 선 = 맞닿음 1칸");
+            Assert.IsTrue(veins.Exploration.ReachCross, "범위 선 = 십자 (곧은 방향만 닿음)");
             StringAssert.Contains("맞닿은", veins.Describe(site));
 
             sim.Effects.SetBridges(new[] { new ResearchModifier { Stat = ResearchStat.OreVeinReach, Value = 1f } }); // 1차
@@ -148,8 +149,8 @@ namespace SpaceStation.Tests
             Assert.AreEqual(1, veins.Reach);
             Assert.IsNull(veins.VeinOf(dock), "1칸 떨어져도 = 거리 2까지 (여기는 3)");
             Assert.AreEqual(2, veins.Exploration.ReachRadius, "범위 선도 넓어짐");
-            StringAssert.Contains("1칸 떨어져도", veins.DockInfo(dock));
-            StringAssert.Contains("1칸 떨어져도", veins.Describe(site));
+            StringAssert.Contains("일직선 1칸 떨어져도", veins.DockInfo(dock));
+            StringAssert.Contains("일직선 1칸 떨어져도", veins.Describe(site));
 
             sim.Effects.SetBridges(new[] { new ResearchModifier { Stat = ResearchStat.OreVeinReach, Value = 2f } }); // 2차
             Tick(sim, 2);
@@ -159,13 +160,67 @@ namespace SpaceStation.Tests
             Assert.AreEqual(2f, veins.Scale(dock), 1e-4f, "닿으면 광맥 배율 (매장량은 그대로)");
             Assert.AreEqual(3, veins.Exploration.ReachRadius);
 
-            // 판정 자체: 다리 없음 = 거리 1만 (같은 칸 0은 아님 — 지금 그대로), 닿는 거리 r = 거리 1 + r까지 (가로 + 세로 + 높이)
+            // 판정 자체 (한 축 위): 다리 없음 = 1칸만 (같은 칸 0은 아님 — 지금 그대로), 닿는 거리 r = 곧은 방향 1 + r칸까지
             var far = site.Direction * 2;
-            Assert.IsTrue(OreVeinSystem.Within(dock, Vector3Int.zero, 0), "면으로 맞닿음 = 거리 1");
-            Assert.IsFalse(OreVeinSystem.Within(dock, -site.Direction, 0), "같은 칸 (거리 0)은 지금처럼 아님");
+            Assert.IsTrue(OreVeinSystem.Within(dock, Vector3Int.zero, 0), "면으로 맞닿음 = 1칸");
+            Assert.IsFalse(OreVeinSystem.Within(dock, -site.Direction, 0), "같은 칸 (0칸)은 지금처럼 아님");
             Assert.IsFalse(OreVeinSystem.Within(dock, far, 0));
-            Assert.IsFalse(OreVeinSystem.Within(dock, far, 1), "거리 3 > 1 + 1");
-            Assert.IsTrue(OreVeinSystem.Within(dock, far, 2), "거리 3 ≤ 1 + 2");
+            Assert.IsFalse(OreVeinSystem.Within(dock, far, 1), "3칸 > 1 + 1");
+            Assert.IsTrue(OreVeinSystem.Within(dock, far, 2), "3칸 ≤ 1 + 2");
+        }
+
+        /// <summary>
+        /// 원거리 채굴 거리 = 곧은 방향으로만 (사용자 결정 2026-11-30): 한 축으로만 떨어진 칸 (dx, 0, 0) · (0, dy, 0) · (0, 0, dz)에서 |d| ≤ 1 + 닿는 거리.
+        /// 1차 = 한 칸 건너 맞은편 닿음 · 대각 안 닿음, 2차 = 두 칸 건너 닿음, 0 = 지금 규칙 (면으로 맞닿음 = 가로 + 세로 + 높이 1)과 같음.
+        /// 판 위에서도: 대각에 지은 가동 중 도킹은 1차 · 2차를 마쳐도 광맥을 캐지 않음 (예전 규칙이면 닿던 자리).
+        /// </summary>
+        [Test]
+        public void RemoteMining_StraightOnly_DiagonalNeverTouches()
+        {
+            var sim = NewSim(out var veins);
+            Tick(sim, 2);
+            var site = veins.Exploration.Sites[0];
+            var d = site.Direction;
+            Assert.AreEqual(d * 2, site.Cell, "광맥 = 코어에서 그 방향 2칸");
+            var p = d.x != 0 ? new Vector3Int(0, 0, 1) : new Vector3Int(1, 0, 0); // 옆 방향 (d와 직각)
+            Assert.IsTrue(sim.Grid.TryPlace(_dock, p, 0, out var side));          // 광맥에서 p − 2d = 대각 (예전 거리 3)
+            Assert.IsTrue(sim.Grid.TryPlace(_dock, d + p, 0, out var diagonal)); // 광맥에서 p − d = 대각 (예전 거리 2)
+            Tick(sim, 2);
+            for (int reach = 0; reach <= 2; reach++)
+            {
+                sim.Effects.SetBridges(new[] { new ResearchModifier { Stat = ResearchStat.OreVeinReach, Value = reach } });
+                Tick(sim, 2);
+                Assert.AreEqual(reach, veins.Reach);
+                Assert.IsNull(veins.VeinOf(diagonal), $"닿는 거리 {reach}: 대각 (예전 거리 2) = 안 닿음");
+                Assert.IsNull(veins.VeinOf(side), $"닿는 거리 {reach}: 대각 (예전 거리 3) = 안 닿음");
+                Assert.IsFalse(veins.Touches(site), $"닿는 거리 {reach}: 곧은 방향 도킹 없음");
+            }
+
+            // 판정 (도킹 한 칸 = side.Origin 기준 광맥 칸 자리)
+            var o = side.Origin;
+            bool At(int x, int y, int z, int r) => OreVeinSystem.Within(side, o + new Vector3Int(x, y, z), r);
+            // 0 = 지금 규칙 그대로: 가로 + 세로 + 높이 == 1 인 칸만 (둘레 7 × 7 × 7 모두)
+            for (int x = -3; x <= 3; x++)
+                for (int y = -3; y <= 3; y++)
+                    for (int z = -3; z <= 3; z++)
+                        Assert.AreEqual(Mathf.Abs(x) + Mathf.Abs(y) + Mathf.Abs(z) == 1, At(x, y, z, 0), $"닿는 거리 0 · ({x}, {y}, {z})");
+            // 1차: 한 칸 건너 맞은편 (곧은 방향 2칸) 닿음 · 대각 안 닿음
+            Assert.IsTrue(At(2, 0, 0, 1), "1차 · 한 칸 건너 (x)");
+            Assert.IsTrue(At(0, -2, 0, 1), "1차 · 한 칸 건너 (아래)");
+            Assert.IsTrue(At(0, 0, 2, 1), "1차 · 한 칸 건너 (z)");
+            Assert.IsTrue(At(-1, 0, 0, 1), "1차 · 맞닿음도 그대로");
+            Assert.IsFalse(At(1, 1, 0, 1), "1차 · 대각 (예전 거리 2 = 닿았음) 안 닿음");
+            Assert.IsFalse(At(0, 1, -1, 1), "1차 · 대각 안 닿음");
+            Assert.IsFalse(At(3, 0, 0, 1), "1차 · 두 칸 건너는 아직");
+            Assert.IsFalse(At(0, 0, 0, 1), "같은 칸은 아님");
+            // 2차: 두 칸 건너 (곧은 방향 3칸) 닿음, 대각은 여전히 안 닿음
+            Assert.IsTrue(At(3, 0, 0, 2), "2차 · 두 칸 건너 (x)");
+            Assert.IsTrue(At(0, 3, 0, 2), "2차 · 두 칸 건너 (위)");
+            Assert.IsTrue(At(0, 0, -3, 2), "2차 · 두 칸 건너 (z)");
+            Assert.IsTrue(At(2, 0, 0, 2), "2차 · 한 칸 건너도");
+            Assert.IsFalse(At(2, 1, 0, 2), "2차 · 대각 (예전 거리 3 = 닿았음) 안 닿음");
+            Assert.IsFalse(At(1, 1, 1, 2), "2차 · 대각 안 닿음");
+            Assert.IsFalse(At(4, 0, 0, 2), "2차 · 세 칸 건너는 아님");
         }
 
         private StationSimulation NewSim(out OreVeinSystem veins)

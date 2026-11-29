@@ -77,6 +77,12 @@ namespace SpaceStation.Simulation
         /// <summary>지금 닿는 범위 표시 (칸) — <see cref="ReachRadiusRule"/>, 없으면 설정값.</summary>
         public int ReachRadius => ReachRadiusRule != null ? Math.Max(0, ReachRadiusRule()) : _config.ReachRadius;
 
+        /// <summary>
+        /// 연구 화면 ⑥ 공통 고리: 닿는 범위 표시 모양 = 십자 (지점 칸에서 곧은 방향 여섯 팔, 팔 길이 = <see cref="ReachRadius"/>)를 판이 정함.
+        /// 엔드리스 광맥 = 곧은 방향으로만 닿음 (사용자 결정 2026-11-30). 기본 꺼짐 = 상자 (서사판 그대로).
+        /// </summary>
+        public bool ReachCross { get; set; }
+
         /// <summary>CONNECT_1121 M6 공통 고리: 지점을 만들자마자 밝힘 (탐사선 없음 — 엔드리스 광맥 "위치는 바로 보임"). 기본 꺼짐 = 서사판 그대로.</summary>
         public bool AutoReveal { get; set; }
 
