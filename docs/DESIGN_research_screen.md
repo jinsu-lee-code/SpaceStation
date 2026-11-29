@@ -552,3 +552,13 @@ BridgeResearchData : ScriptableObject   (파일 BR_*, 메뉴 SpaceStation/Resear
 - **오가기**: 닫힘 T = 연구 탭 · K / [관리] 합성 칸 = 합성 탭. 연구 탭 T = 닫기 · K / [합성] 탭 / 네모 더블클릭 = 합성 탭 (고른 레시피가 있으면 그 항목). 합성 탭 T · [연구] 탭 · Backspace · [← 연구] = 연구 탭 같은 분야 · 같은 네모 · K = 닫기. 고른 네모에서 Enter = 해금 연구 시작 (진행 중이면 두 번 = 취소).
 - **이사 비용**: `StationConstruction.GetIngredientMoveCost` (→ `StationSimulation.GetIngredientMoveCost(recipe)`) = 모듈 하나의 이동 비용 (건설비 × 20 %, BALANCE 33)을 개수만큼 — 묶음 옮기기 `GetGroupMoveCost`와 같은 더하기.
 - **기본값으로 둔 것**: 그림자 카드의 재료 = 숨김 (합성 창 "해금 연구 뒤 공개"와 같은 규칙), "재료를 옮겨 오면" 줄 = 새 화면만, 해금 완료 = 네모 번쩍 (선을 달리는 빛 없음).
+
+## ⑤ 구현 메모 (2026-11-30, tycoon · 공통 끼움 자리 = main M-403)
+
+- tycoon 전용: `UI/UnlockRowView` (칩 · 펼친 목록 · [고르기]) · `UI/ResearchScreen.Tycoon.cs` (partial `CreateTopLeftRow`) · `UnlockChoiceSystem` 고름 / 저절로 + 연 등급 (`OpenedByChoice` · `OpenedGrade`, 세이브 칸 `OpenedChosen` · `OpenedGrade` 끝에, 옛 세이브 = 고름 · 등급 −1) · 시험 `UnlockRowTests` 8 · `UnlockChoiceTests` 2.
+- 공통: `ResearchScreen` = partial + 끼움 자리 `ITopLeftRow` · `partial void CreateTopLeftRow` (main = 비어 있음 → 지금 화면 그대로), `ResearchTreeLayout` (`StackTopRow` · `TopRow*` · `NoticeColumnAt`), `EarlyWarningView.ResearchFit` 3인자 (펼친 목록 아래로 · 왼쪽 이웃 위에 들어가게 줄임, 최소 0.45), `ResearchTreeLayer.SetMarkedRule` (막는 노드 숨쉬기), `ResearchRecipeBranch.GatedBy`.
+- **"저절로"** = 실제 `OpenOption(…, false)` 세 경로: 넘어온 후보를 또 안 고름 → AutoNext로 다음 등급 도달 때 · 고를 것이 하나뿐 · 마지막 등급에서 남은 것. 처음 넘어간 후보 (Carry)는 다음 등급 후보 ("아직")로 남음.
+- **자리**: 왼쪽 44 · 위 26 (숨는 [관리] 자리), 1920 = 416×40 (펼친 목록 560 × 9칸), 4:3 = 배율 0.83 (사건 배너를 비킴), UI 130 % = 0.75. 접힌 줄은 탭 머리보다 위라 경보 배너 칸은 ② 자리 그대로.
+- **[고르기]**: 고르는 중일 때만 줄 아래, `UnlockChoicePanel`이 연구 화면을 닫지 않고 위에 뜸 (그동안 연구 화면은 키를 안 받음). Esc = 고정 카드 → 펼친 목록 → 화면 닫기.
+- **기본값으로 둔 것**: 열린 칩도 마우스를 올리면 그 칩이 연 노드가 숨쉼 (설계 글은 "막고 있는"), UI 130 %에서는 카드가 뜨면 목록을 저절로 접음 (자리 없음).
+- 남는 겹침: 경고 카드 5 ~ 6장 이상인 4:3 · 130 %에서 목록이 최소 폭 300에 걸려 경고 카드 줄 밑에 깔림. ⑧ 왼쪽 연계 가지가 펼친 목록 · 내려간 배너 칸 (1920 y −70 · x −218까지)과 겹치는지 그때 다시.

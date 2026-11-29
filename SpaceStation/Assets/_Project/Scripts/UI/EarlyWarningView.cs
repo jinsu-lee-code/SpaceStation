@@ -17,6 +17,7 @@ namespace SpaceStation.UI
     /// - 연구 화면 ② 후속 (사용자 결정 2026-11-29): 화면 전체 연구 화면이 열린 동안에도 배너는 그 위에 보임 (연구 화면이 이 오브젝트 앞 순서에 끼움).
     ///   열린 동안만 배너 둘을 탭 머리 왼쪽 빈 칸 (<see cref="ResearchScreen.NoticeColumn"/>)으로 옮기고 (좁은 화면은 줄여서), 닫으면 원래 자리로.
     ///   정거장 위 "운석 예상" 표시는 열린 동안 숨김 (덮여서 의미 없음)
+    /// - 연구 화면 ⑤: 왼쪽 위 해금 줄을 펼치면 배너 칸이 펼친 목록 아래로 내려가고 왼쪽 이웃 위에 들어가게 줄어듦 (접으면 제자리, <see cref="ResearchScreen.RowBottomNow"/>)
     /// 내용은 코드로 만든다 (씬에는 글꼴·스프라이트만 연결된 빈 오브젝트).
     /// </summary>
     public sealed class EarlyWarningView : MonoBehaviour
@@ -25,6 +26,8 @@ namespace SpaceStation.UI
         public const float BannerTop = -150f, BannerWidth = 560f, ShowerTop = -232f, ShowerWidth = 620f, BannerHeight = 74f;
         /// <summary>연구 화면이 열린 동안 배너를 가장 작게 줄이는 배율 (4:3 1440 너비 = 약 0.74).</summary>
         public const float MinResearchScale = 0.6f;
+        /// <summary>⑤ 해금 줄이 펼쳐져 배너가 내려왔을 때 왼쪽 이웃 위에 들어가게 더 줄이는 가장 작은 배율.</summary>
+        public const float MinFitScale = 0.45f;
 
         [SerializeField] private StationController _station;
         [SerializeField] private TMP_FontAsset _font;
@@ -44,6 +47,11 @@ namespace SpaceStation.UI
         private StationSimulation _sim;
         private RectTransform _banners; // 배너 둘의 묶음 (화면 전체 · 기준점 위 가운데) — 연구 화면이 열린 동안 이것만 옮기고 줄임 (배너의 등장 미끄러짐은 그대로)
         private bool _researchFit;
+        // ⑤ 자리 계산은 화면 크기 · 해금 줄 아래 끝이 바뀔 때만 (왼쪽 이웃 높이는 화면 높이가 바뀔 때만)
+        private bool _fitCached;
+        private Vector2 _fitSize;
+        private float _fitRow, _fitNeighbor, _fitScale;
+        private Vector2 _fitOffset;
         private RectTransform _banner;
         private CanvasGroup _group;
         private Image _frame;
@@ -248,12 +256,22 @@ namespace SpaceStation.UI
                 return;
             }
             _researchFit = true;
-            ResearchFit(((RectTransform)transform).rect.width, out float scale, out var offset);
-            var s = new Vector3(scale, scale, 1f);
+            var size = ((RectTransform)transform).rect.size;
+            float row = ResearchScreen.RowBottomNow; // ⑤ 해금 줄 (펼친 목록 포함) 아래 끝, 없으면 0
+            if (!_fitCached || size != _fitSize || Mathf.Abs(row - _fitRow) > 0.25f)
+            {
+                if (!_fitCached || !Mathf.Approximately(size.y, _fitSize.y))
+                    _fitNeighbor = ResearchScreen.LeftNeighborTop(size.y);
+                _fitCached = true;
+                _fitSize = size;
+                _fitRow = row;
+                ResearchFit(size.x, row, _fitNeighbor, out _fitScale, out _fitOffset);
+            }
+            var s = new Vector3(_fitScale, _fitScale, 1f);
             if (_banners.localScale != s)
                 _banners.localScale = s;
-            if (_banners.anchoredPosition != offset)
-                _banners.anchoredPosition = offset;
+            if (_banners.anchoredPosition != _fitOffset)
+                _banners.anchoredPosition = _fitOffset;
         }
 
         /// <summary>
@@ -264,6 +282,21 @@ namespace SpaceStation.UI
         {
             ResearchScreen.NoticeColumn(canvasWidth, out float left, out float right, out float top);
             scale = Mathf.Clamp((right - left) / Mathf.Max(BannerWidth, ShowerWidth), MinResearchScale, 1f);
+            offset = new Vector2((left + right) * 0.5f, top - BannerTop * scale);
+        }
+
+        /// <summary>
+        /// ⑤ 위와 같고, 연구 화면 왼쪽 위 줄 (해금 줄 · 펼친 목록)이 내려오면 칸 위 끝 = 그 아래 끝 - 8 (rowBottom = 캔버스 위 끝 기준 y, 0 = 줄 없음 —
+        /// <see cref="ResearchScreen.NoticeColumn(float, float, out float, out float, out float)"/>), 유성우 배너 아래 끝이 왼쪽 이웃 노드 위 끝 (neighborTop, 같은 기준) - 8보다 위에 오게 더 줄임
+        /// (가장 작게 <see cref="MinFitScale"/>). 줄이 없거나 접혀 있으면 위 함수와 같은 값. 순수 함수 (시험: ResearchTreeTests).
+        /// </summary>
+        public static void ResearchFit(float canvasWidth, float rowBottom, float neighborTop, out float scale, out Vector2 offset)
+        {
+            ResearchScreen.NoticeColumn(canvasWidth, rowBottom, out float left, out float right, out float top);
+            float wide = Mathf.Clamp((right - left) / Mathf.Max(BannerWidth, ShowerWidth), MinResearchScale, 1f);
+            float column = BannerTop - ShowerTop + BannerHeight; // 두 배너 묶음 높이 (배율 1 = 156)
+            float tall = (top - (neighborTop + ResearchTreeLayout.NoticeNeighborGap)) / column;
+            scale = Mathf.Clamp(Mathf.Min(wide, tall), MinFitScale, 1f);
             offset = new Vector2((left + right) * 0.5f, top - BannerTop * scale);
         }
 

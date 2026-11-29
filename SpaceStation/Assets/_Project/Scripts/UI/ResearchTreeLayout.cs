@@ -24,6 +24,8 @@ namespace SpaceStation.UI
     ///   (네모 틈 <see cref="RecipeMinGap"/> · 줄기 틈 <see cref="RecipeMinLead"/>까지). 줄기 비용 칩은 그 줄에 네모가 있으면 아래 줄 사이 틈으로 (<see cref="CostChipAnchor"/>).
     ///   카드는 가지 칸을 피함 (화면이 가지 줄 상자를 extra로 넘김), 레시피 카드는 그 줄 오른쪽 끝 다음 또는 줄기 왼쪽 (<see cref="PlaceRecipeCard"/>)
     /// - ④ [합성] 탭 합성 창 (<see cref="SynthesisDock"/>): 탭 머리 · 경보 배너 칸 아래, 알림 줄 띠 위, 자원 창 왼쪽 — 모자라면 줄임
+    /// - ⑤ 왼쪽 위 줄 끼움 자리 (<see cref="StackTopRow"/>, 판 전용 줄 — 타이쿤 = 해금 줄): 화면 왼쪽 위 (열린 동안 숨는 [관리] 메뉴 자리), 사건 배너 · 탭 머리 왼쪽에서 끝남.
+    ///   펼친 목록이 내려오면 경보 배너 칸이 그 아래로 내려가고 왼쪽 이웃 위에 들어가게 줄어듦 (<see cref="NoticeColumnAt"/>), 카드는 줄 · 목록 · 옮긴 배너 칸을 피함
     /// </summary>
     public readonly struct ResearchTreeLayout
     {
@@ -531,6 +533,114 @@ namespace SpaceStation.UI
         /// <summary>합성 창이 차지하는 칸 (자리 · 배율 → 상자).</summary>
         public static Rect DockRect(Vector2 window, Vector2 center, float scale)
             => new Rect(center.x - window.x * scale * 0.5f, center.y - window.y * scale * 0.5f, window.x * scale, window.y * scale);
+
+        // ---------------- ⑤ 왼쪽 위 줄 (끼움 자리) ----------------
+
+        /// <summary>왼쪽 위 줄 왼쪽 끝 · 위 끝 (화면 끝에서 — 모서리 꺾쇠 안, 열린 동안 숨는 [관리] 메뉴 자리) · 줄과 아래 칸 사이 (배율 1).</summary>
+        public const float TopRowLeft = 44f, TopRowTop = 26f, TopRowGap = 6f;
+        /// <summary>HUD 위 가운데 사건 배너 (씬 너비 640 · 위에서 16, 잠깐 뜸 — 연구 화면 위에 그려짐)를 비키는 반 폭 · 틈.</summary>
+        public const float EventBannerHalf = 320f, EventBannerGap = 12f;
+        /// <summary>펼친 목록이 경고 카드 줄을 비켜 좁아질 때 가장 좁게 (배율 1) — 더 좁아야 하면 줄 쪽이 위에 그려짐.</summary>
+        public const float TopRowListMinWidth = 300f;
+        /// <summary>경보 배너 칸 아래 끝 ↔ 왼쪽 이웃 노드 위 끝 (줄이 펼쳐져 배너가 내려왔을 때).</summary>
+        public const float NoticeNeighborGap = 8f;
+
+        /// <summary>왼쪽 위 줄 · 아래 칸 왼쪽 끝 · 위 끝 (가운데 기준).</summary>
+        public float TopRowX => -Canvas.x * 0.5f + TopRowLeft;
+        public float TopRowY => Top - TopRowTop;
+
+        /// <summary>줄 · 아래 칸 오른쪽 끝 = 사건 배너 왼쪽 · 경보 배너 칸 오른쪽 끝 (탭 머리 왼쪽) 가운데 안쪽.</summary>
+        public float TopRowRight => Mathf.Min(-EventBannerHalf - EventBannerGap, ResearchScreen.TabHeadLeft - ResearchScreen.NoticeGap);
+
+        /// <summary>줄 배율 = 줄기 배율 (낮은 화면 · UI 크기), 자연 폭이 자리보다 넓으면 더 줄임 (4:3 1440 = 약 0.83).</summary>
+        public float TopRowScale(float naturalWidth) => Mathf.Min(Scale, Mathf.Max(1f, TopRowRight - TopRowX) / Mathf.Max(1f, naturalWidth));
+
+        /// <summary>왼쪽 위 줄 + 그 아래 칸 자리 (<see cref="StackTopRow"/>), 연구 화면 가운데 기준. 없는 칸 = 너비 0.</summary>
+        public readonly struct TopRowStack
+        {
+            public readonly float Scale;
+            /// <summary>줄 (칩) · 둘째 줄 (판이 정함 — 해금 줄 = [고르기] · 안내 한 줄) · 펼친 목록.</summary>
+            public readonly Rect Row, Line, List;
+
+            public TopRowStack(float scale, Rect row, Rect line, Rect list)
+            {
+                Scale = scale;
+                Row = row;
+                Line = line;
+                List = list;
+            }
+
+            /// <summary>가장 아래 끝 (가운데 기준 y — 경보 배너 칸이 그 아래로, <see cref="NoticeColumnAt"/>).</summary>
+            public float Bottom
+            {
+                get
+                {
+                    float y = Row.yMin;
+                    if (Line.width > 0f)
+                        y = Mathf.Min(y, Line.yMin);
+                    if (List.width > 0f)
+                        y = Mathf.Min(y, List.yMin);
+                    return y;
+                }
+            }
+
+            /// <summary>있는 칸 상자들 (카드가 피함). withList = false면 펼친 목록은 뺌 (화면이 따로 다룸 — 자리가 없으면 카드가 목록만 덮음). 할당 없음.</summary>
+            public void AddRects(List<Rect> list, bool withList = true)
+            {
+                if (Row.width > 0f)
+                    list.Add(Row);
+                if (Line.width > 0f)
+                    list.Add(Line);
+                if (withList && List.width > 0f)
+                    list.Add(List);
+            }
+        }
+
+        /// <summary>
+        /// ⑤ 왼쪽 위 줄 쌓기 (자연 크기 = 배율 1, y 0 = 그 칸 없음): 줄 = 화면 왼쪽 위 (<see cref="TopRowLeft"/> · <see cref="TopRowTop"/>) · 배율 <see cref="TopRowScale"/>,
+        /// 둘째 줄 · 펼친 목록 = 그 아래로 <see cref="TopRowGap"/>씩, 오른쪽 끝은 <see cref="TopRowRight"/> 안 (사건 배너 · 탭 머리 · 경보 배너 칸을 비킴).
+        /// 펼친 목록이 경고 카드 줄 (warningBar, 실제 자리 · 없으면 default)과 세로로 겹치면 그 왼쪽에서 끝나게 좁힘 (가장 좁게 <see cref="TopRowListMinWidth"/>).
+        /// 경보 배너 칸은 이 아래 끝 아래로 내려감 (<see cref="NoticeColumnAt"/>).
+        /// </summary>
+        public TopRowStack StackTopRow(Vector2 row, Vector2 line, Vector2 list, Rect warningBar = default)
+        {
+            float s = TopRowScale(row.x);
+            float x = TopRowX, right = TopRowRight;
+            var rowRect = new Rect(x, TopRowY - row.y * s, Mathf.Min(row.x * s, right - x), row.y * s);
+            float y = rowRect.yMin;
+            Rect lineRect = default, listRect = default;
+            if (line.y > 0f)
+            {
+                y -= TopRowGap * s;
+                lineRect = new Rect(x, y - line.y * s, Mathf.Min(line.x * s, right - x), line.y * s);
+                y = lineRect.yMin;
+            }
+            if (list.y > 0f)
+            {
+                y -= TopRowGap * s;
+                float h = list.y * s, listRight = right;
+                if (warningBar.width > 0f && warningBar.yMin < y && warningBar.yMax > y - h && warningBar.xMin < listRight)
+                    listRight = Mathf.Max(x + TopRowListMinWidth * s, warningBar.xMin - TopRowGap);
+                listRect = new Rect(x, y - h, Mathf.Min(list.x * s, listRight - x), h);
+            }
+            return new TopRowStack(s, rowRect, lineRect, listRect);
+        }
+
+        /// <summary>
+        /// ⑤ 경보 배너가 실제로 서는 칸: 왼쪽 위 줄 아래 끝 (rowBottom, 가운데 기준 y — 줄 없음 = <see cref="Top"/> 이상)이 탭 머리 높이보다 내려오면 그 아래로,
+        /// 왼쪽 이웃 노드 위에서 끝나게 줄임 (<see cref="EarlyWarningView.ResearchFit(float, float, float, out float, out Vector2)"/>). 접힌 줄은 탭 머리보다 위라 <see cref="NoticeColumn"/>과 같음.
+        /// </summary>
+        public Rect NoticeColumnAt(float rowBottom)
+        {
+            float row = Mathf.Min(0f, rowBottom - Top); // 캔버스 위 끝 기준
+            ResearchScreen.NoticeColumn(Canvas.x, row, out float left, out float right, out float top);
+            EarlyWarningView.ResearchFit(Canvas.x, row, LeftNeighborTopFromTop, out float s, out var o);
+            float bottom = o.y + (EarlyWarningView.ShowerTop - EarlyWarningView.BannerHeight) * s;
+            return new Rect(left, Top + bottom, right - left, top - bottom);
+        }
+
+        /// <summary>왼쪽 이웃 노드 위 끝 (캔버스 위 끝 기준 y, 음수 — <see cref="ResearchScreen.LeftNeighborTop"/>와 같음).</summary>
+        public float LeftNeighborTopFromTop => MidY + NeighborRadius - Top;
 
         // ---------------- 다른 칸 ----------------
 

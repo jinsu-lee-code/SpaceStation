@@ -622,6 +622,63 @@ namespace SpaceStation.Tests
         }
 
         [Test]
+        public void Layout_TopLeftRowSlot_StackAndNoticeColumn()
+        {
+            // ⑤ 공통 끼움 자리: 줄이 없거나 접혀 있으면 경보 배너는 ② 그대로, 펼친 목록이 내려오면 그 아래로 · 왼쪽 이웃 위에 들어가게 줄임
+            var row = new Vector2(416f, 40f);
+            var line = new Vector2(538f, 30f);
+            var list = new Vector2(560f, 354f);
+            foreach (var canvas in Canvases)
+            {
+                var l = ResearchTreeLayout.Compute(canvas);
+                string at = $"{canvas.x}×{canvas.y}";
+                Assert.AreEqual(l.NoticeColumn, l.NoticeColumnAt(l.Top), at + ": 줄 없음 = ② 그대로");
+                ResearchScreen.NoticeColumn(canvas.x, out float left, out float right, out float top);
+                ResearchScreen.NoticeColumn(canvas.x, 0f, out float left0, out float right0, out float top0);
+                Assert.AreEqual(top, top0, Eps);
+                Assert.AreEqual(left, left0, Eps);
+                Assert.AreEqual(right, right0, Eps);
+                EarlyWarningView.ResearchFit(canvas.x, out float s, out var o);
+                EarlyWarningView.ResearchFit(canvas.x, 0f, ResearchScreen.LeftNeighborTop(canvas.y), out float s0, out var o0);
+                Assert.AreEqual(s, s0, Eps, at + ": 줄 없음 = 배너 배율 그대로");
+                Assert.AreEqual(o.x, o0.x, Eps);
+                Assert.AreEqual(o.y, o0.y, Eps);
+                Assert.AreEqual(ResearchScreen.LeftNeighborTop(canvas.y), l.LeftNeighborTopFromTop, Eps);
+
+                var collapsed = l.StackTopRow(row, Vector2.zero, Vector2.zero);
+                Assert.AreEqual(l.TopRowX, collapsed.Row.xMin, Eps, at + ": 왼쪽 위");
+                Assert.AreEqual(l.TopRowY, collapsed.Row.yMax, Eps);
+                Assert.LessOrEqual(collapsed.Row.xMax, l.TopRowRight + Eps, at + ": 사건 배너 · 탭 머리 왼쪽에서 끝남");
+                Assert.LessOrEqual(collapsed.Scale, l.Scale + Eps, at + ": 줄기 배율 이하");
+                Assert.AreEqual(collapsed.Row.yMin, collapsed.Bottom, Eps);
+                Assert.Greater(collapsed.Bottom, l.TabHead.yMax, at + ": 접힌 줄은 탭 머리 (경고 카드 줄)보다 위");
+                Assert.AreEqual(l.NoticeColumn, l.NoticeColumnAt(collapsed.Bottom), at + ": 접힌 줄 = 배너 제자리");
+                var withLine = l.StackTopRow(row, line, Vector2.zero);
+                Assert.AreEqual(l.NoticeColumn, l.NoticeColumnAt(withLine.Bottom), at + ": 둘째 줄까지도 배너 제자리");
+                Assert.AreEqual(collapsed.Row.yMin - ResearchTreeLayout.TopRowGap * withLine.Scale, withLine.Line.yMax, Eps, at + ": 둘째 줄 = 줄 바로 아래");
+
+                var open = l.StackTopRow(row, line, list);
+                Assert.AreEqual(withLine.Line.yMin - ResearchTreeLayout.TopRowGap * open.Scale, open.List.yMax, Eps, at + ": 목록 = 둘째 줄 아래");
+                var notice = l.NoticeColumnAt(open.Bottom);
+                Assert.LessOrEqual(notice.yMax, open.Bottom - ResearchScreen.RowNoticeGap + Eps, at + ": 펼치면 배너 칸은 목록 아래");
+                Assert.Greater(notice.yMin, l.NeighborRect(ResearchScreenSide.Left).yMax, at + ": 배너 칸은 왼쪽 이웃 위에서 끝남");
+                Assert.IsFalse(open.List.Overlaps(notice));
+                var parts = new List<Rect>();
+                open.AddRects(parts, withList: false);
+                Assert.AreEqual(2, parts.Count, "목록 뺌 = 줄 · 둘째 줄");
+                open.AddRects(parts);
+                Assert.AreEqual(5, parts.Count);
+
+                // 경고 카드 줄 (위 가운데) 넷 = 목록이 그 왼쪽에서 끝남
+                var bar = new Rect(-395f, l.Top + WarningCards.BarY - 40f, 790f, 40f);
+                var avoided = l.StackTopRow(row, line, list, bar);
+                if (bar.xMin - ResearchTreeLayout.TopRowGap - avoided.List.xMin >= ResearchTreeLayout.TopRowListMinWidth * avoided.Scale)
+                    Assert.IsFalse(avoided.List.Overlaps(bar), at + ": 목록 ↔ 경고 카드 줄");
+                Assert.LessOrEqual(avoided.List.width, open.List.width + Eps);
+            }
+        }
+
+        [Test]
         public void Slide_OppositeOfPressedSide_FortyPercent()
         {
             var canvas = new Vector2(1920f, 1080f);

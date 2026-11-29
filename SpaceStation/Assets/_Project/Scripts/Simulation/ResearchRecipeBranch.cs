@@ -132,6 +132,23 @@ namespace SpaceStation.Simulation
                 _nodes[i].RowCount = _rowCounts[_nodes[i].Row];
         }
 
+        /// <summary>
+        /// ⑤ 그 규칙 (여러 비트 가능)이 막는 네모 번호 = 합성 단계 규칙 (<see cref="StationRules.ForSynthesisStage"/>)이 겹치는 네모, 지금 상태와 상관없이
+        /// (해금 줄 칩에 마우스 → 그 칩이 여는 · 막는 네모 윤곽이 숨쉼). results는 비우고 채움 (할당 없음).
+        /// </summary>
+        public void GatedBy(StationRule rule, List<int> results)
+        {
+            results.Clear();
+            if (rule == StationRule.None)
+                return;
+            for (int i = 0; i < _count; i++)
+            {
+                var r = _nodes[i].Recipe;
+                if (r != null && (StationRules.ForSynthesisStage(r.Stage) & rule) != 0)
+                    results.Add(i);
+            }
+        }
+
         /// <summary>공개 레벨 → 줄기 줄 (1 ~ 8).</summary>
         public static int ClampRow(int revealLevel) => revealLevel < 1 ? 1 : revealLevel > ResearchTreeModel.Levels ? ResearchTreeModel.Levels : revealLevel;
 
