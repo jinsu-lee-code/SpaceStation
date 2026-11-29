@@ -190,6 +190,32 @@ namespace SpaceStation.Tests
             StringAssert.Contains("-25%", neighbors[0]);
         }
 
+        /// <summary>사용자 2026-11-29: 묶음 옮기기 미리보기 = 묶음 전체 — 옛 자리 이웃은 효과를 잃고 (음수 중첩), 옮긴 모듈은 새 자리에서 효과를 받음, 끝나면 제자리.</summary>
+        [Test]
+        public void PreviewGroup_CountsWholeGroupAndOldNeighbors()
+        {
+            var sim = Sim();
+            sim.TryPlace(_farm, Vector3Int.right, 0, out var farm);
+            sim.TryPlace(_water, new Vector3Int(2, 0, 0), 0, out var water);
+            sim.TryPlace(_oxygen, new Vector3Int(2, 0, 1), 0, out var oxygen);
+            Assert.AreEqual(0.75f, sim.Adjacency.GetConsumptionMultiplier(farm), Eps, "옮기기 전: 농장 옆 물 재활용기");
+            var self = new List<GroupAdjacencyPreview>();
+            var neighbors = new List<NeighborAdjacencyPreview>();
+            // 물 재활용기 + 산소 생성기를 코어 반대쪽으로: 농장은 수로 공유를 잃음, 옮긴 둘은 받을 효과 없음
+            sim.PreviewGroupAdjacency(new[] { water, oxygen }, new[] { new Vector3Int(-1, 0, 0), new Vector3Int(-1, 0, 1) }, new[] { 0, 0 }, self, neighbors);
+            Assert.AreEqual(0, self.Count);
+            Assert.AreEqual(1, neighbors.Count);
+            Assert.AreSame(farm, neighbors[0].Module);
+            Assert.AreEqual(-1, neighbors[0].AddedStacks);
+            Assert.IsTrue(sim.Grid.TryGetModule(new Vector3Int(2, 0, 0), out var back) && back == water, "미리보기 뒤 제자리");
+            // 산소 생성기만 농장 옆으로: 자신 산소 +15% (표시 자리 = 새 자리 칸)
+            sim.PreviewGroupAdjacency(new[] { oxygen }, new[] { new Vector3Int(1, 0, 1) }, new[] { 0 }, self, neighbors);
+            Assert.AreEqual(1, self.Count);
+            Assert.AreSame(oxygen, self[0].Module);
+            Assert.AreEqual(0.15f, self[0].Effect.Total, Eps);
+            CollectionAssert.Contains(self[0].Cells, new Vector3Int(1, 0, 1));
+        }
+
         [Test]
         public void Preview_Structured_GivesNeighborModuleAndBenefit()
         {

@@ -33,6 +33,14 @@ namespace SpaceStation.Simulation
     }
 
     /// <summary>배치 미리보기: 새 모듈 때문에 이웃 모듈 하나에 새로 생길 효과 (7-3 화면 표시용).</summary>
+    /// <summary>CONNECT M7 묶음 옮기기 미리보기: 묶음 모듈 하나가 새 자리에서 받을 효과 하나 (Cells = 새 자리 칸 — 표시 자리).</summary>
+    public struct GroupAdjacencyPreview
+    {
+        public ModuleInstance Module;
+        public Vector3Int[] Cells;
+        public AppliedAdjacency Effect;
+    }
+
     public struct NeighborAdjacencyPreview
     {
         public ModuleInstance Module;
@@ -179,6 +187,93 @@ namespace SpaceStation.Simulation
                         neighbors.Add(m);
                 }
             }
+        }
+
+        private readonly List<ModuleInstance> _groupOutsiders = new List<ModuleInstance>();
+        private readonly List<AppliedAdjacency> _groupScratch = new List<AppliedAdjacency>();
+
+        /// <summary>
+        /// CONNECT M7 묶음 옮기기 미리보기 (사용자 2026-11-29 "묶음 전체로" — 전엔 대표 모듈 하나만 · 옛 자리도 이웃으로 셈):
+        /// 묶음을 새 자리에 잠깐 옮겨 둔 채 묶음 모듈마다 새 자리에서 받을 효과 (self) 와, 묶음 밖 이웃 (옛 자리 · 새 자리 이웃 모두)의 효과 변화 (neighbors — 줄면 음수 중첩).
+        /// </summary>
+        public void PreviewGroup(StationGrid grid, IReadOnlyList<ModuleInstance> modules, IReadOnlyList<Vector3Int> origins, IReadOnlyList<int> rotations,
+            List<GroupAdjacencyPreview> self, List<NeighborAdjacencyPreview> neighborEffects)
+        {
+            self.Clear();
+            neighborEffects.Clear();
+            if (!HasRules || grid == null || modules == null || modules.Count == 0)
+                return;
+            _groupOutsiders.Clear();
+            foreach (var m in modules)
+                CollectOutsiders(grid, m, modules); // 옛 자리 이웃 (떠나면 효과가 줄 수 있음)
+            grid.PeekGroupMove(modules, origins, rotations, () =>
+            {
+                foreach (var m in modules)
+                {
+                    if (m == null || m.Data == null)
+                        continue;
+                    CollectOutsiders(grid, m, modules); // 새 자리 이웃
+                    EvaluateAt(grid, m, _groupScratch);
+                    var cells = new Vector3Int[m.Cells.Count];
+                    for (int i = 0; i < cells.Length; i++)
+                        cells[i] = m.Cells[i];
+                    foreach (var a in _groupScratch)
+                        self.Add(new GroupAdjacencyPreview { Module = m, Cells = cells, Effect = a });
+                }
+                foreach (var o in _groupOutsiders)
+                {
+                    if (o.Data == null)
+                        continue;
+                    EvaluateAt(grid, o, _groupScratch);
+                    var before = GetApplied(o);
+                    foreach (var a in _groupScratch)
+                    {
+                        int was = StacksOf(before, a.Rule);
+                        if (a.Stacks != was)
+                            neighborEffects.Add(new NeighborAdjacencyPreview { Module = o, Rule = a.Rule, AddedStacks = a.Stacks - was, Boost = a.Boost });
+                    }
+                    foreach (var b in before)
+                    {
+                        if (StacksOf(_groupScratch, b.Rule) == 0)
+                            neighborEffects.Add(new NeighborAdjacencyPreview { Module = o, Rule = b.Rule, AddedStacks = -b.Stacks, Boost = b.Boost });
+                    }
+                }
+                return PlacementResult.Valid;
+            });
+        }
+
+        private void CollectOutsiders(StationGrid grid, ModuleInstance m, IReadOnlyList<ModuleInstance> group)
+        {
+            if (m == null)
+                return;
+            grid.GetNeighborModules(m, _scratchNeighbors);
+            foreach (var n in _scratchNeighbors)
+            {
+                bool inGroup = false;
+                for (int i = 0; i < group.Count && !inGroup; i++)
+                    inGroup = group[i] == n;
+                if (!inGroup && !_groupOutsiders.Contains(n))
+                    _groupOutsiders.Add(n);
+            }
+        }
+
+        /// <summary>지금 격자에서 그 모듈이 받을 효과 (<see cref="Recalculate"/>와 같은 이웃 · 허브 규칙).</summary>
+        private void EvaluateAt(StationGrid grid, ModuleInstance module, List<AppliedAdjacency> results)
+        {
+            grid.GetNeighborModules(module, _neighbors);
+            AddRelayed(grid, module, _neighbors);
+            _neighborData.Clear();
+            foreach (var n in _neighbors)
+                _neighborData.Add(n.Data);
+            Evaluate(module.Data, _neighborData, results);
+        }
+
+        private static int StacksOf(IReadOnlyList<AppliedAdjacency> list, AdjacencyRule rule)
+        {
+            foreach (var a in list)
+                if (a.Rule == rule)
+                    return a.Stacks;
+            return 0;
         }
 
         /// <summary>대상 데이터와 이웃 목록으로 적용될 규칙을 계산한다 (규칙별 1항목).</summary>

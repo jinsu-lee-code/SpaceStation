@@ -545,6 +545,13 @@ namespace SpaceStation.Simulation
             Adjacency.Preview(Grid, data, origin, rotation, self, neighborEffects);
         }
 
+        /// <summary>CONNECT M7 묶음 옮기기 미리보기 (묶음 전체 — 사용자 2026-11-29).</summary>
+        public void PreviewGroupAdjacency(IReadOnlyList<ModuleInstance> modules, IReadOnlyList<UnityEngine.Vector3Int> origins, IReadOnlyList<int> rotations,
+            List<GroupAdjacencyPreview> self, List<NeighborAdjacencyPreview> neighborEffects)
+        {
+            Adjacency.PreviewGroup(Grid, modules, origins, rotations, self, neighborEffects);
+        }
+
         /// <summary>위치와 무관한 건설 가능 여부 (해금·최대 설치 수).</summary>
         public PlacementResult CheckBuildable(ModuleData data) => _construction.CheckBuildable(data);
 

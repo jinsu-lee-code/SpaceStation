@@ -318,9 +318,9 @@ namespace SpaceStation.UI
             {
                 var moving = _build.Moving; // 12-3b 이동 모드
                 string text = movingGroup != null // CONNECT M7 묶음째
-                    ? $"<b>묶음 {movingGroup.Count}개</b> 옮기기 ({HudText.Cost(_build.GroupCost)})  ·  좌클릭: 새 자리 확정  ·  {K(GameAction.Rotate)}: 회전 ({build.DisplayName} 중심)  ·  우클릭/Esc: 취소"
+                    ? $"<b>묶음 {movingGroup.Count}개</b> 옮기기 ({HudText.Cost(_build.GroupCost)})    {ControlHints.Cap("좌클릭")} 확정    {ControlHints.Cap(K(GameAction.Rotate))} 회전 <size=80%>({build.DisplayName} 중심)</size>    {ControlHints.Cap("우클릭 · Esc")} 취소" // H8 꼴 (2026-11-29)
                     : moving != null
-                    ? $"<b>{build.DisplayName}</b> 옮기기 ({HudText.Cost(_station.Simulation.GetMoveCost(moving))})  ·  좌클릭: 새 자리 확정  ·  {K(GameAction.Rotate)}: 회전  ·  우클릭/Esc: 취소"
+                    ? $"<b>{build.DisplayName}</b> 옮기기 ({HudText.Cost(_station.Simulation.GetMoveCost(moving))})    {ControlHints.Cap("좌클릭")} 확정    {ControlHints.Cap(K(GameAction.Rotate))} 회전    {ControlHints.Cap("우클릭 · Esc")} 취소"
                     : $"<b>{build.DisplayName}</b>    {ControlHints.Cap("좌클릭")} 배치    {ControlHints.Cap(K(GameAction.Rotate))} 회전    {ControlHints.Cap("우클릭 · Esc")} 취소";
                 if (hasTarget && result != PlacementResult.Valid)
                     text += $"\n<color={HudText.Red}>{(moving != null ? "옮기기" : "배치")} 불가: {HudText.PlacementReason(result)}</color>";
