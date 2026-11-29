@@ -160,6 +160,28 @@ namespace SpaceStation.Simulation
         /// <summary>13-1: 규칙이 열렸는지 — 규칙을 정하는 쪽이 있으면 그쪽, 없으면 기존 등급 조건(byGrade).</summary>
         public bool RuleOpen(StationRule rule, bool byGrade) => Rules != null ? Rules.Allows(rule) : byGrade;
 
+        /// <summary>
+        /// 연구 화면 ⑥ 효과 규칙 (다리 <see cref="BridgeResearchData.RequiredRule"/>)이 지금 열렸는지 — 그 시스템이 실제로 도는지와 같게.
+        /// 칸 단위 열 = <see cref="HeatSystem.Active"/> (규칙을 정하는 쪽 · 없으면 등급), 그 밖 = 규칙을 정하는 쪽 (없으면 열림). None = 늘 열림. 여러 비트면 모두 열려야 함.
+        /// </summary>
+        public bool EffectRuleOpen(StationRule rule)
+        {
+            if (rule == StationRule.None)
+                return true;
+            for (int bit = 1; bit != 0 && bit <= (int)rule; bit <<= 1)
+            {
+                var one = (StationRule)bit;
+                if ((rule & one) == 0)
+                    continue;
+                bool open = one == StationRule.Heat
+                    ? (Heat != null ? Heat.Active : RuleOpen(StationRule.Heat, Progression.GradeIndex >= Balance.HeatMinGrade))
+                    : Rules == null || Rules.Allows(one);
+                if (!open)
+                    return false;
+            }
+            return true;
+        }
+
         /// <summary>13-1: 규칙을 정하는 쪽을 붙인다 (모듈 해금의 규칙 조건도 함께).</summary>
         public void SetRules(IStationRules rules)
         {
@@ -265,6 +287,7 @@ namespace SpaceStation.Simulation
 
             // Phase 6 연구: 효과 하나를 모든 시스템이 공유 (연구가 없으면 밸런스 값 그대로)
             Effects = new ResearchEffects(Balance);
+            Effects.BridgeRuleOpen = EffectRuleOpen; // ⑥ 다리 효과 규칙이 닫혀 있으면 읽는 순간 지금 값
             Resources.Effects = Effects;
             Damage.Effects = Effects;
             Durability.Effects = Effects;

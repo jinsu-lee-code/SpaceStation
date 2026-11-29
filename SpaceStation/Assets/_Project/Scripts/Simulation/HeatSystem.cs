@@ -63,7 +63,19 @@ namespace SpaceStation.Simulation
 
         /// <summary>CONNECT A10: 열 규칙이 열렸고, 따뜻함 모듈이 온기 구간 안 (전력 ↓ · 생산 ↑ · 안쪽 = 따뜻한 방).</summary>
         public bool IsWarm(ModuleInstance module)
-            => Comfort != null && Active && PreferenceOf(module) == HeatPreference.Warm && Comfort.InWarmBand(HeatOf(module));
+            => Comfort != null && Active && PreferenceOf(module) == HeatPreference.Warm && InWarmBand(HeatOf(module));
+
+        /// <summary>온기 구간 아래 끝 (설정이 없으면 0).</summary>
+        public float WarmMin => Comfort != null ? Comfort.WarmMin : 0f;
+
+        /// <summary>
+        /// 온기 구간 위 끝 = 판 설정값, 연구 화면 ⑥ 열 회수 (다리)를 마쳤으면 올라감 (<see cref="ResearchEffects.WarmRangeMax"/> — 다리가 없거나
+        /// 효과 규칙 (칸 단위 열)이 닫혀 있으면 판 설정값 그대로). 설정이 없으면 0. 온기 판정 · 상태 글 · 건설 칩 · 열 지도가 모두 이 값.
+        /// </summary>
+        public float WarmMax => Comfort == null ? 0f : Sim != null ? Sim.Effects.WarmRangeMax(Comfort.WarmMax) : Comfort.WarmMax;
+
+        /// <summary>그 열이 온기 구간 (<see cref="WarmMin"/> ~ <see cref="WarmMax"/>) 안인지 (설정이 없으면 false).</summary>
+        public bool InWarmBand(float heat) => Comfort != null && heat >= Comfort.WarmMin - 1e-4f && heat <= WarmMax + 1e-4f;
 
         /// <summary>CONNECT A10: 전력 소비 배율 (온기 구간의 따뜻함 모듈 = 난방 전력 ↓, 그 밖 1).</summary>
         public float PowerDemandMultiplier(ModuleInstance module) => IsWarm(module) ? Comfort.WarmPowerMultiplier : 1f;
@@ -101,7 +113,7 @@ namespace SpaceStation.Simulation
                         warm++;
                 }
                 Sim.Report(Comfort != null
-                    ? $"열 관리 시작: 발열 모듈이 주변을 데웁니다 · 거주 · 농장 · 물 설비는 열 {Comfort.WarmMin:0.#} ~ {Comfort.WarmMax:0.#}에서 온기 (전력 -{(1f - Comfort.WarmPowerMultiplier) * 100f:0}% · 생산 +{(Comfort.WarmProductionMultiplier - 1f) * 100f:0}%) · 온기 {warm}곳 · 과열 {over}개 (J: 열 지도)"
+                    ? $"열 관리 시작: 발열 모듈이 주변을 데웁니다 · 거주 · 농장 · 물 설비는 열 {WarmMin:0.#} ~ {WarmMax:0.#}에서 온기 (전력 -{(1f - Comfort.WarmPowerMultiplier) * 100f:0}% · 생산 +{(Comfort.WarmProductionMultiplier - 1f) * 100f:0}%) · 온기 {warm}곳 · 과열 {over}개 (J: 열 지도)"
                     : $"열 관리 시작: 핵융합로 · 제련소 · 연료전지가 주변을 데웁니다 · 과열 {over}개 (J: 열 지도, 방열판 = 바깥에 노출되게 붙이기)", false);
             }
             // 위험 상태가 이어지면 파손 (파손된 모듈은 열을 내지 않지만 받는 열은 남음 — 방치하면 수리 뒤 다시 위험)
@@ -282,7 +294,7 @@ namespace SpaceStation.Simulation
                 float after = before + data.HeatOutput * Falloff(kv.Value);
                 if (Comfort != null && PreferenceOf(m) == HeatPreference.Warm)
                 {
-                    bool was = Comfort.InWarmBand(before), now = Comfort.InWarmBand(after);
+                    bool was = InWarmBand(before), now = InWarmBand(after);
                     if (!was && now)
                         warmed++;
                     else if (was && !now)
@@ -324,7 +336,7 @@ namespace SpaceStation.Simulation
             switch (PreferenceOf(data))
             {
                 case HeatPreference.Warm:
-                    chip = $"♨ {Comfort.WarmMin:0.#}~{Comfort.WarmMax:0.#} → {WarmChips(data)}";
+                    chip = $"♨ {WarmMin:0.#}~{WarmMax:0.#} → {WarmChips(data)}";
                     break;
                 case HeatPreference.Cool:
                     chip = $"{SpaceStation.UI.HudTheme.Icon("inc_coolant")}♨ 한도 {LimitOf(data):0.#} (보통 {Limit:0.#})";
@@ -365,9 +377,9 @@ namespace SpaceStation.Simulation
             {
                 if (IsWarm(module))
                     return $"열 {h:0.0} · ♨ 온기 ({WarmEffect(module.Data)})";
-                return h < Comfort.WarmMin
-                    ? $"열 {h:0.0} · 온기 아님 (열 {Comfort.WarmMin:0.#} ~ {Comfort.WarmMax:0.#} · 발열 모듈 가까이에)"
-                    : $"열 {h:0.0} · 온기보다 더움 (열 {Comfort.WarmMax:0.#} 넘음, 한도 {limit:0.#})";
+                return h < WarmMin
+                    ? $"열 {h:0.0} · 온기 아님 (열 {WarmMin:0.#} ~ {WarmMax:0.#} · 발열 모듈 가까이에)"
+                    : $"열 {h:0.0} · 온기보다 더움 (열 {WarmMax:0.#} 넘음, 한도 {limit:0.#})";
             }
             return h > 0f && Comfort != null ? $"열 {h:0.0}{tail}" : null; // 설정이 없으면(캠페인) 과열일 때만
         }
@@ -387,10 +399,10 @@ namespace SpaceStation.Simulation
                 float limit = LimitOf(data);
                 if (h > limit + 1e-4f)
                     sb.Append($"열 {h:0.0} · 과열 (한도 {limit:0.#})");
-                else if (pref == HeatPreference.Warm && Comfort.InWarmBand(h))
+                else if (pref == HeatPreference.Warm && InWarmBand(h))
                     sb.Append($"열 {h:0.0} · ♨ 온기 ({WarmEffect(data)})");
                 else if (pref == HeatPreference.Warm)
-                    sb.Append(h < Comfort.WarmMin ? $"열 {h:0.0} · 온기 아님 ({Comfort.WarmMin:0.#} ~ {Comfort.WarmMax:0.#})" : $"열 {h:0.0} · 온기보다 더움");
+                    sb.Append(h < WarmMin ? $"열 {h:0.0} · 온기 아님 ({WarmMin:0.#} ~ {WarmMax:0.#})" : $"열 {h:0.0} · 온기보다 더움");
                 else
                     sb.Append($"열 {h:0.0} / 한도 {limit:0.#} (서늘함)");
             }

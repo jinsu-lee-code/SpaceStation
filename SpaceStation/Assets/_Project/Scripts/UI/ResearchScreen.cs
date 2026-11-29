@@ -73,7 +73,9 @@ namespace SpaceStation.UI
     ///   ⑤ 왼쪽 위 = 판 전용 줄 끼움 자리 (<see cref="ITopLeftRow"/>, partial <see cref="CreateTopLeftRow"/> — 타이쿤 = 해금 줄, main = 비어 있음 · 지금과 같은 화면):
     ///   자리 = <see cref="ResearchTreeLayout.StackTopRow"/>, 펼친 목록이 내려오면 조기 경보 배너 칸이 그 아래로 (<see cref="RowBottomNow"/>), 칩에 마우스 = 막는 노드 숨쉬기
     ///   (<see cref="ResearchTreeLayer.SetMarkedRule"/>), Esc = 고정 카드 → 펼친 줄 → 화면 닫기, 줄이 띄운 창 (해금 고르기)은 화면을 닫지 않고 위에 뜸.
-    ///   다리 ⑥ · 연계 가지 ⑧ · 자동화 줄 ⑨는 다음 단계
+    ///   ⑥ 줄기 ↔ 이웃 선 가운데 = 다리 마름모 (<see cref="ResearchBridgeView"/>): 클릭 = 고정 카드 ([N차 연구 시작] · [취소], 빈 다리 자리 = 안내만), Enter = 다음 단계 시작
+    ///   (진행 중이면 두 번 = 취소), 완료 = 번쩍 + 정팔면체 모서리.
+    ///   연계 가지 ⑧ · 자동화 줄 ⑨는 다음 단계
     /// - 회전: 배치 하나 = 회전값 Q (<see cref="ResearchScreenRotation"/>), 옮기기 0.55초 (<see cref="ResearchScreenTurn"/>), ←↑→↓ · 카메라 이동 키 = 그쪽 이웃.
     ///   층 미끄러짐 (1-3): 지금 층 = 누른 쪽 반대로 그 방향 화면 크기의 40 % 미끄러지며 흐려짐, 새 층 = 누른 쪽에서 들어오며 밝아짐 (같은 진행값 · smoothstep)
     /// - 배경 움직임 (② 후속 2026-11-29): 하늘은 가만히 있어도 아주 느리게 떠돎 (<see cref="ResearchSkyBackdrop.Drift"/>, 하늘 카메라에만 — Q에는 섞지 않음),
@@ -549,7 +551,10 @@ namespace SpaceStation.UI
             HudWindows.Opened += HandleWindowOpened;
             _c.Sim.Research.Completed += HandleCompleted;
             if (_c.Sim.ResearchExpansion != null)
+            {
                 _c.Sim.ResearchExpansion.RecipeUnlocked += HandleRecipeUnlocked;
+                _c.Sim.ResearchExpansion.BridgeCompleted += HandleBridgeCompleted;
+            }
         }
 
         /// <summary>
@@ -651,6 +656,10 @@ namespace SpaceStation.UI
                 RecipeExit = index => UnhoverNode(ResearchTreeLayer.RecipeKey + index),
                 RecipeClick = index => ClickNode(ResearchTreeLayer.RecipeKey + index),
                 RecipeDoubleClick = DoubleClickRecipe,
+                // ⑥ 다리 마름모: 올림 = 안내 카드, 클릭 = 고정 카드 ([N차 연구 시작] · [취소], 빈자리 = 안내만)
+                BridgeEnter = side => HoverNode(ResearchTreeLayer.BridgeKeyOf(side)),
+                BridgeExit = side => UnhoverNode(ResearchTreeLayer.BridgeKeyOf(side)),
+                BridgeClick = side => ClickNode(ResearchTreeLayer.BridgeKeyOf(side)),
             };
             _back = ResearchTreeLayer.Create(_c.Ui, _researchPage, "LayerB", hooks);
             _front = ResearchTreeLayer.Create(_c.Ui, _researchPage, "LayerA", hooks);
@@ -949,11 +958,15 @@ namespace SpaceStation.UI
         }
 
         private bool ValidKey(int key)
-            => ResearchTreeLayer.IsRecipe(key) ? ResearchTreeLayer.RecipeIndex(key) < _front.RecipeCount : key >= 1 && key <= ResearchTreeModel.Levels;
+            => ResearchTreeLayer.IsBridge(key) || (ResearchTreeLayer.IsRecipe(key) ? ResearchTreeLayer.RecipeIndex(key) < _front.RecipeCount : key >= 1 && key <= ResearchTreeModel.Levels);
 
         /// <summary>④ 그 노드 번호의 레시피 네모 (레벨 노드 · 없음 = null).</summary>
         private ResearchRecipeNode RecipeNodeAt(int key)
             => ResearchTreeLayer.IsRecipe(key) ? _front.Model.Recipes.Node(ResearchTreeLayer.RecipeIndex(key)) : null;
+
+        /// <summary>⑥ 그 노드 번호의 다리 자리 (그 밖 = null).</summary>
+        private ResearchBridgeNode BridgeNodeAt(int key)
+            => ResearchTreeLayer.IsBridge(key) ? _front.Model.Bridges.Node(ResearchTreeLayer.BridgeSide(key)) : null;
 
         /// <summary>④ 레시피 네모 더블클릭: 고른 채 [합성] 탭 그 항목으로 (공개 전 레시피는 합성 창 목록에 없어 고르기만).</summary>
         private void DoubleClickRecipe(int index)
@@ -1011,6 +1024,11 @@ namespace SpaceStation.UI
                 PressEnterRecipe(RecipeNodeAt(_pinned));
                 return;
             }
+            if (ResearchTreeLayer.IsBridge(_pinned))
+            {
+                PressEnterBridge(BridgeNodeAt(_pinned));
+                return;
+            }
             var node = model.Node(_pinned);
             if (node == null || _pinned != model.NextLevel)
             {
@@ -1055,12 +1073,49 @@ namespace SpaceStation.UI
             StartPinned();
         }
 
+        /// <summary>⑥ 다리 고정 카드에서 Enter: 다음 단계 시작 · 진행 중이면 취소 확인 → 한 번 더 = 취소 (레벨 노드와 같은 손버릇). 빈자리 · 다 마침 = 오류 소리.</summary>
+        private void PressEnterBridge(ResearchBridgeNode node)
+        {
+            if (node == null || node.IsEmpty)
+            {
+                AudioService.TryPlay(l => l.UiError);
+                return;
+            }
+            if (node.Running != null)
+            {
+                if (_cancelArmed)
+                    CancelPinned();
+                else
+                {
+                    _cancelArmed = true;
+                    AudioService.TryPlay(l => l.UiTab);
+                    RefreshCards();
+                }
+                return;
+            }
+            if (node.Next == null)
+            {
+                AudioService.TryPlay(l => l.UiError);
+                return;
+            }
+            StartPinned();
+        }
+
         private void StartPinned()
         {
             var recipe = RecipeNodeAt(_pinned);
             if (recipe != null)
             {
                 ResearchActions.StartRecipe(_c.Sim, recipe.Recipe); // ④ 합성 창 "해금 연구 시작"과 같음 (비용 · 포인트 · 슬롯 · 소리)
+                _cancelArmed = false;
+                RefreshResearch();
+                return;
+            }
+            var bridge = BridgeNodeAt(_pinned);
+            if (bridge != null)
+            {
+                if (bridge.Bridge != null)
+                    ResearchActions.StartBridge(_c.Sim, bridge.Bridge); // ⑥ 다음 단계 (시작 비용 1회 · 연구 포인트 없음 · 일반 연구소 슬롯)
                 _cancelArmed = false;
                 RefreshResearch();
                 return;
@@ -1076,8 +1131,14 @@ namespace SpaceStation.UI
         private void CancelPinned()
         {
             var recipe = RecipeNodeAt(_pinned);
+            var bridge = BridgeNodeAt(_pinned);
             if (recipe != null)
                 ResearchActions.CancelRecipe(_c.Sim, recipe.Recipe); // ④ 합성 창 "연구 취소"와 같음 (비용 · 포인트 환급 없음)
+            else if (bridge != null)
+            {
+                if (bridge.Bridge != null)
+                    ResearchActions.CancelBridge(_c.Sim, bridge.Bridge); // ⑥ 진행률 · 시작 비용 잃음, 마친 단계는 그대로
+            }
             else
             {
                 var model = _front.Model;
@@ -1096,6 +1157,8 @@ namespace SpaceStation.UI
                 Navigate(ResearchScreenNav.Key.Recipes);
                 return;
             }
+            if (ResearchTreeLayer.IsBridge(_pinned))
+                return; // ⑥ 다리 카드에는 셋째 단추가 없음 (연구 포인트를 받지 않음)
             _usePoint = !_usePoint;
             RefreshResearch();
         }
@@ -1115,8 +1178,10 @@ namespace SpaceStation.UI
             if (_cancelArmed && _pinned > 0)
             {
                 var recipe = RecipeNodeAt(_pinned);
+                var bridgeNode = BridgeNodeAt(_pinned);
                 bool researching = recipe != null
                     ? recipe.State == RecipeNodeState.Researching || recipe.State == RecipeNodeState.Paused
+                    : bridgeNode != null ? bridgeNode.Running != null
                     : model.Node(_pinned) is ResearchLevelNode node && (node.State == ResearchNodeState.Researching || node.State == ResearchNodeState.Paused);
                 if (!researching)
                     _cancelArmed = false; // 연구가 끝났거나 취소됨
@@ -1125,11 +1190,18 @@ namespace SpaceStation.UI
             {
                 _pinnedCard.Level = _pinned;
                 var recipe = RecipeNodeAt(_pinned);
+                var bridge = BridgeNodeAt(_pinned);
                 if (recipe != null)
                 {
                     _pinnedCard.SetContent(ResearchNodeCard.RecipeContent(_c.Sim, model, recipe, true, _cancelArmed),
                         ResearchNodeCard.RecipeNote(recipe, _cancelArmed), ResearchNodeCard.RecipeButtons(recipe, _cancelArmed));
                     _pinnedCard.SetPictures(SlotPictures(recipe));
+                }
+                else if (bridge != null) // ⑥ 다리 (빈자리 = 안내만, 단추 없음)
+                {
+                    _pinnedCard.SetContent(ResearchNodeCard.BridgeContent(_c.Sim, bridge, true, _cancelArmed),
+                        ResearchNodeCard.BridgeNote(bridge, _cancelArmed), ResearchNodeCard.BridgeButtons(bridge, _cancelArmed));
+                    _pinnedCard.SetPictures(BridgePictures(bridge));
                 }
                 else
                 {
@@ -1145,10 +1217,16 @@ namespace SpaceStation.UI
             {
                 _hoverCard.Level = _hovered;
                 var recipe = RecipeNodeAt(_hovered);
+                var bridge = BridgeNodeAt(_hovered);
                 if (recipe != null)
                 {
                     _hoverCard.SetContent(ResearchNodeCard.RecipeContent(_c.Sim, model, recipe, false, false), null, default);
                     _hoverCard.SetPictures(SlotPictures(recipe));
+                }
+                else if (bridge != null)
+                {
+                    _hoverCard.SetContent(ResearchNodeCard.BridgeContent(_c.Sim, bridge, false, false), null, default);
+                    _hoverCard.SetPictures(BridgePictures(bridge));
                 }
                 else
                 {
@@ -1159,6 +1237,15 @@ namespace SpaceStation.UI
             }
             else
                 _hoverCard.Show(false);
+        }
+
+        private readonly List<ModuleData> _bridgePictures = new List<ModuleData>(ResearchNodeCard.MaxPictures);
+
+        /// <summary>⑥ 다리 · 빈 다리 자리 카드의 그림 칩 = 지나는 레시피 결과 모듈 (공개된 것만, 카드가 베껴 둠 — 목록 하나를 다시 씀).</summary>
+        private List<ModuleData> BridgePictures(ResearchBridgeNode node)
+        {
+            ResearchNodeCard.BridgePictures(node, _bridgePictures);
+            return _bridgePictures;
         }
 
         /// <summary>④ 레시피 연구 슬롯이 0이면 "슬롯을 주는 모듈" 그림 칩 (데이터에서 찾음), 아니면 없음.</summary>
@@ -1204,8 +1291,7 @@ namespace SpaceStation.UI
             bool clear = true;
             if (_pinnedCard.Visible)
             {
-                _layout.AvoidRects(_avoid, _front.RightY, _extra);
-                var p = CardSpot(_pinnedCard, canvas);
+                var p = SpotAvoidingBridges(_pinnedCard, canvas);
                 var rect = ResearchTreeLayout.CardRect(p, _pinnedCard.Size);
                 clear &= ResearchTreeLayout.IsClear(rect, _avoid);
                 _pinnedCard.SetPosition(p);
@@ -1213,19 +1299,41 @@ namespace SpaceStation.UI
             }
             if (_hoverCard.Visible)
             {
-                _layout.AvoidRects(_avoid, _front.RightY, _extra);
-                var p = CardSpot(_hoverCard, canvas);
+                var p = SpotAvoidingBridges(_hoverCard, canvas);
                 if (_pinnedCard.Visible && !ResearchTreeLayout.IsClear(ResearchTreeLayout.CardRect(p, _hoverCard.Size), _avoid))
                 {
                     // ④ 가지 줄까지 피하면 고정 카드 옆에 자리가 없는 화면: 안내 카드는 고정 카드만 덮어도 됨 (마우스가 노드 위에 있는 동안만, HUD · 가지 · 줄기는 안 덮음)
                     _extra.RemoveAt(_extra.Count - 1);
-                    _layout.AvoidRects(_avoid, _front.RightY, _extra);
-                    p = CardSpot(_hoverCard, canvas);
+                    p = SpotAvoidingBridges(_hoverCard, canvas);
                 }
                 clear &= ResearchTreeLayout.IsClear(ResearchTreeLayout.CardRect(p, _hoverCard.Size), _avoid);
                 _hoverCard.SetPosition(p);
             }
             return !popup || clear;
+        }
+
+        private readonly List<Rect> _extraBridges = new List<Rect>(24);
+
+        /// <summary>
+        /// ⑥ 카드 자리: 다리 마름모 넷 (+ 빈자리의 지나는 레시피 그림)도 피해 보고, 자리가 없으면 (다리 자리는 화면 위 · 아래 · 좌우 가운데라 큰 카드는 좁음)
+        /// 마름모만 덮어도 되게 다시 놓음 — HUD · 줄기 · 가지 · <see cref="_extra"/>는 늘 피함, 다리 카드는 제 마름모 옆에 서므로 제 마름모는 덮지 않음.
+        /// 끝난 뒤 <see cref="_avoid"/> = 마지막에 쓴 피할 칸. 할당 없음.
+        /// </summary>
+        private Vector2 SpotAvoidingBridges(ResearchNodeCard card, Vector2 canvas)
+        {
+            _extraBridges.Clear();
+            _extraBridges.AddRange(_extra);
+            _front.BridgeRects(_extraBridges);
+            _layout.AvoidRects(_avoid, _front.RightY, _extraBridges);
+            var p = CardSpot(card, canvas);
+            if (ResearchTreeLayout.IsClear(ResearchTreeLayout.CardRect(p, card.Size), _avoid))
+                return p;
+            _extraBridges.Clear();
+            _extraBridges.AddRange(_extra);
+            if (ResearchTreeLayer.IsBridge(card.Level))
+                _extraBridges.Add(_front.BridgeArea(ResearchTreeLayer.BridgeSide(card.Level))); // 다리 카드는 제 마름모 · 그림은 늘 피함 (좁은 화면에서 화면 끝에 밀려도)
+            _layout.AvoidRects(_avoid, _front.RightY, _extraBridges);
+            return CardSpot(card, canvas);
         }
 
         /// <summary>카드 자리: 레벨 노드 = 노드 옆, ④ 레시피 = 그 줄 오른쪽 끝 다음 또는 줄기 왼쪽 (피할 칸 = <see cref="_avoid"/>).</summary>
@@ -1235,6 +1343,11 @@ namespace SpaceStation.UI
             var node = _front.NodePosition(key);
             if (ResearchTreeLayer.IsRecipe(key))
                 return ResearchTreeLayout.PlaceRecipeCard(node, _front.RecipeRowRect(ResearchTreeLayer.RecipeIndex(key)), _layout.NodeHalfWidth, card.Size, canvas, _avoid);
+            if (ResearchTreeLayer.IsBridge(key))
+            {
+                var side = ResearchTreeLayer.BridgeSide(key);
+                return _layout.PlaceBridgeCard(side, node, _front.BridgeArea(side), card.Size, _avoid);
+            }
             return ResearchTreeLayout.PlaceCard(node, _layout.NodeHalfWidth, card.Size, canvas, _avoid);
         }
 
@@ -1256,6 +1369,23 @@ namespace SpaceStation.UI
                 RefreshResearch();
                 _front.FlashNeighbor(side);
             }
+        }
+
+        /// <summary>
+        /// ⑥ 다리 한 단계 완료 (<see cref="ResearchExpansionSystem.BridgeCompleted"/>): 지금 층에 그 다리가 보이면 마름모가 한 번 번쩍 (안 · 바깥 겹이 켜짐),
+        /// 정팔면체 모형 그 모서리는 바로 다시 읽어 밝아짐 (0.25초를 기다리지 않음).
+        /// </summary>
+        private void HandleBridgeCompleted(BridgeResearchData bridge, int tier)
+        {
+            if (!_open || bridge == null)
+                return;
+            _octa.Refresh(_c.Sim);
+            if (_tab != ResearchScreenTab.Research || _turn.Turning || !_front.HasShown)
+                return;
+            RefreshResearch();
+            foreach (ResearchScreenSide side in ResearchScreenLayout.Sides)
+                if (_front.Model.Bridges.Node(side).Bridge == bridge)
+                    _front.FlashBridge(side);
         }
 
         /// <summary>④ 레시피 해금 (해금 연구 완료): 지금 분야의 네모면 한 번 번쩍.</summary>
@@ -1400,7 +1530,10 @@ namespace SpaceStation.UI
             {
                 _c.Sim.Research.Completed -= HandleCompleted;
                 if (_c.Sim.ResearchExpansion != null)
+                {
                     _c.Sim.ResearchExpansion.RecipeUnlocked -= HandleRecipeUnlocked;
+                    _c.Sim.ResearchExpansion.BridgeCompleted -= HandleBridgeCompleted;
+                }
             }
             if (_open)
             {

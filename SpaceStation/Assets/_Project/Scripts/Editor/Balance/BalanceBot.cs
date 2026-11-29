@@ -1069,7 +1069,7 @@ namespace SpaceStation.Editor.Balance
                 float h = heat.PreviewHeatAt(cells);
                 if (h > heat.LimitOf(data) + 1e-4f)
                     score -= 10f;
-                else if (pref == HeatPreference.Warm && heat.Comfort.InWarmBand(h))
+                else if (pref == HeatPreference.Warm && heat.InWarmBand(h)) // 연구 화면 ⑥ 열 회수 (다리)를 마쳤으면 넓어진 구간
                     score += Produces(data) ? 7.5f : 3f;
             }
             if (source)

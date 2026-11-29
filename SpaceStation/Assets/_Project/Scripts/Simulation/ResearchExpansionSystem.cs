@@ -63,7 +63,8 @@ namespace SpaceStation.Simulation
     ///   일반 슬롯은 레벨 연구가 먼저 쓰고 남은 슬롯에서 진행 (새 레벨 연구는 연계 연구가 쓰는 슬롯을 빼고 판정).
     /// - 통합 연구 (다리, 연구 화면 ①, docs/DESIGN_research_screen.md 2-2): 이웃 두 분야가 모두 단계 조건 레벨 (1차 3 · 2차 6)이면
     ///   다음 단계를 일반 연구 슬롯에서 (연계 연구 다음 순서로 슬롯을 받음). 비용 · 전력 · 시간 = 분야 A의 Lv.(조건 + 1) 연구 값.
-    ///   효과는 마치면 늘 켜짐 (<see cref="ResearchEffects.SetBridges"/>, 레벨 · 연계 층과 따로).
+    ///   효과는 마치면 켜짐 (<see cref="ResearchEffects.SetBridges(IReadOnlyList{ResearchModifier}, IReadOnlyList{StationRule})"/>, 레벨 · 연계 층과 따로) —
+    ///   다리의 효과 규칙 (<see cref="BridgeResearchData.RequiredRule"/>)이 닫혀 있는 동안은 읽는 곳에서 지금 값 (⑥).
     /// 설정이 없으면 시스템 없음 (레시피는 자동 해금 표시만 = 12-3과 같음).
     /// </summary>
     public sealed class ResearchExpansionSystem : StationSystem
@@ -82,6 +83,7 @@ namespace SpaceStation.Simulation
         private readonly Dictionary<BridgeResearchData, int> _bridgeStage = new Dictionary<BridgeResearchData, int>();
         private readonly List<ExpansionProject> _bridgeProjects = new List<ExpansionProject>();
         private readonly List<ResearchModifier> _bridgeModifiers = new List<ResearchModifier>();
+        private readonly List<StationRule> _bridgeModifierRules = new List<StationRule>(); // ⑥ 값마다 그 다리의 효과 규칙
         private string _bridgeKey = "";
 
         /// <summary>레시피가 해금됨 · 연계 연구가 끝남 · 통합 연구 한 단계가 끝남 (UI 알림).</summary>
@@ -384,6 +386,20 @@ namespace SpaceStation.Simulation
             return true;
         }
 
+        /// <summary>
+        /// ⑥ 시험 · 개발 메뉴용: 진행 중인 다리 단계의 진행률을 정함 (0 ~ 0.999 — 끝내기는 다음 틱이 그대로 처리해 완료 알림 · 연출 · 효과가 평소와 같음).
+        /// 진행 중인 단계가 없으면 false.
+        /// </summary>
+        public bool SetBridgeProgress(BridgeResearchData bridge, float progress)
+        {
+            var p = ProjectOf(bridge);
+            if (p == null)
+                return false;
+            p.Progress = Math.Max(0f, Math.Min(0.999f, progress));
+            Changed?.Invoke();
+            return true;
+        }
+
         /// <summary>시험 · 세이브용: 마친 단계를 직접 정함 (0 ~ 단계 수).</summary>
         public void SetStage(BridgeResearchData bridge, int stage)
         {
@@ -510,11 +526,15 @@ namespace SpaceStation.Simulation
             Sim.ApplyConsumptionMultipliers(); // 폐쇄 순환 = 주민 소비 배율
         }
 
-        /// <summary>마친 통합 연구 단계가 바뀌면 다리 층 효과를 다시 넣음 (다리마다 1차 → 마친 단계 순서, 높은 단계가 덮어씀).</summary>
+        /// <summary>
+        /// 마친 통합 연구 단계가 바뀌면 다리 층 효과를 다시 넣음 (다리마다 1차 → 마친 단계 순서, 높은 단계가 덮어씀).
+        /// ⑥ 값마다 그 다리의 효과 규칙을 함께 넣음 — 규칙이 닫혀 있으면 읽는 곳에서 지금 값 (<see cref="ResearchEffects.GetBridge"/>).
+        /// </summary>
         private void RefreshBridgeEffects(bool force)
         {
             var key = new System.Text.StringBuilder();
             _bridgeModifiers.Clear();
+            _bridgeModifierRules.Clear();
             foreach (var bridge in _config.Bridges)
             {
                 int stage = StageOf(bridge);
@@ -524,15 +544,20 @@ namespace SpaceStation.Simulation
                 for (int t = 1; t <= stage; t++)
                 {
                     var def = bridge.GetTier(t);
-                    if (def != null && def.Modifiers != null)
-                        _bridgeModifiers.AddRange(def.Modifiers);
+                    if (def == null || def.Modifiers == null)
+                        continue;
+                    foreach (var m in def.Modifiers)
+                    {
+                        _bridgeModifiers.Add(m);
+                        _bridgeModifierRules.Add(bridge.RequiredRule);
+                    }
                 }
             }
             string k = key.ToString();
             if (!force && k == _bridgeKey)
                 return;
             _bridgeKey = k;
-            Sim.Effects.SetBridges(_bridgeModifiers);
+            Sim.Effects.SetBridges(_bridgeModifiers, _bridgeModifierRules);
         }
 
         public override void OnModulePlaced(ModuleInstance module) => Changed?.Invoke();

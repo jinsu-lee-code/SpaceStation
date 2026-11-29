@@ -63,7 +63,7 @@ namespace SpaceStation.Simulation
         public ResearchCategoryData Data;
         public int Level;
         public int MaxLevel;
-        /// <summary>그 분야에 지금 시작할 수 있는 것이 있음 (다음 레벨 · 연계 연구, <see cref="ResearchStartable.CountIn"/>) → 숨쉬기.</summary>
+        /// <summary>그 분야에 지금 시작할 수 있는 것이 있음 (다음 레벨 · 연계 연구 · ⑥ 그 분야가 낀 다리, <see cref="ResearchStartable.CountIn"/>) → 숨쉬기.</summary>
         public bool HasStartable;
     }
 
@@ -92,8 +92,11 @@ namespace SpaceStation.Simulation
         /// <summary>다음 레벨 (최고 레벨이면 0).</summary>
         public int NextLevel => Data != null && Level < MaxLevel ? Level + 1 : 0;
 
-        /// <summary>④ 그 분야의 레시피 가지 (줄기 오른쪽 네모, <see cref="Refresh"/>가 함께 채움).</summary>
+        /// <summary>④ 그 분야의 레시피 가지 (줄기 오른쪽 네모, <see cref="Refresh(StationSimulation, ResearchCategory, bool)"/>가 함께 채움).</summary>
         public ResearchRecipeBranch Recipes { get; } = new ResearchRecipeBranch();
+
+        /// <summary>⑥ 상하좌우 다리 마름모 넷 (배치를 받는 <see cref="Refresh(StationSimulation, ResearchScreenLayout, bool)"/>가 함께 채움).</summary>
+        public ResearchBridgeModel Bridges { get; } = new ResearchBridgeModel();
 
         public ResearchTreeModel()
         {
@@ -117,6 +120,13 @@ namespace SpaceStation.Simulation
             for (int i = 0; i < Levels; i++)
                 Fill(_nodes[i], sim, project, usePoint);
             Recipes.Refresh(sim, category);
+        }
+
+        /// <summary>⑥ 그 배치의 가운데 분야 노드 8 · 레시피 가지 + 상하좌우 다리 넷.</summary>
+        public void Refresh(StationSimulation sim, ResearchScreenLayout layout, bool usePoint = false)
+        {
+            Refresh(sim, layout.Center, usePoint);
+            Bridges.Refresh(sim, layout);
         }
 
         private void Fill(ResearchLevelNode node, StationSimulation sim, ResearchProject project, bool usePoint)

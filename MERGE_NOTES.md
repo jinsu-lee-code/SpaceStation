@@ -4207,3 +4207,18 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드. tycoon만: `ResearchScreen.Tycoon.cs` · `UnlockRowView.cs` · `UnlockChoiceSystem` 기록 · `UnlockRowTests` · `UnlockChoiceTests` 추가분.
+
+## M-404. 연구 화면 ⑥ — 다리 그리기 · 효과 셋 (열 회수 · 피해 통제 공통, 원거리 채굴은 tycoon) (2026-11-30, `main`)
+
+사용자 결정 (2026-11-29): Q5 2차 = 같은 규칙 값 키움 · Q6 가안 그대로 · Q7 비용 = Lv.4 / Lv.7 값 + 일반 슬롯 · Q8 빈 다리 = 점선 + 지나는 레시피 그림.
+
+- 새 파일 `Simulation/ResearchBridgeModel` · `UI/ResearchBridgeView` · 시험 `ResearchBridgeScreenTests`
+- 효과 층: `ResearchEffects.SetBridges(mods, rules)` · `BridgeRuleOpen` · `StationSimulation.EffectRuleOpen` (규칙 닫힘 = 효과 없음), `ResearchExpansionSystem` 규칙 넘김 · `SetBridgeProgress`
+- 효과를 읽는 곳: `HeatSystem.WarmMax` (열 회수) · `DamageSystem` 확산 시간 · `StationEventEffects` 번진 피해 · `StationMeteors` 알림 글 (피해 통제) · `ExplorationSystem.ReachRadiusRule` 고리 · `ExplorationView` 범위 선 · `BalanceBot` (온기 판정)
+- 화면: 마름모 · 빈자리 그림 · 다리 카드 (`ResearchNodeCard` · `ResearchActions.StartBridge / CancelBridge`) · 배지 · 추적기 (`ResearchStartable` 기본 = 다리 포함, 새 화면 스위치일 때)
+- 다리가 없으면 결과 = 지금 그대로 (기본값 = 밸런스 값)
+
+**확인 (tycoon)**: EditMode 206 통과, 3번 슬롯 플레이 (다리 시작 → 완료 → 켜짐 · 효과 · 알림 · 모형 모서리). main = csc 컴파일 (BalanceBot · HeatSystem · ResearchEffects · ResearchExpansionSystem · StationSimulation은 3-way, StationMeteors는 main의 자동 수리 문구를 살리고 확산 시간만 효과 값으로).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `OreVeinSystem` 원거리 채굴 · `OreVeinTests` 1.

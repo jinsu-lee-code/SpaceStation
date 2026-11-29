@@ -52,6 +52,7 @@ namespace SpaceStation.UI
         private readonly List<Marker> _markers = new List<Marker>();
         private float _nextText;
         private bool _initial;
+        private int _shownReach; // 범위 선을 그린 닿는 범위 (칸) — 바뀌면 다시 놓음
 
         private sealed class Spin
         {
@@ -129,6 +130,7 @@ namespace SpaceStation.UI
 
         private void Rebuild()
         {
+            _shownReach = _explore.ReachRadius;
             var sites = _explore.Sites;
             while (_markers.Count < sites.Count)
                 _markers.Add(Create());
@@ -149,7 +151,7 @@ namespace SpaceStation.UI
                     ClearBody(m);
                 }
                 m.Root.transform.position = GridConfig.CellToWorld(m.Site.Cell);
-                float half = (_explore.Config.ReachRadius + 0.5f) * GridConfig.CellSize;
+                float half = (_shownReach + 0.5f) * GridConfig.CellSize; // 연구 화면 ⑥ 판이 정한 닿는 범위 (엔드리스 광맥 = 원거리 채굴만큼 넓어짐)
                 for (int e = 0; e < 12; e++)
                 {
                     int axis = e / 4; // 0 = x 방향 선, 1 = y, 2 = z
@@ -434,7 +436,11 @@ namespace SpaceStation.UI
                 _camera = Camera.main;
             bool refreshText = Time.unscaledTime >= _nextText;
             if (refreshText)
+            {
                 _nextText = Time.unscaledTime + 0.25f;
+                if (_explore.ReachRadius != _shownReach)
+                    Rebuild(); // 연구 화면 ⑥ 원거리 채굴을 마치면 범위 선이 넓어짐 (0.25초마다 확인)
+            }
             float t = Time.unscaledTime;
             float pulse = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(t * 2.4f));
             foreach (var m in _markers)

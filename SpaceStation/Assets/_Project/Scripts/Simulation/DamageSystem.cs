@@ -195,8 +195,9 @@ namespace SpaceStation.Simulation
         {
             if (module == null || Immune || _damaged.ContainsKey(module))
                 return false;
-            // 8-1: 모듈별 확산 시간 배율 (핵융합로 0.5 = 2배 빠름)
-            float spreadAfter = _config.SpreadAfterSeconds * (module.Data != null ? module.Data.SpreadTimeMultiplier : 1f)
+            // 8-1: 모듈별 확산 시간 배율 (핵융합로 0.5 = 2배 빠름) · 연구 화면 ⑥ 피해 통제 (다리 — 없으면 밸런스 값 그대로)
+            float baseSpread = Effects != null ? Effects.SpreadAfterSeconds : _config.SpreadAfterSeconds;
+            float spreadAfter = baseSpread * (module.Data != null ? module.Data.SpreadTimeMultiplier : 1f)
                                 * Adj(module, AdjacencyEffect.SpreadTime); // CONNECT A8 인화 위험 (산소원 ← 발열원)
             float destroyAfter = _config.DestroyAfterSeconds * (Effects != null ? Effects.Policy(PolicyStat.DestroyTimer) : 1f); // 12-3c 정책 (비상 대비)
             if (module.Data != null && module.Data.Armored) // 8-5 장갑 격벽: 확산·파괴 없음 (누출은 OxygenLeakPerSecond에서 제외)

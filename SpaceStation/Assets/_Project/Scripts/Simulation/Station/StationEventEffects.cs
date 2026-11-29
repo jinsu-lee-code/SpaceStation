@@ -118,7 +118,7 @@ namespace SpaceStation.Simulation
             int index = Math.Min(_spreadCandidates.Count - 1, (int)(_random01() * _spreadCandidates.Count));
             var target = _spreadCandidates[index];
             _sim.Damage.Damage(target);
-            _sim.Durability.ApplyImpact(target, _sim.Balance.SpreadDurabilityDamage);
+            _sim.Durability.ApplyImpact(target, _sim.Effects.SpreadDurabilityDamage); // 연구 화면 ⑥ 피해 통제 2차 (다리가 없으면 밸런스 값 그대로)
             _sim.Session.RecordSpread();
             DamageSpread?.Invoke(source, target);
             string from = source.Data != null ? source.Data.DisplayName : source.ToString();
