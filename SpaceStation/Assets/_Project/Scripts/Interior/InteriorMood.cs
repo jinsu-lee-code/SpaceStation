@@ -28,6 +28,8 @@ namespace SpaceStation.Interior
         Alarm,
         /// <summary>비활성(코어와 끊김): 방 조명 꺼짐 + 바닥 호박색 비상등.</summary>
         Emergency,
+        /// <summary>정전의 밤 (전력 효율이 <see cref="InteriorMoodTuning.BlackoutBelow"/> 아래): 방 조명 꺼짐 + 붉은 비상등이 천천히 맥박 · 경보음.</summary>
+        Blackout,
     }
 
     /// <summary>11-10 방 조명 연출 값 (<see cref="InteriorMoodRules.Evaluate"/>의 결과).</summary>
@@ -90,6 +92,15 @@ namespace SpaceStation.Interior
         public float EmergencyIntensity = 4f;
         public float EmergencyRange = 7f;
 
+        [Header("정전의 밤 (서사판 14-7b — 0이면 쓰지 않음)")]
+        [Tooltip("전력 효율이 이 값보다 낮으면 정전: 방 조명이 꺼지고 붉은 비상등 · 경보음 (파손 방은 파손 연출이 먼저). 0 = 쓰지 않음 (전력 부족은 어둡게 · 깜빡임만)")]
+        public float BlackoutBelow = 0f;
+        public Color BlackoutColor = new Color(1f, 0.16f, 0.1f);
+        public float BlackoutIntensity = 3.5f;
+        public float BlackoutRange = 7f;
+        [Tooltip("비상등 맥박 (초당 횟수)")]
+        public float BlackoutPulse = 0.5f;
+
         [Header("태양 폭풍")]
         [Tooltip("지직거림 세기 (세기 배율의 ±)")]
         public float StormJitter = 0.12f;
@@ -134,6 +145,12 @@ namespace SpaceStation.Interior
                 mood.Mode = RoomLightMode.Alarm;
                 mood.Brightness *= t.AlarmBrightness;
                 mood.Tint = t.AlarmTint;
+            }
+            else if (t.BlackoutBelow > 0f && c.Power < t.BlackoutBelow)
+            {
+                mood.Mode = RoomLightMode.Blackout; // 정전의 밤: 방 조명은 꺼지고 비상등만
+                mood.Brightness = 0f;
+                mood.FlickerRate = 0f;
             }
             return mood;
         }
