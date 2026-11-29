@@ -4057,3 +4057,14 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-29 같은 코드.
+
+## M-393. 새 시스템 처음 안내 카드 (2026-11-29, `main` — 공통 틀 · 공통 시스템, 판 전용은 partial)
+
+사용자 결정 (2026-11-29, 개선 제안 2차): 11-26 뒤 몰린 새 시스템에 안내가 없었음 → 처음 나올 때 작은 카드 한 장, 눌러서 닫기만.
+
+- 새 파일 `UI/SystemIntroCards` (`Offer(id, icon, title, line, keys)` — 한 번만 · 눌러서만 닫힘 · 차례로 · 내부에 있는 동안은 기다림) · `UI/SystemIntroTriggers` (partial, `RuntimeInitializeOnLoadMethod`로 `SimulationHost`에 붙음): 묶음 선택 · 열 관리 · 배전 범위 · 함대 습격. 판 전용 시스템은 `partial void CheckEdition` (main = 없음, tycoon = `SystemIntroTriggers.Tycoon.cs` 광맥 · 비리 · 공급 사슬)
+
+**확인 (tycoon)**: 3번 슬롯 — 카드 두 장 차례로 · 눌러 닫기 · 기록. main = csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드. tycoon만: `SystemIntroTriggers.Tycoon.cs`.
