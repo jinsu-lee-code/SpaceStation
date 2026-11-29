@@ -229,7 +229,7 @@ namespace SpaceStation.Building
         {
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
-            if (keyboard == null || mouse == null || InputGate.Blocked)
+            if (keyboard == null || mouse == null || InputGate.Blocked || SpaceStation.UI.HudWindows.FullScreen) // 연구 화면 ②: 건설 단축키 · 배치 멈춤
                 return;
 
             HandleSelectionKeys(keyboard);

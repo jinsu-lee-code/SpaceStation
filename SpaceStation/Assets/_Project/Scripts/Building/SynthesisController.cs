@@ -112,7 +112,7 @@ namespace SpaceStation.Building
                 return;
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
-            if (keyboard == null || mouse == null || InputGate.Blocked || Synthesis == null)
+            if (keyboard == null || mouse == null || InputGate.Blocked || Synthesis == null || SpaceStation.UI.HudWindows.FullScreen) // 연구 화면 ②: 합성 위치 지정 멈춤
                 return;
 
             if ((keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame) || mouse.rightButton.wasPressedThisFrame)

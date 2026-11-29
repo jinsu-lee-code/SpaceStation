@@ -204,7 +204,7 @@ namespace SpaceStation.UI
         private void Update()
         {
             var keyboard = Keyboard.current;
-            if (keyboard == null || InputGate.Blocked || _build.Selected != null || _selection.Selected == null)
+            if (keyboard == null || InputGate.Blocked || HudWindows.FullScreen || _build.Selected != null || _selection.Selected == null) // 연구 화면 ②: 수리 · 정비 · 옮기기 키 멈춤
                 return;
             if (_selection.IsGroup)
             {

@@ -4125,3 +4125,18 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-29 같은 코드. tycoon `ResearchStat`에 M-127 값 셋이 이름만 먼저 들어가 있음 (main과 같은 번호) — 합칠 때 겹치면 main 쪽 줄 하나로.
+
+## M-398. 연구 화면 ② 화면 틀 · 우주 배경 · 회전 (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29): 배경 = C안 (지금 스카이박스, 홀로 UI와 닮은 듯 우주의 넓음), Q1 지구본, Q2 T 하나에 [연구 | 합성] 탭, Q3 열린 동안 시간 = 설정 (기본 흐름).
+
+- 새 파일 `UI/ResearchScreen` · `UI/ResearchSkyBackdrop` (먼 자리 (0, 6500, 0) 하늘 카메라 → RT, `SkyOffset` 하늘 비틀기) · `Simulation/ResearchScreenRotation` (+ `ResearchScreenTurn`) · `Core/PauseWhileOpen` · `Editor/ResearchScreenMenu` (숨은 스위치) · 시험 `ResearchScreenTests` 15
+- `HudWindows.FullScreen` — `OrbitCameraController` · `BuildController` · `ModuleSelectionController` · `SynthesisController` · `SelectionActionsPanel` · `HeatMapView`가 읽고 멈춤
+- `HoloUi.CornerBrackets` (`InteriorXRayMap` 테두리도 이것으로, 모양 같음), `SystemIntroCards`는 화면 전체 창이 열린 동안 기다림
+- `GameSettings.ResearchPause` + `SettingsPanel` 게임 탭 "연구 화면이 열린 동안", `ResearchPanel` (스위치 · 새 화면 만들기 · 옛 창에도 일시정지), `RecipePanel` (스위치가 켜지면 K를 넘김 · `TrackerObject`)
+- **아직 숨은 스위치** (기본 꺼짐 = 옛 창 그대로) — ③에서 기본으로
+
+**확인 (tycoon)**: EditMode 68 통과, 3번 슬롯 플레이 (열기 · 회전 · 카메라 막힘 · HUD 되돌림 · 일시정지 설정 · 장면 바뀜 · FPS 93.7 → 88.6 · 4:3). main = csc 컴파일 (HeatMapView · SynthesisController · RecipePanel은 판마다 달라 바뀐 줄만).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.
