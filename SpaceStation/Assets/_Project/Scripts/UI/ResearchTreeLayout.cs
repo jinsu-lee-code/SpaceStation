@@ -19,6 +19,11 @@ namespace SpaceStation.UI
     ///   자원 창 (어림) · 이웃 넷 · ⑥ 다리 자리 넷 · 아래 알림 줄 띠 + 줄기 오른쪽 카드 칸 (안 되면 카드 칸만 놓아 줌 — 낮은 화면).
     ///   크기 = 260 × 줄기 배율에서 2씩 줄여 들어가는 가장 큰 것 (최소 150 × 배율), 위에 <see cref="OctaCaption"/> 이름 줄 (마우스 올린 꼭짓점)
     /// - ③-나 연구 칩 줄 (<see cref="ChipRow"/>, 설계 1-1 "연구소 1/2 · 레시피 0/1 · 포인트 3"): 분야 이름 바로 아래, 오른쪽 끝 = 분야 이름 오른쪽 끝
+    /// - ④ 레시피 가지 (<see cref="FitRecipeRow"/>, 설계 1-1 · 1-5 ②): 그 레시피가 공개되는 레벨 줄의 줄기 오른쪽, 네모 <see cref="RecipeSize"/> · 한 줄 최대 5.
+    ///   넉넉하면 줄기 ↔ 첫 네모 <see cref="RecipeLead"/> · 네모 사이 <see cref="RecipePitch"/>, 모형 · 오른쪽 이웃 · 다리 자리 · 자원 창 · Esc · 알림 줄 띠에 닿으면 사이를 줄임
+    ///   (네모 틈 <see cref="RecipeMinGap"/> · 줄기 틈 <see cref="RecipeMinLead"/>까지). 줄기 비용 칩은 그 줄에 네모가 있으면 아래 줄 사이 틈으로 (<see cref="CostChipAnchor"/>).
+    ///   카드는 가지 칸을 피함 (화면이 가지 줄 상자를 extra로 넘김), 레시피 카드는 그 줄 오른쪽 끝 다음 또는 줄기 왼쪽 (<see cref="PlaceRecipeCard"/>)
+    /// - ④ [합성] 탭 합성 창 (<see cref="SynthesisDock"/>): 탭 머리 · 경보 배너 칸 아래, 알림 줄 띠 위, 자원 창 왼쪽 — 모자라면 줄임
     /// </summary>
     public readonly struct ResearchTreeLayout
     {
@@ -355,6 +360,178 @@ namespace SpaceStation.UI
             }
         }
 
+        // ---------------- ④ 레시피 가지 ----------------
+
+        /// <summary>레시피 네모 한 변 (배율 1).</summary>
+        public const float RecipeSize = 38f;
+        /// <summary>네모 가운데 사이 (넉넉할 때) · 네모 틈 (가장 좁게).</summary>
+        public const float RecipePitch = 60f, RecipeMinGap = 6f;
+        /// <summary>줄기 노드 오른쪽 끝 ↔ 첫 네모 왼쪽 끝 (넉넉할 때 · 가장 좁게).</summary>
+        public const float RecipeLead = 40f, RecipeMinLead = 14f;
+        /// <summary>피할 칸과의 틈 · 배지 (개수 · 해금 선택 · 멈춤)가 네모 밖으로 나오는 만큼.</summary>
+        public const float RecipeAvoidGap = 8f, RecipeBadgeOut = 7f;
+        /// <summary>줄기 비용 칩 ↔ 노드 (오른쪽).</summary>
+        public const float CostChipGap = 10f;
+
+        /// <summary>레시피 가지 한 줄 자리 (<see cref="FitRecipeRow"/>).</summary>
+        public readonly struct RecipeRowFit
+        {
+            public readonly int Level;
+            public readonly int Count;
+            /// <summary>첫 네모 가운데 x · 네모 가운데 사이 · 네모 한 변 · 줄 y · 배지까지 반 폭.</summary>
+            public readonly float X0, Pitch, Size, Y, Extent;
+
+            public RecipeRowFit(int level, int count, float x0, float pitch, float size, float y, float extent)
+            {
+                Level = level;
+                Count = count;
+                X0 = x0;
+                Pitch = pitch;
+                Size = size;
+                Y = y;
+                Extent = extent;
+            }
+
+            /// <summary>그 줄 i번째 네모 가운데.</summary>
+            public Vector2 Node(int i) => new Vector2(X0 + i * Pitch, Y);
+
+            /// <summary>그 줄 i번째 네모 (배지 뺌).</summary>
+            public Rect NodeRect(int i) => new Rect(X0 + i * Pitch - Size * 0.5f, Y - Size * 0.5f, Size, Size);
+
+            /// <summary>그 줄 전체 (배지 포함) — 카드 · 다른 칸이 피할 상자.</summary>
+            public Rect Rect => Count <= 0 ? default : new Rect(X0 - Extent, Y - Extent, (Count - 1) * Pitch + 2f * Extent, 2f * Extent);
+        }
+
+        private static readonly List<Rect> RecipeObstacleList = new List<Rect>(20);
+
+        /// <summary>레시피 가지가 피할 칸 (모형 · 이웃 넷 · 다리 자리 넷 · 자원 창 · 탭 머리 · 경보 배너 칸 · Esc · 안내 줄 · 알림 줄 띠).</summary>
+        public void RecipeObstacles(List<Rect> list, Rect resource, float rightY)
+        {
+            list.Clear();
+            list.Add(OctaRect);
+            foreach (var side in ResearchScreenLayout.Sides)
+            {
+                var center = side == ResearchScreenSide.Right ? new Vector2(SideX, rightY) : Neighbor(side);
+                list.Add(NeighborRect(side, center));
+                var slot = BridgeSlot(side, rightY);
+                list.Add(new Rect(slot.x - BridgeReserve * 0.5f, slot.y - BridgeReserve * 0.5f, BridgeReserve, BridgeReserve));
+            }
+            if (resource.width > 0f)
+                list.Add(resource);
+            list.Add(TabHead);
+            list.Add(NoticeColumn);
+            list.Add(Esc);
+            list.Add(Hint);
+            list.Add(StatusBand);
+        }
+
+        /// <summary>
+        /// 그 레벨 줄 (1 ~ 8)에 네모 count개를 놓을 자리: 줄기 오른쪽에서 시작, 넉넉하면 <see cref="RecipeLead"/> · <see cref="RecipePitch"/>,
+        /// 그 줄 높이에서 오른쪽에 피할 칸이 있으면 그 앞에서 끝나게 네모 사이 → 줄기 틈 순서로 줄임. resource = 자원 창 자리 (없으면 default), rightY = 오른쪽 이웃 높이.
+        /// </summary>
+        public RecipeRowFit FitRecipeRow(int level, int count, Rect resource, float rightY)
+        {
+            float s = Scale, size = RecipeSize * s, half = size * 0.5f, ext = half + RecipeBadgeOut * s;
+            float y = Level(level).y;
+            float left = NodeHalfWidth;
+            float right = Canvas.x * 0.5f - Margin;
+            var list = RecipeObstacleList; // 자리 계산은 화면 크기 · 가지 모양이 바뀔 때만 (메인 스레드) — 목록은 다시 씀
+            RecipeObstacles(list, resource, rightY);
+            for (int i = 0; i < list.Count; i++)
+            {
+                var o = list[i];
+                if (o.width <= 0f || o.yMax <= y - ext || o.yMin >= y + ext || o.xMax <= left)
+                    continue;
+                right = Mathf.Min(right, o.xMin - RecipeAvoidGap * s);
+            }
+            int n = Mathf.Max(1, count);
+            float lead = RecipeLead * s, pitch = RecipePitch * s;
+            float room = right - left - size - RecipeBadgeOut * s; // lead + (n - 1) × pitch가 들어갈 자리
+            if (n > 1 && lead + (n - 1) * pitch > room)
+                pitch = Mathf.Max(size + RecipeMinGap * s, (room - lead) / (n - 1));
+            if (lead + (n - 1) * pitch > room)
+                lead = Mathf.Max(RecipeMinLead * s, room - (n - 1) * pitch);
+            return new RecipeRowFit(level, count, left + lead + half, pitch, size, y, ext);
+        }
+
+        /// <summary>
+        /// 가지 전체 자리: 줄마다 <see cref="FitRecipeRow"/>로 재 본 뒤 가장 좁은 줄기 틈 · 네모 사이를 모든 줄에 같이 써서 네모가 세로로 줄을 맞춤
+        /// (어느 줄도 더 넓어지지 않으므로 줄마다 피할 칸은 그대로 피함). counts[레벨] = 그 줄 네모 수 (1 ~ 8), fits[레벨]에 씀 (0개 줄 = default).
+        /// </summary>
+        public void FitRecipeRows(IReadOnlyList<int> counts, Rect resource, float rightY, RecipeRowFit[] fits)
+        {
+            float s = Scale, half = RecipeSize * s * 0.5f;
+            float lead = RecipeLead * s, pitch = RecipePitch * s;
+            for (int level = 1; level <= Levels; level++)
+            {
+                int count = level < counts.Count ? counts[level] : 0;
+                fits[level] = count > 0 ? FitRecipeRow(level, count, resource, rightY) : default;
+                if (count <= 0)
+                    continue;
+                lead = Mathf.Min(lead, fits[level].X0 - half - NodeHalfWidth);
+                if (count > 1)
+                    pitch = Mathf.Min(pitch, fits[level].Pitch);
+            }
+            for (int level = 1; level <= Levels; level++)
+            {
+                var f = fits[level];
+                if (f.Count > 0)
+                    fits[level] = new RecipeRowFit(level, f.Count, NodeHalfWidth + lead + half, pitch, f.Size, f.Y, f.Extent);
+            }
+        }
+
+        /// <summary>자원 창 어림 자리 · 오른쪽 이웃 기본 높이로 (시험 · 처음 그림).</summary>
+        public RecipeRowFit FitRecipeRow(int level, int count)
+        {
+            var resource = ResourceNominal();
+            return FitRecipeRow(level, count, resource, RightNeighborY(resource.yMin));
+        }
+
+        /// <summary>
+        /// 줄기 비용 칩 자리 (칩 왼쪽 끝 가운데): 노드 오른쪽, 그 줄에 레시피 네모가 있으면 (rowBusy) 아래 줄과의 사이 틈으로 내림 (네모 · 이어진 선을 가리지 않게).
+        /// </summary>
+        public Vector2 CostChipAnchor(int level, bool rowBusy)
+            => Level(level) + new Vector2(NodeHalfWidth + CostChipGap * Scale, rowBusy ? -Spacing * 0.5f : 0f);
+
+        // ---------------- ④ [합성] 탭 ----------------
+
+        /// <summary>합성 창 ↔ 탭 머리 · 다른 칸 틈, 화면 좌우 끝 (모서리 꺾쇠 안).</summary>
+        public const float DockTopGap = 12f, DockGap = 10f, DockSide = 44f;
+
+        /// <summary>
+        /// [합성] 탭에 붙인 합성 창 (크기 window, 배율 1) 자리 · 배율: 위 = 탭 머리 · 경보 배너 칸 아래, 아래 = 알림 줄 띠 · 안내 줄 위 (Esc와 가로로 겹치면 그 위),
+        /// 오른쪽 = 자원 창 (세로로 겹치면) 왼쪽, 가운데에 가깝게. 모자라면 줄임 (작게는 그대로 — 1477 × 831에서 약 0.7).
+        /// </summary>
+        public void SynthesisDock(Vector2 window, Rect resource, out Vector2 center, out float scale)
+        {
+            float top = TabHead.yMin - DockTopGap;
+            var notice = NoticeColumn;
+            if (notice.width > 0f)
+                top = Mathf.Min(top, notice.yMin - DockGap); // 경보 배너는 연구 화면 위에 그려짐 → 그 아래에서 시작
+            float bottom = Mathf.Max(StatusBand.yMax, Hint.yMax) + DockGap;
+            float left = -Canvas.x * 0.5f + DockSide, right = Canvas.x * 0.5f - DockSide;
+            if (resource.width > 0f && resource.yMin < top)
+                right = Mathf.Min(right, resource.xMin - DockGap); // 자원 창도 위에 그려짐
+            float s = 1f, w = 0f, h = 0f, cx = 0f;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                s = Mathf.Clamp(Mathf.Min((right - left) / Mathf.Max(1f, window.x), (top - bottom) / Mathf.Max(1f, window.y)), 0.1f, 1f);
+                w = window.x * s;
+                h = window.y * s;
+                cx = Mathf.Clamp(0f, left + w * 0.5f, Mathf.Max(left + w * 0.5f, right - w * 0.5f));
+                var esc = Esc;
+                if (cx + w * 0.5f <= esc.xMin - DockGap || bottom >= esc.yMax + DockGap)
+                    break;
+                bottom = esc.yMax + DockGap; // Esc 단추와 가로로 겹침 → 그 위로
+            }
+            center = new Vector2(cx, top - h * 0.5f);
+            scale = s;
+        }
+
+        /// <summary>합성 창이 차지하는 칸 (자리 · 배율 → 상자).</summary>
+        public static Rect DockRect(Vector2 window, Vector2 center, float scale)
+            => new Rect(center.x - window.x * scale * 0.5f, center.y - window.y * scale * 0.5f, window.x * scale, window.y * scale);
+
         // ---------------- 다른 칸 ----------------
 
         /// <summary>탭 머리 [연구 | 합성] + 고른 탭 밑줄.</summary>
@@ -412,17 +589,30 @@ namespace SpaceStation.UI
         /// 화면 끝 안 (<see cref="Margin"/>). 두 쪽 다 겹치면 덜 겹치는 쪽.
         /// </summary>
         public static Vector2 PlaceCard(Vector2 node, float nodeHalfWidth, Vector2 card, Vector2 canvas, IReadOnlyList<Rect> avoid)
+            => PlaceBeside(node.x + nodeHalfWidth + CardGapRight + card.x * 0.5f, node.x - nodeHalfWidth - CardGapLeft - card.x * 0.5f, node.y, card, canvas, avoid);
+
+        /// <summary>
+        /// ④ 레시피 카드 가운데 자리: 후보 셋 가운데 노드 높이에 가깝고 안 겹치는 것 — 그 줄 (row = 가지 줄 상자) 오른쪽 끝 다음 · 줄기 바로 오른쪽 카드 칸
+        /// (가지 줄 위 · 아래로 비킴) · 줄기 왼쪽 (+60). 같은 줄의 다른 네모 · 줄기를 덮지 않게 (가지 줄 상자는 avoid에). stemHalfWidth = 줄기 노드 가로 반.
+        /// 높이 · 비키기 · 점수는 <see cref="PlaceCard"/>와 같음.
+        /// </summary>
+        public static Vector2 PlaceRecipeCard(Vector2 node, Rect row, float stemHalfWidth, Vector2 card, Vector2 canvas, IReadOnlyList<Rect> avoid)
+            => PlaceBeside(row.xMax + CardGapRight + card.x * 0.5f, -stemHalfWidth - CardGapLeft - card.x * 0.5f, node.y, card, canvas, avoid,
+                stemHalfWidth + CardGapRight + card.x * 0.5f);
+
+        /// <summary>후보 (오른쪽 x · 왼쪽 x · 있으면 셋째 x) 가운데 노드 높이에 가깝고 덜 겹치는 쪽 (왼쪽은 +60 — 오른쪽 먼저).</summary>
+        private static Vector2 PlaceBeside(float rightX, float leftX, float nodeY, Vector2 card, Vector2 canvas, IReadOnlyList<Rect> avoid, float thirdX = float.NaN)
         {
             var best = Vector2.zero;
             float bestScore = float.MaxValue;
-            for (int s = 0; s < 2; s++)
+            int candidates = float.IsNaN(thirdX) ? 2 : 3;
+            for (int s = 0; s < candidates; s++)
             {
-                float sign = s == 0 ? 1f : -1f;
-                float x = node.x + sign * (nodeHalfWidth + (s == 0 ? CardGapRight : CardGapLeft) + card.x * 0.5f);
+                float x = s == 0 ? rightX : s == 1 ? leftX : thirdX;
                 float halfW = canvas.x * 0.5f - Margin - card.x * 0.5f;
                 x = Mathf.Clamp(x, -halfW, halfW);
-                float y = FitY(x, node.y, card, canvas, avoid, out float overlap);
-                float score = Mathf.Abs(y - node.y) + (s == 1 ? 60f : 0f) + overlap * 10f;
+                float y = FitY(x, nodeY, card, canvas, avoid, out float overlap);
+                float score = Mathf.Abs(y - nodeY) + (s == 1 ? 60f : 0f) + overlap * 10f;
                 if (score < bestScore)
                 {
                     bestScore = score;
@@ -465,10 +655,49 @@ namespace SpaceStation.UI
             var final = CardRect(new Vector2(x, y), card);
             foreach (var a in avoid)
                 overlap += Area(Intersect(a, final));
+            if (overlap > 0f && NearestFreeY(x, y0, card, lo, hi, avoid, out float free))
+            {
+                overlap = 0f; // ④ 피할 칸이 많아 (가지 줄 · 고정 카드) 밀어내기로 못 찾으면 피할 칸 위 · 아래 끝을 모두 보고 가장 가까운 빈 높이
+                return free;
+            }
             return y;
         }
 
+        /// <summary>그 x에서 카드가 아무것도 덮지 않는 높이 가운데 y0에 가장 가까운 것 (후보 = 노드 높이 · 피할 칸마다 위 · 아래로 비킨 자리). 없으면 false.</summary>
+        private static bool NearestFreeY(float x, float y0, Vector2 card, float lo, float hi, IReadOnlyList<Rect> avoid, out float best)
+        {
+            best = y0;
+            float bestDistance = float.MaxValue;
+            for (int i = -1; i < avoid.Count * 2; i++)
+            {
+                float y = i < 0 ? y0 : (i & 1) == 0 ? avoid[i >> 1].yMin - 8f - card.y * 0.5f : avoid[i >> 1].yMax + 8f + card.y * 0.5f;
+                if (y < lo - 1e-3f || y > hi + 1e-3f)
+                    continue;
+                float d = Mathf.Abs(y - y0);
+                if (d >= bestDistance)
+                    continue;
+                var rect = CardRect(new Vector2(x, y), card);
+                bool clear = true;
+                for (int k = 0; k < avoid.Count && clear; k++)
+                    clear = !avoid[k].Overlaps(rect);
+                if (!clear)
+                    continue;
+                best = y;
+                bestDistance = d;
+            }
+            return bestDistance < float.MaxValue;
+        }
+
         public static Rect CardRect(Vector2 center, Vector2 size) => new Rect(center.x - size.x * 0.5f, center.y - size.y * 0.5f, size.x, size.y);
+
+        /// <summary>카드가 피할 칸을 하나도 덮지 않는지 (④ 안내 카드가 고정 카드를 피할 자리가 없으면 고정 카드만 덮게 다시 놓을 때).</summary>
+        public static bool IsClear(Rect card, IReadOnlyList<Rect> avoid)
+        {
+            for (int i = 0; i < avoid.Count; i++)
+                if (avoid[i].Overlaps(card))
+                    return false;
+            return true;
+        }
 
         public static Rect Union(Rect a, Rect b)
             => Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin), Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));

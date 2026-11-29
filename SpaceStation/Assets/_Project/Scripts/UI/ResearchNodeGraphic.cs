@@ -53,8 +53,10 @@ namespace SpaceStation.UI
         public readonly NodeBadge Badge;
         /// <summary>뒤 빛 번짐 알파 (Overlay UI는 Bloom을 안 받으므로 부드러운 원으로).</summary>
         public readonly float Glow;
+        /// <summary>④ 안 그림을 검은 실루엣 + 흐린 테두리로 (레시피 그림자 · 해금 연구 중 — 재료 · 효과는 해금 뒤 공개).</summary>
+        public readonly bool Silhouette;
 
-        public NodeLook(NodeOutline outline, bool ring, bool filled, float brightness, float peak, NodeMotion motion, NodeBadge badge, float glow)
+        public NodeLook(NodeOutline outline, bool ring, bool filled, float brightness, float peak, NodeMotion motion, NodeBadge badge, float glow, bool silhouette = false)
         {
             Outline = outline;
             Ring = ring;
@@ -64,6 +66,7 @@ namespace SpaceStation.UI
             Motion = motion;
             Badge = badge;
             Glow = glow;
+            Silhouette = silhouette;
         }
 
         /// <summary>그 시각 (초, unscaled)의 밝기.</summary>
@@ -80,7 +83,7 @@ namespace SpaceStation.UI
             }
         }
 
-        public bool SameShape(NodeLook other) => Outline == other.Outline && Ring == other.Ring && Filled == other.Filled && Badge == other.Badge;
+        public bool SameShape(NodeLook other) => Outline == other.Outline && Ring == other.Ring && Filled == other.Filled && Badge == other.Badge && Silhouette == other.Silhouette;
     }
 
     /// <summary>
@@ -143,6 +146,45 @@ namespace SpaceStation.UI
 
         public static NodeLook For(ResearchLevelNode node)
             => node == null ? Empty : For(node.State, node.CanStartNow, node.ConditionUnmet);
+
+        // ---------------- ④ 레시피 네모 (1-4 표: 그림자 = 점선 + 검은 실루엣) ----------------
+
+        /// <summary>아직 공개 전: 빈자리 점선 · 20 % (그림 없음).</summary>
+        public static readonly NodeLook RecipeHidden = new NodeLook(NodeOutline.Dashed, false, false, 0.2f, 0.2f, NodeMotion.None, NodeBadge.None, 0f);
+        /// <summary>그림자 (해금 연구를 지금은 못 함): 점선 · 50 % · 검은 실루엣.</summary>
+        public static readonly NodeLook RecipeShadow = new NodeLook(NodeOutline.Dashed, false, false, 0.5f, 0.5f, NodeMotion.None, NodeBadge.None, 0f, silhouette: true);
+        /// <summary>해금 연구 가능: 실선 · 70 ↔ 85 % 숨쉬기 · 실루엣.</summary>
+        public static readonly NodeLook RecipeStartable = new NodeLook(NodeOutline.Solid, false, false, 0.7f, 0.85f, NodeMotion.Breathe, NodeBadge.None, 0.12f, silhouette: true);
+        /// <summary>해금 연구 중: 실선 · 둘레 테 · 85 % · 테 끝 빛 · 실루엣.</summary>
+        public static readonly NodeLook RecipeResearching = new NodeLook(NodeOutline.Solid, true, false, 0.85f, 0.85f, NodeMotion.Flow, NodeBadge.None, 0.18f, silhouette: true);
+        /// <summary>해금 연구 멈춤 (레시피 연구 슬롯 부족): 테 차오른 채 · 60 % 1초 깜빡임 + 멈춤 배지 · 실루엣.</summary>
+        public static readonly NodeLook RecipePaused = new NodeLook(NodeOutline.Solid, true, false, 0.6f, 0.28f, NodeMotion.Blink, NodeBadge.Pause, 0.06f, silhouette: true);
+        /// <summary>켜짐 (해금): 굵은 실선 · 가득 · 100 % + 빛 번짐 · 결과 모듈 그림 그대로.</summary>
+        public static readonly NodeLook RecipeLit = new NodeLook(NodeOutline.Thick, false, true, 1f, 1f, NodeMotion.None, NodeBadge.None, 0.45f);
+
+        /// <summary>레시피 네모 모양 전부 (시험 · 상태 그림 확인용, 공개 전 → 켜짐 순서).</summary>
+        public static readonly (string Name, NodeLook Look)[] RecipeAll =
+        {
+            ("공개 전", RecipeHidden),
+            ("그림자", RecipeShadow),
+            ("해금 연구 가능", RecipeStartable),
+            ("해금 연구 중", RecipeResearching),
+            ("멈춤", RecipePaused),
+            ("켜짐", RecipeLit),
+        };
+
+        public static NodeLook For(RecipeNodeState state)
+        {
+            switch (state)
+            {
+                case RecipeNodeState.Hidden: return RecipeHidden;
+                case RecipeNodeState.Shadow: return RecipeShadow;
+                case RecipeNodeState.Startable: return RecipeStartable;
+                case RecipeNodeState.Researching: return RecipeResearching;
+                case RecipeNodeState.Paused: return RecipePaused;
+                default: return RecipeLit;
+            }
+        }
 
         /// <summary>숨쉬기 0 → 1 → 0 (2초, 부드럽게) — 노드 · 다음 노드로 가는 선이 같은 박자.</summary>
         public static float Breath(float time) => 0.5f - 0.5f * Mathf.Cos(time * (2f * Mathf.PI / BreatheSeconds));
@@ -274,7 +316,10 @@ namespace SpaceStation.UI
 
         private static Sprite _hexFill, _hexThin, _hexSolid, _hexThick, _hexDashed;
         private static Sprite _circleFill, _circleSolid, _circleDashed, _ring, _glow, _dot, _lock, _pause;
+        private static Sprite _squareFill, _squareThin, _squareSolid, _squareThick, _squareDashed, _squareRing, _rule;
         private static Texture2D _lineSolid, _lineDashed;
+        /// <summary>④ 네모 모서리 둥글기 (텍셀).</summary>
+        public const float SquareRound = 12f;
 
         /// <summary>모양 크기 (육각 높이 · 원 지름) → 이미지 크기.</summary>
         public static float ImageSize(float shape) => shape * Size / (2f * ShapeRadius);
@@ -303,6 +348,27 @@ namespace SpaceStation.UI
                 ? Get(ref _circleDashed, "ResearchCircleDashed", (x, y) => Stroke(Circle(x, y), DashedWidth) * Dash(x, y, 16, 0f, 0.22f))
                 : Get(ref _circleSolid, "ResearchCircleSolid", (x, y) => Stroke(Circle(x, y), SolidWidth));
 
+        /// <summary>④ 레시피 네모 채움 (둥근 모서리, 한 변 = 모양 크기).</summary>
+        public static Sprite SquareFill => Get(ref _squareFill, "ResearchSquareFill", (x, y) => Fill(Square(x, y, ShapeRadius)));
+
+        /// <summary>④ 레시피 네모 윤곽 (점선 = 변마다 3조각, 틈은 모서리).</summary>
+        public static Sprite SquareOutline(NodeOutline outline)
+        {
+            switch (outline)
+            {
+                case NodeOutline.Dashed: return Get(ref _squareDashed, "ResearchSquareDashed", (x, y) => Stroke(Square(x, y, ShapeRadius), DashedWidth) * SquareDash(x, y, 3, 0.2f));
+                case NodeOutline.Thin: return Get(ref _squareThin, "ResearchSquareThin", (x, y) => Stroke(Square(x, y, ShapeRadius), ThinWidth));
+                case NodeOutline.Thick: return Get(ref _squareThick, "ResearchSquareThick", (x, y) => Stroke(Square(x, y, ShapeRadius), ThickWidth));
+                default: return Get(ref _squareSolid, "ResearchSquareSolid", (x, y) => Stroke(Square(x, y, ShapeRadius), SolidWidth));
+            }
+        }
+
+        /// <summary>④ 네모 둘레 진행 테 (Filled Radial360으로 위에서 시계 방향으로 차오름).</summary>
+        public static Sprite SquareRing => Get(ref _squareRing, "ResearchSquareRing", (x, y) => Fill(Mathf.Abs(Square(x, y, RingRadius) + RingWidth * 0.5f) - RingWidth * 0.5f));
+
+        /// <summary>④ 해금 선택 필요 배지 (-1 ~ 1): 겹친 카드 두 장 (해금 줄 칩과 같은 "고르기" 그림 — 자물쇠 · 멈춤과 모양이 다름).</summary>
+        public static Sprite Rule => Get(ref _rule, "ResearchRule", (x, y) => Supersample(x, y, RuleShape));
+
         /// <summary>선 텍스처 (가로 = 길이 방향, 세로 = 굵기 방향 부드러운 끝). 점선은 가로 반복 (uvRect 너비 = 길이 / <see cref="DashPeriod"/>).</summary>
         public static Texture2D Line(bool dashed)
         {
@@ -321,10 +387,12 @@ namespace SpaceStation.UI
         public static void Warm()
         {
             _ = HexFill; _ = CircleFill; _ = Ring; _ = Glow; _ = Dot; _ = Lock; _ = Pause;
+            _ = SquareFill; _ = SquareRing; _ = Rule;
             foreach (NodeOutline o in Enum.GetValues(typeof(NodeOutline)))
             {
                 _ = HexOutline(o);
                 _ = CircleOutline(o);
+                _ = SquareOutline(o);
             }
             Line(true);
             Line(false);
@@ -405,6 +473,24 @@ namespace SpaceStation.UI
 
         private static float Circle(float x, float y) => Mathf.Sqrt(x * x + y * y) - ShapeRadius;
 
+        /// <summary>둥근 모서리 네모까지의 거리 (반 변 = half, 안 = 음수).</summary>
+        private static float Square(float x, float y, float half)
+        {
+            float qx = Mathf.Abs(x) - half + SquareRound, qy = Mathf.Abs(y) - half + SquareRound;
+            float outside = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f));
+            return outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - SquareRound;
+        }
+
+        /// <summary>네모 둘레 점선: 변마다 perSide 조각 (변을 따라 잰 자리, 모서리 = 틈). 끝은 부드럽게.</summary>
+        private static float SquareDash(float x, float y, int perSide, float gapHalf)
+        {
+            // 변을 따라 -1 ~ 1 (가장 가까운 변 기준)
+            float along = Mathf.Abs(x) >= Mathf.Abs(y) ? y / Mathf.Max(1e-3f, Mathf.Abs(x)) : x / Mathf.Max(1e-3f, Mathf.Abs(y));
+            float f = Mathf.Repeat((along + 1f) * 0.5f * perSide, 1f);
+            float piece = 2f * ShapeRadius / perSide; // 한 조각 길이 (텍셀)
+            return Mathf.Clamp01(Mathf.Min(f - gapHalf, 1f - gapHalf - f) * piece / Aa + 0.5f);
+        }
+
         private static float Fill(float d) => Mathf.Clamp01(0.5f - d / Aa);
 
         /// <summary>가장자리 안쪽 두께 w의 선.</summary>
@@ -447,6 +533,15 @@ namespace SpaceStation.UI
         private static bool PauseShape(float u, float v)
             => RoundBox(u - 0.32f, v, 0.17f, 0.62f, 0.06f) || RoundBox(u + 0.32f, v, 0.17f, 0.62f, 0.06f);
 
+        /// <summary>해금 선택 (-1 ~ 1): 뒤 카드 윤곽 (왼쪽 위) + 앞 카드 (오른쪽 아래, 채움).</summary>
+        private static bool RuleShape(float u, float v)
+        {
+            bool front = RoundBox(u - 0.16f, v + 0.16f, 0.46f, 0.6f, 0.12f);
+            bool back = RoundBox(u + 0.2f, v - 0.2f, 0.46f, 0.6f, 0.12f) && !RoundBox(u + 0.2f, v - 0.2f, 0.3f, 0.44f, 0.06f);
+            bool gap = RoundBox(u - 0.16f, v + 0.16f, 0.6f, 0.74f, 0.16f); // 앞 카드 둘레 틈 (두 장이 떨어져 보이게)
+            return front || (back && !gap);
+        }
+
         private static bool Disc(float u, float v, float r) => u * u + v * v <= r * r;
 
         private static bool RoundBox(float u, float v, float hx, float hy, float round)
@@ -457,24 +552,34 @@ namespace SpaceStation.UI
         }
     }
 
-    /// <summary>노드 마우스 받기 (올림 · 내림 · 클릭).</summary>
+    /// <summary>노드 마우스 받기 (올림 · 내림 · 클릭 · ④ 더블클릭).</summary>
     public sealed class ResearchNodeHit : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
     {
         public Action Enter, Exit, Click;
+        /// <summary>④ 두 번째 클릭 (<see cref="PointerEventData.clickCount"/> = 2) — 있으면 그때는 Click 대신 이것만 (첫 클릭이 고른 것을 다시 놓지 않게).</summary>
+        public Action DoubleClick;
 
         public void OnPointerEnter(PointerEventData eventData) => Enter?.Invoke();
         public void OnPointerExit(PointerEventData eventData) => Exit?.Invoke();
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            if (eventData.button == PointerEventData.InputButton.Left)
+            if (eventData.button != PointerEventData.InputButton.Left)
+                return;
+            if (DoubleClick != null && IsDoubleClick(eventData.clickCount))
+                DoubleClick();
+            else
                 Click?.Invoke();
         }
+
+        /// <summary>두 번째 클릭인지 (세 번째부터는 다시 한 번 클릭으로 — 순수, 시험용).</summary>
+        public static bool IsDoubleClick(int clickCount) => clickCount == 2;
     }
 
     /// <summary>
-    /// 연구 화면 노드 하나 (설계 1-4 · 1-5 · ③ 모양 결정 2): 육각 (레벨) 또는 원 (이웃 분야).
+    /// 연구 화면 노드 하나 (설계 1-4 · 1-5 · ③ 모양 결정 2): 육각 (레벨) · 원 (이웃 분야) · ④ 네모 (레시피).
     /// 겹: 빛 번짐 (따로 뒤 묶음) · 어두운 바탕 · 채움 (켜짐) · 진행 테 바탕 · 진행 테 (Filled Radial360 · 위에서 시계 방향) · 테 끝 빛 · 윤곽 · 아이콘 · 배지.
+    /// ④ 네모: 안 그림 = 결과 모듈 그림 (<see cref="ModuleData.Icon"/>, 실루엣이면 검은 그림 + 흐린 테두리), 오른쪽 위 = 정거장 개수 "×N", 왼쪽 아래 = 해금 선택 필요 배지.
     /// 모양 바꾸기 (<see cref="SetLook"/>)는 상태가 바뀔 때만, 밝기 (<see cref="Animate"/>)는 프레임마다 (바뀐 만큼만 색을 씀).
     /// </summary>
     public sealed class ResearchNodeGraphic
@@ -483,18 +588,33 @@ namespace SpaceStation.UI
         {
             Hex,
             Circle,
+            Square,
         }
 
         private static readonly Color BackColor = new Color(HudTheme.HoloDeep.r, HudTheme.HoloDeep.g, HudTheme.HoloDeep.b, 0.86f);
         private const float BadgeSize = 20f;
         /// <summary>진행 테 = 노드 가장자리에서 이만큼 바깥.</summary>
         private const float RingGap = 6f;
+        /// <summary>④ 네모 안 그림 크기 (네모 한 변 대비) · 실루엣 테두리 배율.</summary>
+        private const float PictureShare = 0.74f, RimScale = 1.12f;
+        /// <summary>④ 개수 배지 높이 · 글 크기.</summary>
+        public const float CountHeight = 16f, CountFont = 12f;
+        /// <summary>④ 네모 모서리 배지 (멈춤 · 해금 선택) 가운데 = 모서리에서 안쪽으로 (배지 반 12 → 바깥으로 7 = <see cref="ResearchTreeLayout.RecipeBadgeOut"/>).</summary>
+        private const float SquareBadgeInset = 5f;
 
         private readonly Shape _shape;
         private readonly float _size;
         private readonly RectTransform _glowRect;
         private readonly Image _glow, _back, _fill, _outline, _track, _ring, _head, _badgeBack, _badge;
         private readonly TMP_Text _icon;
+        // ④ 네모만
+        private Image _picture, _rim, _ruleBack, _rule;
+        private RectTransform _countRect;
+        private TMP_Text _countText;
+        private Sprite _pictureSprite;
+        private bool _hasPicture;
+        private int _countShown = -1;
+        private bool _ruleShown;
         private NodeLook _look;
         private bool _hasLook;
         private float _progress;
@@ -504,7 +624,7 @@ namespace SpaceStation.UI
 
         public RectTransform Root { get; }
         public NodeLook Look => _look;
-        /// <summary>모양 크기 (육각 높이 · 원 지름, 배율 전).</summary>
+        /// <summary>모양 크기 (육각 높이 · 원 지름 · 네모 한 변, 배율 전).</summary>
         public float Size => _size;
 
         private ResearchNodeGraphic(Shape shape, float size, RectTransform root, RectTransform glowRect, Image glow, Image back, Image fill, Image outline,
@@ -526,6 +646,12 @@ namespace SpaceStation.UI
             _icon = icon;
         }
 
+        private static Sprite FillSprite(Shape shape)
+            => shape == Shape.Hex ? ResearchNodeSprites.HexFill : shape == Shape.Square ? ResearchNodeSprites.SquareFill : ResearchNodeSprites.CircleFill;
+
+        private static Sprite OutlineSprite(Shape shape, NodeOutline outline)
+            => shape == Shape.Hex ? ResearchNodeSprites.HexOutline(outline) : shape == Shape.Square ? ResearchNodeSprites.SquareOutline(outline) : ResearchNodeSprites.CircleOutline(outline);
+
         /// <param name="parent">노드 묶음 (선 · 빛 점보다 앞)</param>
         /// <param name="glowParent">빛 번짐 묶음 (선보다 뒤 — 이웃 노드 윤곽 위로 번지지 않게)</param>
         public static ResearchNodeGraphic Create(HoloUi ui, RectTransform parent, RectTransform glowParent, Shape shape, float size, float iconSize, string name)
@@ -540,19 +666,30 @@ namespace SpaceStation.UI
             var glow = Img(glowRect, ResearchNodeSprites.Glow, Color.clear);
 
             float image = ResearchNodeSprites.ImageSize(size);
-            var back = Child(root, "Back", image, shape == Shape.Hex ? ResearchNodeSprites.HexFill : ResearchNodeSprites.CircleFill, BackColor);
+            var back = Child(root, "Back", image, FillSprite(shape), BackColor);
             back.raycastTarget = true; // 마우스 받기 (상자 모양 — 노드가 작아 충분)
-            var fill = Child(root, "Fill", image, shape == Shape.Hex ? ResearchNodeSprites.HexFill : ResearchNodeSprites.CircleFill, Color.clear);
+            var fill = Child(root, "Fill", image, FillSprite(shape), Color.clear);
             float ringImage = (size * 0.5f + RingGap) * ResearchNodeSprites.Size * 0.5f / ResearchNodeSprites.RingRadius * 2f; // 테 반지름 = 노드 반 + 6
-            var track = Child(root, "RingTrack", ringImage, ResearchNodeSprites.Ring, Color.clear);
-            var ring = Child(root, "Ring", ringImage, ResearchNodeSprites.Ring, Color.clear);
+            var ringSprite = shape == Shape.Square ? ResearchNodeSprites.SquareRing : ResearchNodeSprites.Ring;
+            var track = Child(root, "RingTrack", ringImage, ringSprite, Color.clear);
+            var ring = Child(root, "Ring", ringImage, ringSprite, Color.clear);
             ring.type = Image.Type.Filled;
             ring.fillMethod = Image.FillMethod.Radial360;
             ring.fillOrigin = (int)Image.Origin360.Top;
             ring.fillClockwise = true;
             ring.fillAmount = 0f;
             var head = Child(root, "RingHead", 14f, ResearchNodeSprites.Dot, Color.clear);
-            var outline = Child(root, "Outline", image, shape == Shape.Hex ? ResearchNodeSprites.HexOutline(NodeOutline.Solid) : ResearchNodeSprites.CircleOutline(NodeOutline.Solid), Color.clear);
+
+            Image rim = null, picture = null;
+            if (shape == Shape.Square) // ④ 결과 모듈 그림 (윤곽 밑 — 실루엣 테두리 = 같은 그림을 조금 크게 흐린 강조색으로 뒤에)
+            {
+                rim = Child(root, "PictureRim", size * PictureShare * RimScale, null, Color.clear);
+                rim.preserveAspect = true;
+                picture = Child(root, "Picture", size * PictureShare, null, Color.clear);
+                picture.preserveAspect = true;
+                rim.enabled = picture.enabled = false;
+            }
+            var outline = Child(root, "Outline", image, OutlineSprite(shape, NodeOutline.Solid), Color.clear);
 
             var icon = ui.Label(root, "", iconSize, TextAlignmentOptions.Center);
             icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = icon.rectTransform.pivot = new Vector2(0.5f, 0.5f);
@@ -560,16 +697,48 @@ namespace SpaceStation.UI
             icon.rectTransform.sizeDelta = new Vector2(size, size);
 
             Image badgeBack = null, badge = null;
-            if (shape == Shape.Hex)
+            if (shape == Shape.Hex || shape == Shape.Square)
             {
-                var at = new Vector2(size * 0.3f, -size * 0.33f);
+                float corner = size * 0.5f - SquareBadgeInset; // ④ 네모 모서리 배지 가운데 (바깥으로 ResearchTreeLayout.RecipeBadgeOut까지만)
+                var at = shape == Shape.Hex ? new Vector2(size * 0.3f, -size * 0.33f) : new Vector2(corner, -corner);
                 badgeBack = Child(root, "BadgeBack", BadgeSize + 4f, ResearchNodeSprites.CircleFill, new Color(BackColor.r, BackColor.g, BackColor.b, 0.95f));
                 badgeBack.rectTransform.anchoredPosition = at;
                 badge = Child(root, "Badge", BadgeSize * 0.72f, ResearchNodeSprites.Lock, new Color(HudTheme.HoloBright.r, HudTheme.HoloBright.g, HudTheme.HoloBright.b, 0.95f));
                 badge.rectTransform.anchoredPosition = at;
                 badgeBack.enabled = badge.enabled = false;
             }
-            return new ResearchNodeGraphic(shape, size, root, glowRect, glow, back, fill, outline, track, ring, head, badgeBack, badge, icon);
+            var node = new ResearchNodeGraphic(shape, size, root, glowRect, glow, back, fill, outline, track, ring, head, badgeBack, badge, icon);
+            if (shape == Shape.Square)
+            {
+                node._rim = rim;
+                node._picture = picture;
+                // 왼쪽 아래 = 해금 선택 필요 (상태 배지와 따로 — 상태는 그대로, 설계 1-4 표 끝 줄)
+                float corner = size * 0.5f - SquareBadgeInset;
+                var ruleAt = new Vector2(-corner, -corner);
+                node._ruleBack = Child(root, "RuleBack", BadgeSize + 4f, ResearchNodeSprites.CircleFill, new Color(BackColor.r, BackColor.g, BackColor.b, 0.95f));
+                node._ruleBack.rectTransform.anchoredPosition = ruleAt;
+                node._rule = Child(root, "Rule", BadgeSize * 0.78f, ResearchNodeSprites.Rule, new Color(HudTheme.HoloBright.r, HudTheme.HoloBright.g, HudTheme.HoloBright.b, 0.95f));
+                node._rule.rectTransform.anchoredPosition = ruleAt;
+                node._ruleBack.enabled = node._rule.enabled = false;
+                // 오른쪽 위 = 정거장 개수 "×N" (작은 숫자 배지 하나 — 점을 여러 개 찍지 않음)
+                var count = HoloUi.Rect("Count", root);
+                count.anchorMin = count.anchorMax = new Vector2(0.5f, 0.5f);
+                count.pivot = new Vector2(1f, 0.5f); // 오른쪽 끝 고정 · 안쪽으로 늘어남 (숫자가 길어져도 옆 네모로 넘어가지 않게)
+                count.anchoredPosition = new Vector2(size * 0.5f + 3f, size * 0.5f - CountHeight * 0.5f + 3f);
+                count.sizeDelta = new Vector2(26f, CountHeight);
+                var countBack = count.gameObject.AddComponent<Image>();
+                countBack.sprite = ui.ButtonSprite;
+                countBack.type = Image.Type.Sliced;
+                countBack.color = new Color(0.02f, 0.06f, 0.1f, 0.92f);
+                countBack.raycastTarget = false;
+                var countText = ui.Label(count, "", CountFont, TextAlignmentOptions.Center);
+                HoloUi.Stretch(countText.rectTransform);
+                countText.color = HudTheme.HoloBright;
+                node._countRect = count;
+                node._countText = countText;
+                count.gameObject.SetActive(false);
+            }
+            return node;
         }
 
         private static Image Child(RectTransform parent, string name, float size, Sprite sprite, Color color)
@@ -590,13 +759,14 @@ namespace SpaceStation.UI
             return img;
         }
 
-        /// <summary>마우스 받기를 붙임 (올림 · 내림 · 클릭).</summary>
-        public void Listen(Action enter, Action exit, Action click)
+        /// <summary>마우스 받기를 붙임 (올림 · 내림 · 클릭 · ④ 더블클릭).</summary>
+        public void Listen(Action enter, Action exit, Action click, Action doubleClick = null)
         {
             var hit = Root.gameObject.GetComponent<ResearchNodeHit>() ?? Root.gameObject.AddComponent<ResearchNodeHit>();
             hit.Enter = enter;
             hit.Exit = exit;
             hit.Click = click;
+            hit.DoubleClick = doubleClick;
         }
 
         /// <summary>자리 (연구 화면 가운데 기준) · 배율 (줄기가 줄어든 화면).</summary>
@@ -621,12 +791,61 @@ namespace SpaceStation.UI
             _icon.SetText(string.IsNullOrEmpty(name) ? "" : HudTheme.Icon(name));
         }
 
+        /// <summary>
+        /// ④ 네모 안 그림: 결과 모듈 그림 (null + show = 그림이 없는 모듈 → HUD "module" 아이콘으로 대신, show = false = 비움 — 공개 전).
+        /// 실루엣 여부는 <see cref="NodeLook.Silhouette"/> (<see cref="SetLook"/>).
+        /// </summary>
+        public void SetPicture(Sprite sprite, bool show)
+        {
+            if (_picture == null)
+                return;
+            SetIcon(show && sprite == null ? "module" : null);
+            bool has = show && sprite != null;
+            if (has == _hasPicture && sprite == _pictureSprite)
+                return;
+            _hasPicture = has;
+            _pictureSprite = sprite;
+            _picture.sprite = sprite;
+            _rim.sprite = sprite;
+            _picture.enabled = has;
+            _rim.enabled = has && _look.Silhouette;
+            _shownB = -1f;
+        }
+
+        /// <summary>④ 정거장 개수 배지 "×N" (0 = 없음) — 바뀔 때만 다시 씀.</summary>
+        public void SetCount(int count)
+        {
+            if (_countRect == null || count == _countShown)
+                return;
+            _countShown = count;
+            bool on = count > 0;
+            if (_countRect.gameObject.activeSelf != on)
+                _countRect.gameObject.SetActive(on);
+            if (!on)
+                return;
+            string text = count > 99 ? "×99+" : "×" + count;
+            _countText.SetText(text);
+            float w = _countText.GetPreferredValues(text, 200f, 0f).x;
+            _countRect.sizeDelta = new Vector2(Mathf.Ceil(w) + 8f, CountHeight);
+        }
+
+        /// <summary>④ 해금 선택 필요 배지 (합성 단계 규칙이 닫힘).</summary>
+        public void SetRuleBadge(bool on)
+        {
+            if (_rule == null || on == _ruleShown)
+                return;
+            _ruleShown = on;
+            _rule.enabled = _ruleBack.enabled = on;
+        }
+
         /// <summary>상태 모양 (윤곽 · 채움 · 테 · 배지)과 진행률.</summary>
         public void SetLook(NodeLook look, float progress)
         {
             if (!_hasLook || !look.SameShape(_look))
             {
-                _outline.sprite = _shape == Shape.Hex ? ResearchNodeSprites.HexOutline(look.Outline) : ResearchNodeSprites.CircleOutline(look.Outline);
+                _outline.sprite = OutlineSprite(_shape, look.Outline);
+                if (_rim != null)
+                    _rim.enabled = _hasPicture && look.Silhouette;
                 _fill.enabled = look.Filled;
                 _track.enabled = _ring.enabled = look.Ring;
                 if (_badge != null)
@@ -648,7 +867,10 @@ namespace SpaceStation.UI
                 {
                     float angle = (90f - 360f * _progress) * Mathf.Deg2Rad; // 위에서 시계 방향
                     float radius = _size * 0.5f + RingGap;
-                    _head.rectTransform.anchoredPosition = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+                    var dir = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                    if (_shape == Shape.Square) // 네모 테: 그 방향의 테 위 (모서리 둥글기는 무시)
+                        radius /= Mathf.Max(Mathf.Abs(dir.x), Mathf.Abs(dir.y));
+                    _head.rectTransform.anchoredPosition = dir * radius;
                 }
             }
             _shownB = -1f; // 다음 Animate에서 색을 다시
@@ -676,6 +898,16 @@ namespace SpaceStation.UI
                     _ring.color = NodeLooks.Tint(b);
                 }
                 _icon.color = new Color(1f, 1f, 1f, Mathf.Clamp(b * 1.1f, 0.25f, 1f));
+                if (_hasPicture)
+                {
+                    if (_look.Silhouette) // 검은 실루엣 + 흐린 강조색 테두리 (어두운 바탕에서도 모양이 보이게)
+                    {
+                        _picture.color = new Color(0f, 0f, 0f, 0.92f);
+                        _rim.color = NodeLooks.Tint(b, 0.5f);
+                    }
+                    else
+                        _picture.color = new Color(1f, 1f, 1f, Mathf.Clamp(b, 0.3f, 1f));
+                }
             }
             if (Mathf.Abs(glow - _shownGlow) > 0.003f)
             {

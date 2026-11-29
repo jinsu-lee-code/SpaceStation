@@ -143,12 +143,15 @@ namespace SpaceStation.Simulation
         }
 
         /// <summary>이동 비용 = 건설비(건설 연구 할인 반영) × 이동 비율 (BALANCE 33번, 기본 20%).</summary>
-        public List<ResourceAmount> GetMoveCost(ModuleInstance module)
+        public List<ResourceAmount> GetMoveCost(ModuleInstance module) => GetModuleMoveCost(module?.Data);
+
+        /// <summary>모듈 종류 하나의 이동 비용 (한 개 · 묶음 옮기기 · 합성 재료 옮겨 오기가 같이 씀).</summary>
+        public List<ResourceAmount> GetModuleMoveCost(ModuleData data)
         {
             var cost = new List<ResourceAmount>();
-            if (module?.Data == null)
+            if (data == null)
                 return cost;
-            foreach (var a in GetBuildCost(module.Data))
+            foreach (var a in GetBuildCost(data))
                 cost.Add(new ResourceAmount(a.Type, a.Amount * _sim.Balance.MoveCostRate));
             return cost;
         }
@@ -229,17 +232,37 @@ namespace SpaceStation.Simulation
             if (group == null)
                 return sum;
             foreach (var m in group)
-            {
-                foreach (var a in GetMoveCost(m))
-                {
-                    int i = sum.FindIndex(x => x.Type == a.Type);
-                    if (i < 0)
-                        sum.Add(a);
-                    else
-                        sum[i] = new ResourceAmount(a.Type, sum[i].Amount + a.Amount);
-                }
-            }
+                AddMoveCost(sum, GetMoveCost(m), 1);
             return sum;
+        }
+
+        /// <summary>
+        /// 합성 재료를 옮겨 오는 비용 합 (연구 화면 ④, 설계 1-7 · R10): 재료마다 이동 비용 × 개수 — 묶음 옮기기 (<see cref="GetGroupMoveCost"/>)와 같은 계산.
+        /// 재료가 될 하위 모듈을 모두 옮겨 온다고 볼 때의 값 (무엇을 옮길지는 묶음 선택 그대로).
+        /// </summary>
+        public List<ResourceAmount> GetIngredientMoveCost(IReadOnlyList<RecipeIngredient> ingredients)
+        {
+            var sum = new List<ResourceAmount>();
+            if (ingredients == null)
+                return sum;
+            foreach (var ing in ingredients)
+                if (ing.Module != null && ing.Count > 0)
+                    AddMoveCost(sum, GetModuleMoveCost(ing.Module), ing.Count);
+            return sum;
+        }
+
+        /// <summary>자원별로 더함 (처음 나온 순서 그대로).</summary>
+        private static void AddMoveCost(List<ResourceAmount> sum, List<ResourceAmount> cost, int times)
+        {
+            foreach (var a in cost)
+            {
+                var add = times == 1 ? a : new ResourceAmount(a.Type, a.Amount * times);
+                int i = sum.FindIndex(x => x.Type == add.Type);
+                if (i < 0)
+                    sum.Add(add);
+                else
+                    sum[i] = new ResourceAmount(add.Type, sum[i].Amount + add.Amount);
+            }
         }
 
         /// <summary>

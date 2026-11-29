@@ -74,6 +74,7 @@ namespace SpaceStation.Simulation
     ///   빈 연구소 · 자원 부족 → 시작 가능이지만 지금은 못 함 (<see cref="ResearchLevelNode.CanStartNow"/> = false, 까닭 글 있음)
     /// - 그보다 뒤 레벨 = 아직: 자기 등급 · 인구 조건이 안 되면 그 까닭 (옛 창과 같은 글), 되면 "Lv.N 먼저"
     /// - 대표 비용 = 가장 모자란 자원 (재고 / 필요가 가장 낮은 것), 모자란 것이 없으면 가장 큰 비용
+    /// - ④ 레시피 가지 = <see cref="Recipes"/> (<see cref="ResearchRecipeBranch"/>)
     /// 공통 코드 (main): 판 전용 시스템을 부르지 않음.
     /// </summary>
     public sealed class ResearchTreeModel
@@ -90,6 +91,9 @@ namespace SpaceStation.Simulation
         public int MaxLevel { get; private set; }
         /// <summary>다음 레벨 (최고 레벨이면 0).</summary>
         public int NextLevel => Data != null && Level < MaxLevel ? Level + 1 : 0;
+
+        /// <summary>④ 그 분야의 레시피 가지 (줄기 오른쪽 네모, <see cref="Refresh"/>가 함께 채움).</summary>
+        public ResearchRecipeBranch Recipes { get; } = new ResearchRecipeBranch();
 
         public ResearchTreeModel()
         {
@@ -112,6 +116,7 @@ namespace SpaceStation.Simulation
             var project = Data != null ? research.GetProject(Data) : null;
             for (int i = 0; i < Levels; i++)
                 Fill(_nodes[i], sim, project, usePoint);
+            Recipes.Refresh(sim, category);
         }
 
         private void Fill(ResearchLevelNode node, StationSimulation sim, ResearchProject project, bool usePoint)

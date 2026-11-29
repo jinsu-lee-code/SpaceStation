@@ -204,6 +204,39 @@ namespace SpaceStation.Tests
             Assert.IsNotNull(side);
         }
 
+        [Test]
+        public void IngredientMoveCost_SameAsGroupMoveSum()
+        {
+            // 연구 화면 ④ (설계 1-7 · R10, BALANCE 33): 합성 재료를 옮겨 오는 비용 = 재료마다 건설비 × 20 % × 개수 — 묶음 옮기기와 같은 계산
+            var sim = Sim();
+            var recipe = Create<RecipeData>();
+            var so = new SerializedObject(recipe);
+            so.FindProperty("_result").objectReferenceValue = _other;
+            var ing = so.FindProperty("_ingredients");
+            ing.arraySize = 2;
+            ing.GetArrayElementAtIndex(0).FindPropertyRelative("Module").objectReferenceValue = _a; // 금속 10 × 2
+            ing.GetArrayElementAtIndex(0).FindPropertyRelative("Count").intValue = 2;
+            ing.GetArrayElementAtIndex(1).FindPropertyRelative("Module").objectReferenceValue = _b; // 금속 20 × 1
+            ing.GetArrayElementAtIndex(1).FindPropertyRelative("Count").intValue = 1;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var cost = sim.GetIngredientMoveCost(recipe);
+            Assert.AreEqual(1, cost.Count);
+            Assert.AreEqual(ResourceType.Metal, cost[0].Type);
+            Assert.AreEqual((10f * 2f + 20f) * 0.2f, cost[0].Amount, 1e-4f, "손 계산: (10 × 2 + 20) × 20 % = 8");
+            Assert.AreEqual(_config.MoveCostRate, 0.2f, 1e-6f, "BALANCE 33 기본 20 %");
+
+            // 같은 모듈을 지어 두고 묶음 옮기기 비용 (모듈마다 이동 비용 합)과 같음
+            var a1 = Place(sim, _a, new Vector3Int(1, 0, 0));
+            var a2 = Place(sim, _a, new Vector3Int(2, 0, 0));
+            var b1 = Place(sim, _b, new Vector3Int(0, 0, 1));
+            var group = sim.GetGroupMoveCost(new List<ModuleInstance> { a1, a2, b1 });
+            Assert.AreEqual(group.Count, cost.Count);
+            Assert.AreEqual(group[0].Amount, cost[0].Amount, 1e-4f, "묶음 옮기기와 같은 값");
+            Assert.AreEqual(sim.GetMoveCost(a1)[0].Amount * 2f + sim.GetMoveCost(b1)[0].Amount, cost[0].Amount, 1e-4f);
+            Assert.AreEqual(0, sim.GetIngredientMoveCost(null).Count, "레시피 없음 = 비용 없음");
+        }
+
         // ---------------- 도우미 ----------------
 
         private StationSimulation Sim() => new StationSimulation(new StationSimulationSettings

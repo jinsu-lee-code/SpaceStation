@@ -16,7 +16,7 @@ namespace SpaceStation.UI
     /// - 왼쪽 위 추적기: 진행 중인 연구의 진행률 (창을 닫아도 보임)
     /// 내용은 코드로 만든다 (씬에는 글꼴·스프라이트·테마 아트만 연결된 빈 오브젝트). Esc로 닫으면 다른 Esc 처리는 건너뛴다.
     /// 연구 화면 ② (docs/DESIGN_research_screen.md): 숨은 스위치 <see cref="UseNewScreen"/> (PlayerPrefs research.newScreen, 기본 0)가 1이면
-    /// T · [관리] 메뉴의 연구 칸이 옛 창 대신 화면 전체 <see cref="ResearchScreen"/>을 열고, K (합성)도 같은 화면의 [합성] 탭으로 엶 (진행 추적기 · 여는 칸은 그대로 이 창 몫).
+    /// T · [관리] 메뉴의 연구 칸이 옛 창 대신 화면 전체 <see cref="ResearchScreen"/>을 열고, K (합성) · [관리] 메뉴의 합성 칸 (④)도 같은 화면의 [합성] 탭으로 엶 (진행 추적기 · 여는 칸은 그대로 이 창 몫).
     /// 설정 "연구 화면이 열린 동안" (<see cref="GameSettings.ResearchPause"/>)이 일시정지면 옛 창 · 새 화면 모두 열 때 멈추고 닫을 때 우리가 멈춘 것만 되돌림.
     /// </summary>
     [DefaultExecutionOrder(-250)]
@@ -56,6 +56,13 @@ namespace SpaceStation.UI
 
         /// <summary>K (합성)를 새 화면 [합성] 탭이 받는지 (스위치가 켜졌고 이 장면에 연구 창이 살아 있음) — 아니면 지금처럼 합성 창 (<see cref="RecipePanel"/>).</summary>
         public static bool RoutesRecipeKey => _active != null && _active.isActiveAndEnabled && UseNewScreen;
+
+        /// <summary>④ [관리] 메뉴 합성 칸 (스위치가 켜졌을 때): K와 같이 새 화면 [합성] 탭을 열고 닫음.</summary>
+        public static void ToggleSynthesisScreen()
+        {
+            if (RoutesRecipeKey)
+                _active.ToggleScreen(ResearchScreenTab.Synthesis);
+        }
 
         private ResearchScreen _screen;
         private HudLauncher _launcher;
@@ -229,9 +236,7 @@ namespace SpaceStation.UI
                 context.Hide.Add(_tracker.gameObject); // 진행 추적기 (화면이 열린 동안)
             if (_launcher != null)
                 context.Hide.Add(_launcher.gameObject); // 왼쪽 위 [관리] 메뉴 (자리 = 해금 줄, ⑤)
-            var recipes = FindFirstObjectByType<RecipePanel>();
-            if (recipes != null)
-                context.OpenRecipes = recipes.Open; // [합성] 탭 자리 표시 → 지금 합성 창 (④까지)
+            context.Recipes = FindFirstObjectByType<RecipePanel>(FindObjectsInactive.Include); // ④ [합성] 탭 = 합성 창 내용을 붙임 (레시피 없는 장면 = 없음 → 안내 한 장)
             _screen = ResearchScreen.Create(hud, context);
             return _screen;
         }

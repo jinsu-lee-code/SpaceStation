@@ -10,6 +10,7 @@ namespace SpaceStation.UI
     /// 옛 창과 새 화면 (<see cref="ResearchScreen"/>)이 같이 써서 비용 · 결과 · 글이 늘 같음 (시험: ResearchTreeTests).
     /// - 시작 = <see cref="StationSimulation.TryStartResearch"/> (할인은 포인트가 있을 때만) + 소리 (성공 = 고르기, 실패 = 오류)
     /// - 취소 = <see cref="StationSimulation.CancelResearch"/> + 닫는 소리 (진행률 · 시작 비용은 돌려받지 않음)
+    /// - ④ 레시피 해금 연구 시작 · 취소 · 까닭 · 잠김 글 = 합성 창 (<see cref="RecipePanel"/>)과 같이 씀
     /// 공통 코드 (main): 판 전용 시스템을 부르지 않음.
     /// </summary>
     public static class ResearchActions
@@ -70,6 +71,54 @@ namespace SpaceStation.UI
                 default:
                     return null;
             }
+        }
+
+        // ---------------- 레시피 해금 연구 (연구 화면 ④ — 합성 창 RecipePanel과 같이 씀) ----------------
+
+        /// <summary>레시피 해금 연구 시작 (합성 창 "해금 연구 시작"과 같음: 비용 · 연구 포인트 · 슬롯 판정 = <see cref="ResearchExpansionSystem.TryStart(RecipeData)"/>, 소리 포함).</summary>
+        public static ExpansionStartResult StartRecipe(StationSimulation sim, RecipeData recipe)
+        {
+            var ex = sim?.ResearchExpansion;
+            if (ex == null || recipe == null)
+                return ExpansionStartResult.Unknown;
+            var result = ex.TryStart(recipe);
+            AudioService.TryPlay(l => result == ExpansionStartResult.Ok ? l.BuildSelect : l.UiError);
+            return result;
+        }
+
+        /// <summary>진행 중인 레시피 해금 연구 취소 (합성 창 "연구 취소"와 같음 — 비용 · 포인트 환급 없음). 반환 = 취소했는지.</summary>
+        public static bool CancelRecipe(StationSimulation sim, RecipeData recipe)
+        {
+            var ex = sim?.ResearchExpansion;
+            if (ex == null || recipe == null || !ex.Cancel(recipe))
+                return false;
+            AudioService.TryPlay(l => l.UiClose);
+            return true;
+        }
+
+        /// <summary>레시피 해금 연구를 시작할 수 없는 사유 (없으면 null) — 합성 창 글 그대로.</summary>
+        public static string RecipeReason(ExpansionStartResult result, RecipeResearchCost cost, int points)
+        {
+            switch (result)
+            {
+                case ExpansionStartResult.NoFreeSlot: return "레시피 연구 슬롯 없음 (연구 단지 등 연구소 계통 진화 모듈이 슬롯을 줌)";
+                case ExpansionStartResult.NoResearchPoints: return $"연구 포인트 {(cost != null ? cost.ResearchPoints : 0)} 필요 (보유 {points} · 보급 특별 상자에서 얻음)";
+                case ExpansionStartResult.InsufficientResources: return "자원 부족";
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// 합성이 잠긴 레시피 안내 (합성 창 글 그대로): 규칙을 정하는 쪽 (해금 선택 · 장 틀)이 있으면 "'합성 N단계' 시스템이 열리면", 없으면 "도시급 등급부터".
+        /// </summary>
+        public static string RecipeLockText(StationSimulation sim, RecipeData recipe)
+        {
+            if (sim == null || recipe == null)
+                return "";
+            if (sim.Rules != null)
+                return $"'{StationRules.DisplayName(StationRules.ForSynthesisStage(recipe.Stage))}' 시스템이 열리면";
+            string grade = recipe.UnlockGrade < sim.Progression.GradeCount ? sim.Progression.GetGrade(recipe.UnlockGrade).DisplayName : "?";
+            return $"{grade} 등급부터";
         }
 
         /// <summary>남은 시간 "분:초" (멈춤 · 아주 긴 시간 = "-") — 옛 창 글 그대로.</summary>

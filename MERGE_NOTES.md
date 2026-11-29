@@ -4181,3 +4181,18 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드.
+
+## M-402. 연구 화면 ④ — 레시피 가지 · [합성] 탭 · 재료 이사 비용 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29 Q2): T 하나에 [연구 | 합성] 탭 + 레시피 더블클릭으로 합성 탭의 그 항목.
+
+- 새 파일 `Simulation/ResearchRecipeBranch` · 시험 `ResearchRecipeTests` 10
+- 레시피 가지 (줄기 오른쪽 네모 · 상태 · ×N · 해금 선택 배지 = 공통 규칙 판정) · 레시피 카드 ([해금 연구 시작] · [취소]) — `ResearchTreeModel` · `ResearchNodeGraphic` · `ResearchTreeLayer` · `ResearchTreeLayout` · `ResearchNodeCard` · `ResearchActions` (StartRecipe · CancelRecipe · RecipeReason · RecipeLockText)
+- `RecipePanel.Dock / Undock / PlaceDocked / ShowRecipe` (붙은 동안만 [← 연구 (Backspace)] · 안내 글 두 줄 · "재료를 옮겨 오면" 줄), `ResearchScreen` 오가기 (`ResearchScreenNav`), `ResearchPanel.ToggleSynthesisScreen` ([관리] 합성 칸 · K)
+- `StationConstruction.GetIngredientMoveCost` · `StationSimulation.GetIngredientMoveCost` (묶음 옮기기와 같은 더하기) + `GroupMoveTests` 1
+- 기본은 아직 옛 창 (스위치 꺼짐 = 옛 합성 창 그대로)
+
+**확인 (tycoon)**: EditMode 120 통과, 3번 슬롯 플레이 (옛 합성 창 그대로 · 가지 · 합성 탭 · Backspace · 안내 글 겹침 고침). main = csc 컴파일 (판 그림자 공개 값이 4라 가지는 Lv.5 ~ 8 줄, StationConstruction · StationSimulation · RecipePanel은 판마다 달라 바뀐 줄만).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드.
