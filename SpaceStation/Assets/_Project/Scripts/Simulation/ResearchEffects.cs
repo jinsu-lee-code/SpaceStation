@@ -30,6 +30,7 @@ namespace SpaceStation.Simulation
         public float TraitSynthesisSpeedMultiplier { get; set; } = 1f; // 손재주 (M-50)
         public float TraitHeatRemovalMultiplier { get; set; } = 1f;    // 방열 (M-120)
         public float TraitCalmMultiplier { get; set; } = 1f;           // 달램 (M-127)
+        public float TraitInterceptMultiplier { get; set; } = 1f;      // 요격 눈 (서사판 고양이)
 
         // 12-3c 국가급 정책 · 사회 위기 일시 효과 (PolicySystem이 바꿀 때 갱신, 없으면 모두 중립 = 기존 결과 그대로)
         private readonly float[] _policy = NeutralPolicy();
@@ -69,7 +70,8 @@ namespace SpaceStation.Simulation
         public int DefenseRadiusBonus => (int)Math.Round(Get(ResearchStat.DefenseRadiusBonus, 0f));
         public float HitImmunityChance => Get(ResearchStat.HitImmunityChance, 0f);
         public float RicochetChance => Get(ResearchStat.RicochetChance, _config.ShieldRicochetChance);
-        public float TurretInterceptMultiplier => Get(ResearchStat.TurretInterceptMultiplier, 1f);
+        /// <summary>포탑 격추 확률 배율 = 연구 × 요격 눈 (상한 <see cref="TurretMaxIntercept"/>은 그대로).</summary>
+        public float TurretInterceptMultiplier => Get(ResearchStat.TurretInterceptMultiplier, 1f) * TraitInterceptMultiplier;
         public float TurretMaxIntercept => Get(ResearchStat.TurretMaxIntercept, _config.TurretMaxIntercept);
         /// <summary>운석·태양 폭풍을 몇 초 전에 알리는지 (0 = 경보 없음).</summary>
         public float EarlyWarningSeconds => Math.Max(0f, Get(ResearchStat.EarlyWarningSeconds, 0f));

@@ -424,6 +424,7 @@ namespace SpaceStation.Simulation
             Effects.TraitSynthesisSpeedMultiplier = 1f + Residents.Ability(ResidentTrait.Artisan);
             Effects.TraitHeatRemovalMultiplier = 1f + Residents.Ability(ResidentTrait.Cooler);
             Effects.TraitCalmMultiplier = 1f + Residents.Ability(ResidentTrait.Peacemaker);
+            Effects.TraitInterceptMultiplier = 1f + Residents.Ability(ResidentTrait.Spotter);
             ApplyConsumptionMultipliers();
         }
 
