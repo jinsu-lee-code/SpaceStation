@@ -436,6 +436,9 @@ namespace SpaceStation.Editor
                 ("chapter.start.7.Clean", "코어가 다 들어 줬어요. 조금 마음이 놓여요."),
                 ("chapter.start.7.Hurt", "대답은 들었는데, 아직 마음이 복잡해요."),
                 ("chapter.start.7.Lost", "복도가 조용해요. 인사할 이웃이 많이 줄었어요."),
+                // 14-5d 7장 (대함대 예고 · 고양이 맞이)
+                ("climax.warning.7", "큰 함대가 온대요. 무서워도 코어 곁에 있을게요."),
+                ("ship.new.cat", "고양이들이에요! 말없이 창가에만 앉아 있어요."),
                 ("ship.new.dog", "강아지들이에요! 인사를 정말 씩씩하게 해요."),
                 ("ship.new.bear", "곰이라니, 덩치가 커서 조금 무서워요. 그래도 잘 지내 볼게요."),
                 ("ship.new.fox", "여우들이에요! 손재주가 좋다던데, 고장 난 것도 고쳐 줄까요?"),
@@ -458,6 +461,8 @@ namespace SpaceStation.Editor
                 ("chapter.start.7.Clean", "답은 들었다. 일단 믿어 본다."),
                 ("chapter.start.7.Hurt", "답이 마음에 안 든다. 그래도 남는다."),
                 ("chapter.start.7.Lost", "많이 떠났다. 우리는 일단 남았다."),
+                ("climax.warning.7", "함대가 온다. 포대 옆은 우리가 맡는다."),
+                ("ship.new.cat", "고양이군. 제멋대로겠지. 우리랑 비슷하다."),
                 ("ship.new.dog", "강아지군. 말은 잘 듣겠지. 그게 걱정이다."),
                 ("ship.accept", "또 왔군. 좁으면 붙어 자면 된다."),
                 ("ship.partial", "다 못 태웠다고. 그래, 할 수 있는 만큼 한 거다."),
@@ -490,6 +495,8 @@ namespace SpaceStation.Editor
                 ("chapter.start.7.Clean", "말이 통하네? 코어도 제법인걸!"),
                 ("chapter.start.7.Hurt", "대답이 좀 빡빡했지? 뭐, 듣기는 들었네!"),
                 ("chapter.start.7.Lost", "다들 짐 싸서 나갔네. 말 한마디가 그렇게 비싸다니까."),
+                ("climax.warning.7", "기함이 온다네? 떨어진 조각은 내가 다 주워 쓸 거야!"),
+                ("ship.new.cat", "고양이네? 눈만 좋고 손은 까딱 안 하겠는걸!"),
                 ("ship.new.dog", "강아지네? 코어 말이라면 뭐든 믿겠는걸!"),
                 ("ship.accept", "또 손님이네? 자리야 뭐, 합치고 쌓으면 나오지!"),
                 ("ship.partial", "다 못 들였네. 칸만 넉넉했어도 말이야."),
@@ -516,6 +523,8 @@ namespace SpaceStation.Editor
                 ("chapter.start.7.Clean", "우리의 물음에 답을 들었지요. 그것으로 됐습니다."),
                 ("chapter.start.7.Hurt", "우리 마음에는 아직 물음이 남았지요. 천천히 풀어 가지요."),
                 ("chapter.start.7.Lost", "우리 곁이 많이 비었지요. 떠난 이들의 자리는 비워 두겠습니다."),
+                ("climax.warning.7", "큰 배들이 온다지요. 우리는 아픈 이들 곁을 지키겠습니다."),
+                ("ship.new.cat", "고양이들이군요. 우리와는 조금 떨어져 앉겠다지요."),
                 ("ship.new.dog", "강아지들이군요. 우리 곁에도 자리를 내주지요."),
                 ("ship.accept", "우리를 받아 주셨군요. 우리도 손을 보태지요."),
                 ("ship.partial", "일부만 오른다지요. 우리는 남은 이들을 기억합니다."),
@@ -536,13 +545,15 @@ namespace SpaceStation.Editor
                 ("chapter.start.7.Clean", "다 같이 남았습니다! 코어를 믿길 잘했습니다!"),
                 ("chapter.start.7.Hurt", "몇몇이 아직 화가 나 있습니다! 저희가 곁을 지키겠습니다!"),
                 ("chapter.start.7.Lost", "많이들 떠났습니다! 저희는 남겠습니다!"),
+                ("climax.warning.7", "함대가 옵니다! 저희가 복도를 지키겠습니다!"),
+                ("ship.new.cat", "고양이들입니다! 인사를 안 받아 줍니다! 그래도 반갑습니다!"),
                 ("ship.accept", "새로 오신 분들 자리, 저희가 안내하겠습니다!"),
                 ("ship.partial", "전부 못 모신 건 아쉽습니다! 다음엔 더 모시겠습니다!"),
                 ("ship.refuse", "코어 판단을 믿습니다! 그래도 저 배가 무사하면 좋겠습니다!"));
             EditorUtility.SetDirty(dog);
 
             // 14-5a 7장 고양이 (사용자 결정 2026-11-30): 제 갈 길을 가는 무리 — 여가 중시 · 통제에 반발 · 요격 눈 (포탑 격추 확률 +2%/명, 최대 +10%) · 더위에 강함 · 방사선 보통,
-            // 한마디 = 느긋하고 도도한 반말 ('~거든.' '~려나.', 관심 없는 척하다 한마디씩 정곡) — 한마디는 14-5d. 문장은 확인용 초안
+            // 한마디 = 느긋하고 도도한 반말 ('~거든.' '~려나.', 관심 없는 척하다 한마디씩 정곡). 문장은 확인용 초안 (14-5d)
             cat = LoadOrCreate<SpeciesData>(Folder + "/SP_Cat.asset");
             cat.EditorSet("cat", "고양이", "제 갈 길을 가는 무리. 느긋하게 쉴 자리를 중시하고, 멀리서 다가오는 것을 누구보다 먼저 알아챈다.",
                 ResidentNeed.Recreation, 0.5f, -0.5f, ResidentTrait.Spotter, 0.02f, 0.1f, 0.5f, 0f);
@@ -550,6 +561,11 @@ namespace SpaceStation.Editor
                 "배 한 척이 방주에 닿았다. 어느 세력의 표시도 달려 있지 않다.",
                 "고양이들이다. 세력 사이를 떠돌다 여기까지 왔다고 한다.",
                 "멀리서 오는 것을 먼저 본다고 한다. 지금은 그 눈이 필요하다.");
+            cat.EditorSetRemarks( // 7장 첫 배로 오므로 대함대 예고 · 그 뒤 이민선만 (장 시작 반응은 엔딩 14-6에서)
+                ("climax.warning.7", "저 배들, 아까부터 보였거든. 이제야 다들 알았으려나."),
+                ("ship.accept", "또 손님이네. 저쪽 창가는 내 자리거든."),
+                ("ship.partial", "다 못 들였구나. 뭐, 다 들일 수는 없으려나."),
+                ("ship.refuse", "돌려보냈네. 우리도 그렇게 떠돌았거든."));
             EditorUtility.SetDirty(cat);
 
             var ark = LoadOrCreate<ArkShipConfig>(ArkPath);
@@ -1099,7 +1115,7 @@ namespace SpaceStation.Editor
             var climax = so.FindProperty("_climax");
             climax.FindPropertyRelative("_kind").enumValueIndex = (int)ChapterClimaxKind.Armada;
             climax.FindPropertyRelative("_title").stringValue = "대함대";
-            climax.FindPropertyRelative("_description").stringValue = "평판이 가장 낮은 세력이 기함을 앞세워 몰려옵니다 · 주포 · 방패 발생기 · 격납고 · 엔진 · 함교를 하나씩 꺾으세요 · 시간 안에 못 꺾으면 큰 포격을 남기고 물러갑니다 · 포수석에서 직접 쏠 수 있습니다";
+            climax.FindPropertyRelative("_description").stringValue = "평판이 가장 낮은 세력이 기함을 앞세워 몰려옵니다 · 주포 · 방패 발생기 · 격납고 · 엔진 · 함교를 하나씩 꺾으세요 · 시간 안에 못 꺾으면 큰 포격을 남기고 물러갑니다 · 떠나는 주민이 많으면 상처가 남습니다 · 포수석에서 직접 쏠 수 있습니다";
             climax.FindPropertyRelative("_warningSeconds").floatValue = 180f;
             climax.FindPropertyRelative("_settleSeconds").floatValue = 60f;
             climax.FindPropertyRelative("_cleanMaxDeparted").intValue = 10;
@@ -1115,7 +1131,7 @@ namespace SpaceStation.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
             Shifts(chapter, 0, (CoreAxis.Scope, CorePole.First, ShiftSize.Large));
             Shifts(chapter, 1, (CoreAxis.Scope, CorePole.Second, ShiftSize.Large), (CoreAxis.Control, CorePole.Second, ShiftSize.Small));
-            // 장 전환 연출의 옛 녹음 (확인용 초안 — 14-5d 문구 검수)
+            // 장 전환 연출의 옛 녹음 (확인용 초안 — 14-5d 검수, TONE_REVIEW_7)
             Transmission(chapter, "기록 35. 바깥에도 배들이 있을 거라고 다들 짐작했다. 그들이 우리를 반길지는 아무도 몰랐다. 그래서 방주에 포대를 실었다.");
             AddUnlocks(chapter, M("MD_CommRelay"));
             EditorUtility.SetDirty(chapter);
@@ -2144,6 +2160,20 @@ namespace SpaceStation.Editor
                 ("climax.warning", CorePole.Second, CoreAxis.Scope, "위기가 다가옵니다: {0} · {1}분 뒤 · 넓힌 자리까지 살펴 주세요"),
                 ("goal.done", CorePole.First, CoreAxis.Scope, "장 목표 완료: {0}{1} · 지금 있는 것부터 다지겠습니다"),
                 ("goal.done", CorePole.Second, CoreAxis.Scope, "장 목표 완료: {0}{1} · 더 넓힐 수 있겠습니다"),
+                // 14-5d 7장 대함대 · 방향 · 장 전환 (확인용 초안). '잃음' = 주민이 모두 떠나 코어만 남음 → 방향 · 전환 문장은 주민이 없어도 맞게
+                ("outcome.Armada.Clean", CorePole.Neutral, CoreAxis.Care, "기함이 꺾였다. 방주는 제 항로를 지켰다."),
+                ("outcome.Armada.Clean", CorePole.First, CoreAxis.Scope, "벽과 포대가 버텼다. 하나도 내주지 않았다."),
+                ("outcome.Armada.Clean", CorePole.Second, CoreAxis.Scope, "꺾긴 했다. 다음에는 포대 말고 손을 내밀 수 있으면 좋겠다."),
+                ("outcome.Armada.Hurt", CorePole.Neutral, CoreAxis.Care, "함대는 갔다. 긁힌 자리가 많다."), // 꺾었지만 많이 떠남 · 못 꺾어 물러감 둘 다
+                ("outcome.Armada.Hurt", CorePole.First, CoreAxis.Scope, "막아 내긴 했다. 무너진 벽부터 다시 세운다."),
+                ("outcome.Armada.Hurt", CorePole.Second, CoreAxis.Care, "다친 곳부터 살핀다. 함대보다 그게 먼저다."),
+                ("outcome.Armada.Lost", CorePole.Neutral, CoreAxis.Care, "모두 떠났다. 방주에는 나 혼자다."),
+                ("outcome.Armada.Lost", CorePole.Second, CoreAxis.Care, "떠난 이들의 이름을 하나씩 불러 본다. 대답이 없다."),
+                ("choice.guard", CorePole.Neutral, CoreAxis.Care, "문을 닫는다. 지금 남은 것을 지키는 데 모든 것을 쓴다."),
+                ("choice.reach", CorePole.Neutral, CoreAxis.Care, "바깥에 손을 내민다. 갈 길을 나 혼자 정하지는 않겠다."),
+                ("transition.7", CorePole.Neutral, CoreAxis.Care, "함대가 지나갔다.\n아래 불빛은 이제 하나만 남았다."),
+                ("transition.7", CorePole.First, CoreAxis.Scope, "문을 닫았다.\n지킬 것은 이 방주 하나다."),
+                ("transition.7", CorePole.Second, CoreAxis.Scope, "손을 내밀었다.\n바깥에도 불빛은 있다."),
                 // 13-8 ③ 보완 (사용자 결정 2026-10-25): 장 안에서 지구 불빛이 한 단계 줄 때 코어 혼잣말 (상태 줄 "코어 · " 머리 + 지구 깜빡임)
                 ("earth.dim", CorePole.Neutral, CoreAxis.Care, "저 아래 불빛이 또 꺼졌다."),
                 ("earth.dim", CorePole.First, CoreAxis.Memory, "불빛이 또 하나 꺼졌다. 세어 둔다."),
