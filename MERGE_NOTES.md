@@ -4222,3 +4222,16 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드. tycoon만: `OreVeinSystem` 원거리 채굴 · `OreVeinTests` 1.
+
+## M-405. 연구 화면 ⑥ 정할 것 반영 — 지나는 레시피에서 지구급 뺌 · 범위 선 십자 고리 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30): 빈 다리 그림에서 지구급 상징 모듈은 빼기 · 원거리 채굴은 곧은 방향으로만 (tycoon).
+
+- `ResearchBridgeCross.SymbolStage` (= 4): 4단계 레시피는 지나는 레시피에서 뺌 — main은 4단계가 심우주 통신기지뿐이고 어느 쌍에도 안 걸려 **화면 그대로**
+- `ExplorationSystem.ReachCross` (기본 꺼짐) · `ExplorationView` 범위 선 십자 (`LayoutCross` — 축 빛줄 + 팔 끝 한 칸 틀): 서사판은 켜지 않아 **상자 그대로**
+- 시험 `ResearchBridgeScreenTests` 둘 고침 (지구급 시험 레시피 · 실제 판 쌍마다 4단계 없음)
+
+**확인 (tycoon)**: EditMode 213 통과, 3번 슬롯 플레이 (원거리 채굴 전 · 후 범위 선). main = 네 파일 모두 두 판이 같아 그대로 + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `OreVeinSystem` 곧은 방향 · `ReachCross` 켬 · `OreVeinTests` 추가분.

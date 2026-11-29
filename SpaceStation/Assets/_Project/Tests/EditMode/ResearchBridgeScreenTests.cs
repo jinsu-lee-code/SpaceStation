@@ -420,7 +420,7 @@ namespace SpaceStation.Tests
         // ---------------- 빈 다리 자리 = 지나는 레시피 ----------------
 
         [Test]
-        public void Cross_HomeFieldByUse_TieFirstRecipe_FindsBothFields()
+        public void Cross_HomeFieldByUse_TieFirstRecipe_FindsBothFields_SymbolLeftOut()
         {
             var dock = Module("MD_TestDock", 0);
             var refinery = Module("MD_TestRefinery", 0);
@@ -432,6 +432,7 @@ namespace SpaceStation.Tests
             var evoShip = Module("MD_Evo_TestShip", 0);
             var evoDepot = Module("MD_Evo_TestDepot", 0);
             var evoMix = Module("MD_Evo_TestMix", 0);
+            var evoSymbol = Module("MD_Evo_TestSymbol", 0);
             var M = ResearchCategory.Maintenance;
             var P = ResearchCategory.Production;
             var C = ResearchCategory.Construction;
@@ -442,7 +443,8 @@ namespace SpaceStation.Tests
             var reclaim = Recipe("RC_TestReclaim", evoReclaim, M, 1, (bay, 1), (refinery, 1));
             var ship = Recipe("RC_TestShip", evoShip, C, 1, (cargo, 1), (refinery, 1), (bay, 1));
             var depot = Recipe("RC_TestDepot", evoDepot, M, 2, (evoWorks, 2));
-            var recipes = new List<RecipeData> { mineral, mix, works, reclaim, ship, depot };
+            var symbol = Recipe("RC_TestSymbol", evoSymbol, M, ResearchBridgeCross.SymbolStage, (evoReclaim, 1), (evoMineral, 1)); // 지구급 = 유지보수 + 생산을 지나도 뺌
+            var recipes = new List<RecipeData> { mineral, mix, symbol, works, reclaim, ship, depot };
 
             var cross = new ResearchBridgeCross();
             cross.Ensure(recipes);
@@ -452,10 +454,11 @@ namespace SpaceStation.Tests
             Assert.IsTrue(cross.HomeOf(evoMineral, out field) && field == P, "진화 모듈 = 만드는 레시피의 분야");
             Assert.AreEqual(ResearchBridgeCross.Bit(M) | ResearchBridgeCross.Bit(P), cross.Mask(reclaim), "자재 재생 = 유지보수 + 제련소 (생산)");
             Assert.AreEqual(ResearchBridgeCross.Bit(P), cross.Mask(mineral), "광물 처리 = 생산만");
+            Assert.AreEqual(ResearchBridgeCross.Bit(M) | ResearchBridgeCross.Bit(P), cross.Mask(symbol), "지구급도 분야는 셈");
 
             var found = new List<RecipeData>();
-            cross.Find(M, P, found, 3);
-            CollectionAssert.AreEqual(new[] { reclaim, ship, mix }, found, "유지보수 × 생산 = 자재 재생 · 조선소 (1단계, 목록 순서) → 2단계");
+            cross.Find(M, P, found, 5);
+            CollectionAssert.AreEqual(new[] { reclaim, ship, mix }, found, "유지보수 × 생산 = 자재 재생 · 조선소 (1단계, 목록 순서) → 2단계, 지구급 (4단계) 뺌 (사용자 결정 2026-11-30)");
             cross.Find(P, M, found, 2);
             CollectionAssert.AreEqual(new[] { reclaim, ship }, found, "순서 상관없음 · 최대 수");
             cross.Find(P, P, found, 3);
@@ -502,7 +505,8 @@ namespace SpaceStation.Tests
         [Test]
         public void Cross_RealRecipes_EmptyPairs()
         {
-            // 실제 판 데이터 (Main 장면의 레시피 목록 순서 = 계통표 순서): 설계 Q8 예 "유지보수 × 생산 = 자재 재생 플랜트 · 조선소"
+            // 실제 판 데이터 (Main 장면의 레시피 목록 순서 = 계통표 순서): 설계 Q8 예 "유지보수 × 생산 = 자재 재생 플랜트 · 조선소",
+            // 지구급 (항성 프리즘 · 심우주 통신기지)은 어느 쌍에도 없음 (사용자 결정 2026-11-30) → 생산 × 거주환경 · 유지보수 × 거주환경 = 점선만
             var recipes = SceneRecipes("Assets/_Project/Scenes/Main.unity");
             if (recipes.Count < 10)
                 Assert.Inconclusive("Main 장면 레시피 목록을 읽지 못함");
@@ -513,11 +517,26 @@ namespace SpaceStation.Tests
             Assert.GreaterOrEqual(found.Count, 2);
             Assert.AreEqual("RC_MaterialReclaimer", found[0].name);
             Assert.AreEqual("RC_Shipyard", found[1].name);
-            // 정반대가 아닌 쌍 12 모두 계산됨 (그림 최대 3)
+            // 정반대가 아닌 쌍 12 모두 계산됨 (그림 최대 3), 지구급 없음
             foreach (var (a, b) in O.NeighborPairs)
             {
+                cross.Find(a, b, found, 16);
+                foreach (var r in found)
+                    Assert.Less(r.Stage, ResearchBridgeCross.SymbolStage, $"{a} × {b}: {r.name}");
                 cross.Find(a, b, found, ResearchBridgeNode.MaxCross);
                 Assert.LessOrEqual(found.Count, ResearchBridgeNode.MaxCross, $"{a} × {b}");
+            }
+            bool prism = false;
+            foreach (var r in recipes)
+                prism |= r != null && r.name == "RC_StellarPrism";
+            if (prism)
+            {
+                cross.Find(ResearchCategory.Production, ResearchCategory.Habitation, found, 16);
+                Assert.AreEqual(0, found.Count, "생산 × 거주환경 = 항성 프리즘뿐이었음 → 점선만");
+                cross.Find(ResearchCategory.Maintenance, ResearchCategory.Habitation, found, 16);
+                Assert.AreEqual(0, found.Count, "유지보수 × 거주환경 = 점선만");
+                cross.Find(ResearchCategory.Production, ResearchCategory.Energy, found, 16);
+                CollectionAssert.AreEqual(new[] { "RC_EcoModule", "RC_HydrogenPlant" }, found.ConvertAll(r => r.name), "열 회수 = 생태 모듈 · 수소 플랜트");
             }
         }
 
