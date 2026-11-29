@@ -53,6 +53,8 @@ namespace SpaceStation.Simulation
                     return new StellarStormClimax();
                 case ChapterClimaxKind.Inquiry:
                     return new InquiryClimax();
+                case ChapterClimaxKind.Armada:
+                    return new ArmadaClimax();
                 default:
                     return new NoClimax();
             }
@@ -1113,6 +1115,212 @@ namespace SpaceStation.Simulation
                 _departed = s.Departed;
             }
             Subscribe(); // 답을 기다리는 청원은 사회 사건 시스템이 저장
+        }
+    }
+
+    /// <summary>
+    /// 14-5b 7장 위기 '대함대' (사용자 결정 2026-11-30): 평판이 가장 낮은 세력(같으면 무법 선단 먼저)이 기함 단계로 바로 옴 — 공통 함대 습격
+    /// (<see cref="RaidFleetSystem.Start"/>, M-338 · M-339 · M-382 세부 전투는 함대 설정이 정함). 앞 습격 · 유성우가 진행 중이면 끝난 뒤.
+    /// 기함이 꺾이거나 물러가면 (물러갈 때 남긴 큰 포격이 끝날 때까지 기다림) 정리 시간 뒤 판정:
+    /// 잃음 = 주민 0명 (엔딩 '홀로 남은 AI' — 위기 동안 빈 정거장은 게임 오버가 아님, <see cref="ChapterRaid"/>) / 깔끔 = 기함을 꺾음 + 떠난 주민 기준 이하 / 그 밖 = 피해.
+    /// 함선 · 체력 · 남은 시간은 함대 습격이 저장 (이 쪽은 부른 세력 · 결과 · 정리 시간 · 떠난 주민만).
+    /// </summary>
+    internal sealed class ArmadaClimax : ChapterClimax
+    {
+        private bool _requested;
+        private ContactFaction _faction = ContactFaction.Outlaw;
+        private RaidOutcome _result = RaidOutcome.None;
+        private bool _awaitShower;
+        private float _settle = -1f;
+        private int _departed;
+        private bool _subscribed;
+
+        private RaidFleetSystem Raid => Sim.RaidFleet;
+        private bool Ours => _requested && Raid != null && Raid.Active && Raid.Stage == RaidStage.Flagship && Raid.Faction == _faction;
+        private string FactionName => ContactConfig.FactionName(_faction);
+
+        public override float Progress
+        {
+            get
+            {
+                if (Finished)
+                    return 1f;
+                if (_result != RaidOutcome.None)
+                    return 0.99f;
+                var f = Ours ? Raid.Flagship : null;
+                return f != null && f.MaxHp > 0f ? Mathf.Clamp(1f - f.Hp / f.MaxHp, 0f, 0.98f) : 0f;
+            }
+        }
+
+        public override string Status
+        {
+            get
+            {
+                if (_result != RaidOutcome.None)
+                    return _awaitShower ? $"기함이 물러가며 마지막 포격 · 떠남 {_departed}" : $"피해 정리 {Clock(_settle)} · 떠남 {_departed}";
+                if (!Ours)
+                    return Raid == null ? "함대 설정 없음" : $"{FactionName} 기함이 다가오는 중 · 떠남 {_departed}";
+                var f = Raid.Flagship;
+                int hp = f != null && f.MaxHp > 0f ? Mathf.CeilToInt(f.Hp / f.MaxHp * 100f) : 0;
+                return $"{FactionName} 기함 {hp}% · {Clock(Raid.TimeLeft)} 남음 · 떠남 {_departed}"; // 장 카드는 "위기 이름 + 이 줄"
+            }
+        }
+
+        internal override void Begin()
+        {
+            _requested = false;
+            _result = RaidOutcome.None;
+            _awaitShower = false;
+            _settle = -1f;
+            _departed = 0;
+            _faction = LowestFaction();
+            Subscribe();
+            TryRequest();
+        }
+
+        /// <summary>평판이 가장 낮은 세력 (같으면 무법 선단 · 상인 연합 · 학술 함대 순).</summary>
+        private ContactFaction LowestFaction()
+        {
+            var contact = Sim.Contact;
+            if (contact == null)
+                return ContactFaction.Outlaw;
+            var order = new[] { ContactFaction.Outlaw, ContactFaction.Merchant, ContactFaction.Scholar };
+            var best = order[0];
+            foreach (var f in order)
+                if (contact.Reputation(f) < contact.Reputation(best))
+                    best = f;
+            return best;
+        }
+
+        /// <summary>앞 습격이 없으면 기함 단계를 부름 (유성우가 진행 중이면 함대 습격이 끝난 뒤 시작함).</summary>
+        private void TryRequest()
+        {
+            var raid = Raid;
+            if (_requested || raid == null || raid.Active || raid.Pending)
+                return;
+            raid.Start(RaidStage.Flagship, _faction, ContactConfig.FactionName(_faction));
+            _requested = true;
+        }
+
+        internal override void Tick(float dt)
+        {
+            if (Finished)
+                return;
+            if (Sim.Resources.Population <= 0 && Sim.Session.HasEverHadPopulation)
+            {
+                Judge(); // 주민이 모두 떠남 = 잃음 (기함이 남아 있어도)
+                return;
+            }
+            if (Raid == null)
+            {
+                Judge(); // 함대 설정이 없는 판 (봇 · 시험) → 바로 판정
+                return;
+            }
+            if (!_requested)
+            {
+                TryRequest();
+                return;
+            }
+            if (_result == RaidOutcome.None)
+                return;
+            if (_awaitShower)
+            {
+                if (Sim.MeteorShower != null && Sim.MeteorShower.Active)
+                    return;
+                _awaitShower = false;
+                _settle = Math.Max(0.01f, Settings.SettleSeconds);
+            }
+            _settle -= dt;
+            if (_settle <= 0f)
+                Judge();
+        }
+
+        private void Judge()
+        {
+            int population = Sim.Resources.Population;
+            if (population <= 0 && Sim.Session.HasEverHadPopulation)
+                Outcome = ChapterOutcome.Lost;
+            else if (_result == RaidOutcome.Defeated && _departed <= Settings.CleanMaxDeparted)
+                Outcome = ChapterOutcome.Clean;
+            else
+                Outcome = ChapterOutcome.Hurt;
+            string fleet = _result == RaidOutcome.Defeated ? "기함을 꺾음" : _result == RaidOutcome.Retreated ? "기함이 물러감" : Raid == null ? "함대 없음" : "기함과 싸우는 중";
+            Summary = population <= 0 && Sim.Session.HasEverHadPopulation
+                ? $"{FactionName} · 주민이 모두 떠남 · 코어만 남음"
+                : $"{FactionName} · {fleet} · 떠난 주민 {_departed}명";
+            Finished = true;
+            Detach();
+        }
+
+        private void HandleEnded(RaidStage stage, RaidOutcome outcome)
+        {
+            if (Finished || !_requested || stage != RaidStage.Flagship || _result != RaidOutcome.None)
+                return;
+            _result = outcome;
+            _awaitShower = outcome == RaidOutcome.Retreated; // 물러가며 남긴 큰 포격이 끝날 때까지
+            _settle = Math.Max(0.01f, Settings.SettleSeconds);
+        }
+
+        private void HandlePopulation(int delta, PopulationChangeReason reason)
+        {
+            if (!Finished && delta < 0)
+                _departed -= delta;
+        }
+
+        private void Subscribe()
+        {
+            if (_subscribed)
+                return;
+            if (Raid != null)
+                Raid.Ended += HandleEnded;
+            Sim.Population.PopulationChanged += HandlePopulation;
+            _subscribed = true;
+        }
+
+        internal override void Detach()
+        {
+            if (!_subscribed)
+                return;
+            if (Raid != null)
+                Raid.Ended -= HandleEnded;
+            Sim.Population.PopulationChanged -= HandlePopulation;
+            _subscribed = false;
+        }
+
+        [Serializable]
+        private sealed class State
+        {
+            public bool Requested;
+            public int Faction;
+            public int Result;
+            public bool AwaitShower;
+            public float Settle;
+            public int Departed;
+        }
+
+        internal override string Capture() => JsonUtility.ToJson(new State
+        {
+            Requested = _requested,
+            Faction = (int)_faction,
+            Result = (int)_result,
+            AwaitShower = _awaitShower,
+            Settle = _settle,
+            Departed = _departed,
+        });
+
+        internal override void Restore(string state)
+        {
+            var s = string.IsNullOrEmpty(state) ? null : JsonUtility.FromJson<State>(state);
+            if (s != null)
+            {
+                _requested = s.Requested;
+                _faction = (ContactFaction)Mathf.Clamp(s.Faction, 0, ContactSystem.FactionCount - 1);
+                _result = (RaidOutcome)s.Result;
+                _awaitShower = s.AwaitShower;
+                _settle = s.Settle;
+                _departed = s.Departed;
+            }
+            Subscribe(); // 함선 · 체력 · 남은 시간은 함대 습격이 저장
         }
     }
 

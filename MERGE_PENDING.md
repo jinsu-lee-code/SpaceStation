@@ -22,6 +22,7 @@
 
 | # | 커밋 | 내용 | 바뀐 공통 파일 | 새 고리 | 예상 충돌 · 해결 |
 |---|---|---|---|---|---|
+| 8 | `6e502716` | **판이 정하는 '빈 정거장' 고리** (서사판 7장 위기 — 주민이 모두 떠나면 게임 오버가 아니라 결과 '잃음' → 엔딩 '홀로 남은 AI', 사용자 결정 2026-11-30) — `GameSession.EmptyStationAllowed` (`Func<bool>`, null = 예전 그대로) · `AllowsEmptyStation` · 허락하는 동안 인구 0은 게임 오버가 아니고 인구 0인 채로는 실패 시계(산소 · 만족도 · 코어 붕괴)도 멈춤 · 시험 1 | `Simulation/GameSession.cs` · `Simulation/StationSimulation.cs` (`EvaluateFailure` 앞 두 줄) · `Tests/EditMode/ProgressionTests.cs` | `GameSession.EmptyStationAllowed` | 없음 (쓰는 판이 없으면 예전 그대로) |
 | 7 | `8c84aa96` | **종족 기술 통로 '요격 눈'** (서사판 7장 고양이, 사용자 결정 2026-11-30) — `ResidentTrait.Spotter` (끝에 추가) · `ResearchEffects.TraitInterceptMultiplier` → `TurretInterceptMultiplier`에 곱함 · 시험 1 | `Data/ResidentConfig.cs` · `Data/SpeciesData.cs` · `Simulation/ResearchEffects.cs` · `Simulation/StationSimulation.cs` · `Tests/EditMode/DefenseTests.cs` | `ResidentTrait.Spotter` (종족 기술 · 개인 특성에 쓸 수 있음) | 없음 (쓰는 판이 없으면 배율 1). `StationSimulation.ApplyResidentEffects` 한 줄 · `ResidentTrait` enum 끝이라 위치만 맞춤 |
 | 6 | `1f4d1976` | **레시피 공개 레벨 시험이 서사판에서 실패** (M-390 시험) — 서사판 기록 연구 4갈래(`RC_Record*`, 4레벨)가 기본 분야 번호를 같이 써서, 에셋 읽는 순서에 따라 분야 최대 레벨이 4로 덮어써졌음 → 같은 분야 자료가 여럿이면 가장 높은 레벨 | `Tests/EditMode/SynthesisTests.cs` (`RecipeAssets_RevealLevelIsReachable` 한 줄) | 없음 | 없음 (main은 기록 연구가 없어 결과 같음) |
 

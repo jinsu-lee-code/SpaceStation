@@ -1061,7 +1061,7 @@ namespace SpaceStation.Editor
         /// 합성 3단계 · 방어 계통 진화 모듈 6종 (포수석 넷 모두) · 통신 중계소 · 고양이 첫 배.
         /// 목표 = 필수 지구급 · 고양이 · 방어 포대 + 선택 '우호' 세력 (금속 +150) · 습격 함대 막아 내기 (기록 조각 +1).
         /// 방향 = 보존 ↔ 확장 (축 점검 2026-11-30 — 1~6장 합 보존 20 · 확장 20 · 자율 25가 가장 적음).
-        /// 위기 '대함대'(평판 가장 낮은 세력의 기함 단계 · 세부 전투)는 14-5b — 지금은 그레이박스 운석 연타 그대로.
+        /// 위기 '대함대' (14-5b, <see cref="ChapterClimaxKind.Armada"/>) = 평판 가장 낮은 세력의 기함 단계 · 세부 전투는 캠페인 함대 설정 (14-5c).
         /// </summary>
         private static void ChapterSeven(ChapterData chapter)
         {
@@ -1094,6 +1094,18 @@ namespace SpaceStation.Editor
             var held = goals.GetArrayElementAtIndex(4);
             FlagGoal(held, SpaceStation.Simulation.ChapterSystem.ScopedFlag(SpaceStation.Simulation.ChapterRaid.FleetHeldFlag, 7), "습격 함대를 한 번 막아 내기", true);
             held.FindPropertyRelative("_rewardFragments").intValue = 1;
+
+            // 14-5b 위기 '대함대' (사용자 결정 2026-11-30): 평판 가장 낮은 세력의 기함 단계 · 판정 = 기함 결과 + 주민 (깔끔 = 꺾음 + 떠난 주민 10명 이하 가안 · 잃음 = 주민 0명)
+            var climax = so.FindProperty("_climax");
+            climax.FindPropertyRelative("_kind").enumValueIndex = (int)ChapterClimaxKind.Armada;
+            climax.FindPropertyRelative("_title").stringValue = "대함대";
+            climax.FindPropertyRelative("_description").stringValue = "평판이 가장 낮은 세력이 기함을 앞세워 몰려옵니다 · 주포 · 방패 발생기 · 격납고 · 엔진 · 함교를 하나씩 꺾으세요 · 시간 안에 못 꺾으면 큰 포격을 남기고 물러갑니다 · 포수석에서 직접 쏠 수 있습니다";
+            climax.FindPropertyRelative("_warningSeconds").floatValue = 180f;
+            climax.FindPropertyRelative("_settleSeconds").floatValue = 60f;
+            climax.FindPropertyRelative("_cleanMaxDeparted").intValue = 10;
+            climax.FindPropertyRelative("_cleanLabel").stringValue = "지켜 낸 항로";
+            climax.FindPropertyRelative("_hurtLabel").stringValue = "긁힌 항로";
+            climax.FindPropertyRelative("_lostLabel").stringValue = "홀로 남은 코어";
 
             // 방향 (보존 ↔ 확장): 지킨다 = 보존 크게 / 넓힌다 = 확장 크게 + 자율 작게
             var choices = so.FindProperty("_choices");

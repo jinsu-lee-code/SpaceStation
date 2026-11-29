@@ -92,6 +92,11 @@ namespace SpaceStation.Data
         StellarStorm,
         /// <summary>14-4 6장 '물음의 시간': 종족 대표 청원이 잇달아 옴, 긴장도가 높으면 주민이 떠남. 판정 = 떠난 주민 · 끝 긴장도 · 생명 유지 바닥 시간.</summary>
         Inquiry,
+        /// <summary>
+        /// 14-5b 7장 '대함대': 평판이 가장 낮은 세력이 기함 단계로 바로 옴 (공통 <see cref="SpaceStation.Simulation.RaidFleetSystem"/>). 기함이 끝나고 정리 시간 뒤 판정 =
+        /// 깔끔 = 기함을 꺾고 떠난 주민 '깔끔 떠난 주민' 이하 / 잃음 = 주민 0명 (엔딩 '홀로 남은 AI') / 그 밖 = 피해 (정리 시간 · 떠난 주민 값은 위 칸을 씀).
+        /// </summary>
+        Armada,
     }
 
     /// <summary>13-1: 절정 설정 (종류마다 쓰는 값이 다름).</summary>
