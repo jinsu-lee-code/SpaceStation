@@ -139,6 +139,38 @@ namespace SpaceStation.Tests
         }
 
         [Test]
+        public void Armada_Lost_SaveLoad_NotGameOver()
+        {
+            var config = Chapter();
+            var sim = Sim(config);
+            BeginClimax(sim);
+            RemovePopulation(sim, sim.Resources.Population);
+            Tick(sim, 2);
+            Assert.AreEqual(ChapterOutcome.Lost, sim.Chapters.LastRecord.Outcome);
+            var state = StationStateSerializer.Capture(sim);
+
+            var loaded = Sim(config); // 새 판 = 시작 인구 20 ('주민이 있었음'이 켜진 채)
+            StationStateSerializer.Restore(loaded, state);
+            Assert.AreEqual(0, loaded.Resources.Population);
+            Assert.IsFalse(loaded.Session.IsGameOver, "홀로 남은 코어로 끝난 판을 불러와도 게임 오버가 아님 (장 기록이 복원되기 전에 판정하지 않음)");
+            Tick(loaded, 5);
+            Assert.IsFalse(loaded.Session.IsGameOver);
+        }
+
+        [Test]
+        public void EmptyStation_SaveLoad_OutsideArmada_StillGameOver()
+        {
+            var config = Chapter(kind: ChapterClimaxKind.None, go: false);
+            var sim = Sim(config);
+            var state = StationStateSerializer.Capture(sim);
+            state.Population = 0;
+            state.Residents.Clear();
+            var loaded = Sim(config);
+            StationStateSerializer.Restore(loaded, state);
+            Assert.IsTrue(loaded.Session.IsGameOver, "빈 정거장을 허락하지 않는 판은 불러온 뒤 판정에서 예전처럼 게임 오버");
+        }
+
+        [Test]
         public void OtherChapters_EmptyStation_StillGameOver()
         {
             var sim = Sim(Chapter(kind: ChapterClimaxKind.None, go: false));

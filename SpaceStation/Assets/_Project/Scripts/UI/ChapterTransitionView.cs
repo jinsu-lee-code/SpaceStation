@@ -42,6 +42,9 @@ namespace SpaceStation.UI
         [Tooltip("14-6 엔딩: 마지막 송신 자막 위 작은 글씨 · 정거장에서 멀리 물러나는 시간 (실제 초)")]
         [SerializeField] private string _finalSpeaker = "방주 기록 · 마지막 녹음";
         [SerializeField] private float _endingPullSeconds = 7f;
+        [Tooltip("14-7 '홀로 남은 코어' 컷: 빈 방 하나에 머무는 시간 (실제 초) · 지나가는 방 수 (거주 · 휴게실)")]
+        [SerializeField] private float _tourRoomSeconds = 5.5f;
+        [SerializeField, Min(1)] private int _tourRooms = 3;
 
         private StationSimulation _sim;
         private HoloUi _ui;
@@ -210,6 +213,8 @@ namespace SpaceStation.UI
             var branch = CampaignEnding.Branch(chapters);
             _stage.Skip = false;
             _stage.ClearText();
+            if (branch == EndingBranch.Alone)
+                yield return AloneTour(core);
             _pulling = true;
             StartCoroutine(PullBack());
             for (float t = 0f; t < 1.5f && !_stage.Skip; t += CinematicStage.Dt)
@@ -235,6 +240,59 @@ namespace SpaceStation.UI
             for (float t = 0f; t < 1f && !_stage.Skip; t += CinematicStage.Dt)
                 yield return null;
             _pulling = false;
+        }
+
+        /// <summary>
+        /// 14-7 '홀로 남은 코어' (사용자 결정 2026-11-30, REDESIGN M1): '홀로' 갈래면 엔딩 앞에 1인칭으로 빈 거주 · 휴게실 몇 곳을 천천히 지나감
+        /// (공통 고리 <see cref="Interior.InteriorMode.Tour"/>) + 코어 혼잣말 (`ending.tour`, 줄마다 자막). ESC = 건너뛰기 (엔딩도 함께).
+        /// </summary>
+        private IEnumerator AloneTour(CorePersonalitySystem core)
+        {
+            var interior = FindFirstObjectByType<Interior.InteriorMode>();
+            var rooms = TourRooms();
+            if (interior == null || rooms.Count == 0)
+                yield break;
+            var lines = Lines(core?.Say("ending.tour", null));
+            Coroutine say = lines.Count > 0 ? StartCoroutine(TourSay(core, lines)) : null;
+            yield return interior.Tour(rooms, _tourRoomSeconds, () => _stage.Skip);
+            if (say != null)
+                StopCoroutine(say);
+            _stage.ClearText();
+        }
+
+        private IEnumerator TourSay(CorePersonalitySystem core, List<string> lines)
+        {
+            for (float t = 0f; t < 1.4f && !_stage.Skip; t += CinematicStage.Dt)
+                yield return null; // 안으로 들어가 밝아진 뒤
+            yield return _stage.Say("코어", ChapterView.CoreTint, lines, _charsPerSecond * 0.85f, line => core?.Log(line));
+        }
+
+        /// <summary>지나갈 빈 방: 가동 중인 거주 → 휴게실(여가) → 다른 거주 순으로 <see cref="_tourRooms"/>곳 (코어 빼고, 같은 방 두 번 없음).</summary>
+        private List<ModuleInstance> TourRooms()
+        {
+            var housing = new List<ModuleInstance>();
+            var leisure = new List<ModuleInstance>();
+            foreach (var m in _sim.Grid.Modules)
+            {
+                if (m == null || m.Data == null || m == _sim.Core || !_sim.Connectivity.IsActive(m))
+                    continue;
+                if (m.Data.HousingCapacity > 0)
+                    housing.Add(m);
+                else if (m.Data.ServiceNeed == ResidentNeed.Recreation)
+                    leisure.Add(m);
+            }
+            var rooms = new List<ModuleInstance>();
+            if (housing.Count > 0)
+                rooms.Add(housing[0]);
+            if (leisure.Count > 0)
+                rooms.Add(leisure[0]);
+            if (housing.Count > 1)
+                rooms.Add(housing[housing.Count - 1]);
+            for (int i = 1; i < housing.Count - 1 && rooms.Count < _tourRooms; i++)
+                rooms.Add(housing[i]);
+            if (rooms.Count > _tourRooms)
+                rooms.RemoveRange(_tourRooms, rooms.Count - _tourRooms);
+            return rooms;
         }
 
         /// <summary>14-6 엔딩: 정거장 뒤에서 지구 쪽을 본 채 천천히 멀리 물러남 (다 물러난 뒤에도 아주 천천히).</summary>

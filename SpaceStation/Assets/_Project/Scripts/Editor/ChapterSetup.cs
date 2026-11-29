@@ -2204,6 +2204,8 @@ namespace SpaceStation.Editor
                 ("ending.axis.none", CorePole.Neutral, CoreAxis.Care, "나는 어느 쪽으로도 크게 기울지 않았다. 그것도 하나의 선택이었다."),
                 ("ending.close", CorePole.Neutral, CoreAxis.Care, "이것이 내가 만든 또 하나의 지구다."),
                 ("ending.close.Alone", CorePole.Neutral, CoreAxis.Care, "그래도 이것이 내가 만든 지구다."),
+                // 14-7 '홀로 남은 코어' 컷 — 빈 방을 1인칭으로 지나가며 (줄마다 자막, 방과 맞추지 않는 말로)
+                ("ending.tour", CorePole.Neutral, CoreAxis.Care, "방마다 불을 켜 두었다. 누가 돌아올지도 모르니까.\n아무것도 흐트러지지 않는다. 치울 일도 없다.\n들리는 건 공기 돌리는 소리뿐이다."),
                 // 13-8 ③ 보완 (사용자 결정 2026-10-25): 장 안에서 지구 불빛이 한 단계 줄 때 코어 혼잣말 (상태 줄 "코어 · " 머리 + 지구 깜빡임)
                 ("earth.dim", CorePole.Neutral, CoreAxis.Care, "저 아래 불빛이 또 꺼졌다."),
                 ("earth.dim", CorePole.First, CoreAxis.Memory, "불빛이 또 하나 꺼졌다. 세어 둔다."),
