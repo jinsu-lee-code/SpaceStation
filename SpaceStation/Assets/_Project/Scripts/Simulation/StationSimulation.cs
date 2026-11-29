@@ -562,6 +562,8 @@ namespace SpaceStation.Simulation
         /// <summary>4-10 추가 실패 조건 (산소 고갈·만족도 0·코어 주변 붕괴 지속).</summary>
         private void EvaluateFailure(float dt)
         {
+            if (Resources.Population <= 0 && Session.AllowsEmptyStation)
+                return; // 판이 허락한 빈 정거장 (서사판 7장 '홀로 남은 AI') — 실패 시계를 멈춤
             Grid.GetNeighborModules(Core, _coreNeighbors);
             int down = 0;
             foreach (var n in _coreNeighbors)

@@ -248,6 +248,22 @@ namespace SpaceStation.Tests
             Assert.AreEqual(7, session.MaxPopulation);
         }
 
+        /// <summary>판이 허락한 빈 정거장 (서사판 7장 '홀로 남은 AI'): 허락하는 동안 인구 0은 게임 오버가 아님, 풀면 예전대로.</summary>
+        [Test]
+        public void GameSession_EmptyStationAllowed_NoPopulationGameOver()
+        {
+            var session = new GameSession();
+            bool allow = true;
+            session.EmptyStationAllowed = () => allow;
+            session.ObservePopulation(5);
+            session.ObservePopulation(0);
+            Assert.IsFalse(session.IsGameOver, "허락하는 동안");
+            allow = false;
+            session.ObservePopulation(0);
+            Assert.IsTrue(session.IsGameOver, "풀면 예전대로");
+            Assert.AreEqual(GameOverReason.Population, session.Reason);
+        }
+
         // ---- helpers ----
 
         private ModuleData Module(string name)

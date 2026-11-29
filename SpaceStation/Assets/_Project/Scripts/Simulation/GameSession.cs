@@ -31,6 +31,15 @@ namespace SpaceStation.Simulation
         /// <summary>12-12 자유 건설 공통 고리: true면 어떤 이유로도 게임 오버가 되지 않음. 기본 false.</summary>
         public bool NoGameOver { get; set; }
 
+        /// <summary>
+        /// 판이 정하는 '빈 정거장' 고리 (서사판 7장 위기 — 주민이 모두 떠나면 게임 오버가 아니라 결과 '잃음' → 엔딩 '홀로 남은 AI'):
+        /// true를 돌려주는 동안 인구 0은 게임 오버가 아니고, 인구 0인 채로는 실패 조건(산소 · 만족도 · 코어 붕괴) 시계도 멈춤. null = 예전 그대로.
+        /// </summary>
+        public Func<bool> EmptyStationAllowed { get; set; }
+
+        /// <summary>지금 빈 정거장이 허락되는지 (고리가 없으면 false).</summary>
+        public bool AllowsEmptyStation => EmptyStationAllowed != null && EmptyStationAllowed();
+
         public void Fail(GameOverReason reason)
         {
             if (IsGameOver || NoGameOver || reason == GameOverReason.None)
@@ -54,7 +63,7 @@ namespace SpaceStation.Simulation
             if (population >= 1)
                 HasEverHadPopulation = true;
 
-            if (HasEverHadPopulation && population <= 0)
+            if (HasEverHadPopulation && population <= 0 && !AllowsEmptyStation)
                 Fail(GameOverReason.Population);
         }
 
