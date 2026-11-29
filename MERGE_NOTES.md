@@ -4068,3 +4068,16 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-29 같은 코드. tycoon만: `SystemIntroTriggers.Tycoon.cs`.
+
+## M-394. 사고 말풍선 = 두 건물 그림 사이 원인 아이콘 (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 제안 (2026-11-29, 개선 제안 2차 "글 줄이기"): 말풍선 둘째 줄 원인 문장 ("옆방 열 · 불길 두 곳") 대신 두 건물 그림 사이에 원인 아이콘.
+
+- `SpeechBubble.SetRow(left, middle, right)`: 글 위 그림 줄 (SpriteRenderer 두 장 = 모듈 그림 · 가운데 TMP = 원인 아이콘), 말풍선 크기에 넣음
+- `InteriorIncidents.WriteCause`: 첫 원인의 그림 (`Incident.CauseFrom` 이웃 방 · `CauseIcon` · `CauseHelps`) — 열 inc_fire · 배전 power · 방사선 warning · 먼지 inc_filter (해) / 밸브 inc_leak · 소화기 inc_fire · 차단기 inc_breaker · 녹지 inc_filter (도움), 해 = warning 세모 · 도움 = satisfaction (모양으로 — 색약)
+- `BubbleText`: 그림 줄이 있으면 원인 글 줄 없음. 가운데 알림 줄의 원인 문장은 그대로
+
+**확인 (tycoon)**: 드론 정비창 안에서 [연료전지] → 불 · 세모 → [드론 정비창] 말풍선 미리보기. main = csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.

@@ -431,6 +431,14 @@ namespace SpaceStation.Interior
             WriteCause(a); // CONNECT A5 원인 한 줄 (이웃이 중립이면 없음)
             a.Bubble = SpeechBubble.Create(transform, _font, _s.Bubble);
             a.ShownSeconds = Mathf.CeilToInt(a.Window);
+            if (a.CauseIcon != null) // 사용자 2026-11-29: 원인 문장 대신 [원인 이웃 그림] → 원인 아이콘 (해 = 세모 · 도움 = 웃음, 모양으로) → [이 방 그림]
+            {
+                string sign = SpaceStation.UI.HudTheme.Icon(a.CauseHelps ? "satisfaction" : "warning");
+                string icon = SpaceStation.UI.HudTheme.Icon(a.CauseIcon);
+                a.Bubble.SetRow(a.CauseFrom != null && a.CauseFrom.Data != null ? a.CauseFrom.Data.Icon : null,
+                    (a.CauseFrom != null ? "→ " : "") + $"{icon}<size=70%>{sign}</size> →",
+                    a.Room != null && a.Room.Data != null ? a.Room.Data.Icon : null);
+            }
             a.Bubble.Set(BubbleText(a, a.ShownSeconds), Warn);
             string where = a.Room == CurrentRoom ? "" : RoomName(a.Room) + "에 "; // 8번 HUD H6: 이 방이면 말머리 없이 (위 방 표지 아이콘과 겹쳤음)
             string extra = (note != null ? " · " + note : "") + (a.Cause != null ? " · " + a.Cause : "")
@@ -1019,7 +1027,7 @@ namespace SpaceStation.Interior
 
         private string BubbleText(Incident a, int secondsLeft) =>
             $"<color=#C8401A><b>{Title(a)}!</b></color>\n{InteriorIncidentRules.Hint(a.Kind)}" +
-            (a.CauseShort != null ? $"\n<size=75%><color=#3A5A78>{a.CauseShort}</color></size>" : "") + // CONNECT A5 원인 (말풍선 둘째 줄)
+            (a.CauseShort != null && a.CauseIcon == null ? $"\n<size=75%><color=#3A5A78>{a.CauseShort}</color></size>" : "") + // CONNECT A5 원인 (그림 줄이 있으면 글 대신 그림 — 사용자 2026-11-29)
             (a.Tutorial ? "" : $"\n<size=75%><color=#7A6A60>남은 시간 {SpaceStation.Core.TimeText.Clock(secondsLeft)}</color></size>");
 
         // ---------------- 도우미 ----------------
