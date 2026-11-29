@@ -96,6 +96,27 @@ namespace SpaceStation.Simulation
         /// <summary>의료 · 여가 반경 +칸 (공공 복지, 레벨 효과에 더함).</summary>
         public int ServiceRadiusExtra => (int)Math.Round(Get(ResearchStat.ServiceRadiusExtra, 0f));
 
+        // 연구 화면 ① 통합 연구 (다리) 층: 다리만 정하는 새 값을 따로 읽는다 (Get과 달리 레벨 · 연계 값에 가려지지 않음).
+        // 효과가 실제 규칙에 걸리는 것은 ⑥ · ⑦ 단계 (읽는 곳 = docs/DESIGN_research_screen.md 2-2 표). 다리가 없으면 모두 지금 값 그대로.
+        /// <summary>채굴 도킹이 광맥에 닿는 거리 +칸 (원거리 채굴, 0 = 면으로 맞닿아야 함).</summary>
+        public int OreVeinReach => Math.Max(0, (int)Math.Round(GetBridge(ResearchStat.OreVeinReach, 0f)));
+        /// <summary>온기 구간 위 끝 (열 회수). baseMax = 판 설정값, 다리는 올리기만 함.</summary>
+        public float WarmRangeMax(float baseMax) => Math.Max(baseMax, GetBridge(ResearchStat.WarmRangeMax, baseMax));
+        /// <summary>배전 범위 +칸 (부하 분산).</summary>
+        public int GridRangeBonus => Math.Max(0, (int)Math.Round(GetBridge(ResearchStat.GridRangeBonus, 0f)));
+        /// <summary>전력 부족 예측 때 끄는 순서를 저절로 정하는지 (부하 분산 1차).</summary>
+        public bool PowerPriorityAuto => GetBridge(ResearchStat.PowerPriorityAuto, 0f) > 0.5f;
+        /// <summary>파손 확산까지 (초, 피해 통제). 밸런스 값이 0(확산 없음)이면 그대로 0, 다리는 늘리기만 함.</summary>
+        public float SpreadAfterSeconds => _config.SpreadAfterSeconds <= 0f ? 0f : Math.Max(_config.SpreadAfterSeconds, GetBridge(ResearchStat.SpreadDelaySeconds, 0f));
+        /// <summary>번진 모듈 내구도 피해 (피해 통제 2차). 다리는 줄이기만 함.</summary>
+        public float SpreadDurabilityDamage => Math.Max(0f, Math.Min(_config.SpreadDurabilityDamage, GetBridge(ResearchStat.SpreadDamage, _config.SpreadDurabilityDamage)));
+        /// <summary>예보 중 피격 예상 집 주민을 미리 옮기는 비율 0 ~ 1 (대피 훈련).</summary>
+        public float EvacuationShare => Math.Max(0f, Math.Min(1f, GetBridge(ResearchStat.EvacuationShare, 0f)));
+        /// <summary>의료 · 휴게 반경이 타고 가는 연결 허브 수 (구역 계획).</summary>
+        public int ServiceHubRelay => Math.Max(0, (int)Math.Round(GetBridge(ResearchStat.ServiceHubRelay, 0f)));
+        /// <summary>구조 프레임 · 장갑 격벽 노출 면의 위협 규모 무게 배율 (외곽 설계, 1 = 그대로, 줄이기만 함).</summary>
+        public float FrameExposureScale => Math.Max(0f, Math.Min(1f, GetBridge(ResearchStat.FrameExposureScale, 1f)));
+
         // ---------------- 모듈별 값 (UI·연출도 이걸 쓴다) ----------------
 
         public int ShieldRadius(ModuleData data) => data != null && data.ShieldRadius > 0 ? data.ShieldRadius + DefenseRadiusBonus : 0;
@@ -162,6 +183,24 @@ namespace SpaceStation.Simulation
             if (modifiers != null)
                 foreach (var m in modifiers)
                     _linked[m.Stat] = m.Value;
+            Changed?.Invoke();
+        }
+
+        private readonly Dictionary<ResearchStat, float> _bridges = new Dictionary<ResearchStat, float>();
+
+        /// <summary>통합 연구(다리) 층의 값 (없으면 fallback). 레벨 · 연계 층과 섞지 않는다.</summary>
+        public float GetBridge(ResearchStat stat, float fallback) => _bridges.TryGetValue(stat, out var v) ? v : fallback;
+
+        /// <summary>
+        /// 연구 화면 ① 지금 마친 통합 연구 단계의 효과로 바꿈 (ResearchExpansionSystem이 넣음).
+        /// 순서대로 넣으므로 같은 값은 뒤(높은 단계)가 덮어씀 — 레벨 표와 같은 "그 단계에서의 최종값".
+        /// </summary>
+        public void SetBridges(IEnumerable<ResearchModifier> modifiers)
+        {
+            _bridges.Clear();
+            if (modifiers != null)
+                foreach (var m in modifiers)
+                    _bridges[m.Stat] = m.Value;
             Changed?.Invoke();
         }
 

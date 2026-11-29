@@ -23,6 +23,7 @@ namespace SpaceStation.Data
     /// - 카테고리 Lv.5~8(<see cref="ResearchCategoryData"/>에 레벨 추가)을 연구하면 그 분야 진화 레시피가 그림자로 공개 (Lv.(4 + 단계)).
     /// - 그림자 레시피는 레시피 연구 슬롯(연구소 계통 진화 모듈 <see cref="ModuleData.RecipeSlots"/>)에서 자원 + 연구 포인트로 해금.
     /// - 연계 연구(<see cref="LinkedResearchData"/>): 특정 상위 모듈이 가동 중일 때만 연구 · 효과 (일반 연구 슬롯을 씀).
+    /// - 통합 연구(<see cref="BridgeResearchData"/>, 연구 화면 ①): 이웃 두 분야가 Lv.3 · Lv.6이면 1차 · 2차 (일반 연구 슬롯을 씀).
     /// 메뉴 SpaceStation/Research/Setup Expansion이 만든다.
     /// </summary>
     [CreateAssetMenu(menuName = "SpaceStation/Research Expansion Config", fileName = "ResearchExpansionConfig")]
@@ -32,10 +33,13 @@ namespace SpaceStation.Data
         [SerializeField] private List<RecipeResearchCost> _stageCosts = new List<RecipeResearchCost>();
         [Tooltip("연계 연구 목록")]
         [SerializeField] private List<LinkedResearchData> _linked = new List<LinkedResearchData>();
+        [Tooltip("통합 연구 (다리) 목록. 메뉴 SpaceStation/Research/Setup Bridges가 채움, 비면 다리 없음 (지금과 같음)")]
+        [SerializeField] private List<BridgeResearchData> _bridges = new List<BridgeResearchData>();
         [Tooltip("카테고리 레벨이 (이 값 + 단계) 이상이면 그 분야 레시피가 그림자로 공개 (4 → 1단계 = Lv.5)")]
         [SerializeField, Min(0)] private int _shadowLevelOffset = 4;
 
         public IReadOnlyList<LinkedResearchData> Linked => _linked;
+        public IReadOnlyList<BridgeResearchData> Bridges => _bridges;
         public int ShadowLevelOffset => _shadowLevelOffset;
 
         public RecipeResearchCost CostFor(int stage)
@@ -50,6 +54,12 @@ namespace SpaceStation.Data
         {
             _stageCosts = costs;
             _linked = linked;
+        }
+
+        /// <summary>통합 연구 목록만 바꿈 (Setup Expansion을 다시 실행해도 다리는 그대로).</summary>
+        public void EditorSetBridges(List<BridgeResearchData> bridges)
+        {
+            _bridges = bridges;
         }
 #endif
     }

@@ -462,3 +462,19 @@ BridgeResearchData : ScriptableObject   (파일 BR_*, 메뉴 SpaceStation/Resear
 10. 연계 연구 첫 묶음 = **중형 열 모두**
 11. 새 기능 8 = **기본형 (보기 · 수동 조작) 등급 무료 + 연구형 (자동 · 더 멀리)**
 12. 해 봄 = **해 보면 저절로 켜짐** (안 해 봤으면 자원 + 시간)
+
+## ① 구현 메모 (2026-11-29, main M-397)
+
+문서 표 (3장 ①)와 다르게 하거나 뒤로 미룬 것:
+
+- **다리 비용 숫자는 에셋에 두지 않음**: 단계마다 `CostLevel` (1차 4 · 2차 7)만 적고, 실행 중 분야 A (없으면 B)의 그 레벨 줄기 연구 값 (시작 비용 · 전력 · 시간)을 그대로 읽음 → 줄기 비용을 고치면 다리 비용도 따라감. 연구 포인트는 받지 않음.
+- **`ResearchStat` 번호**: main의 M-127 값 셋 (HeatOutputMultiplier · SecurityRadiusExtra · TensionCalmBonus)을 tycoon에도 이름만 먼저 넣어 정수 번호를 맞춤 → 다리 값 9개 = 31 ~ 39 (두 판 같음, 에셋에 정수로 저장).
+- **`PowerPriorityAuto`를 ①에**: 부하 분산 1차 효과라 ⑩ "새 기능" 묶음보다 먼저 값만 둠 (읽는 곳은 ⑥ · ⑦).
+- **가안 값의 뜻**: 열 회수 = 온기 구간 위 끝 6 / 8 (판 설정보다 낮추지 않음) · 피해 통제 = 확산 90초 · 번진 피해 10 (확산은 늦추기만 · 피해는 줄이기만, 밸런스 값이 0 = 확산 없음이면 0 그대로) · 나머지는 더하기 · 배율이라 다리가 없으면 지금 값.
+- **슬롯 순서**: 연구소 슬롯이 모자라면 레벨 연구 → 연계 연구 → 다리 순으로 받고, 못 받은 것은 멈춤 (진행률 유지). `ReservedSlots` = 연계 + 다리.
+- **뒤로 미룸**: `ResearchTreeConfig` SO (읽는 곳이 생기는 ② — 지금은 `ResearchOctahedron.Default`) · `LinkedResearchData` 새 칸 (⑧) · `IResearchGate.ShowBridges` · `ShowAutomationRow` (② 화면 때).
+- **효과가 걸리는 규칙 (`RequiredRule`)**: 열 회수 · 부하 분산 = Heat (배전 범위가 HeatSystem 안), 나머지 None. 규칙이 닫혀 있을 때 효과를 끄는 것은 읽는 곳 (⑥ · ⑦)에서 규칙과 함께 봄 — 지금 다리 층은 마친 단계 값을 그대로 넣음.
+- **아이콘 임시**: dock · inc_coolant · adj_charge · adj_crack · house_full · adj_relay · adj_meteor (모자란 그림은 ⑥).
+- **봇 같음 확인**: 다리 효과를 읽는 규칙이 아직 없어 (읽는 곳 = ⑥ · ⑦) 결과가 바뀔 길이 없음, 다리 진행이 없으면 세이브 내용도 전과 같음 → 봇 측정은 ⑥에서 효과를 걸 때.
+
+**확인 (tycoon)**: EditMode 60 통과 (ResearchBridgeTests 12 + 연구 확장 · 연구 · 연구 미로 · 세이브 · 합성), 3번 슬롯 불러와 다리 7개 · 효과 기본값 (확산 60초 · 피해 20 · 노출 1) · 오류 0.

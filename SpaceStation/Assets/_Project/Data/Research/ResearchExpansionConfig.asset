@@ -57,4 +57,12 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 7855b13f9abdf4e4a8e4564cc9e41fee, type: 2}
   - {fileID: 11400000, guid: 5402d32c490c73146b91a7478785f64a, type: 2}
   - {fileID: 11400000, guid: 61cacbd92367c984db1a719d54739cde, type: 2}
+  _bridges:
+  - {fileID: 11400000, guid: a3c71387a6724ff4f9c8430d9c00bb94, type: 2}
+  - {fileID: 11400000, guid: 73fbbe1a2b0a3094386abb444edc7328, type: 2}
+  - {fileID: 11400000, guid: bf0cfd1aa3e5a054e8f6d1e36f222c38, type: 2}
+  - {fileID: 11400000, guid: 56c7aae5b9948c2478748342db3c0952, type: 2}
+  - {fileID: 11400000, guid: d82fb6e4e8411d54fb82f9e905ae09e7, type: 2}
+  - {fileID: 11400000, guid: b000d8840b930524086850599c8a448d, type: 2}
+  - {fileID: 11400000, guid: d18e0231cd953ab4f88b78c41b6c8bc0, type: 2}
   _shadowLevelOffset: 1
