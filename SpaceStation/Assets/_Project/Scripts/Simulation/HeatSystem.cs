@@ -311,20 +311,41 @@ namespace SpaceStation.Simulation
             return produces ? $"{power} · 생산 +{(Comfort.WarmProductionMultiplier - 1f) * 100f:0}%" : power;
         }
 
-        /// <summary>건설 메뉴 설명 한 줄: 좋아하는 온도 (설정이 없거나 무관이면 null).</summary>
-        public string PreferenceText(ModuleData data)
+        /// <summary>
+        /// 건설 메뉴 설명 칩 한 줄: 좋아하는 온도 (설정이 없거나 무관이면 null). 피드백 "글이 너무 많다" (2026-11-29) → 문장 대신 아이콘 + 짧은 값:
+        /// 따뜻함 = "♨ 0.5~4 → {전력} -20%  {생산} +15%" (생산이 없는 모듈은 전력만), 서늘함 = "{냉각}♨ 한도 3 (보통 6)".
+        /// 칸 단위 열이 아직 안 열렸을 때만 끝에 흐리게 "(열 열린 뒤)".
+        /// </summary>
+        public string PreferenceChip(ModuleData data)
         {
             if (Comfort == null)
                 return null;
+            string chip;
             switch (PreferenceOf(data))
             {
                 case HeatPreference.Warm:
-                    return $"따뜻함을 좋아함 · 열 {Comfort.WarmMin:0.#} ~ {Comfort.WarmMax:0.#}이면 ♨ 온기: {WarmEffect(data)} (발열 모듈 가까이, 칸 단위 열이 열린 뒤)";
+                    chip = $"♨ {Comfort.WarmMin:0.#}~{Comfort.WarmMax:0.#} → {WarmChips(data)}";
+                    break;
                 case HeatPreference.Cool:
-                    return $"서늘함을 좋아함 · 열 한도 {LimitOf(data):0.#} (보통 {Limit:0.#}) · 발열 모듈과 떨어뜨리기";
+                    chip = $"{SpaceStation.UI.HudTheme.Icon("inc_coolant")}♨ 한도 {LimitOf(data):0.#} (보통 {Limit:0.#})";
+                    break;
                 default:
                     return null;
             }
+            return Active ? chip : $"{chip}  <color={SpaceStation.UI.HudText.Muted}>(열 열린 뒤)</color>";
+        }
+
+        /// <summary>온기 효과 칩 "{전력} -20%  {생산} +15%" (<see cref="WarmEffect"/>와 같은 값, 생산이 없으면 전력만).</summary>
+        private string WarmChips(ModuleData data)
+        {
+            bool produces = false;
+            if (data != null)
+            {
+                foreach (var p in data.Production)
+                    produces |= p.Amount > 0f;
+            }
+            string power = $"{SpaceStation.UI.HudTheme.Icon(ResourceType.Power)} -{(1f - Comfort.WarmPowerMultiplier) * 100f:0}%";
+            return produces ? $"{power}  {SpaceStation.UI.HudTheme.Icon("production")} +{(Comfort.WarmProductionMultiplier - 1f) * 100f:0}%" : power;
         }
 
         /// <summary>모듈 정보 창 한 줄: 지금 열 · 온기 · 과열 (열 규칙 전이거나 할 말이 없으면 null).</summary>
