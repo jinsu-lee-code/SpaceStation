@@ -24,6 +24,8 @@ namespace SpaceStation.Editor.Balance
         public RecordConfig Records;
         public SocietyConfig Society;
         public PolicyConfig Policies;
+        /// <summary>14-5e 7장 방문 세력 + 함대 습격 (게임 씬과 같은 `ContactConfig` — `_fleet` = 캠페인 함대, 세부 전투 켬). 규칙이 7장에서 열기 전엔 아무것도 안 함.</summary>
+        public ContactConfig Contact;
         public readonly List<ResearchCategoryData> Research = new List<ResearchCategoryData>();
         /// <summary>절정 대비에 짓는 모듈 (이민선 앞 빈 집 · 유성우 예보 방향 방어).</summary>
         public ModuleData Housing, Shield, Turret;
@@ -48,6 +50,7 @@ namespace SpaceStation.Editor.Balance
                 Records = Find<RecordConfig>(),
                 Society = Find<SocietyConfig>(),
                 Policies = Find<PolicyConfig>(),
+                Contact = AssetDatabase.LoadAssetAtPath<ContactConfig>("Assets/_Project/Data/Contact/ContactConfig.asset"),
             };
             var normal = AssetDatabase.LoadAssetAtPath<DifficultyPreset>("Assets/_Project/Data/Difficulty/DIFF_Normal.asset");
             if (a.Chapters != null && normal != null)
@@ -131,6 +134,11 @@ namespace SpaceStation.Editor.Balance
         /// <summary>14-1e 합성: 마친 수 · 그중 있던 모듈을 그대로 합친 수 · 처음 시작한 때 · 끝날 때 진화 모듈 종류.</summary>
         public int Syntheses, InPlace, EvolvedKinds;
         public float FirstSynthesisAt = float.NaN;
+        /// <summary>14-5e 7장 외부 접촉: 방문 대응 (실제로 처리된 것 — 해독 전 교역이 막히면 경계) · 시작한 습격 단계 · 침입 드론 · 포수석 명중.</summary>
+        public int Trades, Negotiates, Guards, Scouts, Fleets, Flagships, DronesCleared, DronesMissed, GunnerHits;
+        /// <summary>고른 비장의 카드 이름 (빈 값 = 안 고름) · 썼는지 · 7장 선택 목표 ('우호' · 함대 막아 냄).</summary>
+        public string Trump = "";
+        public bool TrumpUsed, Friendly, FleetHeld;
     }
 
     /// <summary>
@@ -161,6 +169,13 @@ namespace SpaceStation.Editor.Balance
         /// <summary>늦게 정비해도 되는 모듈(<see cref="Idle"/>): 이 내구도 아래면 정비 (운석 한 발 -20에도 0이 안 되게) · 정비 뒤 최대가 이 아래면 재건축.</summary>
         public const float IdleMaintainAt = 30f, IdleRebuildBelow = 45f;
         private const float PrepDefenseScore = 100f; // 덮는 앞면 모듈 하나당 (조밀 · 인접 점수보다 크게)
+        /// <summary>
+        /// 14-5e 포수석 흉내 (사람 플레이): 기함 단계 동안 이만큼 앉아 있음 (드론을 끄는 동안은 빼고) · 쏜 탄이 맞을 확률.
+        /// 0이면 포탑 반격 · 비장의 카드만 (비교 측정용). 가안 = 30% · 60%.
+        /// </summary>
+        public static float GunnerShare = 0.3f, GunnerHit = 0.6f;
+        /// <summary>14-5e 침입 드론 끄기 흉내: 붙은 모듈에 닿기까지 · 드론 하나마다 (게임 초 — 길게 누르기 1.5초 + 겨누고 옮기기).</summary>
+        public const float DroneReach = 10f, DronePer = 3f;
 
         private readonly CampaignBotAssets _a;
         private readonly CampaignBotStats _stats = new CampaignBotStats();
@@ -184,6 +199,14 @@ namespace SpaceStation.Editor.Balance
         private readonly List<ModuleInstance> _covered = new List<ModuleInstance>();
         private float _nextInPlace;
         private int _bandReserveAt;
+        // 14-5e 7장 외부 접촉 · 함대
+        private int _seed;
+        private System.Random _fightRng;
+        private float _lastDecide = float.NaN;
+        private float _gunClock, _droneClock;
+        private int _dronesOff;
+        private ModuleInstance _droneTarget;
+        private RaidStage _raidSeen;
 
         public CampaignBotExtension(CampaignBotAssets assets) => _a = assets ?? throw new ArgumentNullException(nameof(assets));
 
@@ -194,6 +217,7 @@ namespace SpaceStation.Editor.Balance
         {
             settings.Chapters = _a.Chapters;
             settings.Policies = _a.Policies;
+            settings.Contact = _a.Contact; // 14-5e 7장 (규칙이 열기 전엔 난수도 쓰지 않음 → 1 ~ 6장 결과 그대로)
         }
 
         /// <summary>게임 씬 <see cref="SimulationHost"/>와 같은 순서로 서사판 시스템을 붙임 (다시 시작이면 새 시뮬레이션에 또 — 상태는 그 뒤 복원).</summary>
@@ -204,6 +228,7 @@ namespace SpaceStation.Editor.Balance
             {
                 _persona = BalanceBot.Persona ? BalanceBotPersona.FromSeed(seed) : BalanceBotPersona.Neutral;
                 _choiceRng = new System.Random(seed * 7349 + 101);
+                _seed = seed;
                 int count = _a.Chapters != null ? _a.Chapters.Count : 0;
                 _stats.Chapters = new CampaignChapterRun[count];
                 for (int i = 0; i < count; i++)
@@ -246,12 +271,20 @@ namespace SpaceStation.Editor.Balance
             _defendWarning = false;
             _stormNoted = false;
             _stormBlocked.Clear();
+            _fightRng = new System.Random(seed * 2741 + 17 + _attempt * 31);
+            _lastDecide = float.NaN;
+            _gunClock = _droneClock = 0f;
+            _dronesOff = 0;
+            _droneTarget = null;
+            _raidSeen = RaidStage.None;
             _attempt++;
         }
 
         public void Decide(BalanceBot bot, float elapsed)
         {
             _now = elapsed;
+            float dt = float.IsNaN(_lastDecide) ? 0f : Mathf.Clamp(elapsed - _lastDecide, 0f, 5f);
+            _lastDecide = elapsed;
             if (_chapters == null)
                 return;
             // 체크포인트는 그 사건이 난 틱 다음 결정 때 (다른 시스템이 같은 순간을 다 처리한 뒤 — 게임은 다음 프레임에 저장)
@@ -289,6 +322,13 @@ namespace SpaceStation.Editor.Balance
             AnswerSocial();
             Explore(bot);
             EnactPolicy();
+            // 14-5e 7장: 방문 대응 · 비장의 카드 · 침입 드론 · 포수석 (사람이 하는 일 — 위기 대비와 상관없이)
+            AnswerContact();
+            PickTrump();
+            UseTrump();
+            ClearDrones(dt);
+            Gunner(dt);
+            CountRaids();
             if (!Prepare)
                 return;
             UsePolicy(bot);
@@ -856,6 +896,169 @@ namespace SpaceStation.Editor.Balance
                 _stats.PolicyAt = _now;
         }
 
+        // ---------------- 14-5e 7장 외부 접촉 · 함대 ----------------
+
+        /// <summary>
+        /// 방문 대응 = 봇 성향: 성장 쪽은 금속이 협상 비용 두 배 이상이면 협상 (평판 크게) · 그 밖엔 교역 (무법 = 통행료) · 금속이 모자라면 경계.
+        /// 해독 전이면 교역으로 고름 (실제 세력이 받을 수 없으면 경계로 처리됨 — 게임과 같음).
+        /// </summary>
+        private void AnswerContact()
+        {
+            var contact = _sim.Contact;
+            if (contact == null || contact.Phase != ContactSystem.ContactPhase.Waiting)
+                return;
+            var pick = ContactChoice.Trade;
+            if (_persona.Growth >= Accept && contact.Decoded && contact.BlockReason(ContactChoice.Negotiate) == null
+                && _sim.Resources.GetStock(ResourceType.Metal) >= contact.CostOf(ContactChoice.Negotiate) * 2f)
+                pick = ContactChoice.Negotiate;
+            if (contact.BlockReason(pick) != null)
+                pick = ContactChoice.Guard;
+            if (!contact.Choose(pick))
+                return;
+            var done = contact.LastChoice(contact.Faction); // 해독 전 교역이 막혀 경계로 처리됐을 수 있음
+            if (done == ContactChoice.Trade)
+                _stats.Trades++;
+            else if (done == ContactChoice.Negotiate)
+                _stats.Negotiates++;
+            else
+                _stats.Guards++;
+        }
+
+        /// <summary>비장의 카드 = 봇 성향: 안전 쪽 방주 방패 · 성장 쪽 궤도 포격 · 가운데는 시드 홀짝.</summary>
+        private void PickTrump()
+        {
+            var raid = _sim.RaidFleet;
+            if (raid == null || !raid.TrumpChoicePending)
+                return;
+            var card = _persona.Growth <= -Accept ? TrumpCard.ArkShield
+                : _persona.Growth >= Accept ? TrumpCard.OrbitalStrike
+                : (_seed & 1) == 0 ? TrumpCard.ArkShield : TrumpCard.OrbitalStrike;
+            if (raid.ChooseTrump(card))
+                _stats.Trump = RaidFleetSystem.TrumpName(card);
+        }
+
+        /// <summary>비장의 카드는 기함에게: 방주 방패 = 기함 포격 예보 중 · 궤도 포격 = 기함이 나타나면 바로 (발사대 = 함대 반대쪽).</summary>
+        private void UseTrump()
+        {
+            var raid = _sim.RaidFleet;
+            if (raid == null || raid.Stage != RaidStage.Flagship || !raid.CanUseTrump(out _))
+                return;
+            bool ok;
+            if (raid.Trump == TrumpCard.ArkShield)
+            {
+                var shower = _sim.MeteorShower;
+                if (shower == null || !shower.IsRaid || shower.Phase != MeteorShowerSystem.ShowerPhase.Warning)
+                    return;
+                ok = raid.UseArkShield();
+            }
+            else
+            {
+                var launcher = Launcher(raid);
+                ok = launcher != null && raid.UseOrbitalStrike(launcher);
+            }
+            if (ok)
+                _stats.TrumpUsed = true;
+        }
+
+        /// <summary>궤도 포격 발사대: 쓸 수 있는 모듈 중 함대 반대쪽 (코어에서 함대 방향으로 가장 뒤).</summary>
+        private ModuleInstance Launcher(RaidFleetSystem raid)
+        {
+            Vector3 dir = raid.Direction;
+            Vector3 core = _sim.Core != null ? (Vector3)_sim.Core.Origin : Vector3.zero;
+            ModuleInstance best = null;
+            float bestScore = float.MaxValue;
+            foreach (var m in _sim.Grid.Modules)
+            {
+                if (!raid.CanLaunchFrom(m))
+                    continue;
+                float score = Vector3.Dot((Vector3)m.Origin - core, dir);
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = m;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>침입 드론 끄기 흉내 (내부에 들어가 길게 누름): 붙은 뒤 <see cref="DroneReach"/>초에 첫 드론, 그 뒤 <see cref="DronePer"/>초마다 하나.</summary>
+        private void ClearDrones(float dt)
+        {
+            var contact = _sim.Contact;
+            if (contact == null)
+                return;
+            if (!contact.Boarding)
+            {
+                if (_droneTarget != null)
+                    _stats.DronesMissed++; // 시간이 다 되어 끝남 (다 끈 경우는 아래에서 바로 정리)
+                _droneTarget = null;
+                return;
+            }
+            if (_droneTarget != contact.BoardingTarget)
+            {
+                _droneTarget = contact.BoardingTarget;
+                _droneClock = 0f;
+                _dronesOff = 0;
+            }
+            _droneClock += dt;
+            while (contact.Boarding && _droneClock >= DroneReach + DronePer * _dronesOff)
+            {
+                contact.DisableDrone();
+                _dronesOff++;
+            }
+            if (!contact.Boarding)
+            {
+                _stats.DronesCleared++;
+                _droneTarget = null;
+            }
+        }
+
+        /// <summary>
+        /// 포수석 흉내: 기함 단계 동안 (드론을 끄는 중이 아니고 가동 중인 포탑 계통 모듈이 있으면) <see cref="GunnerShare"/>만큼 앉아 쏨 —
+        /// 재장전마다 <see cref="GunnerHit"/> 확률로 맞힘. 겨냥 = 방패 발생기 → 함교 (방패가 꺼지면 함교 피해가 그대로).
+        /// </summary>
+        private void Gunner(float dt)
+        {
+            var raid = _sim.RaidFleet;
+            if (raid == null || raid.Stage != RaidStage.Flagship || GunnerShare <= 0f || (_sim.Contact != null && _sim.Contact.Boarding) || !HasTurret())
+                return;
+            var cfg = raid.Config;
+            float cooldown = Math.Max(0.1f, cfg.GunnerCooldown);
+            _gunClock += dt * GunnerShare;
+            while (_gunClock >= cooldown && raid.Stage == RaidStage.Flagship)
+            {
+                _gunClock -= cooldown;
+                if (_fightRng.NextDouble() >= GunnerHit)
+                    continue;
+                _stats.GunnerHits++;
+                raid.DamagePart(raid.PartAlive(RaidPartKind.ShieldGen) ? RaidPartKind.ShieldGen : RaidPartKind.Bridge, cfg.GunnerDamage);
+            }
+        }
+
+        private bool HasTurret()
+        {
+            foreach (var m in _sim.Grid.Modules)
+                if (m.Data != null && m.Data.IsTurret && _sim.Connectivity.IsActive(m) && !_sim.Damage.IsDamaged(m))
+                    return true;
+            return false;
+        }
+
+        /// <summary>새로 시작한 습격 단계를 셈 (정찰 · 함대 · 기함).</summary>
+        private void CountRaids()
+        {
+            var stage = _sim.RaidFleet != null ? _sim.RaidFleet.Stage : RaidStage.None;
+            if (stage != RaidStage.None && _raidSeen == RaidStage.None)
+            {
+                if (stage == RaidStage.Scout)
+                    _stats.Scouts++;
+                else if (stage == RaidStage.Fleet)
+                    _stats.Fleets++;
+                else
+                    _stats.Flagships++;
+            }
+            _raidSeen = stage;
+        }
+
         // ---------------- 장 사건 (그 틱 안에서 불림 → 시각은 다음 결정 시각 근사) ----------------
 
         private CampaignChapterRun Current => _chapters.Index < _stats.Chapters.Length ? _stats.Chapters[_chapters.Index] : null;
@@ -894,6 +1097,8 @@ namespace SpaceStation.Editor.Balance
             c.Population = _sim.Resources.Population;
             var tension = _sim.GetSystem<TensionSystem>();
             c.Tension = tension != null ? Mathf.RoundToInt(tension.Value) : -1;
+            if (_chapters.Current != null && _chapters.Current.Climax.Kind == ChapterClimaxKind.Armada) // 14-5e 판별 사유 뒤에
+                c.Note = $" · 카드 {(_stats.Trump.Length > 0 ? _stats.Trump : "-")}{(_stats.TrumpUsed ? " 씀" : "")} · 포수 명중 {_stats.GunnerHits} · 드론 끔 {_stats.DronesCleared} / 놓침 {_stats.DronesMissed}";
         }
 
         /// <summary>게임 오버: 이 장 절정 예고 체크포인트 → (두 번 무너진 뒤엔) 이 장 처음 체크포인트, 장마다 <see cref="RetryLimit"/>번까지.</summary>
@@ -925,6 +1130,11 @@ namespace SpaceStation.Editor.Balance
             _stats.ResearchLevels = new int[_a.Research.Count];
             for (int i = 0; i < _a.Research.Count; i++)
                 _stats.ResearchLevels[i] = _sim != null ? _sim.Research.GetLevel(_a.Research[i]) : 0;
+            if (_chapters != null)
+            {
+                _stats.Friendly = _chapters.HasFlag(ChapterSystem.ScopedFlag(ChapterRaid.FriendlyFlag, 7));
+                _stats.FleetHeld = _chapters.HasFlag(ChapterSystem.ScopedFlag(ChapterRaid.FleetHeldFlag, 7));
+            }
             if (_sim != null)
             {
                 _stats.Syntheses = _sim.Session.Syntheses;
@@ -1081,6 +1291,28 @@ namespace SpaceStation.Editor.Balance
             }
             if (all.Count > 0)
                 sb.AppendLine($"합성 (판 평균): 마침 {syntheses / (float)all.Count:0.0} · 있던 모듈을 그대로 합침 {inPlace / (float)all.Count:0.0} · 끝날 때 진화 모듈 {evolvedKinds / (float)all.Count:0.0}종 · 첫 합성 (판 시작부터) {Spread(firstSynthesis)} · {firstSynthesis.Count}판");
+            int trades = 0, negotiates = 0, guards = 0, scouts = 0, fleets = 0, flagships = 0, cleared = 0, missed = 0, hits = 0, friendly = 0, held = 0, shield = 0, strike = 0, used = 0;
+            foreach (var x in all)
+            {
+                trades += x.Trades;
+                negotiates += x.Negotiates;
+                guards += x.Guards;
+                scouts += x.Scouts;
+                fleets += x.Fleets;
+                flagships += x.Flagships;
+                cleared += x.DronesCleared;
+                missed += x.DronesMissed;
+                hits += x.GunnerHits;
+                friendly += x.Friendly ? 1 : 0;
+                held += x.FleetHeld ? 1 : 0;
+                shield += x.Trump == RaidFleetSystem.TrumpName(TrumpCard.ArkShield) ? 1 : 0;
+                strike += x.Trump == RaidFleetSystem.TrumpName(TrumpCard.OrbitalStrike) ? 1 : 0;
+                used += x.TrumpUsed ? 1 : 0;
+            }
+            if (trades + negotiates + guards + shield + strike > 0) // 14-5e 7장
+                sb.AppendLine($"7장 외부 접촉 (합): 방문 응대 교역 {trades} · 협상 {negotiates} · 경계 {guards} · 습격 시작 정찰 {scouts} · 함대 {fleets} · 기함 {flagships}"
+                              + $" · 침입 드론 끔 {cleared} / 놓침 {missed} · 포수 명중 {hits} (앉은 몫 {CampaignBotExtension.GunnerShare * 100f:0}% · 명중 {CampaignBotExtension.GunnerHit * 100f:0}%)"
+                              + $" · 비장의 카드 방패 {shield}판 / 포격 {strike}판 (쓴 판 {used}) · 선택 목표 '우호' {friendly}판 · '함대 막아 냄' {held}판");
             if (CampaignBotExtension.Prepare && all.Count > 0)
                 sb.AppendLine($"위기 대비로 지음 (판 평균): 이민선 앞 거주 {prepHousing / (float)all.Count:0.0} · 유성우 방향 실드 · 포탑 {prepDefense / (float)all.Count:0.0} · 파편 띠 앞 여유 {prepBand / (float)all.Count:0.0} · 항성 폭풍 앞 장갑 {prepStorm / (float)all.Count:0.0} · 방열판 {prepRadiators / (float)all.Count:0.0}");
             sb.Append("기록 연구 최종 단계 평균 (공통 요약의 연구 줄 대신):");
@@ -1127,7 +1359,7 @@ namespace SpaceStation.Editor.Balance
 
         private static string Csv(BalanceReport report, CampaignBotAssets assets)
         {
-            var sb = new StringBuilder("seed,finished,game_over,finished_at_s,retries,ships_accept,ships_partial,ships_refuse,offered,boarded,probe_at_s,policy_at_s,choices,prep_housing,prep_defense");
+            var sb = new StringBuilder("seed,finished,game_over,finished_at_s,retries,ships_accept,ships_partial,ships_refuse,offered,boarded,probe_at_s,policy_at_s,choices,prep_housing,prep_defense,contact_trade,contact_negotiate,contact_guard,raid_scout,raid_fleet,raid_flagship,trump,trump_used,drones_cleared,drones_missed,gunner_hits");
             int count = assets.Chapters.Count;
             for (int i = 1; i <= count; i++)
                 sb.Append($",ch{i}_start_s,ch{i}_warning_s,ch{i}_climax_s,ch{i}_end_s,ch{i}_outcome,ch{i}_falls,ch{i}_retries,ch{i}_population,ch{i}_climax_meteors,ch{i}_climax_blocked,ch{i}_climax_armor,ch{i}_shower_in_warning,ch{i}_summary");
@@ -1139,7 +1371,10 @@ namespace SpaceStation.Editor.Balance
                 sb.Append(r.Seed).Append(',').Append(x.Finished ? 1 : 0).Append(',').Append(x.GameOver ? 1 : 0).Append(',').Append(F(x.FinishedAt)).Append(',')
                     .Append(r.Retries).Append(',').Append(x.Accepted).Append(',').Append(x.Partial).Append(',').Append(x.Refused).Append(',')
                     .Append(x.Offered).Append(',').Append(x.Boarded).Append(',').Append(F(x.ProbeAt)).Append(',').Append(F(x.PolicyAt)).Append(',')
-                    .Append(x.Choices.Trim().Replace(' ', '|')).Append(',').Append(x.PrepHousing).Append(',').Append(x.PrepDefense);
+                    .Append(x.Choices.Trim().Replace(' ', '|')).Append(',').Append(x.PrepHousing).Append(',').Append(x.PrepDefense)
+                    .Append(',').Append(x.Trades).Append(',').Append(x.Negotiates).Append(',').Append(x.Guards).Append(',').Append(x.Scouts).Append(',').Append(x.Fleets)
+                    .Append(',').Append(x.Flagships).Append(',').Append(x.Trump).Append(',').Append(x.TrumpUsed ? 1 : 0).Append(',').Append(x.DronesCleared)
+                    .Append(',').Append(x.DronesMissed).Append(',').Append(x.GunnerHits);
                 for (int i = 0; i < count; i++)
                 {
                     var c = i < x.Chapters.Length ? x.Chapters[i] : new CampaignChapterRun();
