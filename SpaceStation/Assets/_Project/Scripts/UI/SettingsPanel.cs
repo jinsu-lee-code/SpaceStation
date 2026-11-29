@@ -317,6 +317,9 @@ namespace SpaceStation.UI
             ToggleRow(page, "창 비활성 시 자동 일시정지", () => GameSettings.PauseWhenUnfocused, v => GameSettings.PauseWhenUnfocused = v);
             ChoiceRow(page, "연구 화면이 열린 동안", () => 2, i => new[] { "시간 그대로 흐름", "일시정지" }[i],
                 () => GameSettings.ResearchPause ? 1 : 0, i => GameSettings.ResearchPause = i == 1);
+            // 연구 화면 ③-가: 새 화면을 직접 써 볼 수 있게 (숨은 스위치와 같은 PlayerPrefs research.newScreen, 기본 = 옛 창)
+            ChoiceRow(page, "연구 화면", () => 2, i => new[] { "옛 창 (기본)", "새 화면 (만드는 중)" }[i],
+                () => ResearchPanel.UseNewScreen ? 1 : 0, i => ResearchPanel.UseNewScreen = i == 1);
             ChoiceRow(page, "자동 저장 간격 (게임 시간)", () => GameSettings.AutosaveChoices.Length,
                 i => GameSettings.AutosaveChoices[i] == 0 ? "끔" : $"{GameSettings.AutosaveChoices[i]}분",
                 () => GameSettings.AutosaveIndex, i => GameSettings.AutosaveIndex = i);

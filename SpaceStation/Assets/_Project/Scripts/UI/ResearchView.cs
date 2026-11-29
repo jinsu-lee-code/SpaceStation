@@ -168,21 +168,20 @@ namespace SpaceStation.UI
             Refresh();
         }
 
+        // 시작 · 취소 · 할인 판정은 새 연구 화면과 같은 도우미 (ResearchActions, 연구 화면 ③)
         private void StartSelected()
         {
             if (_selected == null)
                 return;
-            var result = _sim.TryStartResearch(_selected, UsePoint);
-            AudioService.TryPlay(l => result == ResearchStartResult.Ok ? l.BuildSelect : l.UiError);
+            ResearchActions.Start(_sim, _selected, _usePoint);
             Refresh();
         }
 
-        private bool UsePoint => _usePoint && _sim.Supply.ResearchPoints > 0;
+        private bool UsePoint => ResearchActions.PointUsable(_sim, _usePoint);
 
         private void CancelSelected()
         {
-            if (_selected != null && _sim.CancelResearch(_selected))
-                AudioService.TryPlay(l => l.UiClose);
+            ResearchActions.Cancel(_sim, _selected);
             Refresh();
         }
 
@@ -352,7 +351,7 @@ namespace SpaceStation.UI
                 string nextNote = gate?.Note(category, level + 1);
                 if (!string.IsNullOrEmpty(nextNote))
                     sb.Append($"\n<size=90%>{nextNote}</size>");
-                string discount = UsePoint ? $"  <color={HudText.Yellow}>(연구 포인트 -{_sim.Balance.ResearchPointDiscount * 100f:0}%)</color>" : "";
+                string discount = ResearchActions.DiscountNote(_sim, _usePoint);
                 sb.Append($"\n\n비용 {HudText.Cost(_sim.GetResearchStartCost(category, UsePoint))}{discount}  <color={HudText.Muted}>· 전력 +{next.PowerDemand:0} · {next.Duration:0}초</color>");
             }
             _body.SetText(sb.ToString());
@@ -365,7 +364,7 @@ namespace SpaceStation.UI
             int points = _sim.Supply.ResearchPoints;
             _point.gameObject.SetActive(!researching && next != null && points > 0);
             if (_point.gameObject.activeSelf)
-                _point.GetComponentInChildren<TMP_Text>().SetText($"연구 포인트 {OnOff(UsePoint)}\n<size=80%><color={HudText.Muted}>보유 {points} · -{_sim.Balance.ResearchPointDiscount * 100f:0}%</color></size>");
+                _point.GetComponentInChildren<TMP_Text>().SetText(ResearchActions.PointButtonText(_sim, _usePoint));
             if (researching)
             {
                 HoloUi.SetBar(_barFill, project.Progress);
@@ -382,7 +381,7 @@ namespace SpaceStation.UI
             var check = _sim.CanStartResearch(category, UsePoint);
             _start.interactable = check == ResearchStartResult.Ok;
             string reason = Reason(_sim, check, category, level + 1);
-            _status.SetText(reason != null ? $"<color={HudText.Orange}>{reason}</color>" : $"<color={HudText.Muted}>시작 비용은 취소해도 돌려받지 않습니다</color>");
+            _status.SetText(reason != null ? $"<color={HudText.Orange}>{reason}</color>" : $"<color={HudText.Muted}>{ResearchActions.NoRefundLine}</color>");
         }
 
         private void RefreshAutomation()
@@ -441,36 +440,12 @@ namespace SpaceStation.UI
             return $"{name}{SpaceStation.Interior.ResidentRequestRules.Particle(name, "을", "를")} {auto.ReserveLine(t):0}개 남겨 두느라 멈춤 · {Mathf.Ceil(auto.WaitingShortfall):0} 더 모이면 정비 (보호선을 낮추면 바로)";
         }
 
-        private static string OnOff(bool on) => on ? $"<color={HudTheme.GreenHex}>켜짐</color>" : $"<color={HudText.Muted}>꺼짐</color>";
+        private static string OnOff(bool on) => ResearchActions.OnOff(on);
 
-        /// <summary>연구를 시작할 수 없는 사유 (없으면 null).</summary>
+        /// <summary>연구를 시작할 수 없는 사유 (없으면 null) — 새 연구 화면과 같은 글 (<see cref="ResearchActions.Reason"/>).</summary>
         public static string Reason(StationSimulation sim, ResearchStartResult result, ResearchCategoryData category, int nextLevel)
-        {
-            var research = sim.Research;
-            switch (result)
-            {
-                case ResearchStartResult.GradeTooLow:
-                    int grade = Mathf.Min(research.RequiredGrade(category, nextLevel), sim.Progression.GradeCount - 1);
-                    return $"{sim.Progression.GetGrade(grade).DisplayName} 등급 필요";
-                case ResearchStartResult.PopulationTooLow:
-                    return $"인구 {research.RequiredPopulation(nextLevel)}명 필요 (현재 {sim.Resources.Population})";
-                case ResearchStartResult.NoFreeLab:
-                    return sim.Research.LabSlots == 0 ? "연구소 필요" : "빈 연구소 없음";
-                case ResearchStartResult.InsufficientResources:
-                    return "자원 부족";
-                case ResearchStartResult.Gated: // M-19 판 고리 (서사판: 기록 조각 등)
-                    return research.Gate?.BlockReason(category, nextLevel);
-                default:
-                    return null;
-            }
-        }
+            => ResearchActions.Reason(sim, result, category, nextLevel);
 
-        public static string FormatTime(float seconds)
-        {
-            if (float.IsInfinity(seconds) || seconds > 99 * 60)
-                return "-";
-            int s = Mathf.CeilToInt(seconds);
-            return $"{s / 60}:{s % 60:00}";
-        }
+        public static string FormatTime(float seconds) => ResearchActions.FormatTime(seconds);
     }
 }
