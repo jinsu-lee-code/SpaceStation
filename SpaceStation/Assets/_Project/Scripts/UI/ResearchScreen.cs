@@ -26,7 +26,9 @@ namespace SpaceStation.UI
     /// - [연구] 탭 ③-가 (인크리멘탈 스킬트리 "A 줄기와 가지"): 가운데 = 고른 분야 줄기 Lv.1 ~ 8 (<see cref="ResearchTreeLayer"/>, 자리 = <see cref="ResearchTreeLayout"/>),
     ///   상하좌우 끝 = 이웃 네 분야 둥근 노드 (누르면 그쪽으로 회전, 그 분야에 시작 가능한 것이 있으면 숨쉼), 노드에 마우스 = 안내 카드, 클릭 · 1 ~ 8 = 고정 카드
     ///   ([시작] · [취소] · 연구 포인트, <see cref="ResearchNodeCard"/> · 시작 · 취소는 옛 창과 같은 <see cref="ResearchActions"/>), Enter = 고른 노드 시작 (진행 중이면 취소 확인).
-    ///   정팔면체 모형 · 맞은편 이동은 ③-나, 레시피 가지 ④ · 다리 ⑥ · 연계 가지 ⑧ · 자동화 줄 ⑨ · 해금 줄 ⑤. [합성] 탭 = 자리 표시 한 장 (합성 창 내용은 ④)
+    ///   ③-나: 오른쪽 아래 = 정팔면체 모형 (<see cref="ResearchOctaModel"/> — 꼭짓점 분야 아이콘을 누르면 그 분야로, 정반대 = 90° 두 번 <see cref="ResearchScreenTurn.PressToward"/>),
+    ///   분야 이름 아래 = 연구 칩 줄 (<see cref="ResearchChipRow"/>: 연구소 · 레시피 슬롯 · 연구 포인트).
+    ///   레시피 가지 ④ · 다리 ⑥ · 연계 가지 ⑧ · 자동화 줄 ⑨ · 해금 줄 ⑤. [합성] 탭 = 자리 표시 한 장 (합성 창 내용은 ④)
     /// - 회전: 배치 하나 = 회전값 Q (<see cref="ResearchScreenRotation"/>), 옮기기 0.55초 (<see cref="ResearchScreenTurn"/>), ←↑→↓ · 카메라 이동 키 = 그쪽 이웃.
     ///   층 미끄러짐 (1-3): 지금 층 = 누른 쪽 반대로 그 방향 화면 크기의 40 % 미끄러지며 흐려짐, 새 층 = 누른 쪽에서 들어오며 밝아짐 (같은 진행값 · smoothstep)
     /// - 배경 움직임 (② 후속 2026-11-29): 하늘은 가만히 있어도 아주 느리게 떠돎 (<see cref="ResearchSkyBackdrop.Drift"/>, 하늘 카메라에만 — Q에는 섞지 않음),
@@ -93,6 +95,8 @@ namespace SpaceStation.UI
         private CanvasGroup _researchGroup;
         private TMP_Text _hint;
         private ResearchTreeLayer _front, _back;
+        private ResearchOctaModel _octa;   // ③-나 정팔면체 모형 (오른쪽 아래)
+        private ResearchChipRow _chips;    // ③-나 연구 칩 줄 (분야 이름 아래)
         private ResearchNodeCard _hoverCard, _pinnedCard;
         private int _pinned, _hovered;
         private bool _usePoint;      // 고정 카드의 연구 포인트 할인 (옛 창처럼 화면을 닫아도 남음)
@@ -165,6 +169,12 @@ namespace SpaceStation.UI
         /// <summary>지금 보이는 층 (돌 때는 들어오는 층).</summary>
         public ResearchTreeLayer Front => _front;
 
+        /// <summary>정팔면체 모형 (③-나).</summary>
+        public ResearchOctaModel Octa => _octa;
+
+        /// <summary>연구 칩 줄 (③-나).</summary>
+        public ResearchChipRow Chips => _chips;
+
         /// <summary>HUD 캔버스 (뿌리) 아래에 화면을 만든다.</summary>
         public static ResearchScreen Create(RectTransform hudRoot, Context context)
         {
@@ -217,6 +227,8 @@ namespace SpaceStation.UI
             _researchGroup.alpha = 1f;
             EnsureLayout();
             Refresh();
+            _octa.SetShown(_tab == ResearchScreenTab.Research); // 모형 카메라는 연구 탭이 열린 동안만
+            _octa.Apply(_turn);                                  // 첫 그림부터 지금 회전 (지난번 그림이 한 번 비치지 않게)
             _tween.Play();
             _pause.Open(_c.Clock != null ? _c.Clock.Clock : null, GameSettings.ResearchPause);
             AudioService.TryPlay(l => l.UiOpen);
@@ -238,6 +250,8 @@ namespace SpaceStation.UI
             PlayerPrefs.SetString(ResearchScreenRotation.ViewKey, ResearchScreenRotation.ViewText(_turn.Layout));
             _sky.Hide();
             _stars.Hide();
+            if (_octa != null) // 장면을 내릴 때는 먼저 없어졌을 수 있음
+                _octa.SetShown(false);
             ResetCards();
             RestoreHud();
             _tween.Hide();
@@ -437,6 +451,10 @@ namespace SpaceStation.UI
             _front = ResearchTreeLayer.Create(_c.Ui, _researchPage, "LayerA", hooks);
             _back.SetVisible(false);
 
+            // ③-나: 층 앞 (미끄러지는 층이 모형 · 칩 밑으로 지나감) · 카드 뒤
+            _octa = ResearchOctaModel.Create(_c.Ui, _researchPage, PressCategory, ResearchOctahedron.Default);
+            _chips = ResearchChipRow.Create(_c.Ui, _researchPage);
+
             // 왼쪽 아래 키 안내 한 줄 (키 모양 칸 + 한 단어, H8)
             _hint = _c.Ui.Label(_researchPage, "", 16f, TextAlignmentOptions.MidlineLeft);
             var hrt = _hint.rectTransform;
@@ -483,6 +501,18 @@ namespace SpaceStation.UI
             if (!_open || _tab != ResearchScreenTab.Research)
                 return;
             _turn.Press(side);
+        }
+
+        /// <summary>
+        /// 정팔면체 모형 꼭짓점 (③-나): 이웃 = 그쪽으로 한 칸, 정반대 = 90° 두 번 (0.45초 × 2, <see cref="ResearchScreenTurn.OppositeRoute"/>), 지금 분야 = 그대로.
+        /// 돌고 있어 받지 못하면 (정반대는 돌고 있을 때 쌓지 않음) 오류 소리.
+        /// </summary>
+        private void PressCategory(ResearchCategory category)
+        {
+            if (!_open || _tab != ResearchScreenTab.Research || category == _turn.Layout.Center)
+                return;
+            if (!_turn.PressToward(category))
+                AudioService.TryPlay(l => l.UiError);
         }
 
         /// <summary>한 칸 돌기 시작: 지금 층은 그대로 (나가는 층), 다른 층에 새 배치를 그려 들어오게.</summary>
@@ -569,6 +599,8 @@ namespace SpaceStation.UI
             _turn.Tick(dt); // 일시정지 중에도 돎, 끊긴 프레임은 0.05초까지만 (회전이 건너뛰지 않게)
             _sky.Rotation = _turn.Rotation;
             _stars.Apply(_turn, _root.rect.size); // 돌 때만 가까운 별 한 겹
+            _octa.SetShown(_tab == ResearchScreenTab.Research);
+            _octa.Apply(_turn); // 같은 Q로 모형 카메라 (ModelView) · 꼭짓점 아이콘
             UpdateSlide();
             float now = Time.unscaledTime;
             _front.Tick(now, dt);
@@ -617,6 +649,8 @@ namespace SpaceStation.UI
             _front.ApplyLayout(_layout);
             _back.ApplyLayout(_layout);
             _dim.anchoredPosition = new Vector2(0f, _layout.MidY);
+            _octa.Place(_layout);
+            _chips.Place(_layout);
         }
 
         /// <summary>오른쪽 이웃 노드가 자원 창 (줄 수에 따라 길어짐)과 겹치면 그 아래로 비킴 (연결선도 따라감).</summary>
@@ -849,6 +883,8 @@ namespace SpaceStation.UI
         private void Refresh()
         {
             RefreshTabs();
+            _octa.Refresh(_c.Sim);  // 다리 모서리 밝기 · 꼭짓점 이름 (돌 때도)
+            _chips.Refresh(_c.Sim); // 연구소 · 레시피 슬롯 · 포인트
             if (!_turn.Turning)
                 RefreshResearch();
         }
@@ -928,6 +964,9 @@ namespace SpaceStation.UI
             var recipes = FindFirstObjectByType<RecipePanel>(FindObjectsInactive.Include);
             if (recipes != null && recipes.TrackerObject != null)
                 targets.Add(recipes.TrackerObject);
+            // 건설 칸 등에 마우스가 올라간 채로 열면 그 칸이 숨겨져 "마우스 나감"이 오지 않아 툴팁이 화면 위에 남음 (③-나 확인 2026-11-30) → 열 때 닫음 (열린 뒤 자원 창 툴팁은 그대로 뜸)
+            foreach (var tip in FindObjectsByType<TooltipView>(FindObjectsSortMode.None))
+                tip.Hide();
             foreach (var go in targets)
             {
                 if (go == null || !go.activeSelf || _hidden.Contains(go))

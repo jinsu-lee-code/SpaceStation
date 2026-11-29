@@ -4169,3 +4169,15 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-29 같은 코드.
+
+## M-401. 연구 화면 ③-나 — 정팔면체 모형 · 맞은편 이동 · 연구 칩 줄 (2026-11-30, `main` — tycoon과 같은 코드)
+
+- 새 파일 `UI/ResearchOctaModel` (모형 RT 카메라 · 메시 · 다리 모서리 밝기 · 꼭짓점 아이콘 클릭) · `UI/ResearchChipRow` (연구소 · 레시피 · 포인트 칩) · 시험 `ResearchOctaTests`
+- `ResearchScreenTurn`: `PressOpposite` · `PressToward` · 칸마다 시간, 맞은편 길 = 굴림 없는 길 (`OppositeRoute = NoRoll`)
+- `ResearchTreeLayout`: 모형 · 칩 줄 자리 (화면 비율마다), `ResearchScreen`: 모형 · 칩 연결 + 열 때 떠 있던 툴팁 닫기
+- `InteriorMode.PadTuning` (읽기 전용 한 줄 — 모형이 패드 홀로그램 재질을 씀)
+
+**확인 (tycoon)**: EditMode 103 통과, 3번 슬롯 플레이 (모형 · 칩 줄 · 맞은편 두 칸 · 툴팁). main = 다섯 파일 모두 두 판이 같아 그대로 + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드.

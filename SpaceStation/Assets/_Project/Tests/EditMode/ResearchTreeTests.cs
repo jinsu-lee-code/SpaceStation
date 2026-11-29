@@ -473,6 +473,144 @@ namespace SpaceStation.Tests
         }
 
         [Test]
+        public void Layout_OctaModelAndChips_InsideScreen_NoOverlap()
+        {
+            // ③-나: 정팔면체 모형 (오른쪽 아래) · 연구 칩 줄 (분야 이름 아래)이 화면 안 · 다른 칸과 안 겹침
+            foreach (var canvas in Canvases)
+            {
+                var l = ResearchTreeLayout.Compute(canvas);
+                string at = $"{canvas.x}×{canvas.y}";
+                var screen = new Rect(-canvas.x * 0.5f + 8f, -canvas.y * 0.5f + 8f, canvas.x - 16f, canvas.y - 16f);
+                var resource = l.ResourceNominal();
+                float rightY = l.RightNeighborY(resource.yMin);
+                var octa = l.OctaRect;
+                var chips = l.ChipRowRect;
+                Assert.GreaterOrEqual(octa.width, ResearchTreeLayout.OctaMinSize * l.Scale - Eps, $"{at} 모형 최소 크기");
+                Assert.LessOrEqual(octa.width, ResearchTreeLayout.OctaSize * l.Scale + Eps, $"{at} 모형 최대 260 × 배율");
+                Assert.AreEqual(octa.width * (1f + ResearchTreeLayout.OctaCaption / ResearchTreeLayout.OctaSize), octa.height, 1e-3f, $"{at} 정사각 그림 + 이름 줄");
+                Assert.AreEqual(octa.width / ResearchTreeLayout.OctaSize, l.OctaScale, Eps);
+                Assert.IsTrue(Inside(screen, octa), $"{at} 모형 화면 안 {octa}");
+                Assert.IsTrue(Inside(screen, chips), $"{at} 칩 줄 화면 안 {chips}");
+                Assert.IsTrue(Inside(octa, l.OctaImage), $"{at} 그림 칸은 모형 칸 안");
+                var others = new List<(string, Rect)>
+                {
+                    ("탭 머리", l.TabHead), ("경보 배너 칸", l.NoticeColumn), ("Esc", l.Esc), ("안내 줄", l.Hint), ("줄기", l.StemRect),
+                    ("분야 이름", l.TitleRect), ("자원 창", resource), ("아래 알림 줄 띠", l.StatusBand),
+                };
+                foreach (var side in ResearchScreenLayout.Sides)
+                {
+                    var center = side == ResearchScreenSide.Right ? new Vector2(l.SideX, rightY) : l.Neighbor(side);
+                    others.Add(($"{side} 이웃", ResearchTreeLayout.NeighborRect(side, center)));
+                    var slot = l.BridgeSlot(side, rightY);
+                    float r = ResearchTreeLayout.BridgeReserve * 0.5f;
+                    others.Add(($"{side} 다리 자리", new Rect(slot.x - r, slot.y - r, 2f * r, 2f * r)));
+                }
+                foreach (var (name, rect) in others)
+                {
+                    Assert.IsFalse(octa.Overlaps(rect), $"{at} 모형 ↔ {name} ({octa} / {rect})");
+                    if (name != "분야 이름")
+                        Assert.IsFalse(chips.Overlaps(rect), $"{at} 칩 줄 ↔ {name} ({chips} / {rect})");
+                }
+                Assert.IsFalse(chips.Overlaps(l.TitleRect), $"{at} 칩 줄은 분야 이름 바로 아래");
+                Assert.AreEqual(l.TitleRect.yMin - ResearchTreeLayout.ChipRowGap, chips.yMax, Eps);
+                Assert.AreEqual(l.TitleRect.xMax, chips.xMax, Eps, $"{at} 칩 줄 오른쪽 끝 = 분야 이름 오른쪽 끝");
+                Assert.IsFalse(octa.Overlaps(chips), $"{at} 모형 ↔ 칩 줄");
+                Assert.Less(chips.yMax, l.Level(3).y - l.NodeHeight * 0.5f, $"{at} 칩 줄은 Lv.3 줄 (⑧ 연계 가지) 아래");
+
+                // 자원 창이 길어져 오른쪽 이웃이 내려와도 모형과 안 겹침 (Esc 위에 둔 화면 = 모형 위에 섬)
+                foreach (float height in new[] { 520f, 650f, 800f })
+                {
+                    float y = l.RightNeighborY(l.ResourceNominal(height).yMin);
+                    var n = ResearchTreeLayout.NeighborRect(ResearchScreenSide.Right, new Vector2(l.SideX, y));
+                    Assert.IsFalse(n.Overlaps(octa), $"{at} 자원 창 {height} → 오른쪽 이웃 {n} ↔ 모형 {octa}");
+                    Assert.IsFalse(n.Overlaps(l.Esc), $"{at} 자원 창 {height} → 오른쪽 이웃 ↔ Esc");
+                }
+            }
+            var full = ResearchTreeLayout.Compute(new Vector2(1920f, 1080f));
+            Assert.AreEqual(ResearchTreeLayout.OctaPlacement.BesideEsc, full.OctaWhere, "16:9 = Esc 왼쪽");
+            Assert.AreEqual(ResearchTreeLayout.OctaSize, full.OctaImageSize, Eps, "16:9 = 260");
+            Assert.AreEqual(full.Esc.xMin - ResearchTreeLayout.OctaGap, full.OctaRect.xMax, Eps);
+            Assert.IsFalse(full.OctaRect.Overlaps(full.CardColumn), "16:9 = 줄기 오른쪽 카드 칸을 비움");
+            var four = ResearchTreeLayout.Compute(new Vector2(1440f, 1080f));
+            Assert.AreEqual(ResearchTreeLayout.OctaPlacement.AboveEsc, four.OctaWhere, "4:3 = Esc 위 (Esc 왼쪽은 카드 칸과 겹침)");
+            Assert.IsFalse(four.OctaRect.Overlaps(four.CardColumn), "4:3도 카드 칸을 비움");
+            Assert.GreaterOrEqual(four.OctaImageSize, 200f, "4:3도 200 넘게");
+        }
+
+        [Test]
+        public void Chips_LabRecipePoint_WarnWhenFull()
+        {
+            var c = Category(R(ResourceType.Metal, 30));
+            var sim = Sim(c);
+            var chips = new ResearchChip[ResearchChipRow.MaxChips];
+            Assert.AreEqual(2, ResearchChipRow.Fill(sim, chips), "레시피 연구 슬롯이 없으면 칩 둘 (연구소 · 포인트)");
+            Assert.AreEqual("연구소", chips[0].Label);
+            Assert.AreEqual("없음", chips[0].Value);
+            Assert.IsTrue(chips[0].Warn, "연구소가 없음 = 경고");
+            Assert.AreEqual("포인트", chips[1].Label);
+            Assert.AreEqual("0", chips[1].Value);
+            Assert.IsFalse(chips[1].Warn);
+
+            sim.Grid.TryPlace(_lab, Vector3Int.left, 0, out _);
+            ResearchChipRow.Fill(sim, chips);
+            Assert.AreEqual("0/1", chips[0].Value, "연구소 1 · 쓰는 것 0");
+            Assert.IsFalse(chips[0].Warn);
+            StringAssert.DoesNotContain(HudTheme.Icon("warning"), ResearchChipRow.Text(chips[0]));
+            Assert.AreEqual(ResearchStartResult.Ok, ResearchActions.Start(sim, c, false));
+            ResearchChipRow.Fill(sim, chips);
+            Assert.AreEqual("1/1", chips[0].Value);
+            Assert.IsTrue(chips[0].Warn, "꽉 참 = 경고");
+            string warned = ResearchChipRow.Text(chips[0]);
+            StringAssert.StartsWith(HudTheme.Icon("warning"), warned, "경고는 아이콘으로 (색만 X)");
+            StringAssert.Contains(HudTheme.Icon("research"), warned);
+
+            GivePoint(sim);
+            ResearchChipRow.Fill(sim, chips);
+            Assert.AreEqual(sim.Supply.ResearchPoints.ToString(), chips[1].Value);
+            Assert.AreEqual("1", chips[1].Value);
+            foreach (var chip in chips)
+                if (chip.Label != null)
+                    StringAssert.DoesNotContain(" ", ResearchChipRow.Text(chip), "글꼴에 없는 U+00A0 금지");
+            Assert.AreEqual(0, ResearchChipRow.Fill(null, chips));
+        }
+
+        [Test]
+        public void Chips_RecipeSlotChip_OnlyWhenSlotsExist()
+        {
+            var c = Category(R(ResourceType.Metal, 30));
+            var expansion = Create<ResearchExpansionConfig>();
+            expansion.EditorSet(new List<RecipeResearchCost>(), new List<LinkedResearchData>());
+            var recipeLab = Module();
+            var so = new SerializedObject(recipeLab);
+            so.FindProperty("_recipeSlots").intValue = 1;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var sim = new StationSimulation(new StationSimulationSettings
+            {
+                Balance = _config,
+                Grades = _grades,
+                CoreModule = _core,
+                Events = null,
+                Random01 = () => 0f,
+                ResearchCategories = new[] { c },
+                ResearchCaps = _caps,
+                Recipes = new List<RecipeData>(),
+                ResearchExpansion = expansion,
+            });
+            var chips = new ResearchChip[ResearchChipRow.MaxChips];
+            sim.Tick(0.1f);
+            Assert.AreEqual(0, sim.ResearchExpansion.RecipeSlots);
+            Assert.AreEqual(2, ResearchChipRow.Fill(sim, chips), "레시피 슬롯 0 = 레시피 칩 없음");
+            Assert.IsTrue(sim.Grid.TryPlace(recipeLab, Vector3Int.right, 0, out _));
+            sim.Tick(0.1f);
+            Assert.AreEqual(1, sim.ResearchExpansion.RecipeSlots);
+            Assert.AreEqual(3, ResearchChipRow.Fill(sim, chips), "레시피 슬롯이 생기면 칩 셋");
+            Assert.AreEqual("레시피", chips[1].Label, "연구소 · 레시피 · 포인트 순서");
+            Assert.AreEqual("0/1", chips[1].Value);
+            Assert.IsFalse(chips[1].Warn);
+            Assert.AreEqual("포인트", chips[2].Label);
+        }
+
+        [Test]
         public void Layout_LeftNeighborBelowNoticeColumn()
         {
             foreach (var canvas in Canvases)

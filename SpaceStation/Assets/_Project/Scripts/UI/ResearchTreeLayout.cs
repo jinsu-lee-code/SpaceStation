@@ -13,7 +13,12 @@ namespace SpaceStation.UI
     ///   위 · 아래 이웃의 이름은 노드 오른쪽 (세로 자리가 모자라서), 왼 · 오른 이웃의 이름은 노드 아래
     /// - 줄기 끝 ↔ 이웃 노드 = 점선 (가운데 <see cref="BridgeGap"/>는 ⑥ 다리 마름모 자리로 비움, <see cref="BridgeSlot"/>)
     /// - 줄기 오른쪽 (④ 레시피 가지) · 왼쪽 (⑧ 연계 가지)은 비워 둠 — 나중 단계는 <see cref="Level"/>로 그 줄 높이를 읽음
-    /// - 카드 (<see cref="PlaceCard"/>): 노드 옆 (오른쪽 먼저), 화면 끝 · 피할 칸 (탭 머리 · 경보 배너 칸 · 이웃 노드 · 자원 창 · Esc · 안내 줄)과 안 겹치게 위아래로 비킴
+    /// - 카드 (<see cref="PlaceCard"/>): 노드 옆 (오른쪽 먼저), 화면 끝 · 피할 칸 (탭 머리 · 경보 배너 칸 · 이웃 노드 · 자원 창 · Esc · 안내 줄 · 정팔면체 모형 · 연구 칩 줄)과 안 겹치게 위아래로 비킴
+    /// - ③-나 정팔면체 모형 (<see cref="OctaRect"/>, 설계 1-1 · 1-5 ⑧): 오른쪽 아래 약 260. 후보 둘 = Esc 왼쪽 (아래 끝 = 화면 아래 + <see cref="OctaBottom"/>) ·
+    ///   Esc 위 (오른쪽 끝 = Esc 오른쪽 끝) 가운데 더 크게 들어가는 쪽 (같으면 Esc 왼쪽). 피하는 것 = 탭 머리 · 경보 배너 칸 · Esc · 안내 줄 · 줄기 · 분야 이름 · 칩 줄 ·
+    ///   자원 창 (어림) · 이웃 넷 · ⑥ 다리 자리 넷 · 아래 알림 줄 띠 + 줄기 오른쪽 카드 칸 (안 되면 카드 칸만 놓아 줌 — 낮은 화면).
+    ///   크기 = 260 × 줄기 배율에서 2씩 줄여 들어가는 가장 큰 것 (최소 150 × 배율), 위에 <see cref="OctaCaption"/> 이름 줄 (마우스 올린 꼭짓점)
+    /// - ③-나 연구 칩 줄 (<see cref="ChipRow"/>, 설계 1-1 "연구소 1/2 · 레시피 0/1 · 포인트 3"): 분야 이름 바로 아래, 오른쪽 끝 = 분야 이름 오른쪽 끝
     /// </summary>
     public readonly struct ResearchTreeLayout
     {
@@ -48,6 +53,27 @@ namespace SpaceStation.UI
         public static readonly Vector2 ResourceInset = new Vector2(16f, 76f);
         public const float ResourceWidth = 440f, ResourceNominalHeight = 420f;
 
+        // ③-나 정팔면체 모형 · 연구 칩 줄
+        /// <summary>모형 그림 (RawImage) 한 변 (줄기 배율 1일 때 최대) · 가장 작게 · 위 이름 줄 높이 (배율 1 기준).</summary>
+        public const float OctaSize = 260f, OctaMinSize = 150f, OctaCaption = 26f;
+        /// <summary>Esc 왼쪽에 둘 때: Esc와의 틈 · 아래 끝 (화면 아래에서 — 아래 알림 줄 띠 위). Esc 위에 둘 때: Esc 위 끝과의 틈.</summary>
+        public const float OctaGap = 12f, OctaBottom = 64f, OctaAboveEsc = 10f;
+        /// <summary>⑥ 다리 마름모 자리 (연결선 가운데) 한 변 — 모형이 비켜 둠.</summary>
+        public const float BridgeReserve = 44f;
+        /// <summary>열린 동안 아래 가운데 알림 줄 (상태 표시줄 Message) 띠: 너비 1400 (씬) · 높이 어림 34 · 아래 끝 = <see cref="ResearchScreen.NoticeBottomY"/>.</summary>
+        public const float StatusWidth = 1400f, StatusHeight = 34f;
+        /// <summary>오른쪽 이웃이 모형 위에 설 때 모형 위 끝과의 틈.</summary>
+        public const float OctaNeighborGap = 8f;
+        /// <summary>연구 칩 높이 · 칩 사이 · 분야 이름 아래 틈 · 칩 줄 가장 넓게 (경고 아이콘 셋까지 — 자리 계산 · 시험용 어림, 실제는 글 너비).</summary>
+        public const float ChipHeight = 28f, ChipGap = 8f, ChipRowGap = 8f, ChipRowMaxWidth = 420f;
+
+        /// <summary>모형을 어디에 두었는지.</summary>
+        public enum OctaPlacement
+        {
+            BesideEsc,
+            AboveEsc,
+        }
+
         public Vector2 Canvas { get; }
         /// <summary>줄기 배율 (1 = 노드 56 · 간격 78 한계 안).</summary>
         public float Scale { get; }
@@ -59,6 +85,18 @@ namespace SpaceStation.UI
         public float UpY { get; }
         public float DownY { get; }
         public float SideX { get; }
+        /// <summary>정팔면체 모형 칸 (그림 + 위 이름 줄, 연구 화면 가운데 기준).</summary>
+        public Rect OctaRect { get; }
+        public OctaPlacement OctaWhere { get; }
+
+        /// <summary>모형 그림 한 변 (= 칸 너비).</summary>
+        public float OctaImageSize => OctaRect.width;
+        /// <summary>모형 배율 (그림 한 변 / 260) — 꼭짓점 아이콘 · 이름 줄도 함께 줄어듦.</summary>
+        public float OctaScale => OctaRect.width / OctaSize;
+        /// <summary>모형 그림 가운데.</summary>
+        public Vector2 OctaCenter => new Vector2(OctaRect.center.x, OctaRect.yMin + OctaRect.width * 0.5f);
+        /// <summary>모형 그림 칸 (이름 줄 뺌).</summary>
+        public Rect OctaImage => new Rect(OctaRect.xMin, OctaRect.yMin, OctaRect.width, OctaRect.width);
 
         public float NodeHeight => BaseNode * Scale;
         /// <summary>육각 노드 가로 반 (꼭짓점이 위아래인 육각형 = 높이 × √3 / 4).</summary>
@@ -68,7 +106,8 @@ namespace SpaceStation.UI
         public float Top => Canvas.y * 0.5f;
         public float Bottom => -Canvas.y * 0.5f;
 
-        private ResearchTreeLayout(Vector2 canvas, float scale, float spacing, float gap, float lv1Y, float upY, float downY, float sideX)
+        private ResearchTreeLayout(Vector2 canvas, float scale, float spacing, float gap, float lv1Y, float upY, float downY, float sideX,
+            Rect octa = default, OctaPlacement where = OctaPlacement.BesideEsc)
         {
             Canvas = canvas;
             Scale = scale;
@@ -78,6 +117,8 @@ namespace SpaceStation.UI
             UpY = upY;
             DownY = downY;
             SideX = sideX;
+            OctaRect = octa;
+            OctaWhere = where;
         }
 
         /// <summary>캔버스 크기 (연구 화면 rect)에 맞춘 자리.</summary>
@@ -104,8 +145,90 @@ namespace SpaceStation.UI
             float lv1 = lv8 - (Levels - 1) * spacing;
             float downY = lv1 - BaseNode * scale * 0.5f - gap - r;
             float sideX = canvas.x * 0.5f - SideInset;
-            return new ResearchTreeLayout(canvas, scale, spacing, gap, lv1, upY, downY, sideX);
+            var basic = new ResearchTreeLayout(canvas, scale, spacing, gap, lv1, upY, downY, sideX);
+            var octa = basic.FitOcta(out var where);
+            return new ResearchTreeLayout(canvas, scale, spacing, gap, lv1, upY, downY, sideX, octa, where);
         }
+
+        /// <summary>
+        /// 정팔면체 모형 칸 고르기 (③-나): Esc 왼쪽 · Esc 위 두 후보를 260 × 배율에서 2씩 줄여 가며 처음 들어가는 것 (같은 크기면 Esc 왼쪽).
+        /// 1차 = 줄기 오른쪽 카드 칸까지 피함, 둘 다 최소 크기도 안 되면 2차 = 카드 칸은 놓아 줌 (카드가 모형을 피함). 그래도 없으면 Esc 왼쪽 최소 크기.
+        /// </summary>
+        private Rect FitOcta(out OctaPlacement where)
+        {
+            var obstacles = OctaObstacles; // 자리 계산은 화면 크기가 바뀔 때만 (메인 스레드) — 목록은 다시 씀
+            obstacles.Clear();
+            obstacles.Add(TabHead);
+            obstacles.Add(NoticeColumn);
+            obstacles.Add(Esc);
+            obstacles.Add(Hint);
+            obstacles.Add(StemRect);
+            obstacles.Add(TitleRect);
+            obstacles.Add(ChipRowRect);
+            obstacles.Add(ResourceNominal());
+            obstacles.Add(StatusBand);
+            float rightY = RightNeighborYFree(ResourceNominal().yMin);
+            foreach (var side in ResearchScreenLayout.Sides)
+            {
+                var center = side == ResearchScreenSide.Right ? new Vector2(SideX, rightY) : Neighbor(side);
+                obstacles.Add(NeighborRect(side, center));
+                var slot = BridgeSlot(side, rightY);
+                obstacles.Add(new Rect(slot.x - BridgeReserve * 0.5f, slot.y - BridgeReserve * 0.5f, BridgeReserve, BridgeReserve));
+            }
+            var screen = new Rect(-Canvas.x * 0.5f + Margin, Bottom + Margin, Canvas.x - 2f * Margin, Canvas.y - 2f * Margin);
+            var esc = Esc;
+            float max = OctaSize * Scale, min = OctaMinSize * Scale;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (pass == 0)
+                    obstacles.Add(CardColumn);
+                else
+                    obstacles.RemoveAt(obstacles.Count - 1);
+                for (float s = max; s >= min - 1e-3f; s -= 2f)
+                {
+                    float h = s + OctaCaption * s / OctaSize;
+                    var beside = new Rect(esc.xMin - OctaGap - s, Bottom + OctaBottom, s, h);
+                    if (Free(beside, screen, obstacles))
+                    {
+                        where = OctaPlacement.BesideEsc;
+                        return beside;
+                    }
+                    var above = new Rect(esc.xMax - s, esc.yMax + OctaAboveEsc, s, h);
+                    if (Free(above, screen, obstacles))
+                    {
+                        where = OctaPlacement.AboveEsc;
+                        return above;
+                    }
+                }
+            }
+            where = OctaPlacement.BesideEsc;
+            return new Rect(esc.xMin - OctaGap - min, Bottom + OctaBottom, min, min + OctaCaption * min / OctaSize);
+        }
+
+        private static readonly List<Rect> OctaObstacles = new List<Rect>(20);
+
+        private static bool Free(Rect r, Rect screen, List<Rect> obstacles)
+        {
+            if (r.xMin < screen.xMin || r.xMax > screen.xMax || r.yMin < screen.yMin || r.yMax > screen.yMax)
+                return false;
+            for (int i = 0; i < obstacles.Count; i++)
+                if (obstacles[i].Overlaps(r))
+                    return false;
+            return true;
+        }
+
+        /// <summary>줄기 오른쪽 카드 칸 (노드 오른쪽에 서는 카드가 지나는 세로 띠, 틈 4 포함) — 모형이 되도록 비켜 줌.</summary>
+        public Rect CardColumn
+        {
+            get
+            {
+                float left = NodeHalfWidth + CardGapRight;
+                return new Rect(left, Bottom - 1f, ResearchNodeCard.Width + 4f, Canvas.y + 2f);
+            }
+        }
+
+        /// <summary>열린 동안 아래 가운데 알림 줄 띠 (어림, <see cref="StatusWidth"/> × <see cref="StatusHeight"/>).</summary>
+        public Rect StatusBand => new Rect(-StatusWidth * 0.5f, Bottom + ResearchScreen.NoticeBottomY, StatusWidth, StatusHeight);
 
         /// <summary>줄기 노드 가운데 (1 ~ 8).</summary>
         public Vector2 Level(int level) => new Vector2(0f, Lv1Y + (Mathf.Clamp(level, 1, Levels) - 1) * Spacing);
@@ -178,8 +301,21 @@ namespace SpaceStation.UI
 
         public Vector2 BridgeSlot(ResearchScreenSide side) => BridgeSlot(side, MidY);
 
-        /// <summary>오른쪽 이웃 높이: 자원 창 아래 끝 (캔버스 가운데 기준 y)보다 14 아래로 비킴, 아래 이웃 · Esc 단추보다는 위.</summary>
+        /// <summary>
+        /// 오른쪽 이웃 높이: 자원 창 아래 끝 (캔버스 가운데 기준 y)보다 14 아래로 비킴, 아래 이웃 · Esc 단추보다는 위,
+        /// 정팔면체 모형이 같은 세로 줄에 있으면 (Esc 위에 둔 화면) 모형 위 끝 + <see cref="OctaNeighborGap"/>보다 위 (③-나).
+        /// </summary>
         public float RightNeighborY(float resourceBottom)
+        {
+            float y = RightNeighborYFree(resourceBottom);
+            float half = BelowLabel.x * 0.5f;
+            if (OctaRect.width > 0f && OctaRect.xMax > SideX - half && OctaRect.xMin < SideX + half)
+                y = Mathf.Max(y, OctaRect.yMax + OctaNeighborGap + NeighborRadius + 2f + BelowLabel.y);
+            return y;
+        }
+
+        /// <summary>모형을 생각하지 않은 오른쪽 이웃 높이 (모형 자리를 고를 때).</summary>
+        private float RightNeighborYFree(float resourceBottom)
         {
             float r = NeighborRadius;
             float y = Mathf.Min(MidY, resourceBottom - 14f - r);
@@ -197,6 +333,16 @@ namespace SpaceStation.UI
         public Vector2 TitleAnchor => new Vector2(-(NodeHalfWidth + LvLabelWidth + TitleGap), (Level(1).y + Level(2).y) * 0.5f);
 
         public Rect TitleRect => new Rect(TitleAnchor.x - TitleSize.x, TitleAnchor.y - TitleSize.y * 0.5f, TitleSize.x, TitleSize.y);
+
+        /// <summary>연구 칩 줄 (③-나): 분야 이름 바로 아래 (틈 <see cref="ChipRowGap"/>), 오른쪽 끝 = 분야 이름 오른쪽 끝, 너비 = 칩 글 너비 합.</summary>
+        public Rect ChipRow(float width)
+        {
+            var t = TitleRect;
+            return new Rect(TitleAnchor.x - width, t.yMin - ChipRowGap - ChipHeight, width, ChipHeight);
+        }
+
+        /// <summary>칩 줄이 차지할 수 있는 가장 넓은 칸 (자리 계산 · 시험).</summary>
+        public Rect ChipRowRect => ChipRow(ChipRowMaxWidth);
 
         /// <summary>줄기 전체 (노드 + 왼쪽 Lv 글) 상자 — 오른쪽 비용 칩은 카드가 덮어도 됨.</summary>
         public Rect StemRect
@@ -252,6 +398,8 @@ namespace SpaceStation.UI
             list.Add(StemRect);
             foreach (var side in ResearchScreenLayout.Sides)
                 list.Add(side == ResearchScreenSide.Right ? NeighborRect(side, new Vector2(SideX, rightY)) : NeighborRect(side));
+            list.Add(OctaRect);    // ③-나 정팔면체 모형 (꼭짓점 아이콘을 누를 수 있게)
+            list.Add(ChipRowRect); // ③-나 연구 칩 줄
             if (extra != null)
                 for (int i = 0; i < extra.Count; i++)
                     list.Add(extra[i]);
