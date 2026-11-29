@@ -160,7 +160,7 @@ namespace SpaceStation.Interior
                 _showingResult = false;
                 for (int i = 0; i < S; i++)
                     _front[i] = 0f;   // 물꼬를 모두 닫음 → 물길이 마름
-                Notice("1판: 목마른 밭에 물을 대요. 바퀴를 돌릴 때마다 물꼬가 한 단씩 내려가요", 5f);
+                Notice(SpaceStation.UI.ExperienceHints.Intro("sluice", "목마른 밭에 물을 대요 · 바퀴를 돌릴 때마다 물꼬가 한 단씩 내려가요"), 5f); // 8번 HUD H11: 처음만
                 AudioService.TryPlay(l => l.GameStart);
                 return;
             }
@@ -512,8 +512,9 @@ namespace SpaceStation.Interior
                     if (_wilt[t.Stream * L + t.Level - 1] > 0.05f)
                         left++;
                 }
-                text = $"물꼬 맞추기  {_puzzle.Round + 1} / {SluicePuzzle.Rounds}판  ·  목마른 밭 {left}곳  ·  {Clock(_time)}\n"
-                     + $"<size=80%>수문 바퀴 {KeyBindings.Label(GameAction.Interact)} = 물꼬 한 단 내리기 (닫힘 → 1단 (위) … 5단 (호수 쪽) → 닫힘) · 목마른 밭에 한꺼번에 물을 대요</size>";
+                // 8번 HUD H11: 진행 칩 + 키 모양 한 단어 (단 순서 설명은 바퀴 앞 안내 글이 '지금 n단'으로 보여 줌)
+                text = $"{SpaceStation.UI.ExperienceHints.Chip("판", _puzzle.Round + 1, SluicePuzzle.Rounds)}    목마른 밭 <b>{left}</b>    {Clock(_time)}\n"
+                     + "<size=80%>" + SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.Interact), "물꼬 한 단")) + "</size>";
             }
             if (_noticeTimer > 0f && !string.IsNullOrEmpty(_notice))
                 text = text == null ? _notice : _notice + "\n<size=80%>" + text + "</size>";
@@ -547,6 +548,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -555,6 +557,7 @@ namespace SpaceStation.Interior
             back.transform.SetParent(go.transform, false);
             Place(back.rectTransform, new Vector2(1180f, 112f));
             back.color = new Color(0.03f, 0.05f, 0.1f, 0.62f);
+            SpaceStation.UI.ExperienceHints.Frame(back); // 사용자 2026-11-29: HUD 테크 틀 + 글자 고정
             back.raycastTarget = false;
             _hint = new GameObject("Hint", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             _hint.transform.SetParent(go.transform, false);

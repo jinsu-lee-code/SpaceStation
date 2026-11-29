@@ -1,0 +1,66 @@
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+
+namespace SpaceStation.UI
+{
+    /// <summary>
+    /// 8번 HUD H8 (사용자 2026-11-29): 조작 안내 = 문장 대신 <b>키 모양 칸 + 한 단어</b> ([F] 작업 · [G] 패드 …),
+    /// 몇 번 써 본 조작 (익숙해진 키)은 안내에서 사라짐 — 안내 고정 (H)이면 모두 다시 보임.
+    /// 쓴 횟수는 PlayerPrefs ("hint.&lt;id&gt;")에 판을 넘어 남음.
+    /// </summary>
+    public static class ControlHints
+    {
+        /// <summary>이만큼 써 보면 익숙해진 것으로 보고 안내에서 뺌.</summary>
+        public const int LearnedAfter = 5;
+
+        private static readonly Dictionary<string, int> Counts = new Dictionary<string, int>();
+        private static readonly StringBuilder Sb = new StringBuilder(256);
+
+        /// <summary>어떤 조작이 익숙해짐 (안내 줄을 다시 그려야 함) — 안내를 그리는 쪽이 비교.</summary>
+        public static int Version { get; private set; }
+
+        public static int Count(string id)
+        {
+            if (!Counts.TryGetValue(id, out int n))
+            {
+                n = PlayerPrefs.GetInt("hint." + id, 0);
+                Counts[id] = n;
+            }
+            return n;
+        }
+
+        public static bool Learned(string id) => Count(id) >= LearnedAfter;
+
+        /// <summary>그 조작을 한 번 씀 (익숙해지는 순간 Version이 오름).</summary>
+        public static void Used(string id)
+        {
+            int n = Count(id);
+            if (n >= LearnedAfter)
+                return;
+            n++;
+            Counts[id] = n;
+            PlayerPrefs.SetInt("hint." + id, n);
+            if (n >= LearnedAfter)
+                Version++;
+        }
+
+        /// <summary>키 모양 칸 (밝은 테두리 상자 안 굵은 글자 — 색이 아니라 모양 · 밝기로 구분).</summary>
+        public static string Cap(string key) => $"<mark=#9FD8FF30 padding=\"7,7,3,3\"><b>{key}</b></mark>";
+
+        /// <summary>안내 줄: (조작 id, 키 글자, 한 단어). 익숙해진 조작은 뺌 (고정이면 모두).</summary>
+        public static string Line(bool pinned, params (string id, string key, string word)[] items)
+        {
+            Sb.Clear();
+            foreach (var (id, key, word) in items)
+            {
+                if (!pinned && id != null && Learned(id))
+                    continue;
+                if (Sb.Length > 0)
+                    Sb.Append("    ");
+                Sb.Append(Cap(key)).Append(' ').Append(word);
+            }
+            return Sb.ToString();
+        }
+    }
+}

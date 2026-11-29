@@ -18,7 +18,7 @@ MonoBehaviour:
   - {x: 0, y: 0, z: 0}
   - {x: 1, y: 0, z: 0}
   _prefab: {fileID: 1929527614119103836, guid: a8100015fe1fbaf489f583af3edfd21c, type: 3}
-  _icon: {fileID: 0}
+  _icon: {fileID: -6000713006946863402, guid: 06a96baceb53429448736dd8736a678a, type: 3}
   _removable: 1
   _terminalOnly: 0
   _dockFront: {x: 0, y: 0, z: 1}
@@ -28,33 +28,83 @@ MonoBehaviour:
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: -1, y: 0, z: 0}
     Depth: 0.30498528
+    Linked: 1
+    Deck: 0.36019534
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: 0, y: 1, z: 0}
-    Depth: 0.05
+    Depth: 0.0011953115
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: 0, y: -1, z: 0}
-    Depth: 0.42019528
+    Depth: 0.4201953
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: 0, y: 0, z: 1}
     Depth: 0.30498523
+    Linked: 1
+    Deck: 0.36019534
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: 0, y: 0, z: -1}
     Depth: 0.30498523
+    Linked: 1
+    Deck: 0.36019534
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 1, y: 0, z: 0}
     Depth: 0.30498523
+    Linked: 1
+    Deck: 0.36019534
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 0, y: 1, z: 0}
-    Depth: 0.05
+    Depth: 0.0011952519
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 0, y: -1, z: 0}
     Depth: 0.4201953
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 0, y: 0, z: 1}
     Depth: 0.30498528
+    Linked: 1
+    Deck: 0.36019534
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 0, y: 0, z: -1}
     Depth: 0.30498523
+    Linked: 1
+    Deck: 0.36019534
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   _closedFaces: []
   _buildCost:
   - Type: 4

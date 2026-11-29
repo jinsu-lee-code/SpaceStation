@@ -306,8 +306,11 @@ namespace SpaceStation.Interior
             if (_player == null)
                 return;
             var p = transform.InverseTransformPoint(_player.transform.position) - OrbitalPort.Stop;
-            if (_ride >= 0 || p.sqrMagnitude < 144f)
+            // 탄 사람은 2D, 근처는 선착장 자리 3D (2026-11-26 후룸과 같이 — 12m 안 2D는 지나가기만 해도 귀 옆에서 들렸음)
+            if (_ride >= 0)
                 AudioService.TryPlay(cue);
+            else if (p.sqrMagnitude < 144f)
+                AudioService.TryPlayAt(cue, transform.TransformPoint(OrbitalPort.Stop));
         }
 
         // ---------------- 안내판 · 안내 줄 (색 대신 글 · 깜빡임) ----------------
@@ -372,7 +375,7 @@ namespace SpaceStation.Interior
             else if (_docked >= 0)
                 status = $"배 도착 · 타세요 ({KeyBindings.Label(GameAction.Interact)})";
             else
-                status = $"다음 배 약 {Mathf.CeilToInt(SecondsUntilBoat())}초";
+                status = $"다음 배 약 {SpaceStation.Core.TimeText.Clock(SecondsUntilBoat())}";
             _signText.SetText($"해마 가리비 배\n<size=58%>{status}</size>");
         }
 
@@ -385,7 +388,7 @@ namespace SpaceStation.Interior
                     _noteTimer -= dt;
                 string key = KeyBindings.Label(GameAction.Interact);
                 if (_ride == _docked)
-                    text = $"선착장   ·   {key}  내리기";
+                    text = $"선착장   ·   {SpaceStation.UI.ExperienceHints.Keys((key, "체험 종료"))}";
                 else if (_noteTimer > 0f)
                     text = $"선착장에 서면 {key}로 내림";
                 else
@@ -419,6 +422,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -427,6 +431,7 @@ namespace SpaceStation.Interior
             back.transform.SetParent(go.transform, false);
             Place(back.rectTransform, new Vector2(660f, 52f));
             back.color = new Color(0.03f, 0.05f, 0.1f, 0.62f);
+            SpaceStation.UI.ExperienceHints.Frame(back); // 사용자 2026-11-29: HUD 테크 틀 + 글자 고정
             back.raycastTarget = false;
             _hint = new GameObject("Hint", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             _hint.transform.SetParent(go.transform, false);

@@ -183,10 +183,16 @@ namespace SpaceStation.Simulation
             Changed?.Invoke();
         }
 
+        /// <summary>
+        /// 12-12 자유 건설 공통 고리 (사용자 결정 2026-11-29): true면 저장 자원 (산소 · 물 · 식량 · 금속)이 틱마다 가득 차고
+        /// 비용은 늘 낼 수 있으며 깎이지 않음 (전력은 흐름이라 그대로). 기본 false = 예전 그대로.
+        /// </summary>
+        public bool Unlimited { get; set; }
+
         /// <summary>비용 전체를 현재 재고로 낼 수 있는지.</summary>
         public bool CanAfford(IReadOnlyList<ResourceAmount> cost)
         {
-            if (cost == null)
+            if (cost == null || Unlimited)
                 return true;
             // 같은 자원이 여러 줄로 나뉘어 있어도 합산해 판정
             for (int i = 0; i < ResourceCount; i++)
@@ -208,7 +214,7 @@ namespace SpaceStation.Simulation
         {
             if (!CanAfford(cost))
                 return false;
-            if (cost == null)
+            if (cost == null || Unlimited)
                 return true;
             foreach (var a in cost)
             {
@@ -237,6 +243,9 @@ namespace SpaceStation.Simulation
             Changed?.Invoke();
         }
 
+        /// <summary>CONNECT A8 축전 ← 발전: 인접으로 늘어난 충방전 속도 합 (StationModuleStats가 활성 모듈을 모을 때 정함).</summary>
+        public float ExtraBatteryRate { get; set; }
+
         /// <summary>저장 한도와 수용 인구만 다시 계산한다 (틱 사이 건설 직후 조회용).</summary>
         public void RefreshCapacities(IReadOnlyList<ModuleData> activeModules)
         {
@@ -261,7 +270,7 @@ namespace SpaceStation.Simulation
             }
             HousingCapacity = Math.Max(0, housing + ExtraHousing);
             BatteryCapacity = batteryCapacity;
-            BatteryRate = batteryRate;
+            BatteryRate = batteryRate + ExtraBatteryRate; // CONNECT A8 축전 ← 발전 (직결 충전)
             if (BatteryCharge > BatteryCapacity)
                 BatteryCharge = BatteryCapacity; // 배터리 철거·분리 시 초과분 손실
             Changed?.Invoke();
@@ -285,6 +294,13 @@ namespace SpaceStation.Simulation
         public void Tick(IReadOnlyList<ModuleData> activeModules, IReadOnlyList<float> productionMultipliers,
             IReadOnlyList<float> consumptionMultipliers, float deltaSeconds)
         {
+            Tick(activeModules, productionMultipliers, consumptionMultipliers, null, deltaSeconds);
+        }
+
+        /// <param name="powerMultipliers">모듈별 전력 소비 배율 (CONNECT A10 온기 = 난방 전력 ↓). null이면 모두 1.</param>
+        public void Tick(IReadOnlyList<ModuleData> activeModules, IReadOnlyList<float> productionMultipliers,
+            IReadOnlyList<float> consumptionMultipliers, IReadOnlyList<float> powerMultipliers, float deltaSeconds)
+        {
             RefreshCapacities(activeModules);
 
             // 입력 자원(전력 제외)이 이전 틱 재고 기준 0이면 정지. 정지한 모듈은 전력도 쓰지 않는다.
@@ -307,7 +323,7 @@ namespace SpaceStation.Simulation
                 }
                 if (dry)
                     dryCount++;
-                demand += Sum(m.Consumption, ResourceType.Power);
+                demand += Sum(m.Consumption, ResourceType.Power) * Multiplier(powerMultipliers, k);
                 if (m.OnDemandPower) // 8-5 보조 발전: 최대 출력만 모아 두고 부족분이 있을 때만 쓴다
                 {
                     onDemandMax += Sum(m.Production, ResourceType.Power) * Multiplier(productionMultipliers, k);
@@ -406,7 +422,7 @@ namespace SpaceStation.Simulation
                 if (!IsStock((ResourceType)i))
                     continue;
                 float next = _stock[i] + (_production[i] - _consumption[i]) * deltaSeconds;
-                _stock[i] = Mathf.Clamp(next, 0f, _capacity[i]); // 한도 초과분은 버림, 0 미만은 0
+                _stock[i] = Unlimited ? _capacity[i] : Mathf.Clamp(next, 0f, _capacity[i]); // 한도 초과분은 버림, 0 미만은 0 (자유 건설 = 늘 가득)
             }
 
             UpdateDepletion();

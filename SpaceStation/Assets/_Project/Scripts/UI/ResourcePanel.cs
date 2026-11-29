@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using SpaceStation.Building;
 using SpaceStation.Core;
@@ -87,7 +88,13 @@ namespace SpaceStation.UI
             if (mouse != null)
             {
                 Vector2 pos = mouse.position.ReadValue();
-                link = FindLink(_body, pos) ?? FindLink(_populationText, pos);
+                link = FindLink(_body, pos) ?? FindLink(_populationText, pos) ?? FindLink(_gradeText, pos);
+                // 8번 HUD H1: 묶음 제목의 ▼ / ▶ 누르면 접고 폄
+                if (link != null && link.StartsWith("g.") && mouse.leftButton.wasPressedThisFrame)
+                {
+                    ToggleFold(link.Substring(2));
+                    InputGate.ConsumeClick();
+                }
             }
             if (link == null)
             {
@@ -110,6 +117,62 @@ namespace SpaceStation.UI
 
         private string HoverText(string link)
         {
+            // 8번 HUD H1: 아이콘만 남긴 칸의 설명은 여기 (글자는 마우스를 올려야 보임)
+            if (link.StartsWith("g."))
+                return $"<color={HudText.Muted}>눌러서 {(Folded(link.Substring(2)) ? "펼치기" : "접기")}</color>";
+            if (link.StartsWith("need."))
+                return NeedHover(int.Parse(link.Substring(5)));
+            var pop = _population;
+            var damage = _resources.Damage;
+            var failure = _resources.Failure;
+            switch (link)
+            {
+                case "battery":
+                    return $"<b>{HudTheme.Icon("battery")} 배터리</b>\n충전 {_sim.BatteryCharge:0} / {_sim.BatteryCapacity:0} · {_sim.BatteryFlow:+0.#;-0.#;0}/s";
+                case "daynight":
+                {
+                    var cycle = _resources.DayNight;
+                    float time = _resources.ElapsedSeconds;
+                    bool day = cycle.IsDay(time);
+                    return $"<b>{HudTheme.Icon(day ? "sun" : "moon")} {(day ? "낮" : "밤")}</b>\n{(day ? "밤까지" : "낮까지")} {SpaceStation.Core.TimeText.Clock(cycle.TimeUntilPhaseChange(time))} · 태양광 {cycle.SolarMultiplier(time) * 100f:0}%";
+                }
+                case "repair":
+                    return $"<b>{HudTheme.Icon("repair")} 수리 슬롯</b>\n수리 중 {damage.RepairingCount} / {damage.RepairCapacity} · 대기 {damage.Queue.Count}\n<color={HudText.Muted}>정비 베이로 슬롯을 늘릴 수 있습니다</color>";
+                case "satisfaction":
+                    return $"<b>{HudTheme.Icon("satisfaction")} 만족도</b> {pop.Satisfaction:0} · 상한 {pop.SatisfactionCap:0}\n<color={HudText.Muted}>상한 = 요구 충족 · 특성 · 정책 · 집 환경. 상한을 넘으면 그쪽으로 내려갑니다</color>";
+                case "req.next":
+                case "req.pop":
+                case "req.mod":
+                {
+                    var next = _progression != null ? _progression.Progression.Next : null;
+                    if (next == null)
+                        return "최고 등급";
+                    return $"<b>{HudTheme.Icon("grade")} 다음 {next.DisplayName}</b>\n{HudTheme.Icon("population")} 인구 {_sim.Population} / {next.MinPopulation}\n{HudTheme.Icon("module")} 모듈 {StationProgression.CountGradeModules(_station.Grid)} / {next.MinModules} <color={HudText.Muted}>(장갑 격벽 제외)</color>";
+                }
+                case "req.lim":
+                {
+                    var p = _progression.Progression;
+                    return p.LimitedModule == null ? string.Empty
+                        : $"<b>{HudTheme.Icon("dock")} {p.LimitedModule.DisplayName}</b> {p.CountLimited(_station.Grid)} / 최대 {p.CurrentLimit(_station.Grid)}\n<color={HudText.Muted}>등급이 오르면 더 지을 수 있습니다</color>";
+                }
+                case "growth":
+                    return GrowthHover();
+                case "warn.oxygen":
+                    return $"<color={HudText.Red}><b>산소 고갈</b> · {SpaceStation.Core.TimeText.Clock(failure.OxygenRemaining)} 후 게임 오버</color>";
+                case "warn.riot":
+                    return $"<color={HudText.Red}><b>만족도 0 · 폭동</b> · {SpaceStation.Core.TimeText.Clock(failure.SatisfactionRemaining)} 후 게임 오버</color>";
+                case "warn.core":
+                    return $"<color={HudText.Red}><b>코어 주변 전부 파손</b> · {SpaceStation.Core.TimeText.Clock(failure.CoreRemaining)} 후 게임 오버</color>";
+                case "warn.stop":
+                    return $"<b>{HudTheme.Icon("pause")} 입력 자원 부족으로 정지</b> {_sim.StoppedModuleCount}개";
+                case "warn.unlink":
+                    return $"<b>{HudTheme.Icon("unlink")} 코어와 분리된 모듈</b> {_station.Grid.ModuleCount - _station.Connectivity.ActiveCount}개 (비활성)";
+                case "warn.worn":
+                    return $"<b>{HudTheme.Icon("worn")} 노후 모듈 (효율 저하)</b>\n정비 ({KeyBindings.Label(GameAction.Maintain)}) 또는 재건축 ({KeyBindings.Label(GameAction.Rebuild)})";
+                case "warn.poploss":
+                    return $"<color={HudText.Red}><b>인구 감소 중</b>" + (pop.IsLosingFromOxygen ? "\n산소 고갈" : "") + (pop.IsLosingFromLowSatisfaction ? "\n만족도 낮음: 주민 이탈" : "")
+                           + (pop.IsOvercrowded ? "\n수용 인구 초과" : "") + "</color>";
+            }
             if (link == "power")
             {
                 return $"<b>{HudTheme.Icon("power")} 전력</b>\n공급 {_sim.PowerSupply:0.#}  ·  수요 {_sim.PowerDemand:0.#}\n" +
@@ -133,6 +196,51 @@ namespace SpaceStation.UI
             return string.Empty;
         }
 
+        private string NeedHover(int index)
+        {
+            var needs = _resources.Needs;
+            if (index < 0 || index >= needs.Statuses.Count)
+                return string.Empty;
+            var n = needs.Statuses[index];
+            var sb = new StringBuilder();
+            sb.Append("<b>").Append(HudTheme.Icon(NeedIcon(n.Need))).Append(' ').Append(n.Need.DisplayName()).Append("</b>  ");
+            if (n.Need == ResidentNeed.Diet)
+            {
+                for (int k = 0; k < FoodKindExtensions.All.Length; k++)
+                {
+                    var kind = FoodKindExtensions.All[k];
+                    if (k > 0)
+                        sb.Append(" · ");
+                    sb.Append(kind.DisplayName()).Append(' ').Append((needs.DietShare(kind) * 100f).ToString("0")).Append('%');
+                }
+                sb.Append("\n<color=").Append(HudText.Muted).Append(">종류마다 절반이면 충족</color>");
+            }
+            else
+            {
+                sb.Append(Mathf.FloorToInt(n.Served + 1e-3f)).Append(" / ").Append(Mathf.CeilToInt(n.Demand - 1e-3f))
+                  .Append("\n<color=").Append(HudText.Muted).Append(">거주 모듈 근처의 서비스 모듈이 채웁니다</color>");
+            }
+            if (needs.SatisfactionCap < PopulationSimulation.MaxSatisfaction - 0.5f)
+                sb.Append("\n<color=").Append(HudText.Yellow).Append(">요구 미충족 · 만족도 상한 ").Append(needs.SatisfactionCap.ToString("0")).Append("</color>");
+            return sb.ToString();
+        }
+
+        private string GrowthHover()
+        {
+            var pop = _population;
+            var needs = _resources.Needs;
+            float s = pop.Satisfaction;
+            if (pop.IsGrowing)
+                return $"<b>{HudTheme.Icon("growth")} 다음 주민</b> {pop.GrowthProgress * 100f:0}% ({pop.GetGrowthInterval(s):0}초 주기)";
+            if (pop.IsGrowthBlockedByShortage)
+                return $"<b>{HudTheme.Icon("growth")} 증가 정지</b>\n산소 · 물 · 식량 고갈";
+            if (_sim.Population >= _sim.HousingCapacity)
+                return $"<b>{HudTheme.Icon("growth")} 증가 정지</b>\n수용 인구 가득 · 거주 모듈 필요";
+            if (needs.SatisfactionCap < _resources.Balance.GrowthMinSatisfaction)
+                return $"<b>{HudTheme.Icon("growth")} 증가 정지</b>\n요구 미충족으로 만족도 상한 {needs.SatisfactionCap:0}\n<color={HudText.Muted}>의료 · 여가 모듈을 거주 모듈 근처에</color>";
+            return $"<b>{HudTheme.Icon("growth")} 증가 정지</b>\n만족도 {_resources.Balance.GrowthMinSatisfaction:0} 미만";
+        }
+
         private void MarkDirty()
         {
             _dirty = true;
@@ -143,124 +251,154 @@ namespace SpaceStation.UI
             _dirty = true;
         }
 
+        // ---------------- 8번 HUD H1 (사용자 2026-11-29): 글자 라벨 → 아이콘 + 묶음별 접기 ----------------
+        // 묶음 넷 = 등급 요구 (req) · 전력과 낮밤 (pow) · 자원 (res) · 주민 (pop). 제목 줄의 ▼ / ▶를 누르면 접고 폄 (PlayerPrefs "rp.fold.*" — 다음 판에도).
+        // 접혀도 제목 줄에 핵심 숫자는 남음. 경고 (게임 오버 초읽기 · 정지 · 분리 · 노후 · 인구 감소)는 묶음과 따로 늘 보임. 설명은 마우스를 올리면 (툴팁).
+
+        private static readonly string[] FoldGroups = { "req", "pow", "res", "pop" };
+        private readonly HashSet<string> _folded = new HashSet<string>();
+        private bool _foldLoaded;
+
+        private bool Folded(string group)
+        {
+            if (!_foldLoaded)
+            {
+                _foldLoaded = true;
+                foreach (var g in FoldGroups)
+                    if (PlayerPrefs.GetInt("rp.fold." + g, 0) == 1)
+                        _folded.Add(g);
+            }
+            return _folded.Contains(group);
+        }
+
+        private void ToggleFold(string group)
+        {
+            if (!_folded.Remove(group))
+                _folded.Add(group);
+            PlayerPrefs.SetInt("rp.fold." + group, _folded.Contains(group) ? 1 : 0);
+            _dirty = true;
+        }
+
+        /// <summary>묶음 접기 단추 (눌러서 접고 폄 — 모양 ▼ / ▶로 구분).</summary>
+        private string Fold(string group) => $"<link=g.{group}><size=70%><color={HudText.Muted}>{(Folded(group) ? "▶" : "▼")}</color></size></link> ";
+
+        private static string NeedIcon(ResidentNeed need) => HudTheme.IconName(need); // 방 안 상태 화면과 같은 표 (HudTheme)
+
         private void Refresh()
         {
             _dirty = false;
             _sb.Clear();
 
-            // 전력: BALANCE 1번 UI 경고 (100% 미만 노랑, 50% 미만 빨강)
-            // 5-8: 아이콘 + 이름 / 값 / 증감 3열, 보조 정보는 작고 흐리게. 상세는 마우스를 올리면 툴팁
+            // 전력 묶음: 제목 = ⚡ 공급 / 수요 · 효율 (100% 미만 노랑, 50% 미만 빨강 + ▲ 모양)
             float eff = _sim.PowerEfficiency;
             string effColor = eff < 0.5f ? HudText.Red : eff < 1f ? HudText.Yellow : HudTheme.GreenHex;
-            _sb.Append("<link=power>").Append(HudTheme.Icon("power")).Append(" <b>전력</b><pos=36%>")
-               .Append(PowerAmount(_sim.PowerSupply)).Append("<size=78%><color=").Append(HudText.Muted).Append("> 공급 / </color></size>")
-               .Append(PowerAmount(_sim.PowerDemand)).Append("<size=78%><color=").Append(HudText.Muted).Append("> 수요</color></size>")
-               .Append("<pos=80%><color=").Append(effColor).Append('>').Append((eff * 100f).ToString("0")).Append("%</color></link>\n");
-            if (eff < 1f) // 전력을 쓰는 모듈의 생산·소비가 효율만큼 함께 줄어듦을 알림
-                _sb.Append("<size=80%><color=").Append(effColor).Append("><pos=36%>전력 부족 · 모듈 가동률 ")
-                   .Append((eff * 100f).ToString("0")).Append("%</color></size>\n");
-
-            // 4-2: 배터리 + 낮/밤
-            if (_sim.BatteryCapacity > 0f)
+            _sb.Append(Fold("pow")).Append("<link=power>").Append(HudTheme.Icon("power")).Append(' ')
+               .Append(_sim.PowerSupply.ToString("0.#")).Append("<size=78%><color=").Append(HudText.Muted).Append("> / ").Append(_sim.PowerDemand.ToString("0.#")).Append("</color></size>")
+               .Append("<pos=80%><color=").Append(effColor).Append('>').Append(eff < 1f ? "▲ " : "").Append((eff * 100f).ToString("0")).Append("%</color></link>\n");
+            if (!Folded("pow"))
             {
-                float flow = _sim.BatteryFlow;
-                string flowColor = flow < 0f ? HudText.Orange : HudTheme.GreenHex;
-                _sb.Append("<size=88%>").Append(HudTheme.Icon("battery")).Append(" 배터리<pos=36%>").Append(HudText.Amount(_sim.BatteryCharge))
-                   .Append("<color=").Append(HudText.Muted).Append("> / ").Append(HudText.Amount(_sim.BatteryCapacity)).Append("</color>")
-                   .Append("<pos=80%><color=").Append(flowColor).Append('>').Append(flow.ToString("+0.#;-0.#;0")).Append("/s</color></size>\n");
+                if (_sim.BatteryCapacity > 0f)
+                {
+                    float flow = _sim.BatteryFlow;
+                    string flowColor = flow < 0f ? HudText.Orange : HudTheme.GreenHex;
+                    _sb.Append("<size=88%>    <link=battery>").Append(HudTheme.Icon("battery")).Append(' ').Append(_sim.BatteryCharge.ToString("0"))
+                       .Append("<color=").Append(HudText.Muted).Append("> / ").Append(_sim.BatteryCapacity.ToString("0")).Append("</color></link>")
+                       .Append("<pos=80%><color=").Append(flowColor).Append('>').Append(flow.ToString("+0.#;-0.#;0")).Append("/s</color></size>\n");
+                }
+                var cycle = _resources.DayNight;
+                if (cycle.Enabled)
+                {
+                    float time = _resources.ElapsedSeconds;
+                    bool day = cycle.IsDay(time);
+                    string remaining = SpaceStation.Core.TimeText.Clock(cycle.TimeUntilPhaseChange(time));
+                    _sb.Append("<size=88%>    <link=daynight>").Append(HudTheme.Icon(day ? "sun" : "moon")).Append(' ').Append(remaining).Append("</link>");
+                    float solar = cycle.SolarMultiplier(time);
+                    if (solar < 0.999f)
+                        _sb.Append("<pos=80%><color=").Append(HudText.Muted).Append('>').Append(HudTheme.Icon("power")).Append((solar * 100f).ToString("0")).Append("%</color>");
+                    _sb.Append("</size>\n");
+                }
             }
-            var cycle = _resources.DayNight;
-            if (cycle.Enabled)
+
+            // 자원 묶음: 제목 = 네 자원 재고 한 줄 (고갈 빨강 · 20% 미만 노랑), 펼치면 자원마다 한도 · 증감
+            // 접혔을 때만 한 줄 요약 · 펼치면 요약 없이 첫 줄에 접기 단추 (재고 숫자가 두 번 나왔음)
+            if (Folded("res"))
             {
-                float time = _resources.ElapsedSeconds;
-                bool day = cycle.IsDay(time);
-                int remaining = Mathf.CeilToInt(cycle.TimeUntilPhaseChange(time));
-                _sb.Append("<size=88%>").Append(HudTheme.Icon(day ? "sun" : "moon")).Append(day ? " 낮" : " 밤")
-                   .Append("<pos=36%><color=").Append(HudText.Muted).Append('>').Append(day ? "밤까지 " : "낮까지 ").Append(remaining).Append("초</color>");
-                float solar = cycle.SolarMultiplier(time);
-                if (solar < 0.999f)
-                    _sb.Append("<pos=80%><color=").Append(HudText.Muted).Append(">태양광 ").Append((solar * 100f).ToString("0")).Append("%</color>");
-                _sb.Append("</size>\n");
-            }
-            // 4-10: 실패 조건 진행 중 경고 (남은 시간)
-            var failure = _resources.Failure;
-            AppendFailureWarning(failure.OxygenRemaining, "산소 고갈");
-            AppendFailureWarning(failure.SatisfactionRemaining, "만족도 0 · 폭동");
-            AppendFailureWarning(failure.CoreRemaining, "코어 주변 전부 파손");
-            AppendRunOutWarning(ResourceType.Oxygen);
-            AppendRunOutWarning(ResourceType.Water);
-            AppendRunOutWarning(ResourceType.Food);
-            if (_sim.StoppedModuleCount > 0)
-                _sb.Append("<color=").Append(HudText.Red).Append(">입력 자원 부족으로 정지: ").Append(_sim.StoppedModuleCount).Append("개</color>\n");
-            if (_sim.DryRunModuleCount > 0)
-                _sb.Append("<color=").Append(HudText.Orange).Append(">냉각수 없이 낮은 출력: ").Append(_sim.DryRunModuleCount).Append("기</color>\n");
-            _sb.Append("<size=40%>\n</size>"); // 구역 사이 작은 간격
-
-            foreach (var type in StockOrder)
-                AppendStockRow(type);
-            AppendReserveWait();
-            _sb.Append("<size=40%>\n</size>");
-
-            int inactive = _station.Grid.ModuleCount - _station.Connectivity.ActiveCount;
-            if (inactive > 0)
-                _sb.Append("<color=").Append(HudText.Orange).Append(">코어와 분리된 모듈: ").Append(inactive).Append("개 (비활성)</color>\n");
-
-            // 4-6: 수리 슬롯 (코어 1 + 정비 베이)
-            var damage = _resources.Damage;
-            int repairing = damage.RepairingCount, capacity = damage.RepairCapacity, waiting = damage.Queue.Count;
-            string slotColor = waiting > 0 ? HudText.Red : repairing >= capacity && repairing > 0 ? HudText.Yellow : HudText.Muted;
-            _sb.Append("<size=88%>").Append(HudTheme.Icon("repair")).Append(" 수리 슬롯<pos=36%><color=").Append(slotColor).Append('>')
-               .Append(repairing).Append(" / ").Append(capacity);
-            if (waiting > 0)
-                _sb.Append("  · 대기 ").Append(waiting).Append(" (정비 베이로 슬롯 추가)");
-            _sb.Append("</color></size>\n");
-
-            // 4-3: 노후 모듈 (효율 저하 중)
-            int worn = 0, breaking = 0;
-            var durability = _resources.Durability;
-            foreach (var info in durability.Modules)
+            _sb.Append(Fold("res"));
+            for (int i = 0; i < StockOrder.Length; i++)
             {
-                if (durability.EfficiencyFor(info.Current) < 1f)
-                    worn++;
-                if (info.Current <= BreakWarnDurability)
-                    breaking++;
+                var type = StockOrder[i];
+                if (i > 0)
+                    _sb.Append("<pos=").Append(6 + i * 23).Append("%>");
+                _sb.Append("<link=").Append(HudTheme.IconName(type)).Append('>').Append(HudTheme.Icon(type)).Append(' ')
+                   .Append("<color=").Append(StockColor(type)).Append('>').Append(_sim.GetStock(type).ToString("0")).Append("</color></link>");
             }
-            if (worn > 0)
-                _sb.Append("<color=").Append(HudText.Yellow).Append(">노후 모듈(효율 저하): ").Append(worn).Append("개 · 정비(").Append(KeyBindings.Label(GameAction.Maintain))
-                   .Append(") 또는 재건축(").Append(KeyBindings.Label(GameAction.Rebuild)).Append(")</color>");
-            if (breaking > 0) // M-125 내구도 0이면 파괴 (14-3 플레이: 한 줄 알림 뒤에야 알았음)
-                _sb.Append("\n<color=").Append(HudText.Red).Append(">파괴 임박 ").Append(breaking).Append("개 · 내구도 0이 되면 사라집니다</color>");
+            _sb.Append('\n');
+            }
+            else
+            {
+                for (int i = 0; i < StockOrder.Length; i++)
+                    AppendStockRow(StockOrder[i], i == 0 ? Fold("res") : "    ");
+                AppendReserveWait();
+                var damage = _resources.Damage;
+                int repairing = damage.RepairingCount, capacity = damage.RepairCapacity, waiting = damage.Queue.Count;
+                string slotColor = waiting > 0 ? HudText.Red : repairing >= capacity && repairing > 0 ? HudText.Yellow : HudText.Muted;
+                _sb.Append("<size=88%>    <link=repair>").Append(HudTheme.Icon("repair")).Append(" <color=").Append(slotColor).Append('>')
+                   .Append(repairing).Append(" / ").Append(capacity);
+                if (waiting > 0)
+                    _sb.Append("  · ").Append(HudTheme.Icon("worn")).Append(waiting);
+                _sb.Append("</color></link></size>\n");
+            }
 
             _body.SetText(_sb);
-
             if (_populationText != null)
                 RefreshPopulation();
             if (_gradeText != null && _progression != null)
                 RefreshGrade();
         }
 
-        /// <summary>M-119 전력 줄 값: 1000부터 소수를 뺌 (값 칸 176px — 소수까지 4자리면 넘침).</summary>
-        private static string PowerAmount(float value) => value >= 1000f ? HudText.Amount(value) : value.ToString("0.#");
-
-        /// <summary>M-125 바닥나기 전 경고 (14-3 플레이: 물이 45초 만에 0이 되어 발전 · 산소까지 멈출 때까지 뚜렷한 신호가 없었음).</summary>
-        private void AppendRunOutWarning(ResourceType type)
+        private string StockColor(ResourceType type)
         {
-            float stock = _sim.GetStock(type), net = _sim.GetNetRate(type);
-            if (stock <= 0f || net >= -0.01f || stock / -net > RunOutWarnSeconds)
-                return;
-            _sb.Append("<color=").Append(HudText.Orange).Append("><b>").Append(HudText.ResourceName(type)).Append(' ')
-               .Append(Mathf.CeilToInt(stock / -net)).Append("초 뒤 바닥</b>");
-            if (type == ResourceType.Water)
-                _sb.Append(" · 물을 쓰는 발전 · 생산도 멈춥니다");
-            _sb.Append("</color>\n");
+            float stock = _sim.GetStock(type), capacity = _sim.GetCapacity(type);
+            return _sim.IsDepleted(type) ? HudText.Red : capacity > 0f && stock < capacity * 0.2f ? HudText.Yellow : HudTheme.TextHex;
         }
 
-        private void AppendFailureWarning(float remaining, string what)
+        /// <summary>경고 칩 (묶음과 따로 늘 보임): 게임 오버 초읽기 · 입력 부족 정지 · 코어와 분리 · 노후 · 인구 감소.</summary>
+        private void AppendWarnings(StringBuilder sb)
+        {
+            int start = sb.Length;
+            var failure = _resources.Failure;
+            AppendFailureChip(sb, failure.OxygenRemaining, "warn.oxygen", "oxygen");
+            AppendFailureChip(sb, failure.SatisfactionRemaining, "warn.riot", "satisfaction");
+            AppendFailureChip(sb, failure.CoreRemaining, "warn.core", "module");
+            if (_sim.StoppedModuleCount > 0)
+                Chip(sb, "warn.stop", HudText.Red, "pause", _sim.StoppedModuleCount.ToString());
+            int inactive = _station.Grid.ModuleCount - _station.Connectivity.ActiveCount;
+            if (inactive > 0)
+                Chip(sb, "warn.unlink", HudText.Orange, "unlink", inactive.ToString());
+            int worn = 0;
+            var durability = _resources.Durability;
+            foreach (var info in durability.Modules)
+                if (durability.EfficiencyFor(info.Current) < 1f)
+                    worn++;
+            if (worn > 0)
+                Chip(sb, "warn.worn", HudText.Yellow, "worn", worn.ToString());
+            var pop = _population;
+            if (pop.IsLosingFromOxygen || pop.IsLosingFromLowSatisfaction || pop.IsOvercrowded)
+                Chip(sb, "warn.poploss", HudText.Red, "population", "▼");
+            if (sb.Length > start)
+                sb.Append('\n');
+        }
+
+        private void AppendFailureChip(StringBuilder sb, float remaining, string link, string icon)
         {
             if (remaining < 0f)
                 return;
-            _sb.Append("<color=").Append(HudText.Red).Append("><b>").Append(HudTheme.Icon("warning")).Append(' ').Append(what).Append(" · ")
-               .Append(Mathf.CeilToInt(remaining)).Append("초 후 게임 오버</b></color>\n");
+            Chip(sb, link, HudText.Red, "warning", $"{HudTheme.Icon(icon)} {SpaceStation.Core.TimeText.Clock(remaining)}");
+        }
+
+        private static void Chip(StringBuilder sb, string link, string color, string icon, string text)
+        {
+            sb.Append("<link=").Append(link).Append("><b><color=").Append(color).Append('>').Append(HudTheme.Icon(icon)).Append(' ').Append(text).Append("</color></b></link>   ");
         }
 
         private void RefreshGrade()
@@ -269,38 +407,53 @@ namespace SpaceStation.UI
             _popSb.Clear();
             _popSb.Append("<size=118%>").Append(HudTheme.Icon("grade")).Append(" <b><color=").Append(HudTheme.AccentHex).Append('>')
                   .Append(p.Current.StationTitle).Append("</color></b></size>"); // 13-0: 시작 상태는 "등급 없음"
-            if (p.LimitedModule != null)
+            if (_station.Simulation != null && _station.Simulation.FreeBuild)
             {
-                _popSb.Append("<pos=66%><size=80%><color=").Append(HudText.Muted).Append('>').Append(p.LimitedModule.DisplayName).Append(' ')
-                      .Append(p.CountLimited(_station.Grid)).Append('/').Append(p.CurrentLimit(_station.Grid)).Append("</color></size>");
+                // 12-12 자유 건설: 한도 대신 판 설정 (글자 — 색약)
+                _popSb.Append("<pos=66%><size=80%><color=").Append(HudText.Muted).Append(">자유 건설 · 위기 ")
+                      .Append(SpaceStation.Data.SandboxCrisisExtensions.DisplayName(SpaceStation.Data.GameStartOptions.SandboxCrisis)).Append("</color></size>");
             }
             _popSb.Append('\n');
 
+            // 등급 요구 묶음: 다음 등급 이름 + 인구 · 모듈 칩 (채우면 흐리게, 모자라면 밝게 — 밝기로 구분) + 한도 모듈
             var next = p.Next;
-            _popSb.Append("<size=80%><color=").Append(HudText.Muted).Append('>');
+            _popSb.Append(Fold("req")).Append("<size=88%>");
             if (next == null)
             {
-                _popSb.Append("최고 등급 달성");
+                _popSb.Append("<color=").Append(HudText.Muted).Append(">최고 등급</color>");
             }
             else
             {
                 int pop = _sim.Population, modules = StationProgression.CountGradeModules(_station.Grid); // 8-6: 장갑 격벽 제외
-                _popSb.Append("다음 ").Append(next.DisplayName).Append(":  인구 ");
-                AppendProgress(pop, next.MinPopulation);
-                _popSb.Append("  ·  모듈 ");
-                AppendProgress(modules, next.MinModules);
+                int left = (pop < next.MinPopulation ? 1 : 0) + (modules < next.MinModules ? 1 : 0);
+                _popSb.Append("<link=req.next><color=").Append(HudText.Muted).Append(">→ ").Append(next.DisplayName).Append("</color></link>");
+                if (Folded("req"))
+                {
+                    _popSb.Append("<pos=66%>").Append(left > 0 ? $"<b>{left}</b> <color={HudText.Muted}>남음</color>" : $"<color=#7CFF9A>{HudTheme.Icon("grade")}</color>");
+                }
+                else
+                {
+                    _popSb.Append("   ");
+                    ReqChip("req.pop", "population", pop, next.MinPopulation);
+                    ReqChip("req.mod", "module", modules, next.MinModules);
+                }
             }
-            _popSb.Append("</color></size>");
+            if (!Folded("req") && !(_station.Simulation != null && _station.Simulation.FreeBuild) && p.LimitedModule != null)
+            {
+                _popSb.Append("<link=req.lim><color=").Append(HudText.Muted).Append('>').Append(HudTheme.Icon("dock")).Append(' ')
+                      .Append(p.CountLimited(_station.Grid)).Append('/').Append(p.CurrentLimit(_station.Grid)).Append("</color></link>");
+            }
+            _popSb.Append("</size>\n");
+            AppendWarnings(_popSb);
             _gradeText.SetText(_popSb);
         }
 
-        private void AppendProgress(int value, int target)
+        private void ReqChip(string link, string icon, int value, int target)
         {
-            if (value >= target)
-                _popSb.Append("<color=#7CFF9A>");
-            _popSb.Append(value).Append('/').Append(target);
-            if (value >= target)
-                _popSb.Append("</color>");
+            bool met = value >= target;
+            _popSb.Append("<link=").Append(link).Append('>').Append(HudTheme.Icon(icon)).Append(' ');
+            _popSb.Append(met ? $"<color={HudText.Muted}>" : "<b>").Append(value).Append('/').Append(target).Append(met ? "</color>" : "</b>");
+            _popSb.Append("</link>   ");
         }
 
         private void RefreshPopulation()
@@ -308,114 +461,82 @@ namespace SpaceStation.UI
             var pop = _population;
             _popSb.Clear();
 
-            _popSb.Append("<link=population>").Append(HudTheme.Icon("population")).Append(" <b>인구</b><pos=36%>");
+            // 주민 묶음: 제목 = 👤 인구 / 수용 · ♥ 만족도 (상한) · 증감
+            _popSb.Append(Fold("pop")).Append("<link=population>").Append(HudTheme.Icon("population")).Append(' ');
             if (pop.IsOvercrowded)
                 _popSb.Append("<color=").Append(HudText.Red).Append('>');
             _popSb.Append(_sim.Population);
             if (pop.IsOvercrowded)
                 _popSb.Append("</color>");
-            _popSb.Append("<size=78%><color=").Append(HudText.Muted).Append("> / ").Append(_sim.HousingCapacity).Append("</color></size></link>\n");
+            _popSb.Append("<size=78%><color=").Append(HudText.Muted).Append("> / ").Append(_sim.HousingCapacity).Append("</color></size></link>");
 
             float s = pop.Satisfaction;
             string sColor = s < _resources.Balance.LowSatisfactionThreshold ? HudText.Red
                 : s < _resources.Balance.GrowthMinSatisfaction ? HudText.Yellow : HudTheme.TextHex;
-            // 4-9: 거주자 요구 충족 (등급이 오르면 생김) → 만족도 상한
-            var needs = _resources.Needs;
-            _popSb.Append(HudTheme.Icon("satisfaction")).Append(" <b>만족도</b><pos=36%><color=").Append(sColor).Append('>').Append(s.ToString("0"))
-                  .Append("</color>");
-            if (pop.SatisfactionCap < PopulationSimulation.MaxSatisfaction - 0.5f) // M-119 요구 줄이 길어져도 겹치지 않게 만족도 옆에 · M-120 요구 · 특성 · 정책 · 집 환경을 다 더한 상한
-                _popSb.Append("<size=78%><color=").Append(HudText.Yellow).Append("> / 상한 ").Append(pop.SatisfactionCap.ToString("0")).Append("</color></size>");
-            _popSb.Append("<pos=80%>");
+            _popSb.Append("<pos=36%><link=satisfaction>").Append(HudTheme.Icon("satisfaction")).Append(" <color=").Append(sColor).Append('>').Append(s.ToString("0")).Append("</color>");
+            if (pop.SatisfactionCap < PopulationSimulation.MaxSatisfaction - 0.5f) // 상한 = 요구 · 특성 · 정책 · 집 환경을 다 더한 값 (넘으면 내려감)
+                _popSb.Append("<size=78%><color=").Append(HudText.Yellow).Append("> → ").Append(pop.SatisfactionCap.ToString("0")).Append("</color></size>");
+            _popSb.Append("</link><pos=80%>");
             string rateColor = pop.SatisfactionRate < -0.001f ? HudText.Red : pop.SatisfactionRate > 0.001f ? HudTheme.GreenHex : HudText.Muted;
             _popSb.Append("<color=").Append(rateColor).Append('>').Append(pop.SatisfactionRate.ToString("+0.0#;-0.0#;0")).Append("/s</color>\n");
 
-            if (needs.Statuses.Count > 0)
+            var needs = _resources.Needs;
+            if (!Folded("pop"))
             {
-                // M-119 요구 8종 · 인구 자릿수가 늘면 항목 단위로 줄을 바꿈 (둘째 줄도 값 칸에 맞춤, 항목 안에서는 끊지 않음)
-                _popSb.Append("<size=85%><color=").Append(HudText.Muted).Append(">요구</color><indent=36%>");
-                for (int i = 0; i < needs.Statuses.Count; i++)
+                // 4-9: 거주자 요구 충족 = 아이콘 + 채움 / 필요 (다 채우면 흐리게, 모자라면 밝게 · 반 미만 빨강) — 넷마다 줄을 바꿈 (넘침 방지)
+                if (needs.Statuses.Count > 0)
                 {
-                    var n = needs.Statuses[i];
-                    float ratio = n.Ratio;
-                    string c = ratio >= 0.999f ? "#7CFF9A" : ratio >= 0.5f ? HudText.Yellow : HudText.Red;
-                    if (i > 0)
-                        _popSb.Append("  ");
-                    _popSb.Append("<nobr>").Append(n.Need.DisplayName()).Append(" <color=").Append(c).Append('>')
-                          .Append(Mathf.FloorToInt(n.Served + 1e-3f)).Append('/').Append(Mathf.CeilToInt(n.Demand - 1e-3f)).Append("</color></nobr>");
-                }
-                _popSb.Append("</indent></size>\n");
-                // 남은 요구 식단: 서비스 모듈이 아니라 식량 종류 비중이라 따로 한 줄 (종류마다 절반까지 셈)
-                foreach (var n in needs.Statuses)
-                {
-                    if (n.Need != ResidentNeed.Diet)
-                        continue;
-                    _popSb.Append("<size=80%><color=").Append(HudText.Muted).Append(">식단 균형<indent=36%>");
-                    for (int k = 0; k < FoodKindExtensions.All.Length; k++)
+                    _popSb.Append("<size=85%>    ");
+                    for (int i = 0; i < needs.Statuses.Count; i++)
                     {
-                        var kind = FoodKindExtensions.All[k];
-                        if (k > 0)
-                            _popSb.Append(" · ");
-                        _popSb.Append(kind.DisplayName()).Append(' ').Append((needs.DietShare(kind) * 100f).ToString("0")).Append('%');
+                        var n = needs.Statuses[i];
+                        float ratio = n.Ratio;
+                        if (i > 0 && i % 4 == 0)
+                            _popSb.Append("\n    ");
+                        string c = ratio >= 0.999f ? HudText.Muted : ratio >= 0.5f ? HudText.Yellow : HudText.Red;
+                        _popSb.Append("<link=need.").Append(i).Append('>').Append(HudTheme.Icon(NeedIcon(n.Need))).Append(" <color=").Append(c).Append('>');
+                        if (n.Need == ResidentNeed.Diet)
+                            _popSb.Append((Mathf.Clamp01(ratio) * 100f).ToString("0")).Append('%');
+                        else
+                            _popSb.Append(Mathf.FloorToInt(n.Served + 1e-3f)).Append('/').Append(Mathf.CeilToInt(n.Demand - 1e-3f));
+                        _popSb.Append("</color></link>   ");
                     }
-                    _popSb.Append(" (반반이면 충족)</indent></color></size>\n");
+                    _popSb.Append("</size>\n");
                 }
             }
-
-            _popSb.Append("<size=80%><color=").Append(HudText.Muted).Append('>');
+            // 인구 증가 칩 (접혀도 보임 — 막히면 이유 아이콘)
+            _popSb.Append("<size=85%>    <link=growth>");
             if (pop.IsGrowing)
-            {
-                _popSb.Append("다음 주민 ").Append((pop.GrowthProgress * 100f).ToString("0")).Append("%  (")
-                      .Append(pop.GetGrowthInterval(s).ToString("0")).Append("초 주기)");
-            }
+                _popSb.Append(HudTheme.Icon("growth")).Append(' ').Append((pop.GrowthProgress * 100f).ToString("0")).Append("%<color=").Append(HudText.Muted).Append("> · ")
+                      .Append(pop.GetGrowthInterval(s).ToString("0")).Append("초</color>");
             else if (pop.IsGrowthBlockedByShortage)
-            {
-                _popSb.Append("증가 정지: 산소·물·식량 고갈");
-            }
+                _popSb.Append("<color=").Append(HudText.Red).Append('>').Append(HudTheme.Icon("growth")).Append(" ▲ ").Append(HudTheme.Icon("oxygen")).Append(HudTheme.Icon("water")).Append(HudTheme.Icon("food")).Append("</color>");
             else if (_sim.Population >= _sim.HousingCapacity)
-            {
-                _popSb.Append("증가 정지: 수용 인구 가득 (거주 모듈 필요)");
-            }
+                _popSb.Append("<color=").Append(HudText.Orange).Append('>').Append(HudTheme.Icon("growth")).Append(" ▲ ").Append(HudTheme.Icon("house_full")).Append("</color>");
             else if (needs.SatisfactionCap < _resources.Balance.GrowthMinSatisfaction)
-            {
-                _popSb.Append("증가 정지: 요구 미충족으로 만족도 상한 ").Append(needs.SatisfactionCap.ToString("0"))
-                      .Append(" (의료·여가 모듈을 거주 모듈 근처에)");
-            }
+                _popSb.Append("<color=").Append(HudText.Orange).Append('>').Append(HudTheme.Icon("growth")).Append(" ▲ ").Append(HudTheme.Icon("need_medical")).Append(HudTheme.Icon("need_fun")).Append("</color>");
             else
-            {
-                _popSb.Append("증가 정지: 만족도 ").Append(_resources.Balance.GrowthMinSatisfaction.ToString("0")).Append(" 미만");
-            }
-            _popSb.Append("</color></size>");
-
-            if (pop.IsLosingFromOxygen)
-                _popSb.Append("\n<color=").Append(HudText.Red).Append(">산소 고갈: 인구 감소 중</color>");
-            if (pop.IsLosingFromLowSatisfaction)
-                _popSb.Append("\n<color=").Append(HudText.Red).Append(">만족도 낮음: 주민 이탈 중</color>");
-            if (pop.IsOvercrowded)
-                _popSb.Append("\n<color=").Append(HudText.Red).Append(">수용 인구 초과: 인구 감소 중</color>");
+                _popSb.Append("<color=").Append(HudText.Orange).Append('>').Append(HudTheme.Icon("growth")).Append(" ▲ ").Append(HudTheme.Icon("satisfaction")).Append("</color>");
+            _popSb.Append("</link></size>");
 
             _populationText.SetText(_popSb);
         }
 
-        private void AppendStockRow(ResourceType type)
+        private void AppendStockRow(ResourceType type, string lead)
         {
             float stock = _sim.GetStock(type);
             float net = _sim.GetNetRate(type);
             bool depleted = _sim.IsDepleted(type);
-
             float capacity = _sim.GetCapacity(type);
-            // 재고 20% 미만은 노랑으로 미리 경고
-            string stockColor = depleted ? HudText.Red : capacity > 0f && stock < capacity * 0.2f ? HudText.Yellow : HudTheme.TextHex;
-            _sb.Append("<link=").Append(HudTheme.IconName(type)).Append('>').Append(HudTheme.Icon(type)).Append(" <b>")
-               .Append(HudText.ResourceName(type)).Append("</b><pos=36%><color=").Append(stockColor).Append('>')
-               .Append(HudText.Amount(stock)).Append("</color><size=78%><color=").Append(HudText.Muted).Append("> / ")
-               .Append(HudText.Amount(capacity)).Append("</color></size>");
+            _sb.Append("<size=88%>").Append(lead).Append("<link=").Append(HudTheme.IconName(type)).Append('>').Append(HudTheme.Icon(type)).Append(" <color=").Append(StockColor(type)).Append('>')
+               .Append(stock.ToString("0")).Append("</color><color=").Append(HudText.Muted).Append("> / ").Append(capacity.ToString("0")).Append("</color>");
             AppendReserveMark(type, stock);
             _sb.Append("<pos=80%>");
             string netColor = net < -0.001f ? HudText.Red : net > 0.001f ? HudTheme.GreenHex : HudText.Muted;
             _sb.Append("<color=").Append(netColor).Append('>').Append(net.ToString("+0.0;-0.0;0")).Append("/s</color>");
             if (depleted && type != ResourceType.Metal)
-                _sb.Append(" <color=").Append(HudText.Red).Append("><b>고갈</b></color>");
-            _sb.Append("</link>\n");
+                _sb.Append(" <color=").Append(HudText.Red).Append("><b>▲</b></color>");
+            _sb.Append("</link></size>\n");
         }
 
         private MaintenanceAutomation Automation => _station != null && _station.Simulation != null ? _station.Simulation.Automation : null;

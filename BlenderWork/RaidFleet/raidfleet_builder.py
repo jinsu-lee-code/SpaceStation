@@ -8,6 +8,13 @@
 #   모델링 규칙: docs/modeling/00-checklist.md · 04-exterior.md (덩어리마다 부호 있는 부피로 바깥 · 붙는 부품은 몸 속에 묻음 · 같은 평면 겹침 0 ·
 #               곡면만 부드러운 음영 · n각형은 삼각형으로 · 작은 구멍 빽빽한 무늬 없음)
 # 사용: blender -b --factory-startup -P BlenderWork/RaidFleet/raidfleet_builder.py -- --sheet
+#       … -- --parts   → 파츠별 물체로 나눠 FBX (Art/Models/Raid/SM_Raid_*.fbx) + 펼친 미리보기 (preview/parts_*.png)
+# 파츠 (사용자 결정 2026-11-28 — 엔드리스 지구급 전투: 정찰선 = 부서짐 · 호위함 = 단계별 손상 · 기함 = 파츠별 무력화, 모델을 가져오기 전에 분할):
+#   기함 = GunL · GunR (날개 포대 = 좌현 · 우현 주포) · Shield (뒤 갑판 방패 발생기 탑 둘) · Hangar (배 밑 격납 포드) · Engine (노즐 셋) · Bridge (계단 탑 · 함교)
+#          + Hull (나머지 몸통 — 기함이 꺾이면 세 토막 Hull_0 ~ 2로 갈라짐)
+#   호위함 = Core (앞뒤 두 토막 Core_0 · 1) · WingL · WingR (2단계에서 떨어지는 날개 포) · Tower (탑)
+#   정찰선 = Body (앞뒤 두 토막) · WingL · WingR
+#   토막의 잘린 면 = Dark (그을린 속) · 원점 = 파츠 가운데 (돌며 떨어짐) · 계층 = 빈 뿌리 + 파츠 (bake False, Unity bakeAxisConversion)
 import bpy, bmesh, sys, os, math
 import numpy as np
 from mathutils import Vector, Matrix
@@ -63,6 +70,12 @@ MAT = {f: {s: make_mat('RF_%s_%s' % (f, s), *PAL[f][s], emit=EMIT.get(s, 0.0)) f
 
 # ======================= 도형 도우미 (이민선 빌더와 같은 방식: 조각마다 닫힌 덩어리, 부호 있는 부피로 바깥) =======================
 PARTS = []
+PART_TAGS = []   # 조각마다 파츠 이름 (--parts)
+TAG = ['Hull']
+
+
+def tag(name):
+    TAG[0] = name
 
 
 def new_bm():
@@ -98,6 +111,7 @@ def orient(bm):
 def add(bm):
     orient(bm)
     PARTS.append(bm)
+    PART_TAGS.append(TAG[0])
     return bm
 
 
@@ -385,6 +399,7 @@ def dish(p, axis, R, mats=('Hull', 'Accent', 'Hull', 'Trim'), seg=14):
 #   몸을 1.5배 높게 · 배 밑 칼날 용골 · 계단 세 단 (단마다 창 줄 = 크기 단서) + 계단식 포탑 둘 · 포대 날개는 두꺼운 판으로 몸에 붙임
 def flagship(fac):
     E = 1e-6
+    tag('Hull')
     # 1) 몸통: 앞 3 → 뒤 13.2, 윗옆 창 줄 (0.3칸마다), 배 밑 격납고 빛 (칼날 용골 앞), 엔진 앞 환기구, 엔진 구획
     keys = [(3.0, 1.2, .55, .5), (3.6, 1.55, .7, .62), (4.6, 1.9, .82, .72), (6.6, 2.25, .95, .8), (9.0, 2.3, .98, .8),
             (10.4, 2.2, .96, .78), (11.8, 1.95, .9, .72), (12.5, 1.8, .86, .68), (13.2, 1.75, .84, .66)]
@@ -427,8 +442,9 @@ def flagship(fac):
                    ['Gun', 'Trim', 'Accent', 'Trim', 'Gun', 'Trim', 'Accent', 'Trim', 'Gun', 'Trim', 'Gun'], seg=16, cap0='Trim', cap1='Glow')
     inset(cannon, ('Glow',), 'Dark', 0.07, -0.12)
 
-    # 3) 포대 날개 (두꺼운 판으로 몸 옆에 붙음) + 끝 포대 + 포탑 (날개 위 둘 · 포대 위 셋)
+    # 3) 포대 날개 (두꺼운 판으로 몸 옆에 붙음) + 끝 포대 + 포탑 (날개 위 둘 · 포대 위 셋) = 좌현 · 우현 주포 파츠
     for sx in (-1, 1):
+        tag('GunL' if sx < 0 else 'GunR')
         slab_xy(ccw([(sx * 1.7, 5.2), (sx * 3.3, 6.1), (sx * 3.3, 10.2), (sx * 1.7, 11.0)]), -0.2, 0.02, 'Hull', 'Trim')   # 윗옆 창 줄 아래
         sk = [(5.4, .07, .07, .06), (6.1, .55, .32, .28), (6.6, .62, .34, .30), (9.6, .62, .34, .30), (10.2, .42, .26, .22), (10.6, .2, .14, .12)]
 
@@ -445,14 +461,18 @@ def flagship(fac):
         for ty in (7.2, 9.2):
             turret(sx * 2.6, ty, 0.02, 0.85, 2)
         nav((sx * 3.6, 5.42, 0.0))
+        tag('Hull')
         nav((sx * 1.95, 12.2, 0.0))
         turret(sx * 1.05, 4.75, 0.8, 0.8, 2)
+    tag('Hull')
 
     # 4) 배 밑 칼날 용골 (수직 무게)
     slab_yz([(6.0, -0.6), (12.6, -0.55), (12.4, -1.25), (11.2, -1.7), (8.4, -1.55)], -0.12, 0.12, 'Plate', 'Trim')
     nav((0, 11.2, -1.72), 0.07)
 
-    # 5) 계단 세 단 (벽마다 창 줄) + 계단식 큰 포탑 둘 + 망치머리 함교 (가는 빛 띠)
+    # 5) 계단 세 단 (벽마다 창 줄) + 계단식 큰 포탑 둘 + 망치머리 함교 (가는 빛 띠) = 함교 파츠
+    tag('Bridge')
+
     def tmat(w0, w1, st, front_y, top='Hull', wall='Plate'):
         def f(y0, y1, k, j):
             if y0 < front_y - E: return 'Accent' if j in TCHAM + TTOP else wall
@@ -480,33 +500,62 @@ def flagship(fac):
     nav((0, 9.55, 3.53))
 
     # 6) 꼬리 지느러미 + 세력 문장
+    tag('Hull')
     slab_yz([(10.3, 1.2), (13.0, 0.55), (13.1, 1.1), (12.3, 2.7), (11.7, 2.75)], -0.06, 0.06, 'Plate', 'Trim')
     emblem(fac, 12.05, 1.95, 0.4, 0.075)
     nav((0, 12.0, 2.76))
 
-    # 7) 엔진 셋
+    # 7) 엔진 셋 = 엔진 파츠
+    tag('Engine')
     nozzle(0.0, 13.05, -0.05, 0.5)
     for sx in (-1, 1):
         nozzle(sx * 1.05, 13.05, 0.05, 0.38)
 
+    # 7-1) 방패 발생기 탑 둘 (뒤 갑판, 함교 탑 옆 · 날개 판 위) = 방패 파츠 — 받침은 몸 속에 묻고 빛 구슬 + 세력 색 고리 (세 세력 같은 틀)
+    tag('Shield')
+    for sx in (-1, 1):
+        lathe(Vector((sx * 1.6, 10.8, 0.3)), Vector((0, 0, 1)),
+              [(0.3, 0.0), (0.3, 0.42), (0.24, 0.5), (0.17, 0.78), (0.26, 0.84), (0.26, 0.93), (0.15, 1.0)],
+              ['Plate', 'Trim', 'Plate', 'Trim', 'Accent', 'Trim'], seg=16, cap0='Trim', cap1='Trim')
+        orb = lathe(Vector((sx * 1.6, 10.8, 0.97)), Vector((0, 0, 1)),
+                    [(0.06, 0.0), (0.16, 0.05), (0.21, 0.17), (0.2, 0.3), (0.13, 0.4), (0.04, 0.44)],
+                    ['Glow', 'Glow', 'Glow', 'Glow', 'Glow'], seg=16, cap0='Trim', cap1='Glow')
+        for a in (0, 120, 240):   # 구슬을 잡는 세 갈래 (구슬 속으로)
+            c, d = math.cos(math.radians(a)), math.sin(math.radians(a))
+            tube([Vector((sx * 1.6 + c * 0.22, 10.8 + d * 0.22, 1.2)), Vector((sx * 1.6 + c * 0.12, 10.8 + d * 0.12, 1.36))], 0.025, 'Trim', seg=6)
+
+    # 7-2) 배 밑 격납 포드 (앞쪽 배 밑, 칼날 용골 앞) = 격납고 파츠 — 밑면 문 빛 띠 · 옆 판
+    tag('Hangar')
+    pod = frustum([(0.0, 4.35), (0.62, 4.6), (0.72, 5.0), (0.72, 5.75), (0.5, 5.95), (-0.5, 5.95), (-0.72, 5.75), (-0.72, 5.0), (-0.62, 4.6)],
+                  -1.02, -0.5, 0.06, side='Plate', top='Trim', bottom='Glow')
+    inset(pod, ('Glow',), 'Dark', 0.1, -0.03)
+    nav((0, 5.95, -0.98), 0.05)
+    tag('Hull')
+
     # 8) 세력 장식
     if fac == 'Merchant':   # 포대 날개 위 · 뒤 갑판 컨테이너 + 포대 밑 화물 포드
         for sx in (-1, 1):
+            tag('GunL' if sx < 0 else 'GunR')
             for i, y in enumerate((6.2, 8.2, 10.1)):
                 box((sx * 2.6, y, 0.15), (0.55, 0.5, 0.3), 'Accent' if (i + (sx > 0)) % 2 == 0 else 'Plate')
+            tag('Hull')
             for i, y in enumerate((11.75, 12.25)):
                 box((sx * 0.55, y, 1.0), (0.5, 0.44, 0.3), 'Accent' if (i + (sx > 0)) % 2 == 0 else 'Plate')
+            tag('GunL' if sx < 0 else 'GunR')
             lathe(Vector((sx * 3.6, 6.5, -0.5)), Vector((0, 1, 0)),
                   [(0.08, 0), (0.18, 0.08), (0.22, 0.24), (0.22, 0.9), (0.22, 1.0), (0.22, 1.8), (0.22, 1.9), (0.22, 2.6), (0.18, 2.76), (0.08, 2.84)],
                   ['Plate', 'Plate', 'Plate', 'Accent', 'Plate', 'Accent', 'Plate', 'Plate', 'Plate'], seg=14, cap0='Trim', cap1='Trim')
     elif fac == 'Scholar':  # 함교 둘레 빛 고리 + 포대 앞 감지 접시 + 지느러미 안테나
+        tag('Bridge')
         ring_band(Vector((0, 9.4, 2.28)), Vector((0, 0, 1)), 1.3, 1.46, 0.08, 32, ('Trim', 'Glow', 'Accent', 'Trim'))
         for a in (45, 135, 225, 315):
             c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
             tube([Vector((c * 0.25, 9.4 + s * 0.25, 2.32)), Vector((c * 1.34, 9.4 + s * 1.34, 2.32))], 0.03, 'Trim', seg=6)
         for sx in (-1, 1):
+            tag('GunL' if sx < 0 else 'GunR')
             tube([Vector((sx * 3.6, 6.15, 0.25)), Vector((sx * 3.6, 6.02, 0.5))], 0.03, 'Trim', seg=6)
             dish((sx * 3.6, 6.0, 0.52), (0, -1, 0.35), 0.3)
+        tag('Hull')
         tube([Vector((0, 11.95, 2.7)), Vector((0, 12.05, 3.3))], 0.022, 'Trim', seg=6)
         tube([Vector((0, 12.25, 2.65)), Vector((0, 12.45, 3.1))], 0.022, 'Trim', seg=6)
         nav((0, 12.05, 3.32), 0.05)
@@ -518,17 +567,22 @@ def flagship(fac):
             for y in (0.35, 0.75):
                 w, zt, zb = interp(pk, y)
                 cone(Vector((sx * (pcx(y) - w * 0.9), y, pcz(y))), Vector((-sx, -0.25, 0)), 0.05, 0.18, 'Trim')
+            tag('GunL' if sx < 0 else 'GunR')
             cone(Vector((sx * 3.6, 5.5, 0.0)), Vector((0, -1, 0)), 0.13, 0.8, 'Trim', seg=4)
+            tag('Bridge')
             cone(Vector((sx * 1.05, 9.2, 2.73)), Vector((sx * 0.7, 0.4, 0.5)), 0.08, 0.55, 'Trim')
+            tag('Hull')
         cone(Vector((0, 12.0, 2.7)), Vector((0, 0.7, 0.5)), 0.07, 0.45, 'Trim')
         for y, z in ((9.2, -1.6), (10.4, -1.66)):
             cone(Vector((0, y, z + 0.05)), Vector((0, -0.3, -1)), 0.07, 0.3, 'Trim', seg=4)
-    return finish('Flagship_' + fac, fac)
+    tag('Hull')
+    return finish('Flagship_' + fac, fac, cuts={'Hull': [6.5, 10.2]})
 
 
 # ======================= 호위함 (약 3칸) =======================
 def escort(fac):
     E = 1e-6
+    tag('Core')
     keys = [(0.8, .3, .15, .13), (1.1, .44, .2, .17), (1.5, .55, .23, .19), (2.3, .6, .24, .19), (2.7, .52, .22, .18), (2.95, .46, .21, .17)]
     W0, W1, ST = 1.2, 2.6, 0.1
     extra = [1.0, 1.06, 2.75] + [W0 + ST * i for i in range(int(round((W1 - W0) / ST)) + 1)]
@@ -557,13 +611,15 @@ def escort(fac):
                 seg=12, cap0='Trim', cap1='Eye')
     inset(eye, ('Eye',), 'Dark', 0.008, -0.01)
 
-    for sx in (-1, 1):   # 포 날개 (판으로 몸에 붙음) + 끝 포 꼬투리 + 앞 포신
+    for sx in (-1, 1):   # 포 날개 (판으로 몸에 붙음) + 끝 포 꼬투리 + 앞 포신 = 2단계에서 떨어지는 날개
+        tag('WingL' if sx < 0 else 'WingR')
         slab_xy(ccw([(sx * 0.45, 1.35), (sx * 0.75, 1.6), (sx * 0.75, 2.3), (sx * 0.45, 2.5)]), -0.06, 0.0, 'Hull', 'Trim')
         pk2 = [(1.2, .03, .03, .025), (1.42, .12, .08, .07), (2.25, .14, .09, .08), (2.5, .07, .055, .045)]
         hull(pk2, [], lambda y0, y1, k, j: ('Accent' if j in DECK + SLOPE + UPSIDE + WIN else 'Trim') if y0 < 1.42 - E else
              ('Hull' if j in DECK + SLOPE else 'Trim' if j in KEEL + BELLY else 'Plate'), cx=sx * 0.82)
         tube([Vector((sx * 0.82, 1.3, 0.0)), Vector((sx * 0.82, 0.88, 0.0))], 0.028, 'Gun', seg=6)
         nav((sx * 0.82, 2.51, 0.0), 0.025)
+    tag('Tower')
 
     def tm(y0, y1, k, j):
         if y0 < 1.1 - E: return 'Accent' if j in TCHAM + TTOP else 'Plate'
@@ -579,6 +635,7 @@ def escort(fac):
                    side=lambda nx, ny: 'Eye' if ny < -0.25 else 'Plate', top='Hull', group=lambda nx, ny: 700 if ny < -0.25 else 0)
     inset(head, ('Eye',), 'Hull', 0.036, -0.008)
 
+    tag('Core')
     slab_yz([(2.3, 0.26), (2.92, 0.15), (2.98, 0.26), (2.78, 0.6), (2.62, 0.61)], -0.016, 0.016, 'Plate', 'Trim')
     emblem(fac, 2.73, 0.42, 0.08, 0.022)
     nav((0, 2.7, 0.61), 0.025)
@@ -588,11 +645,14 @@ def escort(fac):
 
     if fac == 'Merchant':
         for sx in (-1, 1):
+            tag('Core')
             box((sx * 0.15, 2.8, 0.25), (0.13, 0.18, 0.1), 'Accent' if sx > 0 else 'Plate')
+            tag('WingL' if sx < 0 else 'WingR')
             box((sx * 0.6, 2.0, 0.03), (0.12, 0.26, 0.09), 'Plate' if sx > 0 else 'Accent')
             lathe(Vector((sx * 0.82, 1.5, -0.12)), Vector((0, 1, 0)), [(0.02, 0), (0.05, 0.04), (0.05, 0.35), (0.05, 0.43), (0.05, 0.8), (0.02, 0.84)],
                   ['Plate', 'Plate', 'Accent', 'Plate', 'Plate'], seg=10, cap0='Trim', cap1='Trim')
     elif fac == 'Scholar':
+        tag('Core')
         ring_band(Vector((0, 1.73, 0)), Vector((0, 1, 0)), 1.02, 1.08, 0.06, 36, ('Accent', 'Glow', 'Accent', 'Trim'))
         for sx in (-1, 1):
             tube([Vector((sx * 0.94, 1.76, 0.0)), Vector((sx * 1.04, 1.76, 0.0))], 0.012, 'Trim', seg=6)
@@ -600,16 +660,21 @@ def escort(fac):
                 tube([Vector((sx * 0.15, 1.76, sz * 0.14)), Vector((sx * 0.52, 1.76, sz * 0.88))], 0.012, 'Trim', seg=6)
     else:
         for sx in (-1, 1):
+            tag('Core')
             for y in (0.3, 0.65):
                 w, zt, zb = interp(pk, y)
                 cone(Vector((sx * (pcx(y) + w * 0.93), y, pcz(y))), Vector((sx * 0.8, -0.55, 0)), 0.03, 0.16, 'Trim')
+            tag('WingL' if sx < 0 else 'WingR')
             cone(Vector((sx * 0.95, 1.9, 0.0)), Vector((sx, -0.3, 0)), 0.03, 0.14, 'Trim')
+            tag('Tower')
             cone(Vector((sx * 0.28, 2.0, 0.48)), Vector((sx * 0.7, 0.4, 0.55)), 0.02, 0.14, 'Trim')
-    return finish('Escort_' + fac, fac)
+    tag('Core')
+    return finish('Escort_' + fac, fac, cuts={'Core': [1.75]})
 
 
 # ======================= 정찰선 (약 1.3칸) =======================
 def scout(fac):
+    tag('Body')
     keys = [(0.0, .02, .015, .012), (0.18, .07, .04, .032), (0.5, .12, .06, .045), (0.85, .13, .065, .05), (1.1, .11, .058, .045), (1.2, .095, .052, .04)]
     E = 1e-6
 
@@ -623,7 +688,8 @@ def scout(fac):
     canopy = frustum([(0, 0.26), (0.045, 0.36), (0.05, 0.55), (-0.05, 0.55), (-0.045, 0.36)], 0.03, 0.085, 0.012,
                      side=lambda nx, ny: 'Eye' if ny < -0.3 else 'Plate', top='Hull', group=lambda nx, ny: 700 if ny < -0.3 else 0)
     inset(canopy, ('Eye',), 'Trim', 0.006, -0.004)
-    for sx in (-1, 1):   # 아래로 꺾인 날개 (끝 = 세력 색, 끝 조각이 조금 두꺼워 같은 평면이 생기지 않음)
+    for sx in (-1, 1):   # 아래로 꺾인 날개 (끝 = 세력 색, 끝 조각이 조금 두꺼워 같은 평면이 생기지 않음) — 부서질 때 떨어짐
+        tag('WingL' if sx < 0 else 'WingR')
         R = Matrix.Rotation(math.radians(sx * 12), 3, 'Y')
         o = (sx * 0.06, 0.0, 0.0)
         wing = slab_xy(ccw([(sx * 0.06, 0.48), (sx * 0.5, 0.92), (sx * 0.52, 1.06), (sx * 0.06, 1.0)]), -0.012, 0.012, 'Plate', 'Trim')
@@ -635,6 +701,7 @@ def scout(fac):
         nav(p, 0.022)
         a = Vector(o) + R @ (Vector((sx * 0.25, 0.78, -0.022)) - Vector(o))
         tube([a, a + Vector((0, -0.3, 0))], 0.012, 'Gun', seg=6)
+    tag('Body')
     nozzle(0.0, 1.15, 0.0, 0.05, seg=12)
 
     if fac == 'Merchant':
@@ -648,12 +715,14 @@ def scout(fac):
     else:
         cone(Vector((0, 0.03, 0)), Vector((0, -1, 0)), 0.014, 0.12, 'Trim', seg=4)
         for sx in (-1, 1):
+            tag('WingL' if sx < 0 else 'WingR')
             R = Matrix.Rotation(math.radians(sx * 12), 3, 'Y')
             o = Vector((sx * 0.06, 0.0, 0.0))
             for lx, ly in ((0.22, 0.64), (0.38, 0.80)):
                 b = o + R @ (Vector((sx * lx, ly, 0.0)) - o)
                 cone(b, Vector((sx * 0.4, -0.9, 0.0)), 0.015, 0.09, 'Trim', seg=4)
-    return finish('Scout_' + fac, fac)
+    tag('Body')
+    return finish('Scout_' + fac, fac, cuts={'Body': [0.62]})
 
 
 # ======================= 합치기 · 검사 =======================
@@ -697,7 +766,92 @@ def coplanar_hits(big, cl, eps=0.002):
     return hits
 
 
-def finish(name, fac):
+def cap_cut(bm, y, keep_above):
+    """y 평면으로 잘라 한쪽만 남기고 잘린 테두리를 막음 (그을린 속 = Dark, 바깥을 향하게)."""
+    geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+    bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-6, plane_co=(0, y, 0), plane_no=(0, 1, 0),
+                           clear_inner=keep_above, clear_outer=not keep_above)
+    edges = [e for e in bm.edges if len(e.link_faces) == 1]
+    if not edges:
+        return
+    res = bmesh.ops.holes_fill(bm, edges=edges, sides=0)
+    for f in res['faces']:
+        f.material_index = SI['Dark']
+        f.normal_update()
+        want = -1.0 if keep_above else 1.0
+        if f.normal.y * want < 0:
+            f.normal_flip()
+
+
+def finish_parts(name, fac, cuts):
+    """파츠별 물체 (원점 = 파츠 가운데) + 빈 뿌리. cuts = {파츠: [y …]} — 그 파츠는 y로 잘린 토막 (Hull_0 …)."""
+    chunks = {}
+    for bm, t in zip(PARTS, PART_TAGS):
+        chunks.setdefault(t, []).append(bm)
+    allv = [v.co for bm in PARTS for v in bm.verts]
+    lo = Vector([min(v[i] for v in allv) for i in range(3)]); hi = Vector([max(v[i] for v in allv) for i in range(3)])
+    c = (lo + hi) / 2
+    root = bpy.data.objects.new('Raid_' + name, None)
+    SC.collection.objects.link(root)
+    made = []
+    for t, bms in chunks.items():
+        merged = bmesh.new()
+        sl = merged.faces.layers.int.new('s')
+        for bm in bms:
+            vm = {v: merged.verts.new(v.co) for v in bm.verts}
+            ml0, sl0 = LY(bm, 'm'), LY(bm, 's')
+            for f in bm.faces:
+                nf = merged.faces.new([vm[v] for v in f.verts])
+                nf.material_index = f[ml0]; nf[sl] = f[sl0]
+        ys = cuts.get(t)
+        pieces = []
+        if ys:
+            bounds = [None] + list(ys) + [None]
+            for i in range(len(bounds) - 1):
+                p = merged.copy()
+                if bounds[i] is not None:
+                    cap_cut(p, bounds[i], True)
+                if bounds[i + 1] is not None:
+                    cap_cut(p, bounds[i + 1], False)
+                pieces.append(('%s_%d' % (t, i), p))
+            merged.free()
+        else:
+            pieces.append((t, merged))
+        for pname, p in pieces:
+            p.normal_update()
+            bmesh.ops.triangulate(p, faces=p.faces[:], quad_method='BEAUTY', ngon_method='BEAUTY')
+            p.normal_update()
+            open_ = sum(1 for e in p.edges if len(e.link_faces) == 1)
+            nonman = sum(1 for e in p.edges if len(e.link_faces) > 2)
+            pl = Vector([min(v.co[i] for v in p.verts) for i in range(3)]); ph = Vector([max(v.co[i] for v in p.verts) for i in range(3)])
+            pc = (pl + ph) / 2
+            bmesh.ops.translate(p, vec=-pc, verts=p.verts)
+            slp = p.faces.layers.int['s']
+            smooth = [f[slp] for f in p.faces]
+            me = bpy.data.meshes.new('Part_' + pname)
+            for s_ in SLOTS:
+                me.materials.append(MAT[fac][s_])
+            tris = len(p.faces)
+            p.to_mesh(me); p.free()
+            for poly, sm in zip(me.polygons, smooth):
+                poly.use_smooth = bool(sm)
+            ob = bpy.data.objects.new('Part_' + pname, me)
+            SC.collection.objects.link(ob)
+            ob.parent = root
+            ob.location = pc - c
+            made.append(ob)
+            print('RAIDPART %-18s %-10s tris %6d open %d nonmanifold %d size %.2f x %.2f x %.2f'
+                  % (name, pname, tris, open_, nonman, ph.x - pl.x, ph.y - pl.y, ph.z - pl.z))
+    for bm in PARTS:
+        bm.free()
+    PARTS.clear(); PART_TAGS.clear()
+    return root
+
+
+def finish(name, fac, cuts=None):
+    if '--parts' in argv:
+        return finish_parts(name, fac, cuts or {})
+    PART_TAGS.clear()
     me = bpy.data.meshes.new(name); ob = bpy.data.objects.new(name, me)
     SC.collection.objects.link(ob)
     for s in SLOTS:
@@ -1031,7 +1185,73 @@ def load_px_row(paths, width, gap=6):
     return row
 
 
-if '--sheet' in argv:
+def export_parts():
+    """--parts: 아홉 척을 파츠로 나눠 FBX (계층 = bake False) + 펼친 미리보기 (파츠를 바깥으로 밀어 한 장)."""
+    out = os.path.join(PROJ, 'Art', 'Models', 'Raid')
+    os.makedirs(out, exist_ok=True)
+    roots = []
+    for fac in FACS:
+        for fn, cls in ((scout, 'Scout'), (escort, 'Escort'), (flagship, 'Flagship')):
+            r = fn(fac)
+            roots.append((cls, fac, r))
+    for cls, fac, r in roots:
+        bpy.ops.object.select_all(action='DESELECT')
+        r.select_set(True)
+        for ch in r.children:
+            ch.select_set(True)
+        bpy.context.view_layer.objects.active = r
+        path = os.path.join(out, 'SM_Raid_%s_%s.fbx' % (cls, fac))
+        bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'EMPTY', 'MESH'},
+                                 axis_forward='-Z', axis_up='Y', bake_space_transform=False, apply_scale_options='FBX_SCALE_ALL',
+                                 mesh_smooth_type='FACE', add_leaf_bones=False)
+        print('RAIDFBX', path, len(r.children))
+    return roots
+
+
+def parts_preview(roots):
+    """무법 세 척 — 위: 조립된 모습 (위 앞 3/4) · 아래: 파츠를 바깥으로 민 모습, 함선마다 화각을 맞춰 한 장 (preview/parts_outlaw.png)."""
+    cam, cd = setup_render()
+    cd.lens = 40
+    SC.render.resolution_x, SC.render.resolution_y = 640, 480
+    shots = []
+    for cls, fac, r in roots:
+        if fac != 'Outlaw':
+            continue
+        for exploded in (False, True):
+            for c2, f2, r2 in roots:
+                vis = r2 is r
+                for ch in r2.children:
+                    ch.hide_render = not vis
+            base = {ch: Vector(ch.location) for ch in r.children}
+            if exploded:
+                k = {'Flagship': 1.8, 'Escort': 0.45, 'Scout': 0.18}[cls]
+                for ch in r.children:
+                    d = Vector(base[ch]); d.y *= 0.5
+                    if d.length > 1e-4:
+                        ch.location = base[ch] + d.normalized() * k
+            bpy.context.view_layer.update()
+            pts = [ch.matrix_world @ Vector(cr) for ch in r.children for cr in ch.bound_box]
+            lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)])
+            ctr = (lo + hi) / 2
+            size = (hi - lo).length
+            d = Vector((-0.75, -0.85, 0.7)).normalized()
+            cam.location = ctr + d * size * 1.35
+            cam.rotation_euler = (ctr - cam.location).to_track_quat('-Z', 'Y').to_euler()
+            path = os.path.join(PREVIEW, 'part_%s_%s.png' % (cls, 'open' if exploded else 'whole'))
+            SC.render.filepath = path
+            bpy.ops.render.render(write_still=True)
+            shots.append(path)
+            for ch in r.children:
+                ch.location = base[ch]
+    top = load_px_row([p for p in shots if p.endswith('whole.png')], 1920)
+    bot = load_px_row([p for p in shots if p.endswith('open.png')], 1920)
+    save_px(vcat([top, bot]), os.path.join(PREVIEW, 'parts_outlaw.png'))
+    print('RAIDPREVIEW', os.path.join(PREVIEW, 'parts_outlaw.png'))
+
+
+if '--parts' in argv:
+    parts_preview(export_parts())
+elif '--sheet' in argv:
     sheet()
 else:
     for fac in FACS:

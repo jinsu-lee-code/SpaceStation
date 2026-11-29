@@ -131,6 +131,25 @@ namespace SpaceStation.Audio
             return loop;
         }
 
+        /// <summary>
+        /// 사운드 개편 4-3 (2026-11-25): F를 누르는 동안 손 동작과 맞춰 한 번 울리는 3D 소리 (밸브 · 소화기 분사 · 필터) — at의 자식으로 만들어 따라 움직임.
+        /// 돌려준 <see cref="HeldSound"/>의 Begin (누르기 시작) · Release (다 누르기 전에 뗌)로 조절, 물체와 함께 지워짐. 서비스 · 클립이 없으면 null.
+        /// </summary>
+        public static HeldSound AttachHeld(System.Func<SoundLibrary, SoundCue> pick, Transform at, float minDistance = 2f, float maxDistance = 15f)
+        {
+            var s = Instance;
+            if (s == null || s._library == null || at == null)
+                return null;
+            var cue = pick(s._library);
+            if (cue == null || !cue.HasClip)
+                return null;
+            var go = new GameObject("HeldSound_" + (cue.Clips[0] != null ? cue.Clips[0].name : "held"));
+            go.transform.SetParent(at, false);
+            var held = go.AddComponent<HeldSound>();
+            held.Init(cue, minDistance, maxDistance);
+            return held;
+        }
+
         private readonly Dictionary<SoundCue, Loop> _rideLoops = new Dictionary<SoundCue, Loop>();
 
         /// <summary>
@@ -235,6 +254,40 @@ namespace SpaceStation.Audio
                 return true;
             }
             dsp = now;
+            return false;
+        }
+
+        /// <summary>
+        /// 이번 프레임에 막 울린 그 큐의 소리를 멈춤 (아직 귀에 닿지 않은 순간) — 한 클릭에 소리 둘이 겹칠 때 하나만 남김
+        /// (2026-11-25 UI 한 벌: 취소 · 닫기 버튼이 창을 닫으면 창 닫힘 소리 대신 취소음 하나).
+        /// </summary>
+        public void StopStartedThisFrame(SoundCue cue)
+        {
+            if (cue == null)
+                return;
+            float now = Time.unscaledTime;
+            foreach (var v in _voices)
+            {
+                if (v.Cue != cue || v.StartedAt != now || v.BusyUntil <= now)
+                    continue;
+                v.Source.Stop();
+                v.BusyUntil = 0f;
+            }
+        }
+
+        /// <summary>
+        /// 그 큐의 소리가 이번 프레임에 막 울렸는지 (2026-11-26 정한 것 S-2: 창을 여는 버튼은 확인음 없이 창 열기 소리 하나만 — <see cref="UiSound"/>가 봄).
+        /// </summary>
+        public bool StartedThisFrame(SoundCue cue)
+        {
+            if (cue == null)
+                return false;
+            float now = Time.unscaledTime;
+            foreach (var v in _voices)
+            {
+                if (v.Cue == cue && v.StartedAt == now && v.BusyUntil > now)
+                    return true;
+            }
             return false;
         }
 

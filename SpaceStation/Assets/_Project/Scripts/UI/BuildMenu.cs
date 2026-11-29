@@ -187,6 +187,23 @@ namespace SpaceStation.UI
             }
             _stateDirty = true;
             HideTooltip(); // 숨겨진 버튼의 툴팁이 남지 않도록
+            FitWidth();
+        }
+
+        /// <summary>
+        /// 12-12 버튼 줄이 화면 폭보다 길면 통째로 줄여 맞춤 (자유 건설 진화 탭은 14 ~ 15개 — 플레이 확인 2026-11-29: 양쪽이 화면 밖으로 잘렸음).
+        /// 짧으면 원래 크기.
+        /// </summary>
+        private void FitWidth()
+        {
+            var rt = (RectTransform)transform;
+            if (!(rt.parent is RectTransform parent))
+                return;
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
+            float max = parent.rect.width - 48f;
+            float width = rt.rect.width;
+            float scale = width > max && width > 1f ? max / width : 1f;
+            rt.localScale = new Vector3(scale, scale, 1f);
         }
 
         private int CountRevealed()
@@ -202,10 +219,14 @@ namespace SpaceStation.UI
         {
             if (_tooltip == null)
                 return;
+            // 2026-11-29 "글이 너무 많다" → 모듈 줄 · 인접 · 열 모두 아이콘 + 짧은 값 칩 ("{금속} 60   {전력} -5" · "{수용} -1 ← 소음원" · "♨ 0.5~4 → …")
             string text = HudText.ModuleTooltip(data, _station.Simulation.Effects);
-            _station.Simulation.Adjacency.DescribeRulesFor(data, _ruleLines);
+            _station.Simulation.Adjacency.DescribeRuleChipsFor(data, _ruleLines);
             if (_ruleLines.Count > 0)
                 text += $"\n<color={HudText.Muted}>인접 효과</color>\n" + string.Join("\n", _ruleLines);
+            string heat = _station.Simulation.Heat?.PreferenceChip(data); // CONNECT A10 좋아하는 온도 (♨ 칩이라 머리말 없이)
+            if (!string.IsNullOrEmpty(heat))
+                text += "\n" + heat;
             var buildable = _station.CheckBuildable(data);
             if (buildable != PlacementResult.Valid)
                 text += $"\n<color={HudText.Red}>{BlockedDetail(data, buildable)}</color>";

@@ -509,9 +509,14 @@ namespace SpaceStation.Interior
         {
             if (_player == null)
                 return;
-            var p = transform.InverseTransformPoint(_player.transform.position) - new Vector3(CargoFlumeCourse.StationX, -1.3f, CargoFlumeCourse.LaneZ);
-            if (_ride >= 0 || (p.sqrMagnitude < 144f && PlayerInRoom))
+            var station = new Vector3(CargoFlumeCourse.StationX, -1.3f, CargoFlumeCourse.LaneZ);
+            var p = transform.InverseTransformPoint(_player.transform.position) - station;
+            // 탄 사람은 2D, 근처 (빛 다리 · 승강장 둘레)는 승강장 자리 3D — 전엔 12m 안이면 2D로 울려 빛 다리를 지나는데
+            // 주민 보트의 안전바 "철컥"이 귀 바로 옆에서 난 듯 들렸음 (2026-11-26, 작업자 P3가 찾은 "빛 다리 위 탑승 소리")
+            if (_ride >= 0)
                 AudioService.TryPlay(cue);
+            else if (p.sqrMagnitude < 144f && PlayerInRoom)
+                AudioService.TryPlayAt(cue, transform.TransformPoint(station));
         }
 
         // ---------------- 탄 주민 ----------------
@@ -602,7 +607,7 @@ namespace SpaceStation.Interior
             else if (_docked >= 0)
                 status = blink ? "곧 출발" : "";
             else
-                status = $"다음 보트 약 {Mathf.CeilToInt(SecondsUntilBoat())}초";
+                status = $"다음 보트 약 {SpaceStation.Core.TimeText.Clock(SecondsUntilBoat())}";
             _signText.SetText($"은하수 후룸\n<size=62%>{status}</size>");
         }
 
@@ -615,7 +620,7 @@ namespace SpaceStation.Interior
                     _noteTimer -= dt;
                 string key = KeyBindings.Label(GameAction.Interact);
                 if (_ride == _docked && _phase == Phase.Open)
-                    text = $"정차장   ·   {key}  내리기";
+                    text = $"정차장   ·   {SpaceStation.UI.ExperienceHints.Keys((key, "체험 종료"))}";
                 else if (_noteTimer > 0f)
                     text = $"정차하면 {key}로 내림";
                 else
@@ -649,6 +654,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -657,6 +663,7 @@ namespace SpaceStation.Interior
             back.transform.SetParent(go.transform, false);
             Place(back.rectTransform, new Vector2(620f, 52f));
             back.color = new Color(0.03f, 0.05f, 0.1f, 0.62f);
+            SpaceStation.UI.ExperienceHints.Frame(back); // 사용자 2026-11-29: HUD 테크 틀 + 글자 고정
             back.raycastTarget = false;
             _hint = new GameObject("Hint", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             _hint.transform.SetParent(go.transform, false);

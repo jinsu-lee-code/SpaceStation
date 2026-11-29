@@ -13,9 +13,9 @@ namespace SpaceStation.Interior
     /// 한 마리가 돌아봄 · 목숨 셋 · 규칙 = <see cref="HoneySneak"/>): 꿀 샘 옆 그루터기 위 꿀단지를 보고 F = 시작 → 화면이 옆에서 본 무대로 고정되고
     /// 그루터기에 곰 (나)이 꿀단지를 안고 앉음, 꿀 샘 너머 경비 꿀벌은 벌집 쪽으로 등을 돌리고 있음. F 꾹 = 꿀 퍼먹기 (숟갈마다 한 번), 떼면 시치미.
     /// 꿀벌이 돌아보기 전엔 날갯짓이 빨라지고 머리 위 "!"가 깜박임 (색 대신 깜박임 · 글), 돌아보는 척만 하는 속임수도 있음. 보고 있을 때 먹으면 콕 쏘이고 목숨 하나,
-    /// 셋째나 꿀단지 (30숟갈)를 비우면 끝 — 먹은 숟갈 · 최고 기록 (글자, 그루터기 옆 안내판). ESC = 그만. 시간 = 실제 시간. 값 = <see cref="StellarGrid"/>.
+    /// 셋째나 꿀단지 (30숟갈)를 비우면 끝 — 먹은 숟갈 · 최고 기록 (글자, 그루터기 옆 안내판). Esc = 그만. 시간 = 실제 시간. 값 = <see cref="StellarGrid"/>.
     /// </summary>
-    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 게임 중 ESC를 여기서 먼저 씀
+    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 게임 중 Esc를 여기서 먼저 씀
     public sealed class InteriorHoneySneak : MonoBehaviour
     {
         private enum Phase { Idle, Playing, Result }
@@ -574,7 +574,7 @@ namespace SpaceStation.Interior
                 bool warn = _rules.State == HoneySneak.Guard.Warn || _rules.State == HoneySneak.Guard.Feint;
                 string alert = warn ? (Mathf.Repeat(Time.unscaledTime * 7f, 1f) < 0.55f ? "<b>꿀벌이 부르르!</b>  ·  " : "<alpha=#55><b>꿀벌이 부르르!</b><alpha=#FF>  ·  ") : "";
                 text = $"{alert}꿀 {_rules.Spoons}숟갈  ·  꿀단지 {HoneySneak.PotSpoons - _rules.Spoons}숟갈 남음  ·  목숨 {_rules.LivesLeft} / {HoneySneak.Lives}\n"
-                     + $"<size=80%>{KeyBindings.Label(GameAction.Interact)} 꾹 = 꿀 퍼먹기 · 떼면 시치미 · 꿀벌이 부르르 떨며 ! 하면 손 떼기 · ESC 그만</size>";
+                     + "<size=80%>" + SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.Interact) + " 꾹", "퍼먹기"), ("떼기", "시치미"), ("Esc", "체험 종료")) + "</size>"; // 8번 HUD H11: "! 하면 손 떼기"는 처음만 (안내)
             }
             if (_noticeTimer > 0f && !string.IsNullOrEmpty(_notice))
                 text = text == null ? _notice : _notice + "\n<size=80%>" + text + "</size>";
@@ -606,6 +606,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -614,6 +615,7 @@ namespace SpaceStation.Interior
             back.transform.SetParent(go.transform, false);
             Place(back.rectTransform, new Vector2(1100f, 112f));
             back.color = new Color(0.03f, 0.05f, 0.1f, 0.62f);
+            SpaceStation.UI.ExperienceHints.Frame(back); // 사용자 2026-11-29: HUD 테크 틀 + 글자 고정
             back.raycastTarget = false;
             _hint = new GameObject("Hint", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             _hint.transform.SetParent(go.transform, false);

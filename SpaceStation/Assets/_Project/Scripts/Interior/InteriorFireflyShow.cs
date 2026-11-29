@@ -164,7 +164,7 @@ namespace SpaceStation.Interior
                 d.Pos = Home(d);
                 d.Root.gameObject.SetActive(true);
             }
-            Notice("경종이 울려요  ·  반딧불 드론이 공방에서 날아올라 가지 등불을 켜요", 4f);
+            Notice(SpaceStation.UI.ExperienceHints.Intro("fireflyshow", "경종이 울려요  ·  반딧불 드론이 공방에서 날아올라 가지 등불을 켜요") ?? "경종", 4f); // 8번 HUD H11
         }
 
         private void Update()
@@ -560,6 +560,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -568,6 +569,7 @@ namespace SpaceStation.Interior
             back.transform.SetParent(go.transform, false);
             Place(back.rectTransform, new Vector2(900f, 56f));
             back.color = new Color(0.03f, 0.05f, 0.1f, 0.62f);
+            SpaceStation.UI.ExperienceHints.Frame(back); // 사용자 2026-11-29: HUD 테크 틀 + 글자 고정
             back.raycastTarget = false;
             _hint = new GameObject("Hint", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             _hint.transform.SetParent(go.transform, false);

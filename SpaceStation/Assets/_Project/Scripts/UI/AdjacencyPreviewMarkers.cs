@@ -48,6 +48,9 @@ namespace SpaceStation.UI
         private int _shownRotation;
         private bool _shownValid;
         private int _shownModuleCount = -1;
+        private int _shownGroupVersion = -1;
+        private readonly List<GroupAdjacencyPreview> _groupSelf = new List<GroupAdjacencyPreview>();
+        private readonly Dictionary<ModuleInstance, (StringBuilder Text, Vector3Int[] Cells)> _byMoved = new Dictionary<ModuleInstance, (StringBuilder, Vector3Int[])>();
 
         private void Awake()
         {
@@ -59,6 +62,27 @@ namespace SpaceStation.UI
         {
             if (_build == null || _station == null || _station.Simulation == null)
                 return;
+            var group = _build.MovingGroup;
+            if (group != null && group.Count > 0)
+            {
+                // 사용자 2026-11-29: 묶음 옮기기 = 묶음 전체로 (전엔 대표 모듈 하나만 · 옛 자리도 이웃으로 셈)
+                bool groupValid = _build.HasTarget && _build.TargetResult == PlacementResult.Valid;
+                int version = groupValid ? _build.GroupTargetVersion : -2;
+                if (version != _shownGroupVersion)
+                {
+                    _shownGroupVersion = version;
+                    _shownBuild = null;
+                    RebuildGroup(groupValid ? group : null);
+                }
+                foreach (var marker in _active)
+                    Place(marker);
+                return;
+            }
+            if (_shownGroupVersion != -1)
+            {
+                _shownGroupVersion = -1;
+                _shownModuleCount = -1; // 묶음이 끝나면 한 모듈 미리보기를 다시
+            }
             var data = _build.Selected;
             bool valid = data != null && _build.HasTarget && _build.TargetResult == PlacementResult.Valid;
             var cell = valid ? _build.TargetCell : Vector3Int.zero;
@@ -94,7 +118,7 @@ namespace SpaceStation.UI
             {
                 var sb = new StringBuilder();
                 foreach (var a in _self)
-                    Append(sb, a.Rule, a.Total);
+                    Append(sb, a.Rule, a.Target, a.Total);
                 Show(sb.ToString(), Anchor(StationGrid.ResolveCells(data.CellOffsets, cell, rotation)));
             }
 
@@ -102,7 +126,7 @@ namespace SpaceStation.UI
             {
                 if (!_byModule.TryGetValue(n.Module, out var sb))
                     _byModule[n.Module] = sb = new StringBuilder();
-                Append(sb, n.Rule, n.Total);
+                Append(sb, n.Rule, n.Module.Data, n.Total);
             }
             foreach (var pair in _byModule)
             {
@@ -112,12 +136,45 @@ namespace SpaceStation.UI
             _byModule.Clear(); // 철거된 모듈을 붙잡지 않게 매번 비움 (이웃은 최대 수십 개라 다시 만드는 비용이 작음)
         }
 
-        private static void Append(StringBuilder sb, AdjacencyRule rule, float total)
+        private void RebuildGroup(IReadOnlyList<ModuleInstance> group)
+        {
+            foreach (var marker in _active)
+            {
+                marker.Rect.gameObject.SetActive(false);
+                _pool.Push(marker);
+            }
+            _active.Clear();
+            if (group == null)
+                return;
+            _station.Simulation.PreviewGroupAdjacency(group, _build.GroupOrigins, _build.GroupRotations, _groupSelf, _neighbors);
+            foreach (var g in _groupSelf)
+            {
+                if (!_byMoved.TryGetValue(g.Module, out var entry))
+                    _byMoved[g.Module] = entry = (new StringBuilder(), g.Cells);
+                Append(entry.Text, g.Effect.Rule, g.Effect.Target, g.Effect.Total);
+            }
+            foreach (var pair in _byMoved)
+                if (pair.Value.Text.Length > 0)
+                    Show(pair.Value.Text.ToString(), Anchor(pair.Value.Cells)); // 새 자리 위
+            _byMoved.Clear();
+            foreach (var n in _neighbors)
+            {
+                if (!_byModule.TryGetValue(n.Module, out var sb))
+                    _byModule[n.Module] = sb = new StringBuilder();
+                Append(sb, n.Rule, n.Module.Data, n.Total);
+            }
+            foreach (var pair in _byModule)
+                if (pair.Value.Length > 0)
+                    Show(pair.Value.ToString(), Anchor(pair.Key.Cells));
+            _byModule.Clear();
+        }
+
+        private static void Append(StringBuilder sb, AdjacencyRule rule, SpaceStation.Data.ModuleData target, float total)
         {
             if (sb.Length > 0)
                 sb.Append("  ");
-            var resource = AdjacencySystem.EffectResource(rule);
-            sb.Append(resource.HasValue ? HudTheme.Icon(resource.Value) : HudTheme.Icon("population"));
+            var resource = AdjacencySystem.EffectResource(rule, target);
+            sb.Append(resource.HasValue ? HudTheme.Icon(resource.Value) : HudTheme.Icon(SpaceStation.Data.AdjacencyEffects.IconName(rule.Effect))); // CONNECT A14-2 새 효과 = 효과 모양
             sb.Append(" <color=").Append(AdjacencySystem.IsBeneficial(rule, total) ? GoodHex : HudText.Orange).Append('>')
               .Append(AdjacencySystem.ShortValue(rule, total)).Append("</color>");
         }

@@ -11,9 +11,9 @@ namespace SpaceStation.Interior
     /// 심우주 통신기지 미니게임 "별똥별 잡기" (사용자 2026-11-17 미니게임 2안, 판 = <see cref="StarCatchGame"/>, 값 = <see cref="DeepSpaceComm"/>):
     /// 별자리 광장 천체 모형을 보고 F = 광장 앞에 서서 하늘을 올려다봄 → 3 · 2 · 1 → 30초 동안 하늘에서 광장으로 별똥별 (<see cref="ShootingStar"/> 꼬리)과
     /// 우주 쓰레기 (꼬리 없이 뒹구는 각진 판)가 천천히 떨어짐 → 바라보고 F (또는 클릭) = 잡음: 큰 별 +3 · 작은 별 +1 · 쓰레기 −1, 광장에 닿으면 놓침.
-    /// 종류는 색이 아니라 크기 · 모양 · 꼬리로 구분 (색약), 겨눈 것은 1.3배로 커짐. 끝나면 점수 · 최고 기록, 클릭 = 다시, F · ESC = 내려옴 (판 중엔 ESC). 실제 시간.
+    /// 종류는 색이 아니라 크기 · 모양 · 꼬리로 구분 (색약), 겨눈 것은 1.3배로 커짐. 끝나면 점수 · 최고 기록, 클릭 = 다시, F · Esc = 내려옴 (판 중엔 Esc). 실제 시간.
     /// </summary>
-    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 선 채 누른 F · ESC를 여기서 먼저 씀
+    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 선 채 누른 F · Esc를 여기서 먼저 씀
     public sealed class InteriorStarCatch : MonoBehaviour
     {
         public const float BigSize = 0.22f, SmallSize = 0.11f;
@@ -445,12 +445,12 @@ namespace SpaceStation.Interior
                     break;
                 case StarCatchGame.Phase.Play:
                     string head = _noticeTimer > 0f ? _notice + "  ·  " : "";
-                    _hint.Show($"{head}남은 시간 {Mathf.CeilToInt(_game.Remaining)}초  ·  {tally}\n{legend}");
+                    _hint.Show($"{head}남은 시간 {SpaceStation.Core.TimeText.Clock(_game.Remaining)}  ·  {tally}\n{legend}");
                     break;
                 case StarCatchGame.Phase.Done:
                     bool record = _game.Score > 0 && _game.Score >= _best;
                     _hint.Show($"끝!  {tally}  ·  놓친 별 {_game.Missed}  ·  " + (record ? "최고 기록!" : $"최고 {Mathf.Max(_best, 0)}점") +
-                               $"\n<size=80%>클릭 = 다시 · {f} · ESC = 내려오기</size>");
+                               "\n<size=80%>" + SpaceStation.UI.ExperienceHints.Keys(("클릭", "다시"), (f + " · Esc", "체험 종료")) + "</size>");
                     break;
                 default:
                     _hint.Show(null);

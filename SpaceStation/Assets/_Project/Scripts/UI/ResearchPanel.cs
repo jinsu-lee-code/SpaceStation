@@ -2,6 +2,7 @@ using SpaceStation.Audio;
 using SpaceStation.Building;
 using SpaceStation.Core;
 using SpaceStation.Data;
+using SpaceStation.Settings;
 using SpaceStation.Simulation;
 using TMPro;
 using UnityEngine;
@@ -13,13 +14,17 @@ namespace SpaceStation.UI
     /// Phase 6 연구 창 (RESEARCH.md 5번). T 키 또는 왼쪽 위 [연구] 버튼으로 연다. 게임 시간은 멈추지 않는다.
     /// - 창 내용은 패드 연구 탭과 같은 <see cref="ResearchView"/> (11-15 ②: 왼쪽 분야 목록 + 오른쪽 상세, 정비 자동화 설정 포함)를 조금 크게 넣는다
     /// - 왼쪽 위 추적기: 진행 중인 연구의 진행률 (창을 닫아도 보임)
-    /// 내용은 코드로 만든다 (씬에는 글꼴·스프라이트·테마 아트만 연결된 빈 오브젝트). ESC로 닫으면 다른 ESC 처리는 건너뛴다.
+    /// 내용은 코드로 만든다 (씬에는 글꼴·스프라이트·테마 아트만 연결된 빈 오브젝트). Esc로 닫으면 다른 Esc 처리는 건너뛴다.
+    /// 연구 화면 ② (docs/DESIGN_research_screen.md): 숨은 스위치 <see cref="UseNewScreen"/> (PlayerPrefs research.newScreen, 기본 0)가 1이면
+    /// T · [관리] 메뉴의 연구 칸이 옛 창 대신 화면 전체 <see cref="ResearchScreen"/>을 열고, K (합성) · [관리] 메뉴의 합성 칸 (④)도 같은 화면의 [합성] 탭으로 엶 (진행 추적기 · 여는 칸은 그대로 이 창 몫).
+    /// 설정 "연구 화면이 열린 동안" (<see cref="GameSettings.ResearchPause"/>)이 일시정지면 옛 창 · 새 화면 모두 열 때 멈추고 닫을 때 우리가 멈춘 것만 되돌림.
     /// </summary>
     [DefaultExecutionOrder(-250)]
     public sealed class ResearchPanel : MonoBehaviour
     {
         private const float ContentScale = 1.22f;   // 패드 화면 기준 내용을 바깥 1920×1080에 맞게
         private const float ContentWidth = 856f;   // = 패드 화면 너비
+        private const string NewScreenKey = "research.newScreen";
 
         [SerializeField] private StationController _station;
         [SerializeField] private TMP_FontAsset _font;
@@ -28,7 +33,41 @@ namespace SpaceStation.UI
         [SerializeField] private Sprite _buttonSprite;
         [Tooltip("11-15 테크 홀로그램 (여는 버튼 · 창)")]
         [SerializeField] private HoloArt _holoArt;
+        [Tooltip("연구 화면 ② 우주 배경 전용 하늘 재질 (비우면 처음 열 때 지금 게임 하늘을 복사)")]
+        [SerializeField] private Material _skyMaterial;
         [SerializeField] private float _refreshSeconds = 0.25f;
+
+        /// <summary>
+        /// 연구 화면 스위치: 1이면 T · [관리] 연구 칸 · K가 새 화면을 엶 (⑪에서 옛 창 코드와 함께 지움).
+        /// ③-가 (2026-11-29): 옛 창의 연계 연구 · 정비 자동화 설정이 새 화면에 아직 없어 기본은 그대로 옛 창 (0) —
+        /// 설정 게임 탭 "연구 화면" 줄 · 에디터 메뉴 SpaceStation/Research/New Research Screen 으로 켜고 끔. 누를 때마다 읽으므로 플레이 중에 바꿔도 바로 따름.
+        /// </summary>
+        public static bool UseNewScreen
+        {
+            get => PlayerPrefs.GetInt(NewScreenKey, 0) == 1;
+            set
+            {
+                PlayerPrefs.SetInt(NewScreenKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+        }
+
+        private static ResearchPanel _active;
+
+        /// <summary>K (합성)를 새 화면 [합성] 탭이 받는지 (스위치가 켜졌고 이 장면에 연구 창이 살아 있음) — 아니면 지금처럼 합성 창 (<see cref="RecipePanel"/>).</summary>
+        public static bool RoutesRecipeKey => _active != null && _active.isActiveAndEnabled && UseNewScreen;
+
+        /// <summary>④ [관리] 메뉴 합성 칸 (스위치가 켜졌을 때): K와 같이 새 화면 [합성] 탭을 열고 닫음.</summary>
+        public static void ToggleSynthesisScreen()
+        {
+            if (RoutesRecipeKey)
+                _active.ToggleScreen(ResearchScreenTab.Synthesis);
+        }
+
+        private ResearchScreen _screen;
+        private HudLauncher _launcher;
+        private SimulationClock _clock;
+        private readonly PauseWhileOpen _pause = new PauseWhileOpen();
 
         private HoloUi _ui;
         private StationSimulation _sim;
@@ -43,7 +82,10 @@ namespace SpaceStation.UI
         private bool _open;
         private float _nextRefresh;
 
-        public bool IsOpen => _open;
+        /// <summary>옛 창 또는 새 연구 화면이 열려 있음.</summary>
+        public bool IsOpen => _open || ScreenOpen;
+
+        private bool ScreenOpen => _screen != null && _screen.IsOpen;
 
         /// <summary>메뉴 · 창 이름 (M-19 판 고리가 정함, 없으면 "연구").</summary>
         private string Title => _sim?.Research.Gate?.Title ?? "연구";
@@ -57,11 +99,19 @@ namespace SpaceStation.UI
                 return;
             }
             _ui = HoloUi.For(_holoArt, _font, _fillSprite, _frameSprite, _buttonSprite);
+            _clock = FindFirstObjectByType<SimulationClock>();
             BuildLauncher();
             BuildWindow();
             HudWindows.Opened += HandleWindowOpened;
             _sim.Research.Completed += HandleCompleted;
+            _active = this;
             Refresh();
+        }
+
+        private void OnDisable()
+        {
+            if (ScreenOpen) // 이 창이 꺼지면 (내부 모드 등) 새 화면도 소리 없이 닫음 — 화면 전체 깃발이 남지 않게
+                _screen.Close(sound: false);
         }
 
         private void OnDestroy()
@@ -69,6 +119,9 @@ namespace SpaceStation.UI
             HudWindows.Opened -= HandleWindowOpened;
             if (_sim != null)
                 _sim.Research.Completed -= HandleCompleted;
+            _pause.Close(resume: false);
+            if (_active == this)
+                _active = null;
         }
 
         private void Update()
@@ -81,6 +134,8 @@ namespace SpaceStation.UI
             {
                 if (KeyBindings.WasPressed(GameAction.Research))
                     Toggle();
+                else if (KeyBindings.WasPressed(GameAction.Recipes) && UseNewScreen) // ② 숨은 스위치: K = 새 화면 [합성] 탭 (RecipePanel은 이때 K를 건너뜀)
+                    ToggleScreen(ResearchScreenTab.Synthesis);
                 else if (_open && keyboard.escapeKey.wasPressedThisFrame)
                 {
                     InputGate.ConsumeEscape();
@@ -96,6 +151,11 @@ namespace SpaceStation.UI
 
         public void Toggle()
         {
+            if (UseNewScreen && !_open)
+            {
+                ToggleScreen(ResearchScreenTab.Research);
+                return;
+            }
             if (_open)
                 Close();
             else
@@ -104,6 +164,11 @@ namespace SpaceStation.UI
 
         public void Open()
         {
+            if (UseNewScreen)
+            {
+                EnsureScreen()?.Open(ResearchScreenTab.Research);
+                return;
+            }
             if (!TutorialGate.Check(TutorialAction.Research)) // 11-18 튜토리얼 중엔 막음
                 return;
             if (!_sim.Research.IsOpen) // M-19 판 고리가 닫음 (서사판: 2장부터) — 단축키로도 열지 않음
@@ -116,6 +181,7 @@ namespace SpaceStation.UI
             _tween.Play();
             _fx?.Replay();
             Refresh();
+            _pause.Open(_clock != null ? _clock.Clock : null, GameSettings.ResearchPause); // 설정이 일시정지일 때만 (기본 = 그대로 흐름)
             AudioService.TryPlay(l => l.UiOpen);
         }
 
@@ -126,7 +192,12 @@ namespace SpaceStation.UI
                 Close(sound: false);
         }
 
-        public void Close() => Close(sound: true);
+        public void Close()
+        {
+            if (ScreenOpen)
+                _screen.Close();
+            Close(sound: true);
+        }
 
         private void Close(bool sound)
         {
@@ -136,13 +207,43 @@ namespace SpaceStation.UI
             _group.blocksRaycasts = false;
             _group.interactable = false;
             _tween.Hide();
+            _pause.Close(resume: _clock == null || !_clock.InputLocked); // 우리가 멈춘 경우에만 되돌림
             if (sound)
                 AudioService.TryPlay(l => l.UiClose);
         }
 
+        // ---------------- 연구 화면 ② ----------------
+
+        private void ToggleScreen(ResearchScreenTab tab) => EnsureScreen()?.Toggle(tab);
+
+        /// <summary>새 연구 화면 (처음 열 때 HUD 캔버스 아래에 만듦 — 씬에 놓지 않음).</summary>
+        private ResearchScreen EnsureScreen()
+        {
+            if (_screen != null)
+                return _screen;
+            var canvas = GetComponentInParent<Canvas>();
+            var hud = canvas != null ? canvas.rootCanvas.transform as RectTransform : transform.parent as RectTransform;
+            var context = new ResearchScreen.Context
+            {
+                Sim = _sim,
+                Ui = _ui,
+                Art = _holoArt,
+                Clock = _clock,
+                Sky = _skyMaterial,
+                Title = () => Title,
+            };
+            if (_tracker != null)
+                context.Hide.Add(_tracker.gameObject); // 진행 추적기 (화면이 열린 동안)
+            if (_launcher != null)
+                context.Hide.Add(_launcher.gameObject); // 왼쪽 위 [관리] 메뉴 (자리 = 해금 줄, ⑤)
+            context.Recipes = FindFirstObjectByType<RecipePanel>(FindObjectsInactive.Include); // ④ [합성] 탭 = 합성 창 내용을 붙임 (레시피 없는 장면 = 없음 → 안내 한 장)
+            _screen = ResearchScreen.Create(hud, context);
+            return _screen;
+        }
+
         private void HandleCompleted(ResearchCategoryData category, int level)
         {
-            AudioService.TryPlay(l => l.EventPositive, 0.8f);
+            // 연구 완료 소리는 GameAudio (NoticeWatch → research_done, 2026-11-26 바깥 알림) — 예전엔 여기서 좋은 소식 소리를 빌려 씀
             Refresh();
         }
 
@@ -152,11 +253,15 @@ namespace SpaceStation.UI
         private void BuildLauncher()
         {
             var root = (RectTransform)transform;
-            HudLauncher.For(_ui, root).Add(new HudLauncher.Entry
+            _launcher = HudLauncher.For(_ui, root);
+            _launcher.Add(new HudLauncher.Entry
             {
                 Key = "research", Order = HudLauncher.Order.Research, Name = Title, // M-19 판 고리: 이름 · 열림 (없으면 "연구" · 늘 열림)
-                KeyLabel = () => KeyBindings.Label(GameAction.Research), IsOpen = () => _open, Click = Toggle,
+                KeyLabel = () => KeyBindings.Label(GameAction.Research), IsOpen = () => IsOpen, Click = Toggle, // ② 스위치가 켜지면 Toggle이 새 화면을 엶
                 Visible = () => _sim.Research.IsOpen,
+                // ② 후속 (2026-11-29): 지금 시작할 수 있는 연구 수 (연구소 슬롯이 비었을 때만 · 옛 창 · 새 화면 같은 판정, 0.5초마다)
+                // ⑥ 다리 = 새 화면 스위치가 켜졌을 때만 셈 (옛 창에는 다리를 시작할 곳이 없음 — 추적기 줄과 같은 수)
+                Count = StartableCount,
             });
             _tracker = _ui.Label(root, "", 15f, TextAlignmentOptions.TopLeft);
             HoloUi.Place(_tracker.rectTransform, new Vector2(28f, -76f), new Vector2(420f, 120f));
@@ -190,7 +295,7 @@ namespace SpaceStation.UI
             warn.rectTransform.anchorMin = warn.rectTransform.anchorMax = warn.rectTransform.pivot = new Vector2(0f, 0f);
             warn.rectTransform.anchoredPosition = new Vector2(42f, 30f);
             warn.rectTransform.sizeDelta = new Vector2(860f, 40f);
-            var close = _ui.Button(_window, "닫기 (ESC)", 19f, Close);
+            var close = _ui.Button(_window, "닫기 (Esc)", 19f, Close);
             var crt = (RectTransform)close.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1f, 0f);
             crt.anchoredPosition = new Vector2(-40f, 26f);
@@ -227,14 +332,36 @@ namespace SpaceStation.UI
         public float TrackerHeight =>
             _tracker != null && _tracker.isActiveAndEnabled && !string.IsNullOrEmpty(_tracker.text) ? _tracker.preferredHeight : 0f;
 
+        /// <summary>
+        /// [관리] 연구 칸 숫자 배지 · 추적기 "시작 가능 N" (같은 수): 다음 레벨 + 연계 + ⑥ 다리 (다리는 새 화면 스위치가 켜졌을 때만 — 옛 창에는 다리를 시작할 곳이 없음).
+        /// </summary>
+        private int StartableCount()
+            => ResearchStartable.Count(_sim, TutorialGate.IsAllowed(TutorialAction.Research), includeBridges: UseNewScreen);
+
+        private string _trackerText;
+
+        /// <summary>추적기 글 (바뀔 때만 다시 씀).</summary>
+        private void SetTracker(string text)
+        {
+            if (text == _trackerText)
+                return;
+            _trackerText = text;
+            _tracker.SetText(text);
+        }
+
         private void RefreshTracker()
         {
             var research = _sim.Research;
             var ex = _sim.ResearchExpansion;
             int linked = ex != null ? ex.LinkedProjects.Count : 0;
-            if (research.Projects.Count == 0 && linked == 0)
+            int bridges = ex != null ? ex.BridgeProjects.Count : 0;
+            // ② 후속 (2026-11-29): 메뉴가 접혀 있어도 보이게 — 연구소 슬롯이 비고 시작할 수 있는 연구가 있으면 "시작 가능 N" (메뉴 연구 칸 숫자 배지와 같은 수)
+            int startable = StartableCount();
+            string startLine = startable > 0 ? $"{HudTheme.Icon("research")} 시작 가능 {(startable > 9 ? "9+" : startable.ToString())} <color={HudText.Muted}>({KeyBindings.Label(GameAction.Research)})</color>" : null;
+            if (research.Projects.Count == 0 && linked == 0 && bridges == 0)
             {
-                _tracker.SetText(research.LabSlots > 0 && research.IsOpen ? $"<color={HudText.Muted}>진행 중인 {Title} 없음</color>" : "");
+                string idle = research.LabSlots > 0 && research.IsOpen ? $"<color={HudText.Muted}>진행 중인 {Title} 없음</color>" : "";
+                SetTracker(startLine != null ? (idle.Length > 0 ? idle + "\n" + startLine : startLine) : idle);
                 return;
             }
             var sb = new System.Text.StringBuilder();
@@ -255,8 +382,18 @@ namespace SpaceStation.UI
                     sb.Append($"<color={HudTheme.AccentHex}>연계</color> ").Append(p.DisplayName).Append("  ").Append((p.Progress * 100f).ToString("0")).Append('%');
                     sb.Append(p.Paused ? $" <color={HudText.Orange}>멈춤</color>" : $" <color={HudText.Muted}>{ResearchView.FormatTime(p.RemainingSeconds)}</color>");
                 }
+                foreach (var p in ex.BridgeProjects) // ⑥ 통합 연구 (다리) 한 단계
+                {
+                    if (sb.Length > 0)
+                        sb.Append('\n');
+                    sb.Append($"<color={HudTheme.AccentHex}>통합</color> ").Append(p.DisplayName).Append(' ').Append(p.Tier).Append("차  ")
+                      .Append((p.Progress * 100f).ToString("0")).Append('%');
+                    sb.Append(p.Paused ? $" <color={HudText.Orange}>멈춤</color>" : $" <color={HudText.Muted}>{ResearchView.FormatTime(p.RemainingSeconds)}</color>");
+                }
             }
-            _tracker.SetText(sb.ToString());
+            if (startLine != null)
+                sb.Append('\n').Append(startLine);
+            SetTracker(sb.ToString());
         }
     }
 }

@@ -63,6 +63,16 @@ namespace SpaceStation.Data
         HeatOutputMultiplier,    // 모듈 발열 배율, 기본 1
         SecurityRadiusExtra,     // 치안 모듈 반경 +칸, 기본 0
         TensionCalmBonus,        // 긴장도 가라앉음 분당 +N (긴장도를 쓰는 판만 읽음), 기본 0
+        // 연구 화면 ① 통합 연구 (다리, BridgeResearchData) — 다리만 정하는 새 값. ResearchEffects의 다리 층에서 따로 읽어 레벨 · 연계 값에 가려지지 않음
+        OreVeinReach,            // 채굴 도킹이 광맥에 닿는 거리 +칸, 기본 0 (= 면으로 맞닿아야 함)
+        WarmRangeMax,            // 온기 구간 위 끝 (열), 기본 = 판 설정값 (그보다 낮추지 않음)
+        GridRangeBonus,          // 배전 범위 +칸, 기본 0
+        SpreadDelaySeconds,      // 파손 확산까지 (초), 기본 BalanceConfig.spreadAfterSeconds (그보다 줄이지 않음)
+        SpreadDamage,            // 번진 모듈 내구도 피해, 기본 spreadDurabilityDamage (그보다 늘리지 않음)
+        EvacuationShare,         // 예보 중 피격 예상 집 주민을 미리 옮기는 비율 0 ~ 1, 기본 0
+        ServiceHubRelay,         // 의료 · 휴게 반경이 타고 가는 연결 허브 수, 기본 0
+        FrameExposureScale,      // 구조 프레임 · 장갑 격벽 노출 면의 위협 규모 무게 배율, 기본 1
+        PowerPriorityAuto,       // 1이면 전력 부족 예측 때 끄는 순서를 저절로 (부하 분산 1차), 기본 0
     }
 
     [Serializable]

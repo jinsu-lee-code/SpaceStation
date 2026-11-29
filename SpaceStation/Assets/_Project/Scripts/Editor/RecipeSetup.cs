@@ -785,7 +785,7 @@ namespace SpaceStation.Editor
             new Def
             {
                 Id = "AutomationCenter", Name = "자동화 센터", RecipeName = "자동화 센터", Category = ModuleCategory.Industry, Color = "#C8B0FF",
-                Cells = L3, Ingredients = new[] { ("MD_MaintenanceBay", 1), ("MD_ResearchLab", 1) }, SynthesisMetal = 75f, Duration = 50f, Research = ResearchCategory.Automation,
+                Cells = L3, Ingredients = new[] { ("MD_MaintenanceBay", 1), ("MD_ResearchLab", 1) }, SynthesisMetal = 75f, Duration = 50f, Research = ResearchCategory.Maintenance, // 계통표 = 유지보수 (정비 자동화는 1레벨뿐이라 공개 레벨에 못 닿았음, 2026-11-29)
                 Rationale = "정비 기록을 연구로 돌려 고치는 법을 스스로 익힌다 · 연구 + 레시피 + 수리 슬롯",
                 Stats = so =>
                 {
@@ -800,7 +800,7 @@ namespace SpaceStation.Editor
             {
                 Id = "AICore", Name = "AI 중추", RecipeName = "AI 중추", Category = ModuleCategory.Industry, Color = "#D8C0FF", Stage = 3, UnlockGrade = 6,
                 Cells = Join(Box(2, 2), new[] { V(2, 0, 0), V(3, 0, 0), V(2, 0, 1) }),
-                Ingredients = new[] { ("Evolved/MD_Evo_ResearchInstitute", 1), ("Evolved/MD_Evo_AutomationCenter", 1) }, SynthesisMetal = 400f, Duration = 110f, Research = ResearchCategory.Automation,
+                Ingredients = new[] { ("Evolved/MD_Evo_ResearchInstitute", 1), ("Evolved/MD_Evo_AutomationCenter", 1) }, SynthesisMetal = 400f, Duration = 110f, Research = ResearchCategory.Maintenance, // 계통표 = 유지보수 (2026-11-29)
                 Rationale = "연구와 자동화를 한 지성으로 · 연구가 크게 빨라지고 정거장을 스스로 돌본다 (합류)",
                 Stats = so =>
                 {

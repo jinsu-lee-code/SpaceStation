@@ -15,6 +15,7 @@ namespace SpaceStation.Simulation
         private readonly List<ModuleData> _activeModules = new List<ModuleData>();
         private readonly List<float> _productionMultipliers = new List<float>();
         private readonly List<float> _consumptionMultipliers = new List<float>();
+        private readonly List<float> _powerMultipliers = new List<float>();
         private readonly List<ResidentNeed> _activeNeeds = new List<ResidentNeed>();
 
         public StationModuleStats(StationSimulation sim) => _sim = sim;
@@ -22,6 +23,8 @@ namespace SpaceStation.Simulation
         public IReadOnlyList<ModuleData> ActiveModules => _activeModules;
         public IReadOnlyList<float> ProductionMultipliers => _productionMultipliers;
         public IReadOnlyList<float> ConsumptionMultipliers => _consumptionMultipliers;
+        /// <summary>CONNECT A10 모듈별 전력 소비 배율 (온기 = 난방 전력 ↓).</summary>
+        public IReadOnlyList<float> PowerMultipliers => _powerMultipliers;
         public IReadOnlyList<ResidentNeed> ActiveNeeds => _activeNeeds;
 
         /// <summary>활성 모듈의 실제 수용 인구 (인접 가감 포함, 비활성 0). 4-9 주민 배분용.</summary>
@@ -50,7 +53,8 @@ namespace SpaceStation.Simulation
             _sim.Needs.Evaluate(_sim.Grid, _sim.Resources.Population, _activeNeeds);
             // Phase 10: 주민 특성 보정은 요구·연구를 반영한 상한에 더함 (0~100)
             float mood = _sim.Residents != null ? _sim.Residents.MoodTotal : 0f;
-            float policy = _sim.Effects.Policy(PolicyStat.SatisfactionCap); // 12-3c 정책 · 사회 위기
+            float policy = _sim.Effects.Policy(PolicyStat.SatisfactionCap) // 12-3c 정책 · 사회 위기
+                           + (_sim.SatisfactionCapBonus != null ? _sim.SatisfactionCapBonus() : 0f); // CONNECT_1121 7번 ④ 판이 더하는 상한 (엔드리스 상징 모듈)
             _sim.Population.SatisfactionCap = Math.Max(0f, Math.Min(PopulationSimulation.MaxSatisfaction, _sim.Needs.SatisfactionCap + mood + policy));
             _sim.Population.GrowthIntervalMultiplier = GrowthIntervalMultiplier() * _sim.Effects.Policy(PolicyStat.GrowthInterval) * _sim.GrowthIntervalScale;
         }
@@ -90,7 +94,7 @@ namespace SpaceStation.Simulation
                 if (c.Type == ResourceType.Power && c.Amount > 0f)
                     power = _sim.Resources.PowerEfficiency;
             }
-            return power * _sim.Durability.GetEfficiency(defender);
+            return power * _sim.Durability.GetEfficiency(defender) * _sim.StrengthScaleOf(defender); // CONNECT_1121 7번 ③ 판이 정하는 가동률 (엔드리스 공급 사슬)
         }
 
         /// <summary>
@@ -114,7 +118,8 @@ namespace SpaceStation.Simulation
                     power = _sim.Resources.PowerEfficiency;
             }
             return power * _sim.Damage.GetProductionMultiplier(module) * _sim.Durability.GetEfficiency(module) * _sim.Incidents.ProductionMultiplier(module)
-                   * _sim.Adjacency.GetProductionMultiplier(module) * _sim.Effects.ProductionMultiplier(module.Data) * _sim.HeatMultiplier(module);
+                   * _sim.Adjacency.GetProductionMultiplier(module) * _sim.Effects.ProductionMultiplier(module.Data) * _sim.HeatMultiplier(module)
+                   * _sim.ProductionScaleOf(module); // CONNECT_1121 M3 판이 정하는 배율 (엔드리스 광맥)
         }
 
         public void RefreshCapacities()
@@ -128,15 +133,30 @@ namespace SpaceStation.Simulation
         /// <summary>12-5 가동 중인 여객 도킹 포트 수.</summary>
         public int ImmigrationPorts { get; private set; }
 
+        /// <summary>CONNECT A8 유입 ← 주거: 가동 중인 여객 포트마다 인접 승객 + (그리드 순서 — 이민선이 차례로 들름).</summary>
+        public IReadOnlyList<float> PortPassengerBonus => _portBonus;
+        private readonly List<float> _portBonus = new List<float>();
+        /// <summary>CONNECT A8 검역 ← 유입: 가동 중인 검역 모듈 가운데 가장 센 역병 유입 배율 (없으면 1).</summary>
+        public float PlagueChanceScale { get; private set; } = 1f;
+        /// <summary>CONNECT A8 행정 ← 중심: 가동 중인 행정 모듈 가운데 가장 센 정책 대기 배율 (없으면 1).</summary>
+        public float PolicyDelayScale { get; private set; } = 1f;
+        /// <summary>CONNECT A8 통신 ← 감지: 가동 중인 통신 모듈 가운데 가장 센 해독 속도 배율 (없으면 1).</summary>
+        public float DecodeSpeedScale { get; private set; } = 1f;
+
         public void CollectActiveModules()
         {
             _activeModules.Clear();
             _productionMultipliers.Clear();
             _consumptionMultipliers.Clear();
+            _powerMultipliers.Clear();
             int extraHousing = 0;
             int labSlots = 0;
             float sensor = 0f, dataCenter = 0f;
             int ports = 0;
+            // CONNECT A14-2 정거장 전체로 모으는 인접 효과
+            var adjacency = _sim.Adjacency;
+            float extraBattery = 0f, adjacencyResearch = 0f, plague = 1f, policy = 1f, decode = 1f;
+            _portBonus.Clear();
             foreach (var module in _sim.Grid.Modules)
             {
                 if (module.Data == null || !_sim.Connectivity.IsActive(module))
@@ -146,21 +166,40 @@ namespace SpaceStation.Simulation
                 // 파손 배율 × 내구도 효율 × 인접 효과 × 생산 연구 (BALANCE 1번: 곱셈)
                 _productionMultipliers.Add(halted ? 0f : _sim.Damage.GetProductionMultiplier(module) * _sim.Durability.GetEfficiency(module) * _sim.Incidents.ProductionMultiplier(module)
                                            * _sim.Adjacency.GetProductionMultiplier(module) * _sim.Effects.ProductionMultiplier(module.Data)
-                                           * _sim.HeatMultiplier(module)); // 12-3c 과열
+                                           * _sim.HeatMultiplier(module) // 12-3c 과열
+                                           * _sim.ProductionScaleOf(module)); // CONNECT_1121 M3 판이 정하는 배율 (엔드리스 광맥)
                 if (module.Data.ResearchSlots > 0 && !_sim.Damage.IsDamaged(module) && !halted)
                     labSlots += module.Data.ResearchSlots; // 연결되고 파손되지 않은 연구소만
                 if (!_sim.Damage.IsDamaged(module) && !halted)
                 {
                     sensor += module.Data.WarningBonus;            // 12-5 센서 어레이
-                    dataCenter += module.Data.ResearchSpeedBonus;  // 12-5 데이터 센터
+                    dataCenter += module.Data.ResearchSpeedBonus * _sim.StrengthScaleOf(module);  // 12-5 데이터 센터 (7번 ③ 공급 사슬 가동률)
                     if (module.Data.ImmigrationPort)
+                    {
                         ports++;                                    // 12-5 여객 도킹 포트
+                        _portBonus.Add(adjacency.Addend(module, AdjacencyEffect.Passengers));
+                    }
+                    adjacencyResearch += adjacency.Addend(module, AdjacencyEffect.ResearchSpeed);
+                    if (module.Data.Serves(ResidentNeed.Quarantine))
+                        plague = Math.Min(plague, adjacency.Multiplier(module, AdjacencyEffect.PlagueChance));
+                    if (module.Data.Serves(ResidentNeed.Administration))
+                        policy = Math.Min(policy, adjacency.Multiplier(module, AdjacencyEffect.PolicyDelay));
+                    if (module.Data.RelayPower > 0)
+                        decode = Math.Max(decode, adjacency.Multiplier(module, AdjacencyEffect.DecodeSpeed));
                 }
+                if (module.Data.BatteryRate > 0f)
+                    extraBattery += module.Data.BatteryRate * (adjacency.Multiplier(module, AdjacencyEffect.ChargeRate) - 1f);
                 _consumptionMultipliers.Add(_sim.Adjacency.GetConsumptionMultiplier(module));
+                _powerMultipliers.Add(_sim.Heat != null ? _sim.Heat.PowerDemandMultiplier(module) : 1f); // CONNECT A10 온기
                 // 인접 수용 인구 가감 (모듈 자체 수용 인구 아래로는 내려가지 않음)
                 extraHousing += Math.Max(-module.Data.HousingCapacity, _sim.Adjacency.GetHousingBonus(module));
             }
             _sim.Resources.ExtraHousing = extraHousing;
+            _sim.Resources.ExtraBatteryRate = extraBattery;
+            _sim.Effects.AdjacencyResearchBonus = adjacencyResearch;
+            PlagueChanceScale = plague;
+            PolicyDelayScale = policy;
+            DecodeSpeedScale = decode;
             _sim.Research.LabSlots = labSlots;
             SensorWarningBonus = Math.Min(sensor, _sim.Balance.SensorWarningCap);
             _sim.Effects.DataCenterResearchBonus = dataCenter;
@@ -177,7 +216,7 @@ namespace SpaceStation.Simulation
                 if (module.Data == null || module.Data.RepairSlots <= 0)
                     continue;
                 if (_sim.Connectivity.IsActive(module) && !_sim.Damage.IsDamaged(module) && !_sim.IsHalted(module))
-                    slots += module.Data.RepairSlots;
+                    slots += (int)Math.Floor(module.Data.RepairSlots * _sim.StrengthScaleOf(module) + 1e-4f); // 7번 ③ 공급 사슬 가동률 (판이 안 정하면 1)
             }
             return slots;
         }

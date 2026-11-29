@@ -11,11 +11,11 @@ namespace SpaceStation.Interior
     /// 가운데 관측실 휜 책상을 보고 F = 조종대 앞에 서서 화면을 내려다봄 → 가운데 화면에 목표 파형 (굵고 옅은 선)과 흔들리는 받은 파형 (가늘고 환한 선) →
     /// A · D (← · →, 바퀴) = 빈도, W · S (↑ · ↓) = 세기 다이얼로 받은 파형을 목표에 겹침 → 스페이스 · 클릭 = 맞춤 (겹친 정도 = 점수, 15초가 지나면 저절로).
     /// 다섯 신호 합계 · 최고 기록. 왼쪽 화면 = 겹침 막대 · %, 오른쪽 화면 = 신호 번호 · 합계 (색이 아니라 굵기 · 밝기 · 글, 색약).
-    /// 클릭 = 다시 (끝난 뒤), F · ESC = 내려옴. 실제 시간.
+    /// 클릭 = 다시 (끝난 뒤), F · Esc = 내려옴. 실제 시간.
     /// 세 화면은 이 조종대 전용 (<see cref="InteriorRoomDisplay"/> — 화면 가운데 점 _waveCenter · _meterCenter · _scoreCenter로 공용 상태 화면이 비켜 감):
     /// 평소엔 가운데 화면에 잔잔한 대기 파형, 왼쪽 "신호 대기", 오른쪽 최고 기록 (모듈이 꺼지면 꺼짐).
     /// </summary>
-    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 선 채 누른 F · ESC를 여기서 먼저 씀
+    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 선 채 누른 F · Esc를 여기서 먼저 씀
     public sealed class InteriorSignalTune : InteriorRoomDisplay
     {
         private const int WavePoints = 72;
@@ -400,14 +400,14 @@ namespace SpaceStation.Interior
                     _hint.Show($"신호 {_game.Round + 1} / {SignalTuneGame.Rounds} 들어오는 중…  굵은 선 = 목표 파형\n{keys}");
                     break;
                 case SignalTuneGame.Phase.Tune:
-                    _hint.Show($"가는 선 (받은 파형)을 굵은 선에 겹치세요  ·  남은 시간 {Mathf.CeilToInt(_game.Remaining)}초  ·  겹침 {_game.ScoreNow}%\n{keys}");
+                    _hint.Show($"가는 선 (받은 파형)을 굵은 선에 겹치세요  ·  남은 시간 {SpaceStation.Core.TimeText.Clock(_game.Remaining)}  ·  겹침 {_game.ScoreNow}%\n{keys}");
                     break;
                 case SignalTuneGame.Phase.Locked:
                     _hint.Show($"신호 {_game.Round + 1}: {_game.LastScore}점" + (_game.LastScore >= 85 ? "  · 또렷하게 받았어요!" : ""));
                     break;
                 case SignalTuneGame.Phase.Done:
                     bool record = _game.Total > 0 && _game.Total >= _best;
-                    _hint.Show($"다섯 신호 합계 {_game.Total}점  ·  " + (record ? "최고 기록!" : $"최고 {Mathf.Max(_best, 0)}점") + $"\n<size=80%>클릭 = 다시 · {f} · ESC = 내려오기</size>");
+                    _hint.Show($"다섯 신호 합계 {_game.Total}점  ·  " + (record ? "최고 기록!" : $"최고 {Mathf.Max(_best, 0)}점") + "\n<size=80%>" + SpaceStation.UI.ExperienceHints.Keys(("클릭", "다시"), (f + " · Esc", "체험 종료")) + "</size>");
                     break;
                 default:
                     _hint.Show(null);

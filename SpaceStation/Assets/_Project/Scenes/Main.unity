@@ -2252,6 +2252,21 @@ MonoBehaviour:
     FireBox: {fileID: 919132149155446097, guid: d82c79eba5924434f90a551b1ea05cef, type: 3}
     Extinguisher: {fileID: 919132149155446097, guid: 92d44ea960b09c2439fc25d2e5269867, type: 3}
     Filter: {fileID: 919132149155446097, guid: af5cbd19b382ccd49a0bcae96345f210, type: 3}
+    DecoBox: {fileID: 919132149155446097, guid: b92b32e00c2f41d428f697ec02b4c6d4, type: 3}
+    RideConsole: {fileID: 919132149155446097, guid: dedde3ac131ea7443bd1e82ee5490057, type: 3}
+    Toys: {fileID: 919132149155446097, guid: e8ccbc1669a1d044ba51ec7c82288516, type: 3}
+    Sluice: {fileID: 919132149155446097, guid: 9d8ef6302c1cce74dbc5cdebb517335c, type: 3}
+    Lantern: {fileID: 919132149155446097, guid: f4533d672222c5940ae32d4ea64b561b, type: 3}
+    StarLantern: {fileID: 919132149155446097, guid: 9f80b9c4bcc46a646ac9cab6746bd371, type: 3}
+    Vines: {fileID: 919132149155446097, guid: edcf25f1c9bff8b46919130d92adf9d9, type: 3}
+    SignalConsole: {fileID: 919132149155446097, guid: a1ca9f0a73c71014ba7af89ef798e94e, type: 3}
+    HoloPanel: {fileID: 919132149155446097, guid: ad5ad3328df86544cb35cb4325bcd4d2, type: 3}
+    CoolantCore: {fileID: 919132149155446097, guid: 6a8d1aa1b20148543b866755244f19c1, type: 3}
+    RobotArm: {fileID: 919132149155446097, guid: cd19719cde7888c4c89d976dcfd6d024, type: 3}
+    Glow: {fileID: 2100000, guid: 08a2862cf01ad144582658b979cdcefc, type: 2}
+    BotHold: 2
+    HoloHeight: 1.45
+    CoolantHeight: 1.35
     Bubble: {fileID: 2100000, guid: 463a5eaa7309d70469535829c8fd628d, type: 2}
     ValveHold: 2
     FireHold: 2
@@ -2259,6 +2274,7 @@ MonoBehaviour:
     PickupHold: 0.4
     DoorHold: 0.3
     SwitchHold: 0.15
+    DecoHold: 1.5
     LeakHeight: 1.2
     BreakerHeight: 1.4
     FireHeight: 1.3
@@ -13283,7 +13299,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC7AC\uAC1C (ESC)"
+  m_text: "\uC7AC\uAC1C (Esc)"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d497591f4002cc34f9019d54428103ec, type: 2}
   m_sharedMaterial: {fileID: -5353635521056124539, guid: d497591f4002cc34f9019d54428103ec, type: 2}

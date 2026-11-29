@@ -16,7 +16,7 @@ namespace SpaceStation.Interior
     /// 모듈이 꺼지면 쏘지 않음 (평소 불꽃도 <see cref="FireworkFx"/>가 멈춤). 실제 시간 (unscaled).
     /// </summary>
     [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 앉은 채 누른 F를 여기서 먼저 씀 (늦게 돌면 앉자마자 같은 프레임에 일어남)
-    public sealed class InteriorFireworkShow : InteriorRoomDisplay
+    public sealed class InteriorFireworkShow : InteriorRoomDisplay, IInteriorShow   // 소리 풍경: 쇼 동안 함성 (2026-11-26 P7)
     {
         private const float ShowSeconds = 24f;
         private const float ShowGap = 0.75f;
@@ -50,6 +50,7 @@ namespace SpaceStation.Interior
         private readonly Collider[] _overlap = new Collider[8];
         private int[] _nextTube;
         private float _showLeft, _gap, _flashLevel;
+        public bool ShowRunning => _showLeft > 0f;
         private float _leverAngle;
         private bool _seated;
         private int _standFrame = -1, _aimFrame = -1, _aimSeat = -1;
@@ -151,6 +152,8 @@ namespace SpaceStation.Interior
             if (_showLeft > 0f)
             {
                 _showLeft -= dt;
+                if (_showLeft <= 0f && _seated)
+                    ShowFinished?.Invoke(); // 12-13 도전 과제 (관람석에서 끝까지 봄)
                 _gap -= dt;
                 if (_gap <= 0f && _fireworks != null && Active)
                 {
@@ -182,6 +185,9 @@ namespace SpaceStation.Interior
                 _flash.intensity = 5f * _flashLevel * _flashLevel;
             }
         }
+
+        /// <summary>12-13 도전 과제 공통 고리: 관람석에 앉은 채로 폭죽놀이 한 번이 끝남.</summary>
+        public static event System.Action ShowFinished;
 
         private void StartShow()
         {
@@ -308,6 +314,7 @@ namespace SpaceStation.Interior
                 _canvas = go.AddComponent<Canvas>();
                 _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
                 _canvas.sortingOrder = 300;
+                _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
                 var scaler = go.AddComponent<CanvasScaler>();
                 scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
                 scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -316,6 +323,7 @@ namespace SpaceStation.Interior
                 back.transform.SetParent(go.transform, false);
                 Place(back.rectTransform, new Vector2(620f, 52f));
                 back.color = new Color(0.03f, 0.05f, 0.1f, 0.62f);
+                SpaceStation.UI.ExperienceHints.Frame(back); // 사용자 2026-11-29: HUD 테크 틀 + 글자 고정
                 back.raycastTarget = false;
                 _hint = new GameObject("Hint", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
                 _hint.transform.SetParent(go.transform, false);
@@ -329,7 +337,7 @@ namespace SpaceStation.Interior
                 _hint.textWrappingMode = TextWrappingModes.NoWrap;
             }
             _canvas.gameObject.SetActive(true);
-            _hint.SetText($"마우스  둘러보기   ·   {KeyBindings.Label(GameAction.Interact)}  일어나기");
+            _hint.SetText(SpaceStation.UI.ExperienceHints.Keys(("마우스", "둘러보기"), (KeyBindings.Label(GameAction.Interact), "체험 종료")));
         }
 
         private static void Place(RectTransform rt, Vector2 size)

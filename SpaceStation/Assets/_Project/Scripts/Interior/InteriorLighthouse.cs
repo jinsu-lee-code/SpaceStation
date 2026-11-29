@@ -10,12 +10,12 @@ namespace SpaceStation.Interior
 {
     /// <summary>
     /// 궤도 방어망 체험 "등대 빛 돌리기" (사용자 2026-11-13 "비추면 반응", 규칙 = <see cref="LighthouseBeam"/>, 값 = <see cref="OrbitalDefense"/>):
-    /// 등실 렌즈 금빛 손잡이를 보고 F = 잡음 → 손잡이 옆에 서서 빛줄기를 따라 바다를 내려다봄, A · D = 렌즈 돌리기 (손을 떼면 멈춤), F · ESC = 놓기.
+    /// 등실 렌즈 금빛 손잡이를 보고 F = 잡음 → 손잡이 옆에 서서 빛줄기를 따라 바다를 내려다봄, A · D = 렌즈 돌리기 (손을 떼면 멈춤), F · Esc = 놓기.
     /// 렌즈 = 앞뒤 빛 두 줄기 (LightBeamFx, 거의 수평, 렌즈 자식이라 같이 돎), 아무도 안 잡으면 천천히 돎.
     /// 빛이 닿은 곳이 답함: 부표 · 포대 수정 = 환하게 + 반짝 (부표는 출렁), 매인 배 = 흔들림, 등불대 · 하늘 다리 꽃 = 깜빡 밝아짐.
     /// 잡은 동안 모든 곳이 다 답하면 걸린 시간 · 최고 기록 (글자). 시간 = 실제 시간. 반응 밝기 = 밝기 · 글 (색 대신, 색약).
     /// </summary>
-    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 잡은 채 누른 F · ESC를 여기서 먼저 씀
+    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 잡은 채 누른 F · Esc를 여기서 먼저 씀
     public sealed class InteriorLighthouse : MonoBehaviour
     {
         public enum Answer { Glow, Bob, Sway, Flash }
@@ -451,7 +451,7 @@ namespace SpaceStation.Interior
                         aim = $"  ·  {OrbitalDefense.BeamTargets[i].Name} 비추는 중 {Mathf.RoundToInt(_beam.Charge(i) * 100f)}%";
                 }
                 text = $"빛이 닿은 곳 {_beam.FoundCount} / {_beam.TargetCount}{aim}\n"
-                     + $"<size=80%>{KeyBindings.Label(GameAction.CameraLeft)} · {KeyBindings.Label(GameAction.CameraRight)} 렌즈 돌리기 · 마우스 둘러보기 · {KeyBindings.Label(GameAction.Interact)} / ESC 놓기</size>";
+                     + "<size=80%>" + SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.CameraLeft) + " " + KeyBindings.Label(GameAction.CameraRight), "렌즈"), ("마우스", "둘러보기"), (KeyBindings.Label(GameAction.Interact) + " · Esc", "체험 종료")) + "</size>";
                 if (_noticeTimer > 0f && !string.IsNullOrEmpty(_notice))
                     text = _notice + "\n<size=80%>" + text + "</size>";
             }
@@ -485,6 +485,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -493,6 +494,7 @@ namespace SpaceStation.Interior
             back.transform.SetParent(go.transform, false);
             Place(back.rectTransform, new Vector2(1060f, 112f));
             back.color = new Color(0.03f, 0.05f, 0.1f, 0.62f);
+            SpaceStation.UI.ExperienceHints.Frame(back); // 사용자 2026-11-29: HUD 테크 틀 + 글자 고정
             back.raycastTarget = false;
             _hint = new GameObject("Hint", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             _hint.transform.SetParent(go.transform, false);

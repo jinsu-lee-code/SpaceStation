@@ -53,7 +53,10 @@ namespace SpaceStation.Simulation
         public float RepairDuration => Math.Max(0.1f, Get(ResearchStat.RepairDuration, _config.RepairDuration) * TraitRepairMultiplier / Math.Max(0.01f, Policy(PolicyStat.RepairSpeed)));
         public float DecayMultiplier => Get(ResearchStat.DecayMultiplier, 1f) * TraitDecayMultiplier * Policy(PolicyStat.Decay);
         /// <summary>연구 진행 배율 (과학자 × 정책).</summary>
-        public float ResearchSpeedMultiplier => TraitResearchSpeedMultiplier * Policy(PolicyStat.ResearchSpeed) * (1f + DataCenterResearchBonus);
+        public float ResearchSpeedMultiplier => TraitResearchSpeedMultiplier * Policy(PolicyStat.ResearchSpeed) * (1f + DataCenterResearchBonus + AdjacencyResearchBonus);
+
+        /// <summary>CONNECT A8 연구 ← 연산 · 정숙 ← 소음원 · 정숙 ← 녹지: 가동 중인 모듈의 인접 연구 속도 합 (StationModuleStats가 매 틱 갱신).</summary>
+        public float AdjacencyResearchBonus { get; set; }
         /// <summary>M-50 합성 진행 배율 (손재주 — 1.2면 합성 시간이 1/1.2).</summary>
         public float SynthesisSpeedMultiplier => Math.Max(0.01f, TraitSynthesisSpeedMultiplier);
         /// <summary>M-120 방열판 효율 배율 (방열 — 1.1이면 방열량 +10%).</summary>
@@ -99,6 +102,28 @@ namespace SpaceStation.Simulation
         public int SecurityRadiusExtra => (int)Math.Round(Get(ResearchStat.SecurityRadiusExtra, 0f));
         /// <summary>M-127 긴장도 가라앉음 분당 +N (긴장도를 쓰는 판만 읽음).</summary>
         public float TensionCalmBonus => Get(ResearchStat.TensionCalmBonus, 0f);
+
+        // 연구 화면 ① 통합 연구 (다리) 층: 다리만 정하는 새 값을 따로 읽는다 (Get과 달리 레벨 · 연계 값에 가려지지 않음).
+        // ⑥ 읽는 곳: 원거리 채굴 = OreVeinSystem (타이쿤) · 열 회수 = HeatSystem.WarmMax · 피해 통제 = DamageSystem.Damage · StationEventEffects.HandleSpreadDue.
+        // 그 값을 준 다리의 효과 규칙 (BridgeResearchData.RequiredRule)이 닫혀 있으면 읽는 그 순간 지금 값 (GetBridge). 다리가 없으면 모두 지금 값 그대로.
+        /// <summary>채굴 도킹이 광맥에 닿는 거리 +칸 (원거리 채굴, 0 = 면으로 맞닿아야 함).</summary>
+        public int OreVeinReach => Math.Max(0, (int)Math.Round(GetBridge(ResearchStat.OreVeinReach, 0f)));
+        /// <summary>온기 구간 위 끝 (열 회수). baseMax = 판 설정값, 다리는 올리기만 함.</summary>
+        public float WarmRangeMax(float baseMax) => Math.Max(baseMax, GetBridge(ResearchStat.WarmRangeMax, baseMax));
+        /// <summary>배전 범위 +칸 (부하 분산).</summary>
+        public int GridRangeBonus => Math.Max(0, (int)Math.Round(GetBridge(ResearchStat.GridRangeBonus, 0f)));
+        /// <summary>전력 부족 예측 때 끄는 순서를 저절로 정하는지 (부하 분산 1차).</summary>
+        public bool PowerPriorityAuto => GetBridge(ResearchStat.PowerPriorityAuto, 0f) > 0.5f;
+        /// <summary>파손 확산까지 (초, 피해 통제). 밸런스 값이 0(확산 없음)이면 그대로 0, 다리는 늘리기만 함.</summary>
+        public float SpreadAfterSeconds => _config.SpreadAfterSeconds <= 0f ? 0f : Math.Max(_config.SpreadAfterSeconds, GetBridge(ResearchStat.SpreadDelaySeconds, 0f));
+        /// <summary>번진 모듈 내구도 피해 (피해 통제 2차). 다리는 줄이기만 함.</summary>
+        public float SpreadDurabilityDamage => Math.Max(0f, Math.Min(_config.SpreadDurabilityDamage, GetBridge(ResearchStat.SpreadDamage, _config.SpreadDurabilityDamage)));
+        /// <summary>예보 중 피격 예상 집 주민을 미리 옮기는 비율 0 ~ 1 (대피 훈련).</summary>
+        public float EvacuationShare => Math.Max(0f, Math.Min(1f, GetBridge(ResearchStat.EvacuationShare, 0f)));
+        /// <summary>의료 · 휴게 반경이 타고 가는 연결 허브 수 (구역 계획).</summary>
+        public int ServiceHubRelay => Math.Max(0, (int)Math.Round(GetBridge(ResearchStat.ServiceHubRelay, 0f)));
+        /// <summary>구조 프레임 · 장갑 격벽 노출 면의 위협 규모 무게 배율 (외곽 설계, 1 = 그대로, 줄이기만 함).</summary>
+        public float FrameExposureScale => Math.Max(0f, Math.Min(1f, GetBridge(ResearchStat.FrameExposureScale, 1f)));
 
         // ---------------- 모듈별 값 (UI·연출도 이걸 쓴다) ----------------
 
@@ -166,6 +191,62 @@ namespace SpaceStation.Simulation
             if (modifiers != null)
                 foreach (var m in modifiers)
                     _linked[m.Stat] = m.Value;
+            Changed?.Invoke();
+        }
+
+        private readonly Dictionary<ResearchStat, float> _bridges = new Dictionary<ResearchStat, float>();
+        private readonly Dictionary<ResearchStat, StationRule> _bridgeRules = new Dictionary<ResearchStat, StationRule>();
+
+        /// <summary>
+        /// ⑥ 다리 효과가 걸리는 규칙이 지금 열렸는지 (StationSimulation이 넣음 = <see cref="StationSimulation.EffectRuleOpen"/>, null = 늘 열림).
+        /// 읽을 때마다 물으므로 규칙이 열리는 순간 효과가 켜짐 (따로 다시 넣지 않음).
+        /// </summary>
+        public Func<StationRule, bool> BridgeRuleOpen { get; set; }
+
+        /// <summary>통합 연구(다리) 층의 값 (없으면 fallback). 레벨 · 연계 층과 섞지 않는다. 그 값을 준 다리의 효과 규칙이 닫혀 있으면 fallback.</summary>
+        public float GetBridge(ResearchStat stat, float fallback)
+        {
+            if (!_bridges.TryGetValue(stat, out var v))
+                return fallback;
+            if (BridgeRuleOpen != null && _bridgeRules.TryGetValue(stat, out var rule) && rule != StationRule.None && !BridgeRuleOpen(rule))
+                return fallback; // ⑥ 규칙 닫힘 = 효과 없음 (연구는 마친 채로 남음)
+            return v;
+        }
+
+        /// <summary>그 값을 준 다리의 효과 규칙 (없으면 None) — 카드 · 시험용.</summary>
+        public StationRule BridgeRule(ResearchStat stat) => _bridgeRules.TryGetValue(stat, out var rule) ? rule : StationRule.None;
+
+        /// <summary>
+        /// 연구 화면 ① 지금 마친 통합 연구 단계의 효과로 바꿈 (규칙 없음 — 늘 켜짐).
+        /// 순서대로 넣으므로 같은 값은 뒤(높은 단계)가 덮어씀 — 레벨 표와 같은 "그 단계에서의 최종값".
+        /// </summary>
+        public void SetBridges(IEnumerable<ResearchModifier> modifiers)
+        {
+            _bridges.Clear();
+            _bridgeRules.Clear();
+            if (modifiers != null)
+                foreach (var m in modifiers)
+                    _bridges[m.Stat] = m.Value;
+            Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// ⑥ 위와 같고, 값마다 그 다리의 효과 규칙 (rules[i] = modifiers[i]의 규칙, ResearchExpansionSystem이 넣음).
+        /// 규칙이 닫혀 있는 동안 그 값은 <see cref="GetBridge"/>에서 fallback (= 지금 값).
+        /// </summary>
+        public void SetBridges(IReadOnlyList<ResearchModifier> modifiers, IReadOnlyList<StationRule> rules)
+        {
+            _bridges.Clear();
+            _bridgeRules.Clear();
+            if (modifiers != null)
+            {
+                for (int i = 0; i < modifiers.Count; i++)
+                {
+                    var m = modifiers[i];
+                    _bridges[m.Stat] = m.Value;
+                    _bridgeRules[m.Stat] = rules != null && i < rules.Count ? rules[i] : StationRule.None;
+                }
+            }
             Changed?.Invoke();
         }
 

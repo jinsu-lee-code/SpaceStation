@@ -44,6 +44,8 @@ namespace SpaceStation.UI
         private int _shownDamageState;
         private Vector3Int _shownTargetCell;
         private int _shownRotation;
+        private int _shownGroupCount; // CONNECT M7 묶음 수 · 끊김 경고
+        private int _shownGroupCut;
         private bool _hintInitialized;
         private Settings.HintMode _shownHints;
         private readonly System.Collections.Generic.List<AppliedAdjacency> _previewSelf = new System.Collections.Generic.List<AppliedAdjacency>();
@@ -161,7 +163,7 @@ namespace SpaceStation.UI
                 return;
             var p = _progression.Progression;
             int limit = p.CurrentLimit(_station.Grid);
-            if (_shownLimit >= 0 && limit > _shownLimit && p.IsAtOrAboveVictory && p.LimitedModule != null)
+            if (_shownLimit >= 0 && limit > _shownLimit && p.IsAtOrAboveVictory && p.LimitedModule != null && !p.NoLimits) // 12-12 자유 건설은 한도 없음
                 ShowMessage($"<color={HudTheme.GreenHex}>{p.LimitedModule.DisplayName} 최대 {limit}개로 증가 (모듈 {SpaceStation.Simulation.StationProgression.CountGradeModules(_station.Grid)}개)</color>");
             _shownLimit = limit;
         }
@@ -170,9 +172,36 @@ namespace SpaceStation.UI
 
         private static string K(GameAction action) => KeyBindings.Label(action);
 
-        /// <summary>대기 중 조작 안내 (현재 키 설정 반영).</summary>
-        private static string IdleHint =>
-            $"{K(GameAction.NextCategory)}: 건설 탭 전환  ·  숫자키 또는 아래 메뉴로 모듈 선택  ·  모듈 클릭: 선택  ·  휠 드래그: 카메라 회전";
+        /// <summary>대기 중 조작 안내 (현재 키 설정 반영) — 8번 HUD H8: 키 모양 칸 + 한 단어, 익숙해진 조작은 뺌 (고정이면 모두).</summary>
+        private string IdleHint(bool pinned) => ControlHints.Line(pinned,
+            ("out.tab", K(GameAction.NextCategory), "건설 탭"), ("out.slot", "1~9", "모듈"), ("out.select", "클릭", "선택"), ("out.orbit", "휠 드래그", "회전"));
+
+        private int _hintVersion = -1;
+
+        /// <summary>8번 HUD H8: 바깥 조작을 써 본 횟수 (누른 순간만).</summary>
+        private void NoteControlsUsed()
+        {
+            if (KeyBindings.WasPressed(GameAction.NextCategory))
+                ControlHints.Used("out.tab");
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard != null && !HudWindows.FullScreen) // 연구 화면 ③: 1 ~ 8 = 레벨 고르기 (건설 칸을 쓴 것으로 세지 않음)
+                for (var k = UnityEngine.InputSystem.Key.Digit1; k <= UnityEngine.InputSystem.Key.Digit9; k++)
+                    if (keyboard[k].wasPressedThisFrame)
+                    {
+                        ControlHints.Used("out.slot");
+                        break;
+                    }
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame && _selection != null && _selection.Selected != null)
+                ControlHints.Used("out.select");
+            if (mouse != null && mouse.middleButton.wasPressedThisFrame)
+                ControlHints.Used("out.orbit");
+            if (_hintVersion != ControlHints.Version)
+            {
+                _hintVersion = ControlHints.Version;
+                _hintInitialized = false;
+            }
+        }
 
         private void HandleSaveNotice(string message, bool warning)
         {
@@ -207,6 +236,7 @@ namespace SpaceStation.UI
 
         private void Update()
         {
+            NoteControlsUsed();
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard != null && !InputGate.Blocked && KeyBindings.WasPressed(GameAction.ToggleHelp))
             {
@@ -265,13 +295,18 @@ namespace SpaceStation.UI
 
             var targetCell = hasTarget ? _build.TargetCell : Vector3Int.zero;
             int rotation = build != null ? _build.Rotation : 0;
+            var movingGroup = build != null ? _build.MovingGroup : null;
+            int groupCount = movingGroup != null ? movingGroup.Count : selected != null ? _selection.Group.Count : 0;
+            int groupCut = movingGroup != null && hasTarget ? _build.GroupCut : 0;
 
             if (_hintInitialized && build == _shownBuild && selected == _shownSelection && selectedActive == _shownSelectionActive
                 && hasTarget == _shownHasTarget && result == _shownResult && damageState == _shownDamageState
-                && targetCell == _shownTargetCell && rotation == _shownRotation)
+                && targetCell == _shownTargetCell && rotation == _shownRotation && groupCount == _shownGroupCount && groupCut == _shownGroupCut)
                 return;
             _shownTargetCell = targetCell;
             _shownRotation = rotation;
+            _shownGroupCount = groupCount;
+            _shownGroupCut = groupCut;
 
             _hintInitialized = true;
             _shownBuild = build;
@@ -284,14 +319,29 @@ namespace SpaceStation.UI
             if (build != null)
             {
                 var moving = _build.Moving; // 12-3b 이동 모드
-                string text = moving != null
-                    ? $"<b>{build.DisplayName}</b> 옮기기 ({HudText.Cost(_station.Simulation.GetMoveCost(moving))})  ·  좌클릭: 새 자리 확정  ·  {K(GameAction.Rotate)}: 회전  ·  우클릭/ESC: 취소"
-                    : $"<b>{build.DisplayName}</b> 배치  ·  좌클릭: 배치  ·  {K(GameAction.Rotate)}: 회전  ·  우클릭/ESC: 취소";
+                string text = movingGroup != null // CONNECT M7 묶음째
+                    ? $"<b>묶음 {movingGroup.Count}개</b> 옮기기 ({HudText.Cost(_build.GroupCost)})    {ControlHints.Cap("좌클릭")} 확정    {ControlHints.Cap(K(GameAction.Rotate))} 회전 <size=80%>({build.DisplayName} 중심)</size>    {ControlHints.Cap("우클릭 · Esc")} 취소" // H8 꼴 (2026-11-29)
+                    : moving != null
+                    ? $"<b>{build.DisplayName}</b> 옮기기 ({HudText.Cost(_station.Simulation.GetMoveCost(moving))})    {ControlHints.Cap("좌클릭")} 확정    {ControlHints.Cap(K(GameAction.Rotate))} 회전    {ControlHints.Cap("우클릭 · Esc")} 취소"
+                    : $"<b>{build.DisplayName}</b>    {ControlHints.Cap("좌클릭")} 배치    {ControlHints.Cap(K(GameAction.Rotate))} 회전    {ControlHints.Cap("우클릭 · Esc")} 취소";
                 if (hasTarget && result != PlacementResult.Valid)
                     text += $"\n<color={HudText.Red}>{(moving != null ? "옮기기" : "배치")} 불가: {HudText.PlacementReason(result, _station.Simulation.BuildZone)}</color>";
+                else if (hasTarget && movingGroup != null)
+                {
+                    // 끊김은 경고만 · 놓기는 허용 (사용자 결정 2026-11-27)
+                    if (groupCut > 0)
+                        text += $"\n<color={HudText.Orange}>주의: 여기에 놓으면 코어에서 끊기는 모듈 {groupCut}개 (비활성)</color>";
+                }
                 else if (hasTarget)
                 {
                     text += AdjacencyPreviewLine(build, targetCell, rotation);
+                    var heatCells = StationGrid.ResolveCells(build.CellOffsets, targetCell, rotation);
+                    string heat = _station.Simulation.Heat?.PreviewText(build, heatCells, moving); // CONNECT A10 그 자리의 열 · 온기
+                    if (!string.IsNullOrEmpty(heat))
+                        text += $"\n<size=90%>{heat}</size>"; // "열 1.0 · ♨ 온기" · "이웃 ♨ 온기 +1"
+                    string grid = _station.Simulation.Heat?.OverloadPreviewText(build, heatCells, moving); // CONNECT A11 배전 범위
+                    if (!string.IsNullOrEmpty(grid))
+                        text += $"\n<size=90%>{grid}</size>"; // "배전 범위 밖 · …" · "배전 범위에 넣음 n곳"
                     if (build.IsDefense) // 4-8: 범위 안에 들어올 모듈 수
                     {
                         var cells = StationGrid.ResolveCells(build.CellOffsets, targetCell, rotation);
@@ -319,16 +369,20 @@ namespace SpaceStation.UI
                 string repair = damageState == 1 ? $"  ·  <color={HudText.Red}>{K(GameAction.Repair)}: 수리</color>"
                     : damageState == 3 ? $"  ·  <color={HudText.Yellow}>{K(GameAction.Repair)}: 우선 수리  ·  {K(GameAction.CancelRepair)}: 대기 취소</color>" : string.Empty;
                 string lab = selected.Data != null && selected.Data.ResearchSlots > 0 ? $"  ·  <color=#B79CFF>{K(GameAction.Research)}: 연구 창</color>" : string.Empty;
-                _hintText.SetText($"선택: <b>{name}</b>{state}{repair}{lab}  ·  {action}  ·  ESC: 선택 해제");
+                if (groupCount > 1) // CONNECT M7 묶음
+                    _hintText.SetText($"묶음: <b>{groupCount}개</b> (대표 {name})  ·  {K(GameAction.Move)}: 묶음 옮기기  ·  {K(GameAction.SelectBranch)}: 가지 선택  ·  Shift+클릭: 더하기 · 빼기  ·  Esc: 선택 해제");
+                else
+                    _hintText.SetText($"{ControlHints.Cap("Shift+클릭")} 묶음    {ControlHints.Cap("Esc")} 해제{state}"); // 8번 HUD H3: 동작은 모듈 옆 창 단추에 (같은 말 두 번 X)
             }
             else
             {
                 // 5-8: 조작 안내는 처음 잠시만, 이후에는 작게 "H: 도움말" (5-10 설정: 항상 / 처음 1분 / 끔)
                 var hints = Settings.GameSettings.Hints;
                 bool full = _helpPinned || hints == Settings.HintMode.Always || (!_helpDismissed && hints == Settings.HintMode.FirstMinute);
-                _hintText.SetText(full
-                    ? $"{IdleHint}  <size=85%><color={HudText.Muted}>·  {K(GameAction.ToggleHelp)}: 안내 {(_helpPinned ? "숨기기" : "고정")}</color></size>"
-                    : $"<size=85%><color={HudText.Muted}>{HudTheme.Icon("info")} {K(GameAction.ToggleHelp)}: 조작 안내</color></size>");
+                string idle = full ? IdleHint(_helpPinned) : string.Empty; // 다 익숙해졌으면 비어서 접힌 안내만
+                _hintText.SetText(!string.IsNullOrEmpty(idle)
+                    ? $"{idle}    <size=85%><color={HudText.Muted}>{ControlHints.Cap(K(GameAction.ToggleHelp))} 안내 {(_helpPinned ? "숨기기" : "고정")}</color></size>"
+                    : $"<size=85%><color={HudText.Muted}>{HudTheme.Icon("info")} {ControlHints.Cap(K(GameAction.ToggleHelp))} 조작 안내</color></size>");
             }
         }
 
@@ -385,7 +439,7 @@ namespace SpaceStation.UI
                     foreach (var m in p.GetGrade(i).Unlocks)
                         sb.Append($"  ·  {m.DisplayName} 해금");
                 }
-                if (p.LimitedModule != null)
+                if (p.LimitedModule != null && !p.NoLimits)
                     sb.Append($"  ·  {p.LimitedModule.DisplayName} 최대 {p.CurrentLimit(_station.Grid)}개");
                 sb.Append("</color>");
                 ShowMessage(sb.ToString());

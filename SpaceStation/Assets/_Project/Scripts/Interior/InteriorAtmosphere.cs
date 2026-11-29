@@ -64,12 +64,16 @@ namespace SpaceStation.Interior
         private Material _beaconMaterial;
         private readonly List<Room> _rooms = new List<Room>();
         private readonly Dictionary<ModuleInstance, Room> _byModule = new Dictionary<ModuleInstance, Room>();
+        private readonly Dictionary<ModuleInstance, float> _incidentDim = new Dictionary<ModuleInstance, float>();
         private MaterialPropertyBlock _block;
         private MaterialPropertyBlock _empty;
         private float _nextPoll;
 
         /// <summary>플레이어가 있는 방 (스파크 소리는 이 방에서만).</summary>
         public ModuleInstance CurrentRoom { get; set; }
+
+        /// <summary>사운드 개편 D-10 (2026-11-26): 태양 폭풍 중 지금 방 (<see cref="CurrentRoom"/>) 불빛이 번쩍인 순간 — 조명 "지직" 소리 (<see cref="InteriorOutsideSound"/>).</summary>
+        public event System.Action StormFlashed;
 
         /// <summary>
         /// 11-17: 이 방에 현장 수리 손상 지점이 있는지 — 있으면 방 가운데 연기 · 아무 벽 스파크 대신 지점에서만 나옴
@@ -136,6 +140,20 @@ namespace SpaceStation.Interior
                 ReadGlobals(out bool storm, out float power, out float charge);
                 PollRoom(room, storm, power, charge);
             }
+        }
+
+        /// <summary>
+        /// CONNECT A6 2단계 장식 조명 꺼짐: 방 조명 · 조명 판 발광에 곱하는 값 (1 = 그대로 — 사고가 끝나면 1로).
+        /// 전력 · 폭풍 깜빡임과 같은 길로 칠해 서로 덮어쓰지 않음.
+        /// </summary>
+        public void SetIncidentDim(ModuleInstance module, float factor)
+        {
+            if (module == null)
+                return;
+            if (factor >= 0.999f)
+                _incidentDim.Remove(module);
+            else
+                _incidentDim[module] = Mathf.Max(0f, factor);
         }
 
         public bool IsAlarm(ModuleInstance module)
@@ -280,6 +298,8 @@ namespace SpaceStation.Interior
                 {
                     room.SpikeUntil = now + Random.Range(0.04f, 0.09f);
                     room.NextSpike = now + Interval(_tuning.StormSpikeRate);
+                    if (room.Module == CurrentRoom)
+                        StormFlashed?.Invoke();   // 사운드 개편 D-10 (2026-11-26): 조명 "지직"
                 }
                 if (now < room.SpikeUntil)
                 {
@@ -287,6 +307,8 @@ namespace SpaceStation.Interior
                     tint *= _tuning.StormSpikeTint;
                 }
             }
+            if (_incidentDim.TryGetValue(room.Module, out float dim))
+                f *= dim;   // CONNECT A6 2단계 장식 조명 꺼짐 (내부 사고가 정함)
             return Mathf.Max(0f, f);
         }
 
@@ -547,7 +569,7 @@ namespace SpaceStation.Interior
             InteriorFx.Spark(room.Alarm.transform, hit.point + hit.normal * 0.04f, hit.normal, _sparkMaterial);
 
             if (room.Module == CurrentRoom)
-                AudioService.TryPlay(l => l.StormSpark, 0.4f);
+                AudioService.TryPlayAt(l => l.StormSpark, hit.point, 0.4f);   // 2026-11-26 불꽃 자리 3D (전엔 2D — 방 어디서든 귀 옆에서 들렸음)
         }
     }
 }

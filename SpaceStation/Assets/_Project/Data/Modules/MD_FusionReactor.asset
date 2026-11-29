@@ -28,33 +28,83 @@ MonoBehaviour:
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: -1, y: 0, z: 0}
     Depth: 0.46019533
+    Linked: 1
+    Deck: 0.46019533
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: 0, y: 1, z: 0}
-    Depth: 0.19019553
+    Depth: 0.18565333
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: 0, y: -1, z: 0}
     Depth: 0.40019536
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: 0, y: 0, z: 1}
     Depth: 0.44019532
+    Linked: 1
+    Deck: 0.44019532
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: 0, y: 0, z: -1}
     Depth: 0.44019532
+    Linked: 1
+    Deck: 0.44019532
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 1, y: 0, z: 0}
     Depth: 0.46019536
+    Linked: 1
+    Deck: 0.46019536
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 0, y: 1, z: 0}
-    Depth: 0.19019532
+    Depth: 0.18565333
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 0, y: -1, z: 0}
     Depth: 0.40019536
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 0, y: 0, z: 1}
     Depth: 0.44019532
+    Linked: 1
+    Deck: 0.44019532
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 0, y: 0, z: -1}
     Depth: 0.44019532
+    Linked: 1
+    Deck: 0.44019532
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   _buildCost:
   - Type: 4
     Amount: 250
@@ -99,3 +149,8 @@ MonoBehaviour:
   _serviceRadius: 0
   _serviceCapacity: 0
   _extraServiceNeeds: 
+  _adjacencyTags:
+  - {fileID: 11400000, guid: 4fd5988d4daecba40b32f281d1d6843e, type: 2}
+  - {fileID: 11400000, guid: aeb4da984b4035d419960db550c5ec51, type: 2}
+  - {fileID: 11400000, guid: f2b4dedc93c536149b0f014f6d7e3958, type: 2}
+  - {fileID: 11400000, guid: 40fedfb5fe7e00e4ebf6939c43f0af8f, type: 2}

@@ -24,7 +24,7 @@ MonoBehaviour:
   - {x: 0, y: 1, z: 1}
   - {x: 1, y: 1, z: 1}
   _prefab: {fileID: 3441864105406478834, guid: c6cd739b9fa081746a5aa898ddca480f, type: 3}
-  _icon: {fileID: 0}
+  _icon: {fileID: 4500081709111181653, guid: 732bc33860212d34a8c4f46267af19f8, type: 3}
   _removable: 1
   _terminalOnly: 0
   _dockFront: {x: 0, y: 0, z: 1}
@@ -35,75 +35,195 @@ MonoBehaviour:
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: -1, y: 0, z: 0}
     Depth: 0.4201953
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.41000006
+    LandMin: 0.05
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: 0, y: -1, z: 0}
     Depth: 0.4201953
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: 0, y: 0, z: -1}
     Depth: 0.4201953
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.41000006
+    LandMin: 0.05
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 1, y: 0, z: 0}
     Depth: 0.24619535
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.25019535
+    LandMin: 0.25019535
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 0, y: -1, z: 0}
     Depth: 0.42019528
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 0, y: 0, z: -1}
     Depth: 0.07450542
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.07019532
+    LandMin: 0.07019532
   - Cell: {x: 0, y: 0, z: 1}
     Direction: {x: -1, y: 0, z: 0}
     Depth: 0.4201953
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.41000006
+    LandMin: 0.05
   - Cell: {x: 0, y: 0, z: 1}
     Direction: {x: 0, y: -1, z: 0}
     Depth: 0.4201953
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 1}
     Direction: {x: 0, y: 0, z: 1}
     Depth: 0.42019528
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.41000006
+    LandMin: 0.05
   - Cell: {x: 1, y: 0, z: 1}
     Direction: {x: 1, y: 0, z: 0}
     Depth: 0.42019528
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.41000006
+    LandMin: 0.05
   - Cell: {x: 1, y: 0, z: 1}
     Direction: {x: 0, y: -1, z: 0}
     Depth: 0.42019528
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 1}
     Direction: {x: 0, y: 0, z: 1}
     Depth: 0.42019528
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.41000006
+    LandMin: 0.05
   - Cell: {x: 0, y: 1, z: 0}
     Direction: {x: -1, y: 0, z: 0}
     Depth: -1
+    Linked: 0
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 1, z: 0}
     Direction: {x: 0, y: 1, z: 0}
-    Depth: 0.46
+    Depth: -1.2598045
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 1, z: 0}
     Direction: {x: 0, y: 0, z: -1}
     Depth: -1
+    Linked: 0
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 1, z: 0}
     Direction: {x: 1, y: 0, z: 0}
     Depth: 0.46
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 1, z: 0}
     Direction: {x: 0, y: 1, z: 0}
-    Depth: 0.46
+    Depth: -0.989734
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 1, z: 0}
     Direction: {x: 0, y: 0, z: -1}
     Depth: -1
+    Linked: 0
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 1, z: 1}
     Direction: {x: -1, y: 0, z: 0}
     Depth: -1
+    Linked: 0
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 1, z: 1}
     Direction: {x: 0, y: 1, z: 0}
-    Depth: 0.46
+    Depth: -1.2598045
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 1, z: 1}
     Direction: {x: 0, y: 0, z: 1}
     Depth: -1
+    Linked: 0
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 1, z: 1}
     Direction: {x: 1, y: 0, z: 0}
     Depth: -1
+    Linked: 0
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 1, z: 1}
     Direction: {x: 0, y: 1, z: 0}
-    Depth: 0.46
+    Depth: -1.2598047
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 1, z: 1}
     Direction: {x: 0, y: 0, z: 1}
     Depth: -1
+    Linked: 0
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   _closedFaces: []
   _buildCost:
   - Type: 4

@@ -2,6 +2,22 @@ using UnityEngine;
 
 namespace SpaceStation.Data
 {
+    /// <summary>기함 파츠 (세부 전투, 사용자 결정 2026-11-28).</summary>
+    public enum RaidPartKind
+    {
+        /// <summary>주포 — 꺾일 때마다 기함 포격 파 크기 ↓.</summary>
+        MainGunA,
+        MainGunB,
+        /// <summary>방패 발생기 — 살아 있는 동안 함교 피해 ↓.</summary>
+        ShieldGen,
+        /// <summary>격납고 — 침입 드론 발사 (꺾으면 드론 없음).</summary>
+        Hangar,
+        /// <summary>엔진 — 꺾으면 물러가지 못함 (시간 제한이 풀림).</summary>
+        Engine,
+        /// <summary>함교 — 마지막 핵심 (= 기함 체력, 0이면 꺾임).</summary>
+        Bridge,
+    }
+
     /// <summary>
     /// REVIEW_1115 6번 외부 위협 1차 (사용자 결정 2026-11-15 · 11-24, CONNECT_1121 X1 · X4) — 단계형 습격 값 (가안, 측정으로 정함).
     /// 정찰(냉담) → 함대(적대) → 기함(적대인데 함대를 몇 번 막아 냄). 함선은 체력이 있고, 포탑 격추마다 반격으로 깎임.
@@ -65,6 +81,32 @@ namespace SpaceStation.Data
         [Tooltip("충전 동안 포격 한 파 중 발사대로 가는 몫")]
         [SerializeField, Range(0f, 1f)] private float _strikeFocus = 0.5f;
 
+        [Header("세부 전투 (사용자 결정 2026-11-28 — 엔드리스 지구급 엔드 컨텐츠, 기본 꺼짐)")]
+        [Tooltip("켜면: 호위함 손상 단계 (단계마다 포격 기여 ↓) · 기함 6파츠 (주포 2 · 방패 발생기 · 격납고 · 엔진 · 함교). 끄면 예전 그대로 (체력 하나)")]
+        [SerializeField] private bool _detailedCombat;
+        [Tooltip("손상 1단계 (체력 2/3 아래 — 연기) · 2단계 (1/3 아래 — 불 · 장갑 떨어짐) 함선의 포격 기여")]
+        [SerializeField, Range(0f, 1f)] private float _damagedFirepower = 0.7f;
+        [SerializeField, Range(0f, 1f)] private float _burningFirepower = 0.4f;
+        [Tooltip("기함 파츠 체력 = 기함 최대 체력 × 이 비율 (함교 = 기함 체력 그대로)")]
+        [SerializeField, Range(0.05f, 1f)] private float _gunHp = 0.25f;
+        [SerializeField, Range(0.05f, 1f)] private float _shieldGenHp = 0.3f;
+        [SerializeField, Range(0.05f, 1f)] private float _hangarHp = 0.25f;
+        [SerializeField, Range(0.05f, 1f)] private float _engineHp = 0.3f;
+        [Tooltip("주포 하나가 꺾일 때마다 기함 포격 파 크기 −")]
+        [SerializeField, Range(0f, 0.5f)] private float _gunFirepowerLoss = 0.35f;
+        [Tooltip("방패 발생기가 살아 있는 동안 함교(선체) 피해 배율")]
+        [SerializeField, Range(0f, 1f)] private float _shieldHullFactor = 0.4f;
+        [Tooltip("포탑 반격 · 겨냥하지 않은 피해가 살아 있는 파츠에 맞을 확률 (나머지는 함교)")]
+        [SerializeField, Range(0f, 1f)] private float _partHitChance = 0.6f;
+
+        [Header("포수 의자 (X1d — 포탑 계통 포수석에 앉아 직접 쏨)")]
+        [Tooltip("한 발 피해 (함선 · 파츠 체력에서 — 함교는 방패 발생기가 살아 있으면 줄어듦)")]
+        [SerializeField, Min(0f)] private float _gunnerDamage = 1.5f;
+        [Tooltip("다음 발까지 (실제 초)")]
+        [SerializeField, Min(0.05f)] private float _gunnerCooldown = 0.6f;
+        [Tooltip("겨눔 너그러움 (도, 기본 시야각 기준 — 확대하면 좁아짐)")]
+        [SerializeField, Min(0.1f)] private float _gunnerAimTolerance = 2.5f;
+
         [Header("규모 (CONNECT X1: 정거장 크기 · 노출 면)")]
         [Tooltip("바깥에 드러난 모듈이 이 수를 넘으면 커지기 시작")]
         [SerializeField, Min(1)] private int _exteriorReference = 40;
@@ -106,6 +148,29 @@ namespace SpaceStation.Data
         public float ExteriorStep => _exteriorStep;
         public float SizeScaleMax => _sizeScaleMax;
         public float TotalScaleMax => _totalScaleMax;
+        public bool DetailedCombat => _detailedCombat;
+        public float GunnerDamage => _gunnerDamage;
+        public float GunnerCooldown => _gunnerCooldown;
+        public float GunnerAimTolerance => _gunnerAimTolerance;
+        public float DamagedFirepower => _damagedFirepower;
+        public float BurningFirepower => _burningFirepower;
+        public float GunFirepowerLoss => _gunFirepowerLoss;
+        public float ShieldHullFactor => _shieldHullFactor;
+        public float PartHitChance => _partHitChance;
+
+        /// <summary>기함 파츠 체력 비율 (함교 = 1).</summary>
+        public float PartHpRatio(RaidPartKind kind)
+        {
+            switch (kind)
+            {
+                case RaidPartKind.MainGunA:
+                case RaidPartKind.MainGunB: return _gunHp;
+                case RaidPartKind.ShieldGen: return _shieldGenHp;
+                case RaidPartKind.Hangar: return _hangarHp;
+                case RaidPartKind.Engine: return _engineHp;
+                default: return 1f;
+            }
+        }
 
         /// <summary>바깥에 드러난 모듈 수 → 크기 배율 (1 ~ 상한).</summary>
         public float SizeScale(int exteriorModules)
@@ -117,6 +182,9 @@ namespace SpaceStation.Data
         }
 
 #if UNITY_EDITOR
+        /// <summary>메뉴 · 시험용: 세부 전투 켜고 끔.</summary>
+        public void EditorSetDetailed(bool on) => _detailedCombat = on;
+
         /// <summary>시험용: 기함 값만 바꿈.</summary>
         public void EditorSetFlagship(float hp, float seconds, int volleyWaves, int volleyHits, float volleyGap)
         {

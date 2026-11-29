@@ -12,7 +12,7 @@ namespace SpaceStation.Core
 
         private static int _escapeConsumedFrame = -1;
 
-        /// <summary>창(연구 등)이 이번 프레임 ESC를 써서 닫혔음을 알린다 — 다른 ESC 처리(배치 취소·일시정지 메뉴)는 건너뛴다.</summary>
+        /// <summary>창(연구 등)이 이번 프레임 Esc를 써서 닫혔음을 알린다 — 다른 Esc 처리(배치 취소·일시정지 메뉴)는 건너뛴다.</summary>
         public static void ConsumeEscape() => _escapeConsumedFrame = UnityEngine.Time.frameCount;
 
         public static bool EscapeConsumedThisFrame => _escapeConsumedFrame == UnityEngine.Time.frameCount;

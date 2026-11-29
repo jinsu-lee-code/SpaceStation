@@ -220,8 +220,9 @@ namespace SpaceStation.Simulation
                 return;
             }
             string head = prefix + (_candidates.Count > 1 ? $"운석 {_candidates.Count}개 충돌! " : "") + interceptText + "파손: ";
-            string spread = balance.SpreadAfterSeconds > 0f ? $", {balance.SpreadAfterSeconds:0}초 방치 시 이웃으로 확산" : "";
-            string repair = _sim.Automation.AutoRepairActive ? "자동 수리 등록" : $"{balance.DestroyAfterSeconds:0}초 안에 수리 (선택 후 R){spread}";
+            float spreadAfter = _sim.Effects.SpreadAfterSeconds; // 연구 화면 ⑥ 피해 통제 (다리가 없으면 밸런스 값 그대로)
+            string spread = spreadAfter > 0f ? $", {spreadAfter:0}초 방치 시 이웃으로 확산" : "";
+            string repair = _sim.Automation.AutoRepairActive ? "자동 수리 등록" : $"{SpaceStation.Core.TimeText.Clock(balance.DestroyAfterSeconds)} 안에 수리 (선택 후 R){spread}";
             _sim.Report($"{head}{sb}  ·  {repair}", false);
         }
 
@@ -250,7 +251,7 @@ namespace SpaceStation.Simulation
             ShieldDeflected?.Invoke(shieldModule);
             if (flight.DeflectedBy == null)
                 flight.DeflectedBy = shieldModule;
-            if (!canRicochet || random01() >= _sim.Effects.RicochetChance)
+            if (!canRicochet || random01() >= _sim.Effects.RicochetChance * _sim.Adjacency.Multiplier(shieldModule, AdjacencyEffect.RicochetChance)) // CONNECT A8 보호막 ← 보호막 (주사위는 그대로 한 번)
                 return null; // 우주로
 
             _sim.Damage.FindMeteorCandidates(grid, _sim.Core, _ricochetCandidates);

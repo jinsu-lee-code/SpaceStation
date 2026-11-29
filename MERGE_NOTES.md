@@ -1844,7 +1844,7 @@ arrative ← main (2026-11-24, d02dc189) — M-330 ~ M-341. M-336 ~ M-340은 서
 - [x] 합침 때 `BALANCE.md` 끝에서 충돌 (양쪽 다 끝에 더함) — 둘 다 남김. 5장이 규칙을 열고 `HomeStress`를 붙임.
 
 ### `tycoon` 합칠 때
-- [ ] 자동 합침 예상. 차폐실 · 차폐벽이 "잠김 · 칸 단위 방사선"으로 보임 (규칙을 정하는 쪽이 있는 판) — 국가 단계에서 규칙을 열지 그때 정함 (BALANCE 표 '5 국가 — 방사선 차폐는 시스템이 생기면 여기에'). `tycoon` `BalanceBot`은 방사선을 모름.
+- [x] 2026-11-28 받음 (CONNECT 7번 ① — 코드 · 시험만 3-way, tycoon `MERGE_NOTES_TYCOON`): 국가급 해금 선택 "방사선 차폐"로 엶 · 힘든 주민은 엔드리스 `EndlessHomeComfort` (보통 한도 4 + 특성). 차폐실 · 차폐벽이 "잠김 · 칸 단위 방사선"으로 보임 (규칙을 정하는 쪽이 있는 판) — 국가 단계에서 규칙을 열지 그때 정함 (BALANCE 표 '5 국가 — 방사선 차폐는 시스템이 생기면 여기에'). `tycoon` `BalanceBot`은 방사선을 모름.
 
 ## M-121. 안내 단계 '열 · 방사선 지도 열기' (2026-11-01, `main`)
 
@@ -3590,3 +3590,648 @@ arrative ← main (2026-11-24, d02dc189) — M-330 ~ M-341. M-336 ~ M-340은 서
 **main에서 따로 할 것**
 
 - 없음 (승인 뒤 FBX · 화면 연결을 새 M 번호로)
+
+## M-364. 묶음 선택 · 옮기기 (CONNECT_1121 M7, 2026-11-27, `main` — tycoon과 같은 코드)
+
+결정 (사용자 2026-11-27): Shift+클릭 + 가지 통째로 / 모양 그대로 한 덩어리 / 묶음 밖 모듈이 끊기면 경고만, 놓기는 허용.
+
+**main에 넣은 것**
+
+- `StationGrid.TryMoveGroup` (모두 옮긴 뒤 모듈마다 `ModuleMoved`) · `PeekGroupMove` (판정용으로 잠깐 옮기고 되돌림, 알림 · `Version` 그대로) · `GroupMove` (대표 중심 회전 · 면에 붙이기)
+- `StationConnectivity.CollectReachable` · `CollectBranch` (가지 = 빼면 코어에서 끊기는 쪽) · `PlacementRules.SupportsOthers(grid, module, group)` · `PlacementResult.BreaksSupport` (enum 끝에 더함)
+- `StationSimulation.CheckGroupMovable` · `GetGroupMoveCost` · `EvaluateGroupMove(out cut)` · `TryMoveGroup` · `CollectBranch` — 판정에 칸 제한(`InZone`)도
+- `StationConnectors.MoveFor`: 옛 칸에 들어온 다른 묶음 모듈의 통로도 다시 이음
+- `ModuleSelectionController`: `Group` · `IsGroup` · `GroupChanged` · `GroupNotice` · `ToggleInGroup`(Shift+클릭) · `SelectBranch`(G) · `SetGroup`, 묶음이면 철거 키 막음
+- `BuildController.BeginGroupMove` · `MovingGroup` · `GroupCut` · `GroupCost` · `GroupMoveEnded` (고스트 여럿 · 묶음 속 도킹 접근로)
+- `SelectionActionsPanel` 묶음 모드 (`_branchButton` · `_branchLabel`, 없으면 G 키만) · `StatusBar` 묶음 안내 · 끊김 경고 · `HudText` · `GameAction.SelectBranch` (G, 끝에 더함) · 고정 안내 "Shift + 왼쪽 클릭"
+- 메뉴 SpaceStation/Move/Setup Branch Button · 시험 `GroupMoveTests` 6
+
+**main에서 따로 할 것**
+
+- [ ] main 장면(`Main.unity`)에 메뉴 SpaceStation/Move/Setup Branch Button 한 번 (정보 창 넷째 줄 [가지 선택]) — 이 PC에선 main을 Unity로 열지 않아 csc 컴파일 검사만 함
+
+### `narrative` 합칠 때
+- [ ] 같은 메뉴를 서사판 장면에서 한 번 · 서사판에서 `BuildZone`이 켜진 장(4장 위기)에서 묶음 옮기기가 칸 제한을 지키는지 확인
+
+### `tycoon` 합칠 때
+- [x] 같은 코드 (tycoon에서 만들어 에디터 플레이 · EditMode로 확인), 타이쿤 장면엔 버튼 있음
+
+## M-365. 인접 태그 틀 + 기존 규칙 재현 (CONNECT_1121 3번 ① · A2 · A4 · A8, 2026-11-27, `main` — tycoon과 같은 코드)
+
+**main에 넣은 것**
+
+- `AdjacencyTag` (태그 에셋 39개 `Data/Adjacency/Tags/AT_*`, A8 ① ~ ④) · `ModuleData._adjacencyTags` (기본 36종 모두) · `AdjacencyRule._targetTag` · `_neighborTag` (`AppliesTo` · `Matches(target, neighbor)` · `CouldNeighbor` · `TargetName` · `NeighborName` · `TagRelation`)
+- `AdjacencySystem`: 태그로 대상 · 이웃 판정, `AppliedAdjacency.Target` (태그 규칙의 설명 · 아이콘), `FindProductionBooster(target, candidates)`, `Describe(rule, target, …)` · `EffectResource(rule, target)`
+- 지금 12개 + 서사판 거주 타워 2개 규칙에 태그 관계 (모듈 칸 그대로 → 수치 · 결과 같음). 거주 타워 쪽은 태그 없음 (진화 모듈 태그 상속은 3번 ⑥)
+- 메뉴 SpaceStation/Adjacency/Setup Tags (CONNECT A8) · 시험 `AdjacencyTagTests` 5
+
+**main에서 따로 할 것**
+
+- 없음 (데이터는 tycoon에서 만든 에셋을 같은 GUID로 옮김. main에서만 다른 모듈 다섯 — 손상 통제실 · 의료실 · 휴게실 · 회전 링 · 실드 — 은 태그 줄을 파일 끝에 붙임, Unity가 다음 저장 때 순서를 맞춤)
+
+### `narrative` 합칠 때
+- [ ] `AdjacencyRules.asset`은 서사판 쪽 규칙이 더 있으면 메뉴 Setup Tags를 한 번 (태그는 그 쪽 모듈이 가질 때만 닮)
+
+### `tycoon` 합칠 때
+- [x] 같은 코드 · 데이터 (tycoon에서 만들어 봇 60분 × 3판 결과가 바꾸기 전과 같음을 확인 · EditMode)
+
+## M-366. 단계별 내부 상황 틀 U1 (CONNECT_1121 A6, 2026-11-27, `main` — tycoon과 같은 코드)
+
+결정 (사용자 2026-11-27): 단계별 상황을 먼저 — 트인 방 버그(벽 없는 곳 벽 상황)는 따로 안 고치고 단계별 상황으로 사라지게, 1 ~ 4단계 한 번에. 원형 표 = CONNECT_1121 A6.
+
+**main에 넣은 것**
+
+- `IncidentKind` 11개 (끝에 더함) · `IncidentCatalog` (`KindsForStage` · `StageOf` · `LossOf`) · `IncidentLoss` (Drain · Production · Damage · Air · Mood)
+- `StationInteriorOutcomes.MissIncident`: 손실 종류로 나눔 (지금 넷은 그대로, 새 상황은 다시 씀 · 만들거나 전력을 쓰지 않는 방의 생산 손실 = 만족도만)
+- `InteriorIncidentRules.Pick(kinds, …)` (기존 `Pick(bool, …)`은 기본 넷에서 — 결과 같음) · `Title` · `Hint` 새 상황
+- `InteriorIncidents.KindsFor` (방 단계 상황 가운데 만든 것만, 1단계는 그 전까지 기본 넷) · `InteriorSpots.Walls`: 2단계 이상 방은 벽 자리 없음
+- 시험 2
+
+**main에서 따로 할 것**
+
+- 없음. U2 ~ U4 전까지 2단계 이상 방은 사고 · 환풍구 부탁이 없음 (현장 수리는 예전 연출)
+
+### `narrative` 합칠 때
+- [ ] 서사판에 진화 모듈 방이 있는 장이면 같은 동작 (트인 방 조용함 → U2 ~ U4로 채움)
+
+## M-367. 단계별 내부 상황 U2 ② 장식 조명 꺼짐 (CONNECT_1121 A6, 2026-11-27, `main` — tycoon과 같은 코드)
+
+결정 (사용자 2026-11-27): 2단계 셋 = 기구 멈춤 · 조명 · 소품, 조명은 "전체가 꺼지고 분전함 2 ~ 3곳".
+
+**main에 넣은 것**
+
+- `InteriorIncidents.Stage.cs` (단계 상황 놓기 · 움직임 · 정리 틀 + 장식 조명 꺼짐) · `InteriorIncidents.Settings.DecoBox` · `DecoHold`
+- 방 장식 발광(모듈 포인트 빛 · 전구 · 얼음빛, 하늘 껍질 뺌) 6% · 방 조명 · 조명 판 40% (`InteriorAtmosphere.SetIncidentDim`, `InteriorMode`가 이어 줌) → 분전함을 하나 고칠 때마다 그만큼 밝아짐, 다 고치면 해결 · 분전함은 내려가 사라짐
+- 분전함 자리: 벽 · 난간에 등을 대고 문 앞에 설 바닥 · 옆 틈 · 문길 밖 (`InteriorSpots.NearDoor` · `IgnoredForSpots`)
+- `InteriorSpots`: 바닥을 높여 지은 방 (시작 자리가 칸 바닥보다 0.5 ~ 3m 높음 = 요새 하나)은 그 높이를 걷는 바닥으로 — 요새에 바닥 자리가 하나도 안 잡히던 문제 (주민 부탁 물건 · 상자도)
+- 모델 `BlenderWork/InteriorProps/stage_incident_builder.py` → `Art/Models/Interior/Incident/SM_IncDecoBox.fbx` · 메뉴 SpaceStation/Interior/Setup Stage Incidents (CONNECT A6) · 씬 `Main.unity` 사고 설정에 `DecoBox` 연결 (같은 GUID라 글로 넣음)
+- 안내 글: 장식 조명 꺼짐 = "조명 분전함을 찾아 고쳐 주세요"
+
+**main에서 따로 할 것**
+
+- 없음 (씬 연결까지 넣음 — main Unity에서 열어 분전함이 비어 있으면 위 메뉴 한 번)
+
+### `narrative` 합칠 때
+- [ ] 서사판 씬도 같은 메뉴 (Setup Stage Incidents)로 분전함 연결
+
+## M-368. 단계별 내부 상황 U2 ① 놀이기구 · 쇼 멈춤 (CONNECT_1121 A6, 2026-11-27, `main` — tycoon과 같은 코드)
+
+**main에 넣은 것**
+
+- `InteriorIncidents.Ride.cs`: 2단계 방의 탈것 · 쇼 · 대표 장치 16종을 꺼 둠 (각 기구의 OnDisable이 제자리에 세우고 타던 사람을 내려 줌 — 방을 나갈 때와 같은 길) · 사람 손 장식은 `InteriorOrbit.SpeedScale`로 천천히 멈춤 (물고기 · 구름 · 거품 · 플라스마 · 기체 · 흐름 · 돌은 그대로) · 그 기구가 만든 좌석 · 버튼은 `InteriorInteractable.Blocked` = "운행 정지" · 바닥 운행 조작반 (레버 6 · 경고등 6, 차단기 규칙 `TripPattern` · `Press` 그대로) → 다 올리면 바로 다시 움직임
+- `InteriorIncidents.Settings.RideConsole` · 메뉴 Setup Stage Incidents에 한 줄 · 씬 `Main.unity` 연결 (같은 GUID라 글로 넣음)
+- `TrySpawn`: 뽑힌 상황을 그 방에 못 놓으면 같은 방의 다른 상황부터 (기본 방도 — 벽 자리가 없어 누출을 못 놓으면 다른 사고) · 말풍선 자리 `BubbleAt` (바닥 소품 위)
+- 모델 `SM_IncRideConsole.fbx` (stage_incident_builder.py)
+
+**main에서 따로 할 것**
+
+- 없음
+
+### `narrative` 합칠 때
+- [ ] 서사판 씬도 같은 메뉴 (Setup Stage Incidents)로 조작반 연결
+
+## M-369. 단계별 내부 상황 U2 ③ 놀이 소품 흩어짐 (CONNECT_1121 A6, 2026-11-27, `main` — tycoon과 같은 코드)
+
+**main에 넣은 것**
+
+- `InteriorIncidents.Toys.cs`: 2단계 방 바닥 2 ~ 3곳에 놀이 소품 (공 · 별 쿠션 · 고리) + 바구니 하나 → 주워(F) 바구니에 넣기(F), 한 번에 하나만 (`InteriorInteractable.Blocked`로 까닭 표시) → 다 담으면 해결 · 바구니는 담긴 채 작아지며 사라짐 · 소품마다 작은 빛 (어두운 방에서 찾게)
+- `InteriorIncidents.Settings.Toys` · 메뉴 Setup Stage Incidents에 한 줄 · 씬 `Main.unity` 연결 (같은 GUID라 글로 넣음) · 모델 `SM_IncToys.fbx` (stage_incident_builder.py — `tube`에 고정 기준 방향 `up` 더함, 다른 소품 모양은 그대로)
+- 소리는 예정 자리 (줍기 = `CratePickup`, 넣기 = `OportPlop`)
+- U2 2단계 셋 끝 (M-367 · M-368 · M-369)
+
+**main에서 따로 할 것**
+
+- 없음
+
+### `narrative` 합칠 때
+- [ ] 서사판 씬도 같은 메뉴 (Setup Stage Incidents)로 바구니 · 소품 연결
+
+## M-370. 단계별 내부 상황 U3 3 · 4단계 (CONNECT_1121 A6, 2026-11-27, `main` — tycoon과 같은 코드)
+
+결정 (사용자 2026-11-27, 셋 다 추천안): 물길 막힘 = 물가 물꼬 판 · 등불 순서 = 새 바닥 등불 4개 길이 고정 · 신호 흐트러짐 = 다이얼 2개 칸 맞추기.
+
+**main에 넣은 것**
+
+- `InteriorIncidents.Garden.cs`: 3단계 물길 막힘 (물 있는 방 — 물가 물꼬 판, 바퀴 셋 · 눈금 다섯, 상황 동안 폭포 메시 · 물보라 · 분수가 멈춤) · 등불 순서 · 4단계 별빛 등불 (등불 넷이 한 줄 · 안 되면 모아 놓고 순서대로 깜빡 → 같은 순서로 F, 틀리면 다시 보여 줌) · 덩굴 웃자람 (2 ~ 3곳 F 길게) · 신호 흐트러짐 (다이얼 둘 · 화면 목표 · 지금 파형)
+- 규칙 `InteriorIncidentRules.NotchTargets` · `TurnNotch` · `NotchesSolved` · `LampOrder` · `PressLamp` + 시험 2 · `InteriorWaterfallFx.LandingCount` · `InteriorFountainFx.SetFlowing`
+- `InteriorSpots.RaisedFloor`: 바닥을 낮춰 지은 층도 (AI 중추 −0.75m · 수리 사령부 −0.78m — 바닥 자리가 0이었음, 요새 +1.85m와 함께)
+- `Settings` 다섯 칸 · 메뉴 Setup Stage Incidents 다섯 줄 · 씬 연결 (같은 GUID라 글로) · 모델 다섯 (stage_incident_builder.py — `leaf` 잎 도우미 더함)
+
+**main에서 따로 할 것**
+
+- 없음
+
+### `narrative` 합칠 때
+- [ ] 서사판 씬도 같은 메뉴로 다섯 소품 연결
+
+## M-371. 단계별 내부 상황 U4 1단계 (CONNECT_1121 A6, 2026-11-28, `main` — tycoon과 같은 코드)
+
+결정 (사용자 2026-11-28, 셋 다 추천안): 홀로 패널 = 칸 6개 2 × 3 · 냉각 코어 = F 길게 한 번 · 정비 로봇 = 바닥 받침 로봇 팔. 이것으로 1 ~ 4단계 48곳 모두 그 단계 상황 (② 단계별 상황 끝).
+
+**main에 넣은 것**
+
+- `InteriorIncidents.Tech.cs`: 1단계 홀로 패널 오류 (벽 홀로 판 6칸 중 2 ~ 3칸 경고 = 밝은 주황 깜빡 + 어두운 '!' → 경고 칸만 F, 틀리면 투사 막대 스파크 · 칸 번쩍 · 처음으로 — 차단기 규칙 그대로) · 냉각 코어 과열 (유리 카트리지 주황 맥동 · 김 · 온도 막대 · 경고등 → F 길게 한 번, 필터 시간) · 정비 로봇 멈춤 (바닥에서 올라온 로봇 팔이 축 늘어짐 · 머리 등 깜빡 · 팔꿈치 스파크 → F 길게 2초 → 일어나 일하고 접혀 내려감)
+- 발광 칸: 모델 재질 `M_IncGlow`를 `Art/Materials/FX/M_IncGlow.mat` (반투명 · 발광 URP Lit, 메뉴가 만듦)으로 바꿔 끼우고 블록으로 물들임
+- 로봇 팔 = 관절 계층 FBX (Blender bake 끔 + Unity `bakeAxisConversion` — 메뉴 `StageIncidentSetup.FixJointedImport`가 켬): 뿌리가 90° 돌아 있어 빈 받침 아래에 넣고, 관절 축은 놓을 때 월드 위 · 오른쪽을 관절 로컬로 바꿔 둠
+- `Settings` 일곱 칸 (`HoloPanel` · `CoolantCore` · `RobotArm` · `Glow` · `BotHold` · `HoloHeight` · `CoolantHeight`) · 메뉴 Setup Stage Incidents 세 줄 + 발광 재질 · 씬 연결 (같은 GUID라 글로) · 모델 셋 (stage_incident_builder.py — IncHoloPanel · IncCoolantCore · IncRobotArm)
+- 소리는 빌린 자리 (홀로 웅 · 승강기 버튼 · 끓음 · 필터 교체 · 지직 · 수리 시작 · 서보) — 새 소리는 사운드 작업 때
+
+**main에서 따로 할 것**
+
+- 없음 (tycoon에서 1단계 방 23곳 × 셋 = 69번 놓임 · 모두 바라보고 F로 해결 · EditMode 726, main은 csc 컴파일 검사)
+
+### `narrative` 합칠 때
+- [ ] 서사판 씬도 같은 메뉴로 세 소품 · 발광 재질 연결 (로봇 팔 FBX의 `bakeAxisConversion`은 메타 파일에 들어 있음)
+
+## M-372. 위치 표시 ③ (CONNECT_1121 3번, 2026-11-28, `main` — tycoon과 같은 코드)
+
+결정 (사용자 2026-11-28, 셋 다 추천안): 테두리 + 화면 끝 화살표 · 상황 동안 늘 · 상황 + 주민 부탁.
+
+**main에 넣은 것**
+
+- `InteriorFocusMarker` (새 파일, 화면 UI만): 대상 둘레 네 모서리 테두리 (숨 쉬듯 벌어졌다 좁혀지며 밝아졌다 어두워짐 — 색만이 아니라 밝기 · 움직임), 화면 밖 · 등 뒤 · 가장자리 48px 띠면 꺾쇠 화살표, 글 한 줄 (화면 안에 머물고 화살표와 안 겹침), 모든 조각에 어두운 그림자
+- `InteriorIncidents.TryGetFocus` (새 파일 `InteriorIncidents.Focus.cs`): 지금 손댈 것 — 여러 개 고치는 상황은 안 고친 것 중 가장 가까운 것 (분전함 · 덩굴 · 소품), 들고 있으면 바구니, 소화기를 안 들었으면 소화기, 등불은 한 줄 전체, 나머지는 소품
+- `InteriorRequests.TryGetFocus`: 화분 · 환풍구 · 가져다주기 물건 (안 들었으면 물건 방, 방을 아직 안 지었으면 그 방 가운데) · 주민
+- `InteriorBuilder.TryGetWayPoint`: 열린 통로로 이어진 방을 넓이 우선으로 찾아 다음 방으로 가는 가장 가까운 옆문 가운데 (문 높이), 위아래로만 이어졌으면 이 방 이동 장치
+- `InteriorMode`: `_focus` (BuildOverlay에서 맨 아래 층) · `LateUpdate` → `UpdateFocusMarker` (상황 = 주황 · 부탁 = 청록, 다른 방이면 문 + "○○ 쪽 문" · "○○ 지나 △△" · "△△ · 위아래 이동 장치", 패드 · 목적지 판 · 들고 나는 중 숨김)
+
+**main에서 따로 할 것**
+
+- 없음 (tycoon에서 플레이 확인 — 같은 방 · 돌아섬 · 옆방 문 · 부탁 · EditMode 726, main은 csc 컴파일 검사)
+
+### `narrative` 합칠 때
+- [ ] 서사판 내부에도 같은 코드라 그대로 (침입 드론은 지금 대상 아님 — 사용자 결정)
+
+## M-373. 새 관계 ④ V1 — 효과 종류 14 + 관계 틀 (CONNECT_1121 3번, 2026-11-28, `main` — tycoon과 같은 코드, 데이터는 tycoon만)
+
+결정 (사용자 2026-11-28): 바깥 먼저 4단위 · 잘 짓기와 막 짓기 차이 10 ~ 20% · 놓친 사고는 나쁜 이웃 옆에서만 한 번 번짐 · 곁가지 안쪽 얼굴은 셋만.
+
+**main에 넣은 것 (코드만)**
+
+- `AdjacencyEffect` 끝에 14 (충방전 속도 · 번지기까지 시간 · 서비스 정원 · 이민선 승객 · 역병 유입 · 수리 시간 · 화물 양 · 연구 속도 · 정책 대기 · 격추 · 피격 · 튕김 · 통신 세기 · 해독 속도) — 번호 유지
+- `AdjacencyEffects` (새 파일): 더하는 값 · 낮을수록 좋음 · 이름 · 아이콘 모양 · 그 모듈에 뜻이 있는지 (`Relevant` — 기존 셋은 늘 참)
+- `AdjacencyRule`: `_anyTarget` ("아무 방 ← …") · `Create` · `AdjacencyRuleSet.EditorSetRules` · `AdjacencyTag.Members` (설명 괄호 속 모듈)
+- `AdjacencySystem`: 종류별 합 (`Multiplier` · `Addend` · `Value`), 설명 (태그 뒤 모듈 이름 · 모든 모듈 관계는 "옆 모듈마다")
+- 시스템 연결 (`AdjacencyLookup` 또는 `Sim.Adjacency`): 파손 (번짐 · 수리 시간 · 피격) · 방어 (격추 · 손상 통제실 둘레) · 서비스 정원 · 화물 · 유성우 피격 · 튕김 · 이민선 승객 · 정책 대기 · 통신 세기 · 해독 · 배터리 충방전 · 연구 속도 — **규칙이 없으면 × 1 · + 0이라 결과 그대로** (tycoon 봇 재확인 바이트까지 같음)
+- main에 없는 것: 역병 유입 (`PlagueSystem`이 main에 없음 — `StationSimulation.PlagueChanceScale`만 있고 쓰는 곳 없음)
+- `AdjacencyRelationSetup` (새 메뉴 Setup Relations): 엔드리스 관계 37개 표 — **캠페인 규칙 묶음(거주 타워 규칙이 있으면) 멈춤**. main 데이터는 그대로 (A4 — 통합 밸런싱 때)
+- 봇: `BalanceBot.IgnoreAdjacency` (비교용) · 새 효과 자리 점수 · 제련 가공 짝을 건설 목록에서 태그로 · `BalanceRunSettings.IgnoreAdjacency`
+- 시험 `AdjacencyRelationTests` 6 (실제 관계 표는 태그 · 모듈 파일만 봄 — main에서도 통과)
+
+**main에서 확인**: csc 컴파일 (런타임 · 에디터 · EditMode 시험) — 플레이 · 봇은 tycoon에서 (EditMode 732).
+
+## M-374. 새 관계 ④ V2 — 기본 사고 넷의 안쪽 얼굴 (CONNECT_1121 3번, 2026-11-28, `main` — tycoon과 같은 코드, 데이터는 tycoon만)
+
+결정 (사용자 2026-11-28, 넷 다 추천안): 누출 좋은 이웃 = 옆방 문가 차단 밸브 · 연구소 옆 = 틀려도 그대로 · 환기 경보 잦음 = 그 방 확률 2배 · 원인 · 결과 한 줄 = 알림 줄 + 말풍선 둘째 줄. 놓친 사고는 나쁜 이웃 옆에서만 그 방으로 한 번 번짐 (V1 때 결정).
+
+**main에 넣은 것 (코드만)**
+
+- `InnerFace` (안쪽 얼굴 14 — 비트) · `AdjacencyEffect.InnerOnly` (바깥 수치 없는 "안쪽만" 관계) · `AdjacencyRule._inner` · `AdjacencySystem.InnerFor` · `FindInnerRule` · 건설 메뉴 설명 "안: …"
+- `IncidentMiss` + `StationSimulation.MissIncident(…, mods)` (손실 없음 · 절반 · 만족도 지킴 · 물 회수) — 규칙이 없으면 예전 그대로
+- `InteriorIncidents.Neighbors.cs` (새 파일): 이웃 판정 · 사고 변형 (옆방 차단 밸브 · 문 옆 소화기 · 불길 두 곳 · 스위치 하나 · 틀려도 그대로 · 실드가 받쳐 줌 · 환기구만 · 필터 두 장 · 방사선 경보 · 잦음) · 원인/결과 한 줄 · 번짐 · 좁은 방 자리 고르기 (`MountPick`)
+- `InteriorIncidents.cs`: 사고마다 처리 시간 (`Window`), `Activate` (원인 한 줄), 번짐 (놓침 뒤 그 방에 같은 사고), 말풍선 둘째 줄, 해결 · 놓침 한 줄 · `InteriorIncidents.Focus.cs` (가까운 쪽 밸브 · 소화기 · 불길, 옆방이면 그 방)
+- `InteriorIncidentRules.TripPattern(rng, count)`
+- 시험 `AdjacencyRelationTests` +2
+
+**main에서 확인**: csc 컴파일 (런타임 · 에디터 · EditMode 시험) — 플레이는 tycoon에서 (꾸민 시험 정거장, EditMode 734). main 데이터 = 캠페인 규칙 그대로라 안쪽 얼굴이 없음 (통합 밸런싱 때).
+
+## M-375. 새 관계 ④ V3 — 현장 수리 · 부탁 · 소음 민원 (CONNECT_1121 3번, 2026-11-28, `main` — tycoon과 같은 코드, 데이터는 tycoon만)
+
+결정 (사용자 2026-11-28, 추천안): 소음 민원 = 옆 소음원 · 활기 방 문가 벽에 흡음 덮개 달기.
+
+**main에 넣은 것 (코드만)**
+
+- `InnerFace` V3 아홉 (수리 빨리 · 지점 하나 적게 · 옆방 물건 · 이 방에서 · 말동무 보상 ↑ · 보상 ↑ · 가벼움 · 보상 ↓ · 소음 민원)
+- `RequestKind.Noise` (끝에 더함) · `ResidentRequestRules.Pick(water, fetch, fix, noise, …)` (예전 호출 그대로) · Title · Ask · Thanks
+- `StationSimulation.CompleteResidentRequest(…, scale)` — 만족도 · 연구 포인트 확률에 곱함 (기본 1 = 예전 그대로)
+- `InteriorRequests`: 이웃 관계 → 소음 민원 (흡음 덮개 = 환풍구 모델 연보라, 시끄러운 방의 문가) · 옆방 물건 · 보상 배율 · 가벼움 · 위치 표시 · 패드 표시
+- `InteriorFieldRepair`: 손상 지점 −1 · F 60% · 안내 한 줄
+- 시험 `AdjacencyRelationTests` +1
+
+**main에서 확인**: csc 컴파일 — 플레이는 tycoon에서 (주민 14명 꾸민 시험 정거장, EditMode 735). main 데이터 = 캠페인 규칙 그대로라 안쪽 얼굴이 없음.
+
+## M-376. 새 관계 ④ V4 — 상태 화면 · 곁가지 셋 (CONNECT_1121 3번, 2026-11-28, `main` — tycoon과 같은 코드, 데이터는 tycoon만) — ④ 끝
+
+결정 (사용자 2026-11-28, 추천안): 구조 프레임 통로 비상 공구함 = 들면 다음 일 하나 빨리 · 관제소 지도 = 코어 옆일 때만.
+
+**main에 넣은 것 (코드만)**
+
+- `InteriorSituations` (새 파일): 지금 사고 · 첫 부탁 요약 · `NextStep` · `HasInner` — `InteriorMode.LateUpdate`가 채움
+- `InteriorEmergencyKit` (새 파일): 구조 프레임(완충 태그) 방 바닥에 비상 공구함 · 들면 `InteriorInteractable.Work` 일 하나를 F 50%
+- `InteriorMode.UpdateHold`: 공구함 배율 · 안내 · 다 쓰면 알림
+- `InteriorWayfinding`: 표지판 둘째 줄 "! 사고 · …" / "! 부탁 · …" 깜빡임
+- `InteriorStatusScreens.AppendNeighborLines`: 이웃 · 도움 · 위험 줄 (최대 6)
+- `InteriorStationMap`: `InnerFace.MapAlerts`면 사고 방 '!' · 부탁 방 '?'
+- 사고 · 현장 수리 상호작용에 `Work`, 사고 알림 "옆 통로에 비상 공구함", 조사 고침 ("수원이")
+
+**main에서 확인**: csc 컴파일 — 플레이는 tycoon에서 (EditMode 735). main 데이터 = 캠페인 규칙 그대로 (관제소 지도 표시 · 안쪽 얼굴 없음). 비상 공구함은 안쪽 얼굴이 있는 관계 표에서만 (`AdjacencySystem.HasInnerFaces` — main 캠페인엔 안 나옴), 허브 표지판 상황 표시는 표시만이라 main에도.
+
+## M-377. 열 온기 ⑤ W1 — 모듈마다 알맞은 온도 (CONNECT_1121 3번, 2026-11-28, `main` — tycoon과 같은 코드, 값은 tycoon만)
+
+결정 (사용자 2026-11-28, 추천안): 온기 구간 열 0.5 ~ 4 · 전력 -20% · 생산 +15% · 칸 단위 열이 열릴 때 함께 · 서늘함 한도 = 보통의 절반 · 데이터 센터 발열 1.
+
+**main에 넣은 것 (코드만)**
+
+- `HeatPowerConfig` (새 파일 — 따뜻함 · 서늘함 모듈 목록 · 온기 구간 · 효과 · 안쪽 얼굴 · 배전 범위 값)
+- `HeatSystem.Comfort` (null = 예전 그대로): 모듈마다 한도 `LimitOf` (서늘함 = 절반) · `IsWarm` · `PowerDemandMultiplier` · 생산 배율에 온기 +15% · 배치 미리보기 `PreviewHeatAt` · `PreviewSource` · 글 `PreferenceText` · `StateText` · `PreviewText`
+- `ResourceSimulation.Tick(…, powerMultipliers, …)` (모듈별 전력 소비 배율, null = 1) · `StationModuleStats.PowerMultipliers`
+- 표시: `HeatMapView` 온기 상자 · "♨ 온기" 라벨 · 상태 줄 (main의 방사선 줄과 합침) · 과열은 모듈 한도로 · `InteriorHeatBoard` · 정보 창 · 건설 메뉴 · 배치 안내 한 줄
+- 봇 `ThermalScore` (관계를 보는 봇만, 설정이 없으면 0) · 시험 `HeatTests` +4
+
+**main에서 확인**: csc 컴파일 — 플레이 · 봇 측정은 tycoon에서 (EditMode 739). main에는 설정 에셋 · 씬 연결이 없어 열은 예전 그대로 (캠페인 5장 열은 통합 밸런싱 때). 데이터 센터 발열도 tycoon 데이터만.
+
+## M-378. 열 온기 · 과부하 ⑤ W2 — 방의 온도 · 배전 범위 (CONNECT_1121 3번, 2026-11-28, `main` — tycoon과 같은 코드, 값은 tycoon만) — ⑤ 끝
+
+결정 (사용자 2026-11-28, 추천안): 배전 범위 = 발전 모듈 · 배터리에서 3칸 · 대전력 = 전력 5 이상 (A11 안쪽만).
+
+**main에 넣은 것 (코드만)**
+
+- `HeatSystem.Rooms` (새 파일, `HeatSystem`은 partial): `IsCoolRoom` (방열판이 맞닿은 방) · `IsHeavyBasic` (전력 ≥ 기준 · 발열원 · 레시피 결과 제외) · `IsPowerSource` · `InReach` · `IsOverloaded` · 글 `OverloadText` · `OverloadPreviewText` · 상태 화면 `AppendRoomLines`
+- 사고: `KindWeight` · `Biased(…, room)` (환기 ×2 · 과열 방 화재 ×2 · 배전 범위 밖 차단기 ×2 · 서늘한 방 차단기 ×0.5, 환기만이면 예전 목록 그대로) · 과열 방 = 불길 두 곳 · 배전 범위 밖 = 스위치 +1 · 원인 · 해결 한 줄
+- 부탁 `Request.Warm`: 따뜻한 방 = F 시간 배율 · 보상 배율 ("♨ 따뜻한 방이라 보상 ↑")
+- 상태 화면 맨 앞에 방의 온도 · 배전 줄 · 정보 창 배전 줄 · 배치 안내 배전 줄
+- 시험 `HeatTests` +3
+
+**main에서 확인**: csc 컴파일 — 플레이는 tycoon에서 (EditMode 742). 설정(`Comfort`)이 없으면 모두 꺼짐 — main 캠페인은 그대로. 봇 보고서 "열 · 배전 (끝)" 줄은 tycoon만 (main 봇엔 열 설정 연결 · 광맥 줄이 없음).
+
+## M-379. 집 환경 줄 — 한도를 넘으면 글자로도 (CONNECT_1121 7번 ①, 2026-11-28, `main` — tycoon과 같은 코드)
+
+tycoon이 M-120 · M-122 · M-124 (칸 단위 방사선 · 폭풍 · 안내)를 받아 국가급 해금 선택 "방사선 차폐"로 열면서 (tycoon `MERGE_NOTES_TYCOON` 7번 ①) 플레이 확인에서 찾은 것.
+
+**main에 넣은 것 (코드만)**
+
+- `SelectionActionsPanel.HomeEnvironmentLine`: 방사선 · 열이 한도를 넘으면 숫자 뒤에 " 넘음" (전에는 주황 / 초록 색으로만 — 사용자 색약 규칙). 정보 창 너비 때문에 한도 숫자는 넣지 않음 (한도는 위쪽 안내 줄 "방사선 높은 집 N (한도 4 …)")
+
+**main에서 확인**: csc 컴파일 — 플레이는 tycoon에서 (핵융합로 옆 집 "집 환경 방사선 5 넘음").
+
+### `tycoon` 합칠 때
+- [x] 2026-11-28 같은 코드 (tycoon 7번 ① 커밋).
+
+## M-380. 판이 정하는 가동률 고리 (CONNECT_1121 7번 ③, 2026-11-28, `main` — tycoon과 같은 코드, 쓰는 쪽은 tycoon만)
+
+tycoon 대륙급 공급 사슬 (사용자 결정 2026-11-28: 고급 모듈이 금속 · 식량 · 물을 계속 먹어야 제 성능, 끊기면 효율만 떨어짐)이 서비스 · 방어 모듈의 효과까지 낮추려고 넣은 공통 고리. 생산은 이미 있는 `ModuleProductionScale`(M-362)을 씀.
+
+**main에 넣은 것 (코드만)**
+
+- `StationSimulation.ModuleStrengthScale` (`Func<ModuleInstance, float>`, null = 1) · `StrengthScaleOf(module)`
+- `StationModuleStats`: 가동률 `Strength` (서비스 정원 · 방어 · 화물 · 모듈 효율 표시) · 연구 속도 보너스 (`ResearchSpeedBonus` 합) · 수리 슬롯 (`RepairSlots` × 배율 내림)에 곱함
+
+**main에서 확인**: csc 컴파일 — main 캠페인은 고리를 쓰지 않음 (null = 예전 그대로). 플레이 · 시험은 tycoon (`SupplyChainTests` · EditMode 770).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-28 같은 코드 (tycoon 7번 ③ 커밋).
+
+## M-381. 판이 더하는 만족도 상한 · 방문 간격 · 습격 · 평판 고리 (CONNECT_1121 7번 ④, 2026-11-28, `main` — tycoon과 같은 코드, 쓰는 쪽은 tycoon만)
+
+tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 1종 · 3단계 진화 넷 합성 · 가동 중 전체 보너스 + 엔드리스 시작 · 그레이박스 먼저)이 쓰는 공통 고리. 상징 모듈 정의 · 에셋은 tycoon만 (main 레시피 목록에는 없음).
+
+**main에 넣은 것 (코드만)**
+
+- `StationSimulation.SatisfactionCapBonus` (`Func<float>`, null = 0) → `StationModuleStats.RefreshNeeds`의 정책 상한에 더함
+- `ContactSystem.IntervalScale` (`Func<float>`, null = 1 — 다음 방문까지 시간에 곱함, 바닥 0.05) · `RaidChanceBonus` (`Func<float>`, null = 0 — 무법 선단을 경계할 때 습격 확률에 더함) · `AdjustReputation(faction, delta)` (경쟁 세력은 그대로)
+
+**main에서 확인**: csc 컴파일 — main 캠페인은 고리를 쓰지 않음 (null = 예전 그대로). 플레이 · 시험은 tycoon (`SymbolTests` · EditMode 776).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-28 같은 코드 (tycoon 7번 ④ 커밋). tycoon `RecipeSetup`에는 4단계 상징 정의 `StellarPrism` · `SymbolId` · `SetupSymbolOnly` · 칸 목록 두 줄이 더 있음 (main에서 RecipeSetup을 고치면 합칠 때 그 줄들을 살릴 것).
+
+## M-382. 외부 위협 1차 X1c · X1d — 함대 세부 전투 · 함선 모델 · 바깥 표시 · 포수석 (2026-11-28, `main` — tycoon과 같은 코드)
+
+결정 (사용자 2026-11-28): 범위 = 포수 의자까지 / 정찰선 = 부서짐으로 파괴 · 호위함 = 단계별 손상 · 기함 = 파츠별 무력화 ("가장 마지막 단계의 엔드 컨텐츠 — 키워 온 노력과 시간에 맞는 큰 재미를 주는 디테일") / 모델을 가져오기 전에 파츠 분할 / 지구급 정거장에서도 위협을 느낄 크기 / 기함 6파츠 (주포 둘 −35% 씩 · 방패 발생기 선체 피해 −60% · 격납고 = 침입 드론 · 엔진 = 물러가지 못함 · 함교 = 체력) / 함선 크기 = 정거장 긴 변 × 0.8 (최소 30칸) · 호위함 1/5 · 정찰선 1/12 / M-340 시안 승인.
+
+**main에 넣은 것**
+
+- `RaidFleetConfig` 세부 전투 칸 (`_detailedCombat` **기본 꺼짐** — 켜지 않으면 M-338 · M-339와 같음) · 손상 단계 포격 기여 (0.7 · 0.4) · 파츠 체력 비율 · 주포 −35% · 방패 0.4배 · 파츠에 갈 확률 0.6 · 포수석 (피해 1.5 · 식는 시간 0.6초 · 조준 허용 2.5°) · `EditorSetDetailed`
+- `RaidFleetSystem`: `RaidPart` · `RaidShip.Parts` · `DamageStage` · `DamagePart` · `DamageHull` · `FirepowerScale` · `PartAlive` · `ShieldUp` · `PartDestroyed` 이벤트 · 엔진이 꺾이면 남은 시간 멈춤 · 격납고가 꺾이면 드론 없음 · 궤도 포격은 방패 무시
+- `MeteorShowerSystem.RaidHitScale` (습격 포격 파 크기 = 포격 기여, null = 예전 그대로)
+- 새 파일: `Building/RaidFleetView` (습격 방향에 늘어섬 · 다가옴 · 손상 연기 / 불 · 파츠 폭발 · 방패 거품 · 부서짐 · 물러감 · 카메라 최대 거리) · `UI/RaidFleetPanel` (카드 고르기 = 가운데, 전투 중 = 왼쪽 위) · `Editor/RaidFleetArtSetup` (재질 27 · 모델 가져오기 설정 · 연기 재질) · `Interior/InteriorGunnerSeat` · 시험 `RaidFleetDetailTests`
+- `InteriorExteriorView.RenderExterior` (바깥 아무 자리에서 그림 — 포수석) · `InteriorStarfall` (궤도 방어망 '별똥별 막기' 의자 = 습격 중 포수석)
+- `InteriorTemplateBuilder.GunnerSeat` + 방어 포탑 · 방어 포대 · 요새 포대 · 궤도 방어망 프리팹 다시 지음 (IT_* 템플릿 에셋은 그대로 — 예전 하늘 승강판 자리 유지) · 요새 포대 하늘 문 메시 (지금 코드로 다시 만들어짐)
+- 모델: `Art/Models/Raid/SM_Raid_{Scout,Escort,Flagship}_{Outlaw,Merchant,Scholar}.fbx` (파츠 `Part_*`) + 재질 · `Art/Models/Interior/SM_Prop_GunnerSeat.fbx` · `Art/Materials/FX/M_RaidSmoke.mat` · `BlenderWork/RaidFleet/raidfleet_builder.py --parts` · `BlenderWork/InteriorProps/gunner_builder.py`
+
+**main에서 확인**: csc 컴파일 (main_rt · Editor · EditMode 시험). 플레이 · 시험은 tycoon (EditMode · 포수석 넷 보고 F → 쏘기 → ESC).
+
+**main에서 따로 할 것 (서사판 몫)**
+
+- 씬 연결: 정거장 아래 `RaidFleetView` (모델 목록 = `RaidFleetArtSetup.Setup()`, 연기 · 불꽃 · 방패 재질) · `RaidFleetPanel` · 캠페인 습격 설정에서 `_detailedCombat`을 켤지 (7장)
+
+### `tycoon` 합칠 때
+- [x] 2026-11-28 같은 코드 (tycoon 외부 위협 1차 커밋). tycoon만: `TycoonSetup.SetupRaidFleet` · 방문 세력 해금 선택 = `Contact | FleetRaid` · 역병 · 비리 창 위치.
+
+## M-383. 자유 건설 공통 고리 · 진화 모듈 건설 탭 · 진화 썸네일 (12-12, 2026-11-29, `main` — tycoon과 같은 코드, 쓰는 쪽은 tycoon만)
+
+결정 (사용자 2026-11-29, CONNECT 9번 · 모두 추천안): 타이쿤 새 게임 "자유 건설" = 난이도 화면 넷째 칸 · 진화 모듈 건설 메뉴에 바로 · 저장 자원 가득 · 비용 없음 · 전력 그대로 · 위기 끔 / 약하게 (노멀 × ½) / 보통 · 게임 오버 없음 · 규칙 모두 열림 · 한도 없음. 판을 여는 쪽 (`SandboxSystem` · 메인 메뉴 칸 · 시뮬레이션 호스트)은 tycoon만.
+
+**main에 넣은 것 (모두 기본값 = 예전 그대로)**
+
+- `ResourceSimulation.Unlimited` (비용 늘 냄 · 안 깎임 · 저장 자원 틱마다 가득) · `SynthesisSystem.AllRecipesOpen` · `StationProgression.NoLimits` · `DamageSystem.Immune` · `GameSession.NoGameOver` · `EventScheduler.Suppressed` (`Held` = 튜토리얼 멈춤 또는 Suppressed) · `MeteorShowerSystem.IntervalScale` · `StationSimulation.FreeBuild`
+- `DifficultyPreset.ForSandbox` · `SandboxCrisis` · `GameStartOptions.Sandbox` · `SandboxCrisis` · 저장 정보 `SaveMeta.Sandbox` · `SandboxCrisis` (예전 저장 = false)
+- 건설 메뉴: `ModuleCategory.EvolvedPower` ~ `EvolvedDefense` ("진화 생산" 등, 에셋에는 쓰지 않음) · `BuildCategories.TabOf` (null = 모듈 분류) · `BuildController` (FreeBuild 판이면 레시피 결과를 목록에 · 진화 탭) · `BuildMenu.FitWidth` (버튼 줄이 화면보다 길면 줄여 맞춤 — 진화 탭 14 ~ 15개)
+- 화면 글: `ResourcePanel` (FreeBuild면 한도 대신 "자유 건설 · 위기 …") · `StatusBar` (한도 없음이면 한도 증가 안내 끔) · `RaidFleetPanel` (Suppressed면 비장의 카드 고르기 숨김)
+- 진화 모듈 썸네일 48 (`Art/UI/Thumbs/TH_Evo_*`, 진화 ModuleData `_icon`) + 도구 `EvolvedThumbnails` (메뉴 SpaceStation/UI/Build Evolved Thumbnails — 미리보기 장면에서 찍음, 아이콘 없는 것만)
+
+**main에서 확인**: csc 컴파일 (main_rt · Editor · EditMode). 플레이 · 시험은 tycoon (메인 메뉴 → 자유 건설 → 게임, EditMode 806 · `SandboxTests` 8).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드 (tycoon d349155c). tycoon만: `SandboxSystem` · `SimulationHost` 판 설정 · `MainMenuController` 넷째 칸 · `PlagueSystem` · `CorruptionSystem` `ChanceScale` · `SandboxTests` · 상징 모듈 썸네일. 진화 ModuleData 에셋은 브랜치마다 값이 달라 `_icon` 줄만 맞춤.
+
+## M-384. 도전 과제가 듣는 알림 고리 (12-13, 2026-11-29, `main` — tycoon과 같은 코드, 듣는 쪽은 tycoon만)
+
+결정 (사용자 2026-11-29): 엔드리스 도전 과제 40개 (숨은 과제 8 · 메인 메뉴 목록 · 달성 알림 · 판을 넘어 누적 · 보상 없음 · 자유 건설 판은 꺼짐, 목록 = tycoon docs/achievements.md). 판정 · 기록 · 화면은 tycoon만.
+
+**main에 넣은 것 (알림만 — 동작은 그대로)**
+
+- `SocialCrisisSystem.Chosen` (선택지를 고름) · `InteriorInteractable.AnyCompleted` / `NotifyCompleted` (내부 상호작용이 끝남 — 내부 모드가 부름) · `InteriorMode.AnyEntered` · `AnyRequestCompleted` · `InteriorStarfall.RoundEnded` (막은 수) · `InteriorFireworkShow.ShowFinished` (관람석에서 끝까지) · `InteriorGunnerSeat.PartDestroyed` (포수석 탄으로 파츠를 꺾음)
+
+**main에서 확인**: csc 컴파일 (main_rt · Editor · EditMode). 플레이 · 시험은 tycoon.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드. tycoon만: `AchievementConfig` · `AchievementBook` · `AchievementTracker` · `AchievementSetup` · Resources/AchievementConfig.asset · 메인 메뉴 [도전 과제] · `CorruptionSystem.Chosen` · `AchievementTests`.
+
+## M-385. 8번 X-레이 지도 (내부 1인칭) · 습격 창 자리 (2026-11-29, `main` — tycoon과 같은 코드)
+
+결정 (사용자 2026-11-29): 젤다 신수 X-레이 지도처럼 3D 축소 모형 + 빛나는 외곽선 + 옅은 면 / 작은 지도 늘 보임 + 키로 크게 / 플레이어 = 서 있는 그 자리의 붉은 형광 작은 점 (떠 있는 핀 X) / 손상 모듈 = 붉은색 + 밝기 깜빡임.
+
+**main에 넣은 것**
+
+- 새 파일 `Interior/InteriorXRayMap`: 패드 홀로그램 메시 (`PadHoloSet`)로 정거장 모든 모듈을 먼 자리 (0, 6000, 0)에 쌓고 전용 카메라 → 화면. 작게 = 자원 창 아래 끝을 따라감 (천천히 돎) · 크게 (M) = 화면 높이 82 % · 맨 위 · 뒤 어둡게 · 끌어서 돌리기 · 휠 확대 · 시점 · 이동 멈춤 · M / ESC 작게 (ESC는 지도만 닫음). 지금 방 밝게 · 같은 층 보통 · 다른 층 흐리게 · 사고 · 부탁 = 하늘빛 깜빡임 · 손상 = 붉은색 깜빡임 + 글자. 바닥 격자 · 테두리 꺾쇠
+- `KeyBindings`: `GameAction.XRayMap` (M, 내부 전용 — 바깥 M = 옮기기와 문맥이 다름)
+- `InteriorMode`: 들어갈 때 만들고 (패드 다음) 나올 때 없앰
+- `InteriorBuilder.WorldToCellPoint` (반올림 없는 칸 좌표)
+- `RaidFleetPanel`: 습격 중 자리 (24, -96) → (24, -200) (펼친 관리 메뉴와 겹쳤음)
+
+**확인 (tycoon)**: 방 6개 (1 ~ 3층) 가운데 · 네 귀퉁이 30자리로 옮겨 점이 그 방 모형 · 그 층에 찍히는지 (상대 위치 오차 6 % 이내), M 크게 → 시점 멈춤 · ESC = 지도만 닫힘 · 내부 그대로. main = csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드 (tycoon 8번 X-레이 지도 커밋 0b770632 · 5a110466 · 372e59c8 · b1942866 · 6cbd3fdc).
+
+## M-386. 8번 HUD 개편 H1 ~ H13 · H9 문구 통일 (2026-11-29, `main` — tycoon과 같은 코드)
+
+결정 (사용자 2026-11-29, "글이 너무 많다" 피드백): 자원 창 = 글자 라벨 → 아이콘 + 묶음 접기 (요구치끼리 · 자원끼리) · 경고 = 접힌 카드 줄 · 모듈 창 = 고른 모듈 옆 + 등장 효과 + 글자 극도로 줄임 · 인접 효과마다 전용 아이콘 · 위아래 장치 목적지 = X-레이 지도 · 사고 = 사고 + 도구 아이콘 하나 (가운데 문구는 남기고 다듬음) · 지도에 도구 아이콘 · 조작 안내 = 키 모양 + 한 단어 (익힌 키는 사라짐) · 체험 중 HUD 숨김 · 체험 설명 = 키 모양 + 한 단어 + 진행 칩 (설명은 처음만) · 엘리베이터 버튼 = 층 숫자 + 지금 층 불빛 · 문구 통일 (체험에서 나오는 말 = "체험 종료" · 경고 이름 = "징후" · 남은 시간 = 분:초 · 키 이름 = "Esc").
+
+**main에 넣은 것**
+
+- H4 `HudArtBuilder`: 아이콘 아틀라스 22 → 62 (인접 13 · 사고 15 · 요구 7 · 성장 · 집 가득 · 도킹 · 분리 · 노후, 메뉴 Build Hud Icons = 아이콘만) + `Art/UI/HUD_Icons.png · .asset` (tycoon에서 구운 것 그대로), `AdjacencyEffects.IconName` 새 이름
+- H6 `InteriorIncidentRules.IconName` · `InteriorIncidents.TryGetActiveKind` · 가운데 문구 = 아이콘 (150 %) + "방 이름에 · 사고 · 힌트" (말머리 정리), `InteriorMode` 위 방 표지 = 사고 아이콘 하나 (260 %) + 다른 방이면 방 이름 + 남은 시간
+- H8 새 파일 `UI/ControlHints` (키 모양 칸 · 몇 번 쓴 조작은 사라짐 · PlayerPrefs "hint.*"), `StatusBar` · `InteriorMode` 안내 줄
+- H10 새 파일 `Interior/InteriorExperienceOverlay` + 체험 안내 화면 27곳 → 켜져 있으면 자원 창 · 작은 X-레이 지도 · 걷기 안내 숨김
+- H1 `ResourcePanel` 다시 짬: 묶음 넷 (등급 요구 · 전력 · 자원 · 주민) ▼ / ▶ 접기 (PlayerPrefs "rp.fold.*"), 경고 칩 늘 보임, 주민 요구 = 아이콘 + 채움 / 필요 (넷마다 줄바꿈), 설명은 툴팁
+- H2 새 파일 `UI/WarningCards` (칩 = 아이콘 · 짧은 이름 · 남은 시간, 하나만 펼침, 내부 = 칩만, 펼친 상자는 4:3에서 자원 창을 피함): `PolicyPanel` 파업 · `ContactPanel` 방문 · 침입 · `RaidFleetPanel` 비장의 카드 (H12 새 시스템 선택 · 역병 · 비리 칩은 tycoon만 — 그 창이 main에 없음)
+- H3 `SelectionActionsPanel`: 고른 모듈 옆을 따라감 (화면 밖이면 왼쪽 · 건설 바 위) + UiTween 등장, 글자 → 아이콘 + 값
+- H11 새 파일 `UI/ExperienceHints` (Keys · Chip · Intro "exp.intro.*") → 체험 16곳 키 줄 · 진행 칩 · 처음만 설명
+- H13 `InteriorLiftButton`: 버튼 판에 층 숫자 (부르기 = ▲▼) + 지금 층 굵게 · 점 · 짙은 색 (움직이는 중 깜빡임) + "지금 이 층" 안내 (HUD 글꼴)
+- H7 `InteriorIncidents.TryGetToolSpots` + `InteriorXRayMap` Context.ToolSpots: 사고 자리 · 쓸 도구 자리에 아이콘이 떠서 깜빡임
+- H5 `InteriorTransitPanel.SetVisualHidden` + `InteriorXRayMap.ShowDestinations / HideDestinations`: 장치 앞 F = 지도 크게 · 갈 수 있는 방만 밝게 · 고른 방 깜빡임 · "→ 이름" + 키 줄
+- H9 새 파일 `Core/TimeText` (남은 시간 = "분:초"), 체험에서 나오는 말 = "체험 종료" (옛 체험의 "F  내리기" · "ESC = 내려오기" 줄도 키 모양으로), 파업 조짐 → 징후, ESC → Esc (스크립트 · 튜토리얼 데이터 · Main · MainMenu 씬 글자)
+
+**확인 (tycoon)**: 3번 슬롯 판 (모듈 144) — 자원 창 접기 클릭 · 경고 카드 바깥 · 내부 · 4:3 · 모듈 옆 창 · 체험 중 숨김 · 지도 도구 아이콘 둘 · 목적지 고르기 (S 눌러도 지도 그대로 · Esc 닫기) · 내부 키 안내 · 낮밤 "1:58". main = csc 컴파일 3종.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드 (tycoon 8번 HUD 커밋 c56e83bc · 478b67e3 · cabe74df · 8ae9ac17 · d939facc · aff6ad56 · 8d941481 · f1f28a17 · dd747654 · 6292e2a1 · 73a515db · c0182d33 · 98e9bffc · f46a02e4 · c1078dd8 · d655924a). tycoon만: `UnlockChoicePanel` (H12 칩) · `PlaguePanel` · `CorruptionPanel` 칩 · 그 두 시스템의 "분:초" 알림.
+
+## M-387. 8번 HUD H13 엘리베이터 층 글자 크기 (2026-11-29, `main` — tycoon과 같은 코드)
+
+- `InteriorLiftButton.ShownBounds`: 층 글자를 충돌체 (누르기 쉽게 넓힌 상자) 대신 보이는 메시 크기로 잼 — 부르기 버튼은 바탕판 + 누르는 판 두 덩이라 작은 쪽 (누르는 판) 위에. 글자 칸 = 판의 70 %, 지금 층 점 = 55 % 크기 (전엔 글자가 버튼보다 크게 앞에 떠 바라볼 때 안내 글을 가림)
+
+**확인 (tycoon)**: 3번 슬롯 드론 정비창 — 1층 부르기 버튼 정면 (● ▲▼가 누르는 판 안) · 칸 안 버튼 1 ~ 3 (지금 층 "● 1" 짙은 남색 굵게 · 나머지 흐린 숫자, 버튼 밖으로 안 나감). main = csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.
+
+## M-388. 엘리베이터 층 글자 다시 짬 — 튀지 않게 (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 (2026-11-29): "글자가 이리 튀고 저리 튀고 도형이 갑자기 옆에 튀어나와 있고 굉장히 이상하다" (M-387까지의 자동 크기 + 앞에 붙는 점 + ▲▼ 도형).
+
+- `InteriorLiftButton`: 글자 크기는 가장 넓은 글 ("8" · "호출")로 한 번 재고 고정 (자동 크기 끔 → 글이 바뀌어도 크기 · 자리 그대로), 지금 층 = 같은 숫자를 짙은 남색 · 나머지 = 옅은 회색 (밝기 차이 — 색약), 움직이는 중 = 목적지 숫자만 짙게 ↔ 옅게 깜빡임, 부르기 버튼 = "호출" (▲▼ 도형 뺌), 글자 판 = 버튼 메시의 가장 얇은 축 = 앞면 · 위에 가까운 축 = 세로 (`FacePlane`, 부르기 버튼은 누르는 판 덩이)
+- `InteriorLift.Target` (가는 중인 층)
+
+**확인 (tycoon)**: 3번 슬롯 — 엘리베이터 4곳 (드론 정비창 · 식량 공장 · 아콜로지 · 대형 토러스 — 치안 본부는 그 판에서 내부가 안 만들어져 빠짐) 버튼 22개 글자 방향 · 버튼에 붙음 검사 어긋남 0, 드론 정비창 부르기 버튼 · 칸 안 1 ~ 3 · 3층으로 가는 중 화면. main = csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.
+
+## M-389. 체험 중 걷기 안내 숨김 고침 (8번 HUD H10, 2026-11-29, `main` — tycoon과 같은 코드)
+
+- `InteriorMode`: 패드 들기에 따라 걷기 안내를 켜고 끄는 줄이 매 프레임 다시 켜서 H10 체험 숨김이 걷기 안내에는 안 먹던 것 — 체험 중 (`_experienceHud`)이면 숨김.
+
+**확인 (tycoon)**: 3번 슬롯 저장 단지 안에서 체험 안내를 띄우면 걷기 안내 꺼짐 · 지우면 다시 켜짐. main = csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.
+
+## M-390. 자동화 센터 · AI 중추 레시피 = 유지보수 분야 (버그, 2026-11-29, `main` — tycoon과 같은 코드)
+
+- 1레벨뿐인 '정비 자동화' 분야에 붙어 공개 레벨 (그림자 = 설정 오프셋 + 단계)에 못 닿아 일반 플레이에서 영영 안 열리던 것 → PHASESET 계통표 (유지보수 | 자동화 | 정비 베이 + 연구소 → 자동화 센터 → AI 중추)대로 **유지보수** 분야. `RecipeSetup` 두 줄 · `RC_AutomationCenter` · `RC_AICore` (`_researchCategory` 6 → 0)
+- 시험 `SynthesisTests.RecipeAssets_RevealLevelIsReachable`: 모든 레시피의 담당 분야가 공개 레벨까지 올라가는지 (main 오프셋 4 · tycoon 오프셋 1 모두)
+- 자동화 단계 (자동 정비 → 정비 규칙 확장 → 자동 수리 → 연구 대기열)는 tycoon 8번 ④ 편의성 성장 때.
+
+**확인 (tycoon)**: 레시피 시험 3개 통과 (새 시험 포함). main = csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.
+
+## M-391. 체험 안내 상자 = HUD 테크 틀 + 글자 고정 · 'F …' 안내 아래로 · 방 제목 = 지금 층 (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29, 개선 제안 1차): 체험 · 미니게임 안내 상자가 HUD 창과 달리 밋밋한 어두운 네모 + 글자 자동 크기로 튐 → 테크 틀 + 고정 / 'F …' 안내가 조준점 바로 아래라 대상을 가림 → 화면 아래 고정 자리 / 방 제목 둘째 줄 '방 N개 연결' → 지금 층.
+
+- 새 파일 `UI/ExperienceHintFit` (글자 24 고정 · 너비 1000 통일 · 높이만 줄 수에 맞춰 위로 — 아래 끝 고정) + `ExperienceHints.Frame(Image back)` (HUD 테크 패널 `HoloUi.TechPanel` + 맞춤). 체험 안내 상자 27곳 (InteriorHintLine 포함)이 상자를 만든 뒤 `Frame(back)`
+- `InteriorMode`: 'F …' 안내 = 아래 가운데 (0, 236) (조준점 아래 -66이었음), 방 제목 = `SetRoomTitle` · `FloorLine` (정거장 층 1F · 2F · B1 = `InteriorTransitRoutes.FloorLabel`, 정거장 방이 모두 한 층이면 한 줄, 층이 바뀌면 바로)
+
+**확인 (tycoon)**: 3번 슬롯 드론 정비창 — 부르기 버튼을 바라봐도 'F 엘리베이터가 이 층에 있어요'가 아래에 떠 버튼이 보임, 제목 '드론 정비창 / 1F', 안내 상자 두 줄 · 세 줄 (테크 틀 · 글자 24 고정 · 위로만 늘어남). main = csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.
+
+## M-392. 묶음 옮기기 = 묶음 전체로 통로 · 인접 미리보기 (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29, 개선 제안 2차): 묶음을 옮길 때 통로 · 인접 효과 미리보기가 대표 모듈 하나만 (통로는 아예 꺼짐 · 옛 자리도 이웃으로 셈) → 묶음 전체로.
+
+- `ConnectorLayout.ForGroup` (묶음 모듈들이 만드는 통로, 묶음끼리 한 번만) · `StationConnectors.ShowGroupPreview` (묶음을 `PeekGroupMove`로 잠깐 옮겨 둔 채 계산 · 고스트 — 단계 모양도 옮겨 둔 칸 기준, 자리가 바뀔 때만 다시)
+- `AdjacencySystem.PreviewGroup` + `GroupAdjacencyPreview` · `StationSimulation.PreviewGroupAdjacency`: 묶음 모듈마다 새 자리에서 받을 효과 + 묶음 밖 이웃 (옛 · 새 자리) 효과 변화 (줄면 음수 중첩)
+- `BuildController`: `GroupOrigins` · `GroupRotations` · `GroupTargetVersion` 공개, 묶음이면 `ShowGroupPreview` (전엔 `HidePreview`)
+- `AdjacencyPreviewMarkers`: 묶음 모드 — 옮긴 모듈은 새 자리 위, 이웃은 제자리 위에 아이콘
+- `StatusBar`: 옮기기 · 묶음 옮기기 줄도 H8 키 모양 + 한 단어
+- 시험 `AdjacencyTests.PreviewGroup_CountsWholeGroupAndOldNeighbors`
+
+**확인 (tycoon)**: 인접 · 옮기기 시험 23 + 새 시험 통과, 3번 슬롯 묶음 2개를 코어 위로 → 통로 고스트 2 · 옛 이웃 효과 변화 아이콘. main = csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.
+
+## M-393. 새 시스템 처음 안내 카드 (2026-11-29, `main` — 공통 틀 · 공통 시스템, 판 전용은 partial)
+
+사용자 결정 (2026-11-29, 개선 제안 2차): 11-26 뒤 몰린 새 시스템에 안내가 없었음 → 처음 나올 때 작은 카드 한 장, 눌러서 닫기만.
+
+- 새 파일 `UI/SystemIntroCards` (`Offer(id, icon, title, line, keys)` — 한 번만 · 눌러서만 닫힘 · 차례로 · 내부에 있는 동안은 기다림) · `UI/SystemIntroTriggers` (partial, `RuntimeInitializeOnLoadMethod`로 `SimulationHost`에 붙음): 묶음 선택 · 열 관리 · 배전 범위 · 함대 습격. 판 전용 시스템은 `partial void CheckEdition` (main = 없음, tycoon = `SystemIntroTriggers.Tycoon.cs` 광맥 · 비리 · 공급 사슬)
+
+**확인 (tycoon)**: 3번 슬롯 — 카드 두 장 차례로 · 눌러 닫기 · 기록. main = csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드. tycoon만: `SystemIntroTriggers.Tycoon.cs`.
+
+## M-394. 사고 말풍선 = 두 건물 그림 사이 원인 아이콘 (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 제안 (2026-11-29, 개선 제안 2차 "글 줄이기"): 말풍선 둘째 줄 원인 문장 ("옆방 열 · 불길 두 곳") 대신 두 건물 그림 사이에 원인 아이콘.
+
+- `SpeechBubble.SetRow(left, middle, right)`: 글 위 그림 줄 (SpriteRenderer 두 장 = 모듈 그림 · 가운데 TMP = 원인 아이콘), 말풍선 크기에 넣음
+- `InteriorIncidents.WriteCause`: 첫 원인의 그림 (`Incident.CauseFrom` 이웃 방 · `CauseIcon` · `CauseHelps`) — 열 inc_fire · 배전 power · 방사선 warning · 먼지 inc_filter (해) / 밸브 inc_leak · 소화기 inc_fire · 차단기 inc_breaker · 녹지 inc_filter (도움), 해 = warning 세모 · 도움 = satisfaction (모양으로 — 색약)
+- `BubbleText`: 그림 줄이 있으면 원인 글 줄 없음. 가운데 알림 줄의 원인 문장은 그대로
+
+**확인 (tycoon)**: 드론 정비창 안에서 [연료전지] → 불 · 세모 → [드론 정비창] 말풍선 미리보기. main = csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.
+
+## M-395. 방 안 상태 화면 · 건설 메뉴 인접 설명 = 아이콘 칩 (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29, 개선 제안 2차 "글 줄이기"): 방 상태 화면 (최대 6줄 · 5초마다 넘김) · 건설 메뉴 인접 설명 문장 → 아이콘 + 짧은 값.
+
+- `InteriorStatusScreens`: 모듈 칩 줄 + 이웃 · 열 칩 줄 (8개 이하면 넘김 없음, `<nobr>` 칩), `HeatSystem.AppendRoomLines` = 칩 (♨ 온기 · 과열 ▲ · 서늘 · 배전 범위 밖)
+- `AdjacencySystem.Chip` · `InnerChips` · `DescribeRuleChipsFor` (+ `SideOf`) — `DescribeRulesFor` 문장은 그대로, `BuildMenu` 툴팁만 칩판
+- `HudTheme.IconName(ResidentNeed)` (ResourcePanel의 요구 아이콘 표를 옮김)
+- 시험: InteriorStatusScreensTests · HeatTests · AdjacencyRelationTests 기대값을 칩으로
+- 주의: Simulation이 `SpaceStation.UI.HudTheme.Icon` (`<sprite name=…>` 글)을 부름 — 같은 어셈블리, 의존 방향만 바뀜
+
+**확인 (tycoon)**: 시험 49 통과, 식량 공장 상태 화면 · 수경 농장 건설 툴팁 화면. main = csc 컴파일 (ResourcePanel · HeatTests는 판마다 달라 바뀐 부분만 패치).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.
+
+## M-396. 건설 메뉴 툴팁 나머지 = 아이콘 칩 (2026-11-29, `main` — tycoon과 같은 변경)
+
+사용자 (2026-11-29): "건설 메뉴 설명 창 아래의 문장들도 묶어서 아이콘으로 간소화".
+
+- `HudText.ModuleTooltip` 칩 줄 (이름 · 칸 · 비용 · 전력 / 생산 → 소비 · 입력 보호 · 식단 / 특성 칩 한 줄 4개까지, 나쁜 특성 · 제약은 warning 아이콘 함께), `AppendPowerChips` · `AppendFlowChips` · `AppendTraitChips`
+- `HeatSystem.PreferenceChip` (전 PreferenceText — 열 규칙 열리기 전만 흐리게 "(열 열린 뒤)"), `BuildMenu`가 머리말 없이 붙임. 레시피 창의 `ModuleEffects` 문장은 그대로
+- 시험: HudTextTests (농장 두 칩 줄 · 모든 모듈 짧은 칩만), HeatTests (열 선호 칩)
+
+**확인 (tycoon)**: 시험 19 통과. main = csc 컴파일 (HudText · HeatSystem · 시험 둘은 판마다 달라 바뀐 부분만 패치).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 변경.
+
+## M-397. 연구 화면 ① 데이터 틀 — 정팔면체 · 통합 연구 (다리) (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29, 연구 화면 ④ 질문 12개): 설계 = tycoon `docs/DESIGN_research_screen.md` (11단계 중 ①). 화면 · UI 없음.
+
+- 새 파일 `Simulation/ResearchOctahedron` (분야 6 = 꼭짓점, 이웃 4 · 정반대 · 다리 자리 12 · 지구본 배치 `Layout(가운데, 들어온 분야)` · `Step` — 건설 위 · 유지보수 아래 · 생산 → 거주환경 → 방어 → 에너지)
+- 새 파일 `Data/BridgeResearchData` (분야 쌍 · 답 칩 · 1차 · 2차 단계 = 조건 레벨 3 / 6 · 비용 레벨 4 / 7 · 효과 · 효과가 걸리는 규칙) + `Editor/BridgeResearchSetup` (메뉴 SpaceStation/Research/Setup Bridges → BR_ 7개 + `ResearchExpansionConfig._bridges`)
+- `ResearchStat` 끝에 9개 (OreVeinReach · WarmRangeMax · GridRangeBonus · SpreadDelaySeconds · SpreadDamage · EvacuationShare · ServiceHubRelay · FrameExposureScale · PowerPriorityAuto = 31 ~ 39)
+- `ResearchEffects` 다리 층 (`SetBridges` · `GetBridge`, 레벨 · 연계 값과 따로) + 읽을 자리 (아직 읽는 규칙 없음 = ⑥ · ⑦)
+- `ResearchExpansionSystem` 다리 시작 · 진행 · 완료 · 취소 (`BridgeCompleted`, 시작 못 하는 까닭 `LevelTooLow` · `PreviousTierMissing` 끝에), 일반 슬롯 (레벨 → 연계 → 다리), 세이브 칸 `Bridges` · `BridgeProjects` 끝에 (버전 그대로)
+- 시험 `ResearchBridgeTests` 12
+
+**확인 (tycoon)**: EditMode 60 통과, 3번 슬롯 불러와 다리 7 · 효과 기본값 · 오류 0. main = csc 컴파일 (ResearchCategoryData · ResearchEffects · ResearchExpansionSystem · ResearchExpansionConfig.asset은 판마다 달라 바뀐 부분만).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드. tycoon `ResearchStat`에 M-127 값 셋이 이름만 먼저 들어가 있음 (main과 같은 번호) — 합칠 때 겹치면 main 쪽 줄 하나로.
+
+## M-398. 연구 화면 ② 화면 틀 · 우주 배경 · 회전 (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29): 배경 = C안 (지금 스카이박스, 홀로 UI와 닮은 듯 우주의 넓음), Q1 지구본, Q2 T 하나에 [연구 | 합성] 탭, Q3 열린 동안 시간 = 설정 (기본 흐름).
+
+- 새 파일 `UI/ResearchScreen` · `UI/ResearchSkyBackdrop` (먼 자리 (0, 6500, 0) 하늘 카메라 → RT, `SkyOffset` 하늘 비틀기) · `Simulation/ResearchScreenRotation` (+ `ResearchScreenTurn`) · `Core/PauseWhileOpen` · `Editor/ResearchScreenMenu` (숨은 스위치) · 시험 `ResearchScreenTests` 15
+- `HudWindows.FullScreen` — `OrbitCameraController` · `BuildController` · `ModuleSelectionController` · `SynthesisController` · `SelectionActionsPanel` · `HeatMapView`가 읽고 멈춤
+- `HoloUi.CornerBrackets` (`InteriorXRayMap` 테두리도 이것으로, 모양 같음), `SystemIntroCards`는 화면 전체 창이 열린 동안 기다림
+- `GameSettings.ResearchPause` + `SettingsPanel` 게임 탭 "연구 화면이 열린 동안", `ResearchPanel` (스위치 · 새 화면 만들기 · 옛 창에도 일시정지), `RecipePanel` (스위치가 켜지면 K를 넘김 · `TrackerObject`)
+- **아직 숨은 스위치** (기본 꺼짐 = 옛 창 그대로) — ③에서 기본으로
+
+**확인 (tycoon)**: EditMode 68 통과, 3번 슬롯 플레이 (열기 · 회전 · 카메라 막힘 · HUD 되돌림 · 일시정지 설정 · 장면 바뀜 · FPS 93.7 → 88.6 · 4:3). main = csc 컴파일 (HeatMapView · SynthesisController · RecipePanel은 판마다 달라 바뀐 줄만).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.
+
+## M-399. 연구 화면 ② 후속 — 경보 배너 위로 · 하늘 흔들림 · 돌 때 별 · 시작 가능 배지 (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29, ② 정할 것): 조기 경보 배너 = 연구 화면 위로, 창 키 Y · O · U = 그대로 (그 창으로 넘어감), 배경 = 아주 느린 흔들림 + 돌 때 가까운 별, [관리] 연구 칸 = 시작 가능 수 숫자 배지.
+
+- `EarlyWarningView`: 연구 화면이 열린 동안 배너 묶음을 탭 머리 왼쪽 칸으로 옮기고 줄임, 정거장 위 "운석 예상" 숨김 (`ResearchScreen`이 `EarlyWarning` 앞 순서에 끼움)
+- `ResearchSkyBackdrop.Drift` (±3° · ±2°, 열 때 0부터) · 새 `UI/ResearchTurnStars` (돌 때만 보이는 듬성듬성한 별 한 겹)
+- 새 `Simulation/ResearchStartable.Count` (다음 레벨 + 연계, 다리는 `includeBridges` — ⑥ 전 기본 뺌) · `HudLauncher.Entry.Count` (일반 숫자 배지) · `ResearchPanel` 연구 칸 배지 + 추적기 줄 "시작 가능 N (T)"
+- 시험 5 (배지 · 흔들림 · 별 · 배너 자리)
+
+**확인 (tycoon)**: EditMode 60 통과, 3번 슬롯 플레이 (배지 "9+" · 접힌 메뉴 아래 추적기 줄 · 유성우 배너 자리 · 돌 때 별). main = 일곱 파일 모두 두 판이 같아 그대로 + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.
+
+## M-400. 연구 화면 ③-가 — 스킬트리 줄기 · 노드 · 흐르는 빛 · 카드 (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29, ③ 모양): 인크리멘탈 스킬트리 — A 줄기와 가지 · 노드 = 작은 숫자 + 진행 테 · 켜진 선에 빛이 흐름.
+
+- 새 파일 `Simulation/ResearchTreeModel` · `UI/ResearchNodeGraphic` · `UI/ResearchTreeLayout` · `UI/ResearchTreeLayer` · `UI/ResearchNodeCard` · `UI/ResearchActions` · 시험 `ResearchTreeTests` 18
+- `ResearchScreen`: ②의 네모 탭 → 층 두 장 (줄기 8 + 둥근 이웃 4), 층 미끄러짐, 카드, 1 ~ 8 · Enter · Esc, 완료 연출, 열린 동안 아래 알림 줄을 화면 맨 아래 띠로
+- `ResearchView` (옛 창): 시작 · 취소 · 까닭 · 할인 글을 `ResearchActions`로 (동작 · 글 그대로)
+- `SettingsPanel` 게임 탭 "연구 화면 [옛 창 (기본) / 새 화면 (만드는 중)]", `ResearchStartable.CountIn` (분야별), `StatusBar` (열린 동안 1 ~ 9를 건설 칸 써 봄으로 세지 않음)
+- 기본은 아직 옛 창 (연계 · 정비 자동화가 새 화면에 오기 전까지)
+
+**확인 (tycoon)**: EditMode 91 통과, 3번 슬롯 플레이 (줄기 · 켜짐 · 진행 중 고정 카드 · 알림 줄 자리). main = csc 컴파일 (ResearchView · StatusBar는 판마다 달라 바뀐 줄만).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.
+
+## M-401. 연구 화면 ③-나 — 정팔면체 모형 · 맞은편 이동 · 연구 칩 줄 (2026-11-30, `main` — tycoon과 같은 코드)
+
+- 새 파일 `UI/ResearchOctaModel` (모형 RT 카메라 · 메시 · 다리 모서리 밝기 · 꼭짓점 아이콘 클릭) · `UI/ResearchChipRow` (연구소 · 레시피 · 포인트 칩) · 시험 `ResearchOctaTests`
+- `ResearchScreenTurn`: `PressOpposite` · `PressToward` · 칸마다 시간, 맞은편 길 = 굴림 없는 길 (`OppositeRoute = NoRoll`)
+- `ResearchTreeLayout`: 모형 · 칩 줄 자리 (화면 비율마다), `ResearchScreen`: 모형 · 칩 연결 + 열 때 떠 있던 툴팁 닫기
+- `InteriorMode.PadTuning` (읽기 전용 한 줄 — 모형이 패드 홀로그램 재질을 씀)
+
+**확인 (tycoon)**: EditMode 103 통과, 3번 슬롯 플레이 (모형 · 칩 줄 · 맞은편 두 칸 · 툴팁). main = 다섯 파일 모두 두 판이 같아 그대로 + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드.
+
+## M-402. 연구 화면 ④ — 레시피 가지 · [합성] 탭 · 재료 이사 비용 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29 Q2): T 하나에 [연구 | 합성] 탭 + 레시피 더블클릭으로 합성 탭의 그 항목.
+
+- 새 파일 `Simulation/ResearchRecipeBranch` · 시험 `ResearchRecipeTests` 10
+- 레시피 가지 (줄기 오른쪽 네모 · 상태 · ×N · 해금 선택 배지 = 공통 규칙 판정) · 레시피 카드 ([해금 연구 시작] · [취소]) — `ResearchTreeModel` · `ResearchNodeGraphic` · `ResearchTreeLayer` · `ResearchTreeLayout` · `ResearchNodeCard` · `ResearchActions` (StartRecipe · CancelRecipe · RecipeReason · RecipeLockText)
+- `RecipePanel.Dock / Undock / PlaceDocked / ShowRecipe` (붙은 동안만 [← 연구 (Backspace)] · 안내 글 두 줄 · "재료를 옮겨 오면" 줄), `ResearchScreen` 오가기 (`ResearchScreenNav`), `ResearchPanel.ToggleSynthesisScreen` ([관리] 합성 칸 · K)
+- `StationConstruction.GetIngredientMoveCost` · `StationSimulation.GetIngredientMoveCost` (묶음 옮기기와 같은 더하기) + `GroupMoveTests` 1
+- 기본은 아직 옛 창 (스위치 꺼짐 = 옛 합성 창 그대로)
+
+**확인 (tycoon)**: EditMode 120 통과, 3번 슬롯 플레이 (옛 합성 창 그대로 · 가지 · 합성 탭 · Backspace · 안내 글 겹침 고침). main = csc 컴파일 (판 그림자 공개 값이 4라 가지는 Lv.5 ~ 8 줄, StationConstruction · StationSimulation · RecipePanel은 판마다 달라 바뀐 줄만).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드.
+
+## M-403. 연구 화면 ⑤ 공통 몫 — 왼쪽 위 줄 끼움 자리 (2026-11-30, `main` — 해금 줄 자체는 tycoon 전용)
+
+- `ResearchScreen` = partial + 끼움 자리 `ITopLeftRow` · `partial void CreateTopLeftRow` — main은 구현이 없어 **지금 화면 그대로**, tycoon은 `ResearchScreen.Tycoon.cs`가 해금 줄 (`UnlockRowView`)을 붙임
+- `ResearchTreeLayout` 왼쪽 위 줄 자리 · 배너 칸 (`StackTopRow` · `TopRow*` · `NoticeColumnAt`), `EarlyWarningView.ResearchFit` 3인자 (줄이 없거나 접혀 있으면 M-399 값 그대로), `ResearchTreeLayer.SetMarkedRule` (막는 노드 숨쉬기) · `ResearchNodeGraphic` 표시 숨쉬기, `ResearchRecipeBranch.GatedBy`
+- 시험 공통 2 (`ResearchTreeTests.Layout_TopLeftRowSlot_StackAndNoticeColumn` · `ResearchRecipeTests.Branch_GatedBy_StageRuleMarksSquares`)
+
+**확인 (tycoon)**: EditMode 140 통과, 3번 슬롯 플레이. main = 여덟 파일 모두 두 판이 같아 그대로 + csc 컴파일 (tycoon 전용 파일 없이).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `ResearchScreen.Tycoon.cs` · `UnlockRowView.cs` · `UnlockChoiceSystem` 기록 · `UnlockRowTests` · `UnlockChoiceTests` 추가분.
+
+## M-404. 연구 화면 ⑥ — 다리 그리기 · 효과 셋 (열 회수 · 피해 통제 공통, 원거리 채굴은 tycoon) (2026-11-30, `main`)
+
+사용자 결정 (2026-11-29): Q5 2차 = 같은 규칙 값 키움 · Q6 가안 그대로 · Q7 비용 = Lv.4 / Lv.7 값 + 일반 슬롯 · Q8 빈 다리 = 점선 + 지나는 레시피 그림.
+
+- 새 파일 `Simulation/ResearchBridgeModel` · `UI/ResearchBridgeView` · 시험 `ResearchBridgeScreenTests`
+- 효과 층: `ResearchEffects.SetBridges(mods, rules)` · `BridgeRuleOpen` · `StationSimulation.EffectRuleOpen` (규칙 닫힘 = 효과 없음), `ResearchExpansionSystem` 규칙 넘김 · `SetBridgeProgress`
+- 효과를 읽는 곳: `HeatSystem.WarmMax` (열 회수) · `DamageSystem` 확산 시간 · `StationEventEffects` 번진 피해 · `StationMeteors` 알림 글 (피해 통제) · `ExplorationSystem.ReachRadiusRule` 고리 · `ExplorationView` 범위 선 · `BalanceBot` (온기 판정)
+- 화면: 마름모 · 빈자리 그림 · 다리 카드 (`ResearchNodeCard` · `ResearchActions.StartBridge / CancelBridge`) · 배지 · 추적기 (`ResearchStartable` 기본 = 다리 포함, 새 화면 스위치일 때)
+- 다리가 없으면 결과 = 지금 그대로 (기본값 = 밸런스 값)
+
+**확인 (tycoon)**: EditMode 206 통과, 3번 슬롯 플레이 (다리 시작 → 완료 → 켜짐 · 효과 · 알림 · 모형 모서리). main = csc 컴파일 (BalanceBot · HeatSystem · ResearchEffects · ResearchExpansionSystem · StationSimulation은 3-way, StationMeteors는 main의 자동 수리 문구를 살리고 확산 시간만 효과 값으로).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `OreVeinSystem` 원거리 채굴 · `OreVeinTests` 1.
+
+## M-405. 연구 화면 ⑥ 정할 것 반영 — 지나는 레시피에서 지구급 뺌 · 범위 선 십자 고리 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30): 빈 다리 그림에서 지구급 상징 모듈은 빼기 · 원거리 채굴은 곧은 방향으로만 (tycoon).
+
+- `ResearchBridgeCross.SymbolStage` (= 4): 4단계 레시피는 지나는 레시피에서 뺌 — main은 4단계가 심우주 통신기지뿐이고 어느 쌍에도 안 걸려 **화면 그대로**
+- `ExplorationSystem.ReachCross` (기본 꺼짐) · `ExplorationView` 범위 선 십자 (`LayoutCross` — 축 빛줄 + 팔 끝 한 칸 틀): 서사판은 켜지 않아 **상자 그대로**
+- 시험 `ResearchBridgeScreenTests` 둘 고침 (지구급 시험 레시피 · 실제 판 쌍마다 4단계 없음)
+
+**확인 (tycoon)**: EditMode 213 통과, 3번 슬롯 플레이 (원거리 채굴 전 · 후 범위 선). main = 네 파일 모두 두 판이 같아 그대로 + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `OreVeinSystem` 곧은 방향 · `ReachCross` 켬 · `OreVeinTests` 추가분.

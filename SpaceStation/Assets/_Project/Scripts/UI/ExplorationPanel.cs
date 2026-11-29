@@ -210,7 +210,7 @@ namespace SpaceStation.UI
             _past = _ui.Label(_window, "", 15f, TextAlignmentOptions.BottomLeft, wrap: true);
             HoloUi.Stretch(_past.rectTransform, new Vector2(40f, 76f), new Vector2(-40f, -(128f + 3 * (RowHeight + 10f) + 4f)));
 
-            var close = _ui.Button(_window, "닫기 (ESC)", 20f, Close);
+            var close = _ui.Button(_window, "닫기 (Esc)", 20f, Close);
             var crt = (RectTransform)close.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1f, 0f);
             crt.anchoredPosition = new Vector2(-40f, 22f);
@@ -276,7 +276,7 @@ namespace SpaceStation.UI
             {
                 case SiteKind.Asteroid:
                 case SiteKind.IceRock:
-                    return s.InReach ? $"<color={HudTheme.GreenHex}>{_explore.Config.Effect(s.Kind)}</color>" : $"<color={HudText.Orange}>연결이 끊김 · 다시 이어야 함</color>";
+                    return s.InReach ? $"<color={HudTheme.GreenHex}>{_explore.EffectOf(s)}</color>" : $"<color={HudText.Orange}>연결이 끊김 · 다시 이어야 함</color>";
                 case SiteKind.DebrisField:
                     return $"<color={HudText.Orange}>파편까지 {Clock(s.HazardTimer)}</color>";
                 default:

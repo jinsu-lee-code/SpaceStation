@@ -164,8 +164,12 @@ namespace SpaceStation.UI
             switch (result)
             {
                 case PolicySystem.AssignResult.Ok:
-                    _notice = policy != null ? $"'{policy.DisplayName}' 예약 · {_policies.ApplyDelay:0}초 뒤 시행" : "슬롯 비우기 예약";
-                    AudioService.TryPlay(l => l.UiClick);
+                    _notice = policy != null ? $"'{policy.DisplayName}' 예약 · {SpaceStation.Core.TimeText.Clock(_policies.ApplyDelay)} 뒤 시행" : "슬롯 비우기 예약";
+                    // 2026-11-26 바깥 알림: 정책 예약 = 결재 도장 (policy_enact — 정책 줄 버튼은 클릭음 없이 이것 하나), 비우기는 확인음 그대로
+                    if (policy != null)
+                        AudioService.TryPlay(l => l.PolicyEnact);
+                    else
+                        AudioService.TryPlay(l => l.UiClick);
                     break;
                 case PolicySystem.AssignResult.NotOffered: _notice = $"<color={Bad}>지금은 고를 수 없는 정책</color>"; break;
                 case PolicySystem.AssignResult.NoSlot: _notice = $"<color={Bad}>열리지 않은 슬롯</color>"; break;
@@ -173,6 +177,8 @@ namespace SpaceStation.UI
                 case PolicySystem.AssignResult.Duplicate: _notice = $"<color={Bad}>이미 다른 슬롯에 있는 정책</color>"; break;
                 case PolicySystem.AssignResult.Same: _notice = $"<color={HudText.Muted}>이미 이 슬롯의 정책</color>"; break;
             }
+            if (result != PolicySystem.AssignResult.Ok && policy != null)
+                AudioService.TryPlay(l => l.UiError); // 정책 줄은 클릭음이 없어 못 고를 때 거절음 (전엔 확인음이 났음)
             Refresh();
         }
 
@@ -235,7 +241,7 @@ namespace SpaceStation.UI
                 var p = _policies.Policies[i];
                 if (p == null)
                     continue;
-                var b = _ui.TechButton(_window, "", 19f, () => AssignToSelected(p));
+                var b = _ui.TechButton(_window, "", 19f, () => AssignToSelected(p), clickSound: false); // 결과 소리 (결재 도장 · 거절) 하나만
                 PlaceRow(b, i);
                 var label = b.GetComponentInChildren<TMP_Text>();
                 label.alignment = TextAlignmentOptions.TopLeft;
@@ -255,7 +261,7 @@ namespace SpaceStation.UI
             _footer.rectTransform.anchoredPosition = new Vector2(310f, 26f);
             _footer.rectTransform.sizeDelta = new Vector2(600f, 52f);
 
-            var close = _ui.Button(_window, "닫기 (ESC)", 20f, Close);
+            var close = _ui.Button(_window, "닫기 (Esc)", 20f, Close);
             var crt = (RectTransform)close.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1f, 0f);
             crt.anchoredPosition = new Vector2(-40f, 26f);
@@ -268,13 +274,16 @@ namespace SpaceStation.UI
         private static void PlaceRow(Button button, int index) =>
             HoloUi.Place((RectTransform)button.transform, new Vector2(40f + (index % 2) * (RowW + 20f), ListTop - (index / 2) * (RowH + RowGap)), new Vector2(RowW, RowH));
 
-        /// <summary>M-22: 고를 수 있는 정책 줄 수만큼 창 높이를 맞춤 (판이 정책을 줄이면 빈 자리가 남지 않게).</summary>
+        /// <summary>
+        /// M-22: 고를 수 있는 정책 줄 수만큼 창 높이를 맞춤 (판이 정책을 줄이면 빈 자리가 남지 않게).
+        /// 4줄보다 많으면 그만큼 늘림 (2026-11-27: 주민 추방 정책 4종이 더해져 12종 = 6줄 — 전에는 4줄 높이 그대로라 5 · 6번째 줄이 아래 버튼과 겹치고 창 밖으로 나갔음).
+        /// </summary>
         private void FitRows(int rows)
         {
             if (rows == _shownRows)
                 return;
             _shownRows = rows;
-            float height = WindowHeight - Mathf.Max(0, FullRows - Mathf.Max(1, rows)) * (RowH + RowGap);
+            float height = WindowHeight + (Mathf.Max(1, rows) - FullRows) * (RowH + RowGap);
             _window.sizeDelta = new Vector2(WindowWidth, height);
             HoloUi.RefitDecor(_window);
         }
@@ -424,22 +433,27 @@ namespace SpaceStation.UI
             _clear.interactable = slots > 0;
             // 파업 경고 선택지 창은 정책 창 뒤에 있음 → 열려 있는 동안은 아래에 알림
             bool warning = _crisis != null && _crisis.Phase == SocialCrisisSystem.CrisisPhase.Warning;
-            _footer.SetText(warning ? $"<color={Bad}><b>파업 조짐 {Clock(_crisis.TimeLeft)}</b> · 창을 닫고 선택지로 대응</color>" : _notice);
+            _footer.SetText(warning ? $"<color={Bad}><b>파업 징후 {Clock(_crisis.TimeLeft)}</b> · 창을 닫고 선택지로 대응</color>" : _notice);
         }
 
         private void RefreshCrisis()
         {
-            if (_crisis == null || _sim.Session.IsGameOver)
+            bool crisisOn = _crisis != null && !_sim.Session.IsGameOver && _crisis.Phase != SocialCrisisSystem.CrisisPhase.Calm;
+            // 8번 HUD H2: 접힌 카드 줄 — 펼친 카드일 때만 원래 상자
+            bool full = WarningCards.Report(transform, _ui, "strike", crisisOn, "population",
+                crisisOn ? $"{(_crisis.Phase == SocialCrisisSystem.CrisisPhase.Warning ? "파업 징후" : "파업")} {Clock(_crisis.TimeLeft)}" : null, 10);
+            if (!crisisOn || !full)
             {
                 SetCrisisVisible(false, false);
                 return;
             }
+            _crisisBox.anchoredPosition = new Vector2(WarningCards.ExpandedX(_crisisBox), WarningCards.ExpandedY);
             var cfg = _crisis.Config;
             switch (_crisis.Phase)
             {
                 case SocialCrisisSystem.CrisisPhase.Warning:
                     SetCrisisVisible(true, true);
-                    _crisisTitle.SetText($"{HudTheme.Icon("warning")} <b>파업 조짐</b>  <color={HudText.Orange}>{Clock(_crisis.TimeLeft)}</color>");
+                    _crisisTitle.SetText($"{HudTheme.Icon("warning")} <b>파업 징후</b>  <color={HudText.Orange}>{Clock(_crisis.TimeLeft)}</color>");
                     _crisisDetail.SetText($"<color=#F4ECE8>만족도 {_sim.Population.Satisfaction:0} (기준 {_crisis.Threshold:0}) · {_crisis.Threshold + cfg.StrikeRecoverMargin:0} 이상으로 오르면 저절로 풀림 · 시간이 다 되면 파업(생산 -{(1f - cfg.StrikeProduction) * 100f:0}%, {cfg.StrikeDuration:0}초)</color>");
                     foreach (var (choice, button, label) in _choices)
                     {

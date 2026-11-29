@@ -460,7 +460,7 @@ namespace SpaceStation.Interior
                 if (!Moving && q == _station)
                     status = _phase == Phase.Closing ? "문 닫힘 · 곧 출발" : "열차 도착 · 문 열림";
                 else
-                    status = $"다음 열차 약 {Mathf.CeilToInt(SecondsUntil(q))}초";
+                    status = $"다음 열차 약 {SpaceStation.Core.TimeText.Clock(SecondsUntil(q))}";
                 _signs[q].SetText($"{StationName(q)}역\n<size=62%>{status}</size>");
             }
         }
@@ -488,7 +488,7 @@ namespace SpaceStation.Interior
             if (inside)
             {
                 string where = Moving ? $"다음 역  {StationName(_station)}" : $"{StationName(_station)}역  정차 중";
-                text = _seated ? $"{where}   ·   {KeyBindings.Label(GameAction.Interact)}  일어나기" : where;
+                text = _seated ? where + "    " + SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.Interact), "체험 종료")) : where;
             }
             ShowHint(text);
         }
@@ -518,6 +518,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -526,6 +527,7 @@ namespace SpaceStation.Interior
             back.transform.SetParent(go.transform, false);
             Place(back.rectTransform, new Vector2(620f, 52f));
             back.color = new Color(0.03f, 0.05f, 0.1f, 0.62f);
+            SpaceStation.UI.ExperienceHints.Frame(back); // 사용자 2026-11-29: HUD 테크 틀 + 글자 고정
             back.raycastTarget = false;
             _hint = new GameObject("Hint", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             _hint.transform.SetParent(go.transform, false);

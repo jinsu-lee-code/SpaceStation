@@ -380,6 +380,49 @@ namespace SpaceStation.UI
             return rt;
         }
 
+        /// <summary>모서리 꺾쇠의 밝은 ㄱ자 (X-레이 지도 테두리 값 그대로).</summary>
+        public static readonly Color BracketColor = new Color(0.62f, 0.93f, 1f, 1f);
+        /// <summary>꺾쇠 사이 네 변의 옅은 가는 선.</summary>
+        public static readonly Color BracketEdgeColor = new Color(0.45f, 0.85f, 1f, 0.45f);
+
+        /// <summary>
+        /// 홀로 창 테두리 (X-레이 지도 · 연구 화면 ②): rt 네 모서리에 밝은 ㄱ자 꺾쇠 (팔 arm · 두께 thickness),
+        /// edge &gt; 0이면 그 두께의 옅은 가는 선을 네 변에도 먼저 깖. 색이 아니라 밝기로 구분 (꺾쇠 = 밝게, 변 = 옅게).
+        /// </summary>
+        public static void CornerBrackets(RectTransform rt, float arm = 22f, float thickness = 3f, Color? color = null, float edge = 0f, Color? edgeColor = null)
+        {
+            if (rt == null)
+                return;
+            if (edge > 0f)
+            {
+                var e = edgeColor ?? BracketEdgeColor;
+                BracketStrip(rt, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, edge), e);
+                BracketStrip(rt, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, edge), e);
+                BracketStrip(rt, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(edge, 0f), e);
+                BracketStrip(rt, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(edge, 0f), e);
+            }
+            var c = color ?? BracketColor;
+            for (int i = 0; i < 4; i++)
+            {
+                var a = new Vector2(i % 2, i / 2); // 네 모서리
+                BracketStrip(rt, a, a, a, new Vector2(arm, thickness), c);
+                BracketStrip(rt, a, a, a, new Vector2(thickness, arm), c);
+            }
+        }
+
+        private static void BracketStrip(RectTransform parent, Vector2 min, Vector2 max, Vector2 pivot, Vector2 size, Color color)
+        {
+            var rt = Rect("Border", parent);
+            rt.anchorMin = min;
+            rt.anchorMax = max;
+            rt.pivot = pivot;
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = size;
+            var img = rt.gameObject.AddComponent<Image>();
+            img.color = color;
+            img.raycastTarget = false;
+        }
+
         /// <summary>장식은 레이아웃 그룹이 줄 세우지 않게 (그룹이 나중에 붙어도 되도록 미리, 11-15 ②).</summary>
         public static RectTransform Decorative(RectTransform rt)
         {

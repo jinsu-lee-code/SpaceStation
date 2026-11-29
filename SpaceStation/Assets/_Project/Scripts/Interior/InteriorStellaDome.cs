@@ -16,7 +16,7 @@ namespace SpaceStation.Interior
     /// 위치는 모두 템플릿 루트(이 물체) 기준. 템플릿 빌더가 configure에서 붙임. 라운지 구체가 천천히 오르내리는 것도 여기서.
     /// </summary>
     [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 앉은 채 누른 F를 여기서 먼저 씀
-    public sealed class InteriorStellaDome : InteriorRoomDisplay
+    public sealed class InteriorStellaDome : InteriorRoomDisplay, IInteriorShow   // 소리 풍경: 상영 중 홀 웅성 꺼짐 (2026-11-26 P7)
     {
         private enum Phase { Idle, Dim, Stars, Constellations, Finale, Dawn }
 
@@ -938,7 +938,7 @@ namespace SpaceStation.Interior
                 switch (_phase)
                 {
                     case Phase.Idle:
-                        text = Polled && !Active ? "전력이 끊겨 상영을 쉬는 중" : $"다음 상영 약 {Mathf.CeilToInt(Mathf.Max(0f, _timer))}초";
+                        text = Polled && !Active ? "전력이 끊겨 상영을 쉬는 중" : $"다음 상영 약 {SpaceStation.Core.TimeText.Clock(_timer)}";
                         break;
                     case Phase.Dim:
                         text = "스텔라돔 상영을 시작합니다";
@@ -964,7 +964,7 @@ namespace SpaceStation.Interior
                         break;
                 }
                 if (_seated)
-                    text = $"{text}   ·   {KeyBindings.Label(GameAction.Interact)}  일어나기";
+                    text = $"{text}   ·   {SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.Interact), "체험 종료"))}";
             }
             ShowHint(text);
         }
@@ -994,6 +994,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -1002,6 +1003,7 @@ namespace SpaceStation.Interior
             back.transform.SetParent(go.transform, false);
             Place(back.rectTransform, new Vector2(900f, 52f));
             back.color = new Color(0.03f, 0.05f, 0.1f, 0.62f);
+            SpaceStation.UI.ExperienceHints.Frame(back); // 사용자 2026-11-29: HUD 테크 틀 + 글자 고정
             back.raycastTarget = false;
             _hint = new GameObject("Hint", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             _hint.transform.SetParent(go.transform, false);

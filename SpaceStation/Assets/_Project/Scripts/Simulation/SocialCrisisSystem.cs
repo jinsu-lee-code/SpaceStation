@@ -111,7 +111,7 @@ namespace SpaceStation.Simulation
             WarningLength = Math.Max(1f, _config.StrikeWarningSeconds * Sim.Effects.Policy(PolicyStat.CrisisWarning));
             _timer = WarningLength;
             _brew = 0f;
-            Sim.Report($"파업 조짐: 만족도 {Threshold:0} 미만이 이어져 노동자들이 파업을 예고했습니다 · {_timer:0}초 안에 대응", false);
+            Sim.Report($"파업 징후: 만족도 {Threshold:0} 미만이 이어져 노동자들이 파업을 예고했습니다 · {SpaceStation.Core.TimeText.Clock(_timer)} 안에 대응", false);
             Changed?.Invoke();
         }
 
@@ -122,10 +122,14 @@ namespace SpaceStation.Simulation
             return choice != Choice.Bribe || Sim.Resources.CanAfford(_config.BribeCost);
         }
 
+        /// <summary>12-13 도전 과제 공통 고리: 선택지를 골라 사건을 끝냄 (고른 뒤).</summary>
+        public event Action<Choice> Chosen;
+
         public bool Choose(Choice choice)
         {
             if (!CanChoose(choice))
                 return false;
+            Chosen?.Invoke(choice);
             switch (choice)
             {
                 case Choice.Bribe:

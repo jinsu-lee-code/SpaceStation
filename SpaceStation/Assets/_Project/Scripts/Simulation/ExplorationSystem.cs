@@ -68,6 +68,34 @@ namespace SpaceStation.Simulation
         /// <summary>닿음 판정을 판이 바꿈 (null = 반경 안에 코어에 연결된 모듈 — 서사판). 엔드리스 광맥 = 채굴 모듈이 맞닿음 등.</summary>
         public Func<ExploreSite, bool> ReachRule { get; set; }
 
+        /// <summary>
+        /// 연구 화면 ⑥ 공통 고리: 닿는 범위 표시 (지점 둘레 상자, 칸)를 판이 바꿈 (null = 설정 <see cref="ExplorationConfig.ReachRadius"/> — 서사판 그대로).
+        /// 엔드리스 광맥 = 맞닿음 1칸 + 원거리 채굴 (다리) 닿는 거리.
+        /// </summary>
+        public Func<int> ReachRadiusRule { get; set; }
+
+        /// <summary>지금 닿는 범위 표시 (칸) — <see cref="ReachRadiusRule"/>, 없으면 설정값.</summary>
+        public int ReachRadius => ReachRadiusRule != null ? Math.Max(0, ReachRadiusRule()) : _config.ReachRadius;
+
+        /// <summary>
+        /// 연구 화면 ⑥ 공통 고리: 닿는 범위 표시 모양 = 십자 (지점 칸에서 곧은 방향 여섯 팔, 팔 길이 = <see cref="ReachRadius"/>)를 판이 정함.
+        /// 엔드리스 광맥 = 곧은 방향으로만 닿음 (사용자 결정 2026-11-30). 기본 꺼짐 = 상자 (서사판 그대로).
+        /// </summary>
+        public bool ReachCross { get; set; }
+
+        /// <summary>CONNECT_1121 M6 공통 고리: 지점을 만들자마자 밝힘 (탐사선 없음 — 엔드리스 광맥 "위치는 바로 보임"). 기본 꺼짐 = 서사판 그대로.</summary>
+        public bool AutoReveal { get; set; }
+
+        /// <summary>닿으면 무엇을 주는지 한 줄을 판이 바꿈 (null = 설정 문구 — 서사판). 엔드리스 광맥 = 도킹 생산 배율 · 매장량.</summary>
+        public Func<ExploreSite, string> EffectText { get; set; }
+
+        public string EffectOf(ExploreSite site) => EffectText != null ? EffectText(site) : _config.Effect(site.Kind);
+
+        /// <summary>지점 이름을 판이 바꿈 (null = 설정 이름 — 서사판 "소행성" 등). 엔드리스 = "광맥".</summary>
+        public Func<ExploreSite, string> NameText { get; set; }
+
+        public string NameOf(ExploreSite site) => NameText != null ? NameText(site) : ExplorationConfig.Name(site.Kind);
+
         private static readonly Vector3Int[] Horizontal =
         {
             Vector3Int.right, Vector3Int.left, new Vector3Int(0, 0, 1), new Vector3Int(0, 0, -1),
@@ -206,9 +234,10 @@ namespace SpaceStation.Simulation
                 int lateral = (int)(_random01() * 5f) - 2;
                 int height = (int)(_random01() * 3f) - 1;
                 var cell = core + dir * (edge + dist) + side * lateral + Vector3Int.up * height;
-                _sites.Add(new ExploreSite { Kind = kinds[i], Cell = cell, Direction = dir, Chapter = ChapterIndex });
+                _sites.Add(new ExploreSite { Kind = kinds[i], Cell = cell, Direction = dir, Chapter = ChapterIndex, Revealed = AutoReveal });
             }
-            Sim.Report($"센서 어레이: 신호 {kinds.Count}개 · [관리] → 탐사에서 탐사선을 보낼 곳을 고르세요", true);
+            if (!AutoReveal) // 바로 밝히는 판은 신호를 정하는 쪽이 알림을 씀
+                Sim.Report($"센서 어레이: 신호 {kinds.Count}개 · [관리] → 탐사에서 탐사선을 보낼 곳을 고르세요", true);
             Changed?.Invoke();
         }
 
@@ -260,7 +289,7 @@ namespace SpaceStation.Simulation
             _probeSite = _sites.IndexOf(site);
             _probeTimer = _config.ProbeSeconds;
             _probedChapter = ChapterIndex;
-            Sim.Report($"탐사선 출발 · {MeteorShowerSystem.DirectionName(site.Direction)} · {_config.ProbeSeconds:0}초 뒤 도착", true);
+            Sim.Report($"탐사선 출발 · {MeteorShowerSystem.DirectionName(site.Direction)} · {SpaceStation.Core.TimeText.Clock(_config.ProbeSeconds)} 뒤 도착", true);
             Changed?.Invoke();
             return true;
         }
@@ -273,7 +302,7 @@ namespace SpaceStation.Simulation
             if (site == null)
                 return;
             site.Revealed = true;
-            Sim.Report($"탐사선 도착: {ExplorationConfig.Name(site.Kind)} · {_config.Effect(site.Kind)} · {_config.ReachRadius}칸 이내 도달 시 탐사 시작", true);
+            Sim.Report($"탐사선 도착: {NameOf(site)} · {EffectOf(site)} · {_config.ReachRadius}칸 이내 도달 시 탐사 시작", true);
             Revealed?.Invoke(site); // 서사판: 장 표시 'probe'
             Changed?.Invoke();
         }
@@ -312,7 +341,7 @@ namespace SpaceStation.Simulation
                     {
                         site.InReach = near;
                         if (site.Reached)
-                            Sim.Report(near ? $"{ExplorationConfig.Name(site.Kind)} 탐사를 다시 시작합니다" : $"{ExplorationConfig.Name(site.Kind)} 연결이 끊겨 탐사가 멈췄습니다", near);
+                            Sim.Report(near ? $"{NameOf(site)} 탐사를 다시 시작합니다" : $"{NameOf(site)} 연결이 끊겨 탐사가 멈췄습니다", near);
                         Changed?.Invoke();
                     }
                 }
@@ -328,7 +357,7 @@ namespace SpaceStation.Simulation
 
         private void ApplyReach(ExploreSite site)
         {
-            string name = ExplorationConfig.Name(site.Kind);
+            string name = NameOf(site);
             switch (site.Kind)
             {
                 case SiteKind.Wreck:
@@ -341,7 +370,7 @@ namespace SpaceStation.Simulation
                     Sim.Report($"{name} 탐사 시작 · 금속 +{_config.DebrisMetal:0} · 이제 {MeteorShowerSystem.DirectionName(site.Direction)}에서 파편이 날아옵니다", false);
                     break;
                 default:
-                    Sim.Report($"{name} 탐사 시작 · {_config.Effect(site.Kind)}", true);
+                    Sim.Report($"{name} 탐사 시작 · {EffectOf(site)}", true);
                     break;
             }
         }

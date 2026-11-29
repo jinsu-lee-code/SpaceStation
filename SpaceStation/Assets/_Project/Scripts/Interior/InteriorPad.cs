@@ -66,11 +66,11 @@ namespace SpaceStation.Interior
 
     /// <summary>
     /// 11-12 휴대 패드: M으로 손에 든 패드를 올리고 내림 (든 채 걷기 · 둘러보기 자유), 든 상태에서 배속 순환 키(기본 Tab)로 화면을 확대해 조작
-    /// (커서 풀림 · 걷기 멈춤), 다시 Tab · ESC로 축소. 고른 모듈 정보 · 수리 · 정비 · 재건축(<see cref="SelectionActionsPanel.Describe"/> 공용)
+    /// (커서 풀림 · 걷기 멈춤), 다시 Tab · Esc로 축소. 고른 모듈 정보 · 수리 · 정비 · 재건축(<see cref="SelectionActionsPanel.Describe"/> 공용)
     /// + 빠른 이동 + 연구 · 명단 창.
     /// 11-13: 패드 위 3D 홀로그램 모형(<see cref="PadHologram"/>)이 지도 — 지금 층 모듈을 실제 모양으로, 확대 중 모형을 클릭해 고름.
     /// 화면은 홀로그램 테마(<see cref="HoloUi"/> · <see cref="HoloFx"/> 진하게): 고른 모듈 썸네일 카드 · 분류 · 상태 꼬리표.
-    /// 패드는 본 카메라로 그림 — URP 겹침 카메라는 월드 캔버스 UI를 그리지 않았음. 든 자세는 눈에서 0.3m 안(몸 충돌 반지름)이라 벽에 묻히지 않음. ESC는 내부 나가기(<see cref="InteriorMode"/>)보다 먼저.
+    /// 패드는 본 카메라로 그림 — URP 겹침 카메라는 월드 캔버스 UI를 그리지 않았음. 든 자세는 눈에서 0.3m 안(몸 충돌 반지름)이라 벽에 묻히지 않음. Esc는 내부 나가기(<see cref="InteriorMode"/>)보다 먼저.
     /// </summary>
     [DefaultExecutionOrder(-310)]
     public sealed class InteriorPad : MonoBehaviour
@@ -316,6 +316,7 @@ namespace SpaceStation.Interior
                 _pad.gameObject.SetActive(false);
                 if (_holo != null)
                     _holo.gameObject.SetActive(false);
+                SpaceStation.Audio.AudioService.SetRideLoop(l => l.PadHoloLoop, 0f);
             }
             if (!_pad.gameObject.activeSelf)
                 return;
@@ -351,7 +352,11 @@ namespace SpaceStation.Interior
             var current = _c.CurrentRoom();
             _c.Selection.Select(current); // 처음엔 지금 있는 방
             _dirty = true;
-            SpaceStation.Audio.AudioService.TryPlay(l => l.UiOpen, 0.6f);
+            // 2026-11-26 홀로그램 패드 켜짐 (창 열기 0.6을 빌려 쓰던 자리, SOUND_LIST_NEW 4-2) — 한 동작 = 소리 하나: 위 Select가 부른 모듈 고르기 소리 (창 열기 0.7, GameAudio)는 멈춤
+            var audio = SpaceStation.Audio.AudioService.Instance;
+            if (audio != null && audio.Library != null)
+                audio.StopStartedThisFrame(audio.Library.UiOpen);
+            SpaceStation.Audio.AudioService.TryPlay(l => l.PadRaise);
         }
 
         public void Lower()
@@ -361,7 +366,7 @@ namespace SpaceStation.Interior
             SetZoom(false);
             _wantRaise = false;
             _c.Selection.Select(null);
-            SpaceStation.Audio.AudioService.TryPlay(l => l.UiClose, 0.6f);
+            SpaceStation.Audio.AudioService.TryPlay(l => l.PadLower);   // 2026-11-26 꺼짐 (창 닫기 0.6 대신)
         }
 
         /// <summary>화면 확대 / 축소 (든 상태에서만).</summary>
@@ -560,7 +565,11 @@ namespace SpaceStation.Interior
             RefreshHint();
         }
 
-        private void OnDisable() => KeyBindings.Changed -= RefreshHint;
+        private void OnDisable()
+        {
+            KeyBindings.Changed -= RefreshHint;
+            SpaceStation.Audio.AudioService.SetRideLoop(l => l.PadHoloLoop, 0f);   // 내부를 나가며 꺼짐 (모형 웅)
+        }
 
         private void RefreshHint()
         {
@@ -578,8 +587,8 @@ namespace SpaceStation.Interior
             _hint.SetText(_wantZoom
                 ? lead +
                   (GameSettings.PadDirectZoom
-                    ? $"{zoomKey} · ESC · {KeyBindings.Label(GameAction.Pad)} 닫기"
-                    : $"{zoomKey} · ESC 축소   {KeyBindings.Label(GameAction.Pad)} 내리기")
+                    ? $"{zoomKey} · Esc · {KeyBindings.Label(GameAction.Pad)} 닫기"
+                    : $"{zoomKey} · Esc 축소   {KeyBindings.Label(GameAction.Pad)} 내리기")
                 : $"{zoomKey} 확대 (홀로그램 지도)   {KeyBindings.Label(GameAction.Pad)} 내리기");
         }
 
@@ -762,6 +771,8 @@ namespace SpaceStation.Interior
             bool show = _zoom > 0.001f;
             if (_holo.gameObject.activeSelf != show)
                 _holo.gameObject.SetActive(show);
+            // 2026-11-26 모형이 펼쳐진 만큼 작은 전자 웅 (2D, SOUND_LIST_NEW 4-2 pad_holo_loop)
+            SpaceStation.Audio.AudioService.SetRideLoop(l => l.PadHoloLoop, show ? Smooth(_zoom) : 0f);
             if (!show)
                 return;
             _holo.SetPresentation(Smooth(_zoom));

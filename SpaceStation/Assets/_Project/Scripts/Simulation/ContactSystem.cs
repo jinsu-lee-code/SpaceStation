@@ -93,6 +93,20 @@ namespace SpaceStation.Simulation
         public RaidKind PendingRaid => _pendingRaid;
 
         public float Reputation(ContactFaction f) => _reputation[(int)f];
+
+        /// <summary>CONNECT_1121 7번 ④ 공통 고리: 판이 정하는 방문 간격 배율 (null = 1). 엔드리스 상징 모듈 = 단계마다 짧아짐.</summary>
+        public Func<float> IntervalScale { get; set; }
+
+        /// <summary>CONNECT_1121 7번 ④ 공통 고리: 무법 선단을 경계할 때 습격 확률에 더함 (null = 0). 엔드리스 상징 모듈 = 단계마다 커짐.</summary>
+        public Func<float> RaidChanceBonus { get; set; }
+
+        /// <summary>CONNECT_1121 7번 ④ 판이 바꾸는 평판 (경쟁 세력은 그대로). 엔드리스 상징 모듈 = 명성 (상인 · 학술 +).</summary>
+        public void AdjustReputation(ContactFaction f, float delta)
+        {
+            if (delta == 0f)
+                return;
+            AddRep(f, delta, rivals: false); // 틱마다 조금씩 — 창은 스스로 다시 읽음 (Changed를 틱마다 울리지 않음)
+        }
         public ReputationTier Tier(ContactFaction f) => _config.TierOf(_reputation[(int)f]);
         public ContactChoice LastChoice(ContactFaction f) => _last[(int)f];
 
@@ -101,16 +115,16 @@ namespace SpaceStation.Simulation
         {
             get
             {
-                int sum = 0;
+                float sum = 0f;
                 foreach (var m in Sim.Grid.Modules)
                 {
                     if (m.Data == null || m.Data.RelayPower <= 0)
                         continue;
                     if (!Sim.Connectivity.IsActive(m) || Sim.Damage.IsDamaged(m) || Sim.IsHalted(m))
                         continue;
-                    sum += m.Data.RelayPower;
+                    sum += m.Data.RelayPower * Sim.Adjacency.Multiplier(m, AdjacencyEffect.RelayPower); // CONNECT A8 통신 ← 보호막 (전파 차폐)
                 }
-                return sum + Sim.Effects.RelayPowerBonus; // 12-4 연계 연구 '심우주 청취'
+                return (int)Math.Floor(sum + 1e-4f) + Sim.Effects.RelayPowerBonus; // 12-4 연계 연구 '심우주 청취'
             }
         }
 
@@ -171,7 +185,7 @@ namespace SpaceStation.Simulation
             string decode = CanDecode
                 ? "신호 해독 중"
                 : $"신호 해독 불가 (통신 세기 {RelayPower} / 이 계급 {_config.RankPower(Rank)} 필요) · 정체를 모른 채 대응해야 합니다";
-            Sim.Report($"미확인 함선 접근: {_timer:0}초 뒤 도착 · {decode}", false);
+            Sim.Report($"미확인 함선 접근: {SpaceStation.Core.TimeText.Clock(_timer)} 뒤 도착 · {decode}", false);
             Changed?.Invoke();
         }
 
@@ -203,7 +217,7 @@ namespace SpaceStation.Simulation
             int need = _config.RankPower(Rank);
             if (power < need)
                 return;
-            float speed = 1f + _config.DecodeSpeedPerExtra * (power - need);
+            float speed = (1f + _config.DecodeSpeedPerExtra * (power - need)) * Sim.DecodeSpeedScale; // CONNECT A8 통신 ← 감지
             DecodeProgress = Math.Min(1f, DecodeProgress + dt * speed / Math.Max(1f, _config.DecodeSeconds));
             if (Decoded)
                 Sim.Report($"신호 해독: {VisitorName} 함선 · 평판 {ContactConfig.TierName(Tier(Faction))}", true);
@@ -213,7 +227,7 @@ namespace SpaceStation.Simulation
         {
             Phase = ContactPhase.Waiting;
             _timer = _config.WaitSeconds;
-            Sim.Report($"{VisitorName} 함선 도착 · {_timer:0}초 안에 교역 · 협상 · 경계 중 대응 (U)", false);
+            Sim.Report($"{VisitorName} 함선 도착 · {SpaceStation.Core.TimeText.Clock(_timer)} 안에 교역 · 협상 · 경계 중 대응 (U)", false);
             GiveGift();
         }
 
@@ -379,7 +393,8 @@ namespace SpaceStation.Simulation
                     AddRep(Faction, Faction == ContactFaction.Outlaw ? _config.OutlawGuardRep : _config.GuardRep, rivals: false);
                     float chance = 0f;
                     if (Faction == ContactFaction.Outlaw)
-                        chance = _config.OutlawGuardRaidChance + (_last[(int)Faction] == ContactChoice.Guard ? _config.AfterGuardRaid : 0f);
+                        chance = _config.OutlawGuardRaidChance + (_last[(int)Faction] == ContactChoice.Guard ? _config.AfterGuardRaid : 0f)
+                                 + (RaidChanceBonus != null ? RaidChanceBonus() : 0f); // 7번 ④ 엔드리스 단계
                     raid = hostile || _random01() < chance;
                     Sim.Report($"경계 · {name}: 평판 {ContactConfig.TierName(Tier(Faction))} ({Reputation(Faction):+0;-0})" + (raid ? " · 함선이 적의를 드러냅니다" : " · 함선이 떠납니다"), !raid);
                     break;
@@ -430,7 +445,8 @@ namespace SpaceStation.Simulation
             }
         }
 
-        private float NextInterval() => _config.IntervalMin + _random01() * (_config.IntervalMax - _config.IntervalMin);
+        private float NextInterval() => (_config.IntervalMin + _random01() * (_config.IntervalMax - _config.IntervalMin))
+                                        * (IntervalScale != null ? Mathf.Max(0.05f, IntervalScale()) : 1f); // 7번 ④ 엔드리스 단계
 
         // ---------------- 습격 ----------------
 
@@ -514,7 +530,7 @@ namespace SpaceStation.Simulation
             _pendingScaleAtBoarding = Math.Max(0.1f, scale);
             DronesTotal = DronesLeft = drones;
             BoardingTimeLeft = Math.Max(1f, seconds);
-            Sim.Report($"{source} 침입: 드론 {DronesTotal}기가 {ModuleName(BoardingTarget)}에 들어왔습니다 · {BoardingTimeLeft:0}초 안에 내부에서 꺼야 합니다 (V 들어가기)", false);
+            Sim.Report($"{source} 침입: 드론 {DronesTotal}기가 {ModuleName(BoardingTarget)}에 들어왔습니다 · {SpaceStation.Core.TimeText.Clock(BoardingTimeLeft)} 안에 내부에서 꺼야 합니다 (V 들어가기)", false);
             Changed?.Invoke();
             return true;
         }
@@ -535,7 +551,7 @@ namespace SpaceStation.Simulation
             _pendingScaleAtBoarding = _pendingScale;
             DronesTotal = DronesLeft = Math.Max(1, (int)Math.Round((_config.BoardingDrones + _pendingRank) * defense));
             BoardingTimeLeft = _config.BoardingSeconds / Math.Max(0.1f, defense); // 경계 태세면 시간 여유
-            Sim.Report($"{_pendingSource} 침입: 드론 {DronesTotal}기가 {ModuleName(BoardingTarget)}에 들어왔습니다 · {BoardingTimeLeft:0}초 안에 내부에서 꺼야 합니다 (V 들어가기)", false);
+            Sim.Report($"{_pendingSource} 침입: 드론 {DronesTotal}기가 {ModuleName(BoardingTarget)}에 들어왔습니다 · {SpaceStation.Core.TimeText.Clock(BoardingTimeLeft)} 안에 내부에서 꺼야 합니다 (V 들어가기)", false);
             return true;
         }
 
@@ -618,7 +634,7 @@ namespace SpaceStation.Simulation
             _pendingScaleAtBoarding = 1f;
             DronesTotal = DronesLeft = drones;
             BoardingTimeLeft = Math.Max(1f, seconds);
-            Sim.Report($"{source} 침입: 드론 {DronesTotal}기가 {ModuleName(target)}에 들어왔습니다 · {BoardingTimeLeft:0}초 안에 내부에서 꺼야 합니다 (V 들어가기)", false);
+            Sim.Report($"{source} 침입: 드론 {DronesTotal}기가 {ModuleName(target)}에 들어왔습니다 · {SpaceStation.Core.TimeText.Clock(BoardingTimeLeft)} 안에 내부에서 꺼야 합니다 (V 들어가기)", false);
             Changed?.Invoke();
             return true;
         }

@@ -289,9 +289,9 @@ namespace SpaceStation.Interior
                     _noteTimer -= dt;
                 string key = KeyBindings.Label(GameAction.Interact);
                 if (_state == State.Docked)
-                    text = $"착륙장   ·   {key}  내리기";
+                    text = $"착륙장   ·   {SpaceStation.UI.ExperienceHints.Keys((key, "체험 종료"))}";
                 else if (_state == State.Boarding)
-                    text = $"정원 드론 · 곧 떠요   ·   {key}  내리기";
+                    text = $"정원 드론 · 곧 떠요   ·   {SpaceStation.UI.ExperienceHints.Keys((key, "체험 종료"))}";
                 else if (_noteTimer > 0f)
                     text = $"착륙장에 내려앉으면 {key}로 내림";
                 else if (_state == State.Lift)
@@ -329,6 +329,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -337,6 +338,7 @@ namespace SpaceStation.Interior
             back.transform.SetParent(go.transform, false);
             PlaceRect(back.rectTransform, new Vector2(660f, 52f));
             back.color = new Color(0.03f, 0.05f, 0.1f, 0.62f);
+            SpaceStation.UI.ExperienceHints.Frame(back); // 사용자 2026-11-29: HUD 테크 틀 + 글자 고정
             back.raycastTarget = false;
             _hint = new GameObject("Hint", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             _hint.transform.SetParent(go.transform, false);

@@ -61,6 +61,81 @@ namespace SpaceStation.Interior
             return mf;
         }
 
+        // ---------------- 사고 원인 그림 줄 (사용자 2026-11-29: 원인 문장 대신 두 건물 그림 사이에 원인 아이콘) ----------------
+        private const float Thumb = 0.3f;
+        private const float RowGap = 0.05f;
+        private SpriteRenderer _left, _right;
+        private TextMeshPro _mid;
+        private string _midText;
+        private bool _hasRow;
+
+        /// <summary>글 위에 그림 줄 — [left] middle [right] (그림이 없으면 그 칸을 비움). 다음 <see cref="Set"/>에서 자리를 잡음.</summary>
+        public void SetRow(Sprite left, string middle, Sprite right)
+        {
+            _hasRow = true;
+            if (_left == null)
+                _left = Thumbnail("Left");
+            if (_right == null)
+                _right = Thumbnail("Right");
+            _left.sprite = left;
+            _left.gameObject.SetActive(left != null);
+            _right.sprite = right;
+            _right.gameObject.SetActive(right != null);
+            if (_mid == null)
+            {
+                var go = new GameObject("RowIcon");
+                go.transform.SetParent(transform, false);
+                _mid = go.AddComponent<TextMeshPro>();
+                _mid.font = _text.font;
+                _mid.fontSize = 1.6f; // 원인 아이콘이 그림 옆에서 작아 보이지 않게
+                _mid.alignment = TextAlignmentOptions.Center;
+                _mid.textWrappingMode = TextWrappingModes.NoWrap;
+                _mid.color = _text.color;
+                _mid.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            }
+            _midText = middle;
+            _mid.SetText(middle);
+            _shown = null; // 다음 Set에서 다시 배치
+        }
+
+        private SpriteRenderer Thumbnail(string name)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            sr.receiveShadows = false;
+            return sr;
+        }
+
+        /// <summary>그림 줄 자리 잡기 (글 위) — 줄 너비를 돌려줌.</summary>
+        private float LayoutRow(float rowY)
+        {
+            var mid = _mid.GetPreferredValues(_midText ?? string.Empty);
+            bool l = _left.gameObject.activeSelf, r = _right.gameObject.activeSelf;
+            float w = (l ? Thumb + RowGap : 0f) + mid.x + (r ? RowGap + Thumb : 0f);
+            float x = -w / 2f;
+            if (l)
+            {
+                PlaceThumb(_left, x + Thumb / 2f, rowY);
+                x += Thumb + RowGap;
+            }
+            _mid.rectTransform.sizeDelta = new Vector2(mid.x + 0.02f, mid.y);
+            _mid.rectTransform.localPosition = new Vector3(x + mid.x / 2f, rowY, -0.004f);
+            x += mid.x + RowGap;
+            if (r)
+                PlaceThumb(_right, x + Thumb / 2f, rowY);
+            return w;
+        }
+
+        private static void PlaceThumb(SpriteRenderer sr, float x, float y)
+        {
+            var size = sr.sprite != null ? sr.sprite.bounds.size : Vector3.one;
+            float s = Thumb / Mathf.Max(0.0001f, Mathf.Max(size.x, size.y));
+            sr.transform.localScale = new Vector3(s, s, 1f);
+            sr.transform.localPosition = new Vector3(x, y, -0.006f);
+        }
+
         /// <summary>글 바꾸기 (같으면 그대로). accent = 테두리 색.</summary>
         public void Set(string text, Color accent)
         {
@@ -82,6 +157,12 @@ namespace SpaceStation.Interior
             }
             float w = Mathf.Max(0.5f, size.x + Pad * 2f);
             float h = Mathf.Max(0.22f, size.y + Pad * 2f);
+            if (_hasRow)
+            {
+                float rowW = LayoutRow(Tail + Pad + size.y + RowGap + Thumb / 2f);
+                w = Mathf.Max(w, rowW + Pad * 2f);
+                h += Thumb + RowGap;
+            }
             _text.rectTransform.sizeDelta = new Vector2(size.x + 0.02f, size.y);
             _text.rectTransform.localPosition = new Vector3(0f, Tail + Pad, -0.004f);
             _fill.sharedMesh = Build(_fill.sharedMesh, w, h, 0f);

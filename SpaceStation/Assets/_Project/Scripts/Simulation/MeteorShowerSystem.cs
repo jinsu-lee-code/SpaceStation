@@ -168,7 +168,7 @@ namespace SpaceStation.Simulation
             Phase = ShowerPhase.Warning;
             _timer = Math.Max(0.01f, warningSeconds);
             _facingDirty = true;
-            Sim.Report($"유성우 예보: {DirectionName(Direction)}에서 {_timer:0}초 뒤 {Waves}파 · 붉은 면이 맞습니다 (가리거나 실드 · 포탑으로 보강)", false);
+            Sim.Report($"유성우 예보: {DirectionName(Direction)}에서 {SpaceStation.Core.TimeText.Clock(_timer)} 뒤 {Waves}파 · 붉은 면이 맞습니다 (가리거나 실드 · 포탑으로 보강)", false);
             Changed?.Invoke();
         }
 
@@ -193,7 +193,7 @@ namespace SpaceStation.Simulation
             _timer = Math.Max(0.01f, warningSeconds + Sim.SensorWarningBonus); // 12-5 센서 어레이
             _facingDirty = true;
             string from = string.IsNullOrEmpty(source) ? "" : source + " ";
-            Sim.Report($"{from}{_raidLabel} 예보: {DirectionName(Direction)}에서 {_timer:0}초 뒤 {_raidWaves}파 · 붉은 면이 맞습니다 (가리거나 실드 · 포탑으로 보강)", false);
+            Sim.Report($"{from}{_raidLabel} 예보: {DirectionName(Direction)}에서 {SpaceStation.Core.TimeText.Clock(_timer)} 뒤 {_raidWaves}파 · 붉은 면이 맞습니다 (가리거나 실드 · 포탑으로 보강)", false);
             Changed?.Invoke();
             return true;
         }
@@ -293,6 +293,9 @@ namespace SpaceStation.Simulation
         public Func<ModuleInstance> RaidFocus { get; set; }
         public float RaidFocusShare { get; set; } = 0.5f;
 
+        /// <summary>외부 위협 세부 전투 공통 고리: 포격 한 파 크기 배율 (null = 1 — 손상된 호위함 · 꺾인 주포만큼 줄어듦). 포격일 때만 봄.</summary>
+        public Func<float> RaidHitScale { get; set; }
+
         private void FireWave()
         {
             if (IsRaid && RaidBlocker != null)
@@ -312,7 +315,10 @@ namespace SpaceStation.Simulation
                     _pool.Add(m);
             }
             _targets.Clear();
-            while (_targets.Count < HitsPerWave && _pool.Count > 0)
+            int hits = HitsPerWave;
+            if (IsRaid && RaidHitScale != null)
+                hits = Math.Max(1, (int)Math.Round(HitsPerWave * Math.Max(0f, RaidHitScale())));
+            while (_targets.Count < hits && _pool.Count > 0)
             {
                 // 가중치 = 보이는 칸 수 × 모듈 배율 (8-5 장갑 격벽은 미끼라 더 잘 맞음)
                 float total = 0f;
@@ -348,10 +354,15 @@ namespace SpaceStation.Simulation
         }
 
         private float Weight(ModuleInstance m)
-            => (_facingCells.TryGetValue(m, out int n) ? n : 1) * (m.Data != null ? m.Data.MeteorWeightMultiplier : 1f);
+            => (_facingCells.TryGetValue(m, out int n) ? n : 1) * (m.Data != null ? m.Data.MeteorWeightMultiplier : 1f)
+               * Sim.Adjacency.Multiplier(m, AdjacencyEffect.HitWeight); // CONNECT A8 요격 ← 장갑
 
         private float NextInterval()
-            => Sim.Balance.ShowerIntervalMin + _random01() * (Sim.Balance.ShowerIntervalMax - Sim.Balance.ShowerIntervalMin);
+            => (Sim.Balance.ShowerIntervalMin + _random01() * (Sim.Balance.ShowerIntervalMax - Sim.Balance.ShowerIntervalMin))
+               * (IntervalScale != null ? Mathf.Max(0.05f, IntervalScale()) : 1f);
+
+        /// <summary>12-12 자유 건설 공통 고리 (위기 약하게 = 2): 유성우 사이 간격 배율. null이면 1.</summary>
+        public Func<float> IntervalScale { get; set; }
 
         /// <summary>한글 마지막 글자에 받침이 있는지 (조사 이/가).</summary>
         private static bool HasFinalConsonant(string text)

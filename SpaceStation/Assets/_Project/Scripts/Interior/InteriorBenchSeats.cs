@@ -193,6 +193,7 @@ namespace SpaceStation.Interior
                 _canvas = go.AddComponent<Canvas>();
                 _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
                 _canvas.sortingOrder = 300;
+                _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
                 var scaler = go.AddComponent<CanvasScaler>();
                 scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
                 scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -201,6 +202,7 @@ namespace SpaceStation.Interior
                 back.transform.SetParent(go.transform, false);
                 Place(back.rectTransform, new Vector2(620f, 52f));
                 back.color = new Color(0.03f, 0.05f, 0.1f, 0.62f);
+                SpaceStation.UI.ExperienceHints.Frame(back); // 사용자 2026-11-29: HUD 테크 틀 + 글자 고정
                 back.raycastTarget = false;
                 _hint = new GameObject("Hint", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
                 _hint.transform.SetParent(go.transform, false);
@@ -214,7 +216,7 @@ namespace SpaceStation.Interior
                 _hint.textWrappingMode = TextWrappingModes.NoWrap;
             }
             _canvas.gameObject.SetActive(true);
-            _hint.SetText($"마우스  둘러보기   ·   {KeyBindings.Label(GameAction.Interact)}  일어나기");
+            _hint.SetText(SpaceStation.UI.ExperienceHints.Keys(("마우스", "둘러보기"), (KeyBindings.Label(GameAction.Interact), "체험 종료")));
         }
 
         private static void Place(RectTransform rt, Vector2 size)

@@ -41,8 +41,65 @@ namespace SpaceStation.UI
         [SerializeField] private SpaceStation.Interior.InteriorMode _interior;
         [SerializeField] private Button _enterButton;
         [SerializeField] private TMP_Text _enterLabel;
+        [Header("CONNECT M7 묶음 (없으면 가지 선택 키만)")]
+        [SerializeField] private Button _branchButton;
+        [SerializeField] private TMP_Text _branchLabel;
+        private readonly List<ModuleInstance> _branch = new List<ModuleInstance>();
 
         private bool _dirty = true;
+
+        // 8번 HUD H3 (사용자 2026-11-29): 왼쪽 아래 고정 → 고른 모듈 옆에 뜨는 설명 창 (등장 효과 = 다른 창과 같은 UiTween 지지직)
+        private RectTransform _anchor;
+        private UiTween _tween;
+        private ModuleInstance _lastShown;
+        private Canvas _canvas;
+
+        private void SetupFollow()
+        {
+            var panel = (RectTransform)_group.transform;
+            _canvas = panel.GetComponentInParent<Canvas>();
+            _anchor = new GameObject("SelectionAnchor", typeof(RectTransform)).GetComponent<RectTransform>();
+            _anchor.SetParent(panel.parent, false);
+            _anchor.anchorMin = _anchor.anchorMax = new Vector2(0.5f, 0.5f);
+            _anchor.pivot = new Vector2(0f, 0.5f);
+            _anchor.sizeDelta = Vector2.zero;
+            panel.SetParent(_anchor, false);
+            panel.anchorMin = panel.anchorMax = new Vector2(0f, 0.5f);
+            panel.pivot = new Vector2(0f, 0.5f);
+            panel.anchoredPosition = Vector2.zero;
+            _tween = new UiTween(panel, _group, Vector2.zero, 0.22f, 0.18f, glitch: true);
+            _tween.HideNow();
+        }
+
+        /// <summary>창을 고른 모듈의 화면 자리 오른쪽 옆에 (넘치면 왼쪽) — 위아래는 화면 안 · 아래 건설 바 위.</summary>
+        private void FollowSelected()
+        {
+            var module = _lastShown;
+            var cam = Camera.main;
+            if (module == null || _anchor == null || cam == null || module.Cells.Count == 0)
+                return;
+            Vector3 center = Vector3.zero;
+            foreach (var cell in module.Cells)
+                center += GridConfig.CellToWorld(cell);
+            center /= module.Cells.Count;
+            var sc = cam.WorldToScreenPoint(center);
+            if (sc.z <= 0f)
+                return;
+            float radius = GridConfig.CellSize * 0.55f * Mathf.Sqrt(module.Cells.Count);
+            var edge = cam.WorldToScreenPoint(center + cam.transform.right * radius);
+            float k = _canvas != null ? _canvas.scaleFactor : 1f;
+            var panel = (RectTransform)_group.transform;
+            float w = panel.rect.width * k, h = panel.rect.height * k, gap = Mathf.Abs(edge.x - sc.x) + 28f * k;
+            float x = sc.x + gap;
+            if (x + w > Screen.width - 16f * k)
+                x = sc.x - gap - w;
+            x = Mathf.Clamp(x, 16f * k, Screen.width - w - 16f * k);
+            float y = Mathf.Clamp(sc.y, h * 0.5f + 176f * k, Screen.height - h * 0.5f - 16f * k); // 아래 건설 바 위
+            var parent = (RectTransform)_anchor.parent;
+            var cameraForCanvas = _canvas != null && _canvas.renderMode != RenderMode.ScreenSpaceOverlay ? _canvas.worldCamera : null;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, new Vector2(x, y), cameraForCanvas, out var local))
+                _anchor.localPosition = local;
+        }
         private bool _blinking;
         private bool _blinkOn;
 
@@ -63,6 +120,9 @@ namespace SpaceStation.UI
             _group != null && _group.alpha > 0.5f && _enterButton != null && _enterButton.gameObject.activeInHierarchy && _enterButton.interactable
                 ? (RectTransform)_enterButton.transform : null;
 
+        /// <summary>패널이 보이면 패널 사각형, 아니면 null (2026-11-28 — 왼쪽 아래 열 상태 줄이 패널 위로 비켜 가게).</summary>
+        public RectTransform PanelIfShown => _group != null && _group.alpha > 0.5f ? (RectTransform)_group.transform : null;
+
         /// <summary>11-18 튜토리얼 정비 단계 강조: 패널이 보이고 정비 버튼이 켜져 있을 때만.</summary>
         public RectTransform MaintainButtonIfShown =>
             _group != null && _group.alpha > 0.5f && _maintainButton.gameObject.activeInHierarchy && _maintainButton.interactable
@@ -70,6 +130,7 @@ namespace SpaceStation.UI
 
         private void Start()
         {
+            SetupFollow();
             _repairButton.onClick.AddListener(RepairSelected);
             if (_cancelRepairButton != null)
                 _cancelRepairButton.onClick.AddListener(CancelRepairSelected);
@@ -80,12 +141,16 @@ namespace SpaceStation.UI
                 _enterButton.onClick.AddListener(EnterSelected);
             if (_moveButton != null)
                 _moveButton.onClick.AddListener(MoveSelected);
+            if (_branchButton != null)
+                _branchButton.onClick.AddListener(_selection.SelectBranch);
             if (_interior != null)
             {
                 _interior.Notice += HandleInteriorNotice;
                 _interior.Settled += MarkDirty; // 11-18: 나오는 페이드 중에 그린 [들어가기]가 꺼진 채 남았음
             }
             _selection.SelectionChanged += HandleSelectionChanged;
+            _selection.GroupChanged += MarkDirty;
+            _selection.GroupNotice += HandleGroupNotice;
             _resources.Simulation.Changed += MarkDirty;
             _resources.Damage.Changed += MarkDirty;
             _station.Connectivity.ActiveStateChanged += HandleActiveStateChanged;
@@ -96,7 +161,11 @@ namespace SpaceStation.UI
         private void OnDestroy()
         {
             if (_selection != null)
+            {
                 _selection.SelectionChanged -= HandleSelectionChanged;
+                _selection.GroupChanged -= MarkDirty;
+                _selection.GroupNotice -= HandleGroupNotice;
+            }
             if (_resources != null && _resources.Simulation != null)
             {
                 _resources.Simulation.Changed -= MarkDirty;
@@ -114,6 +183,16 @@ namespace SpaceStation.UI
 
         private void HandleInteriorNotice(string message) => ActionFailed?.Invoke(message);
 
+        private void HandleGroupNotice(string message, bool failed)
+        {
+            if (failed)
+                ActionFailed?.Invoke(message);
+            else
+                ActionDone?.Invoke(message);
+        }
+
+        private const string OneOnly = "묶음을 고른 동안에는 모듈 하나만 하는 일을 할 수 없습니다 (Shift+클릭으로 빼거나 하나만 고르기)";
+
         public void EnterSelected()
         {
             if (_interior != null && _selection.Selected != null && TutorialGate.Check(TutorialAction.EnterInterior))
@@ -125,8 +204,18 @@ namespace SpaceStation.UI
         private void Update()
         {
             var keyboard = Keyboard.current;
-            if (keyboard == null || InputGate.Blocked || _build.Selected != null || _selection.Selected == null)
+            if (keyboard == null || InputGate.Blocked || HudWindows.FullScreen || _build.Selected != null || _selection.Selected == null) // 연구 화면 ②: 수리 · 정비 · 옮기기 키 멈춤
                 return;
+            if (_selection.IsGroup)
+            {
+                // CONNECT M7 묶음: 옮기기만 (수리 · 정비 · 재건축 · 들어가기는 모듈 하나만)
+                if (KeyBindings.WasPressed(GameAction.Move))
+                    MoveSelected();
+                else if (KeyBindings.WasPressed(GameAction.Repair) || KeyBindings.WasPressed(GameAction.Maintain) || KeyBindings.WasPressed(GameAction.Rebuild)
+                         || KeyBindings.WasPressed(GameAction.CancelRepair) || KeyBindings.WasPressed(GameAction.EnterInterior))
+                    ActionFailed?.Invoke(OneOnly);
+                return;
+            }
             if (KeyBindings.WasPressed(GameAction.Repair))
                 RepairSelected();
             else if (KeyBindings.WasPressed(GameAction.Maintain))
@@ -147,6 +236,21 @@ namespace SpaceStation.UI
             var module = _selection.Selected;
             if (module == null || !TutorialGate.Check(TutorialAction.Move))
                 return;
+            if (_selection.IsGroup)
+            {
+                // CONNECT M7 묶음째 (모양 그대로 · 대표 모듈 중심 회전)
+                var group = _selection.Group;
+                var groupBlock = _station.Simulation.CheckGroupMovable(group, out var blocker);
+                if (groupBlock != MoveBlock.None)
+                {
+                    ActionFailed?.Invoke($"묶음을 옮길 수 없습니다: {MoveBlockText(groupBlock)} ({(blocker != null ? Name(blocker) : "-")})");
+                    return;
+                }
+                int count = group.Count;
+                if (_build.BeginGroupMove(group, module))
+                    ActionDone?.Invoke($"묶음 {count}개 옮기기 · 새 자리를 클릭 (비용 {HudText.Cost(_build.GroupCost)}, {K(GameAction.Rotate)} 회전 · {Name(module)} 중심, 오른쪽 클릭 · Esc 취소)");
+                return;
+            }
             var block = _station.Simulation.CheckMovable(module);
             if (block != MoveBlock.None)
             {
@@ -154,7 +258,7 @@ namespace SpaceStation.UI
                 return;
             }
             if (_build.BeginMove(module))
-                ActionDone?.Invoke($"{Name(module)} 옮기기 · 새 자리를 클릭 (비용 {HudText.Cost(_station.Simulation.GetMoveCost(module))}, {K(GameAction.Rotate)} 회전, 오른쪽 클릭 · ESC 취소)");
+                ActionDone?.Invoke($"{Name(module)} 옮기기 · 새 자리를 클릭 (비용 {HudText.Cost(_station.Simulation.GetMoveCost(module))}, {K(GameAction.Rotate)} 회전, 오른쪽 클릭 · Esc 취소)");
         }
 
         public static string MoveBlockText(MoveBlock block)
@@ -170,6 +274,8 @@ namespace SpaceStation.UI
 
         private void LateUpdate()
         {
+            _tween?.Update();
+            FollowSelected();
             // 7-1: 25% 미만이면 글자 깜빡임 (켜짐/꺼짐이 바뀔 때만 다시 그림)
             if (_blinking && EfficiencyBands.BlinkOn(Time.time) != _blinkOn)
                 _dirty = true;
@@ -206,6 +312,11 @@ namespace SpaceStation.UI
         /// <summary>철거 (11-18 튜토리얼 중엔 막음).</summary>
         public void DemolishSelected()
         {
+            if (_selection.IsGroup)
+            {
+                ActionFailed?.Invoke(OneOnly);
+                return;
+            }
             if (TutorialGate.Check(TutorialAction.Demolish))
                 _selection.RemoveSelected();
         }
@@ -303,8 +414,7 @@ namespace SpaceStation.UI
                 int needCount = 0; // 12-3 복지 센터: 요구마다 담당 인원을 따로 씀
                 foreach (var _ in data.ServiceNeeds)
                     needCount++;
-                return $"\n<size=85%><color={HudText.Muted}>{data.ServiceNeedsText()}</color> 담당 주민 {needs.GetServed(module):0}/{data.ServiceCapacity * needCount * strength:0}"
-                       + $" · <color={color}>가동률 {strength * 100f:0}%</color></size>";
+                return $"\n<size=85%>{HudTheme.Icon("population")} {needs.GetServed(module):0}<color={HudText.Muted}> / {data.ServiceCapacity * needCount * strength:0}</color></size>"; // 8번 HUD H3: 담당 주민 (설명은 이름 · 아이콘으로)
             }
             if (data.FoodKinds != FoodKind.None)
             {
@@ -341,12 +451,14 @@ namespace SpaceStation.UI
             if (sim.Radiation.Active)
             {
                 float rad = sim.Radiation.LevelOf(module);
-                sb.Append($" 방사선 <color={(rad > sim.Radiation.Comfort ? HudText.Orange : "#7CFF9A")}>{rad:0.#}</color>");
+                bool over = rad > sim.Radiation.Comfort;
+                sb.Append($" 방사선 <color={(over ? HudText.Orange : "#7CFF9A")}>{rad:0.#}{(over ? " 넘음" : "")}</color>"); // 색만이 아니라 글자로 (사용자 색약)
             }
             if (sim.Heat.Active)
             {
                 float heat = sim.Heat.HeatOf(module);
-                sb.Append($" 열 <color={(heat > sim.Balance.HomeHeatComfort ? HudText.Orange : "#7CFF9A")}>{heat:0.#}</color>");
+                bool hot = heat > sim.Balance.HomeHeatComfort;
+                sb.Append($" 열 <color={(hot ? HudText.Orange : "#7CFF9A")}>{heat:0.#}{(hot ? " 넘음" : "")}</color>");
             }
             return sb.Append("</size>").ToString();
         }
@@ -406,21 +518,21 @@ namespace SpaceStation.UI
             float efficiency = _station.Simulation.GetModuleEfficiency(module);
             var band = EfficiencyBands.Classify(efficiency);
             view.Critical = band == EfficiencyBand.Critical;
-            string efficiencyText = $"<color={EfficiencyBands.Hex(band, Time.time)}>효율 {efficiency * 100f:0}%</color>";
+            string efficiencyText = $"{HudTheme.Icon("production")} <color={EfficiencyBands.Hex(band, Time.time)}>{efficiency * 100f:0}%</color>"; // 8번 HUD H3: 글자 → 아이콘
 
             string state;
             var damage = _resources.Damage;
             if (damage.TryGetInfo(module, out var dmg))
             {
                 state = dmg.IsRepairing
-                    ? $"<color=#7FD8FF>수리 중 {Mathf.CeilToInt(dmg.RepairRemaining)}초</color>"
+                    ? $"<color=#7FD8FF>수리 중 {SpaceStation.Core.TimeText.Clock(dmg.RepairRemaining)}</color>"
                     : dmg.NeverDestroyed // 8-5 장갑 격벽
                     ? (dmg.IsQueued ? $"<color={HudText.Yellow}>수리 대기 {damage.GetQueuePosition(module)}번째</color> · " : "")
                       + $"<color={HudText.Orange}>장갑 파손</color> <color={HudText.Muted}>(파괴·누출·확산 없음, 고칠 때까지 미끼 효과 없음)</color>"
                     : (dmg.IsQueued
-                        ? $"<color={HudText.Yellow}>수리 대기 {damage.GetQueuePosition(module)}번째</color> · <color={HudText.Red}>{Mathf.CeilToInt(dmg.TimeUntilDestroyed)}초 후 파괴</color>"
-                        : $"<color={HudText.Red}>파손: {Mathf.CeilToInt(dmg.TimeUntilDestroyed)}초 후 파괴</color>")
-                      + (dmg.SpreadPending ? $" · <color={HudText.Orange}>{Mathf.CeilToInt(dmg.TimeUntilSpread)}초 후 이웃으로 확산</color>" : "");
+                        ? $"<color={HudText.Yellow}>수리 대기 {damage.GetQueuePosition(module)}번째</color> · <color={HudText.Red}>{SpaceStation.Core.TimeText.Clock(dmg.TimeUntilDestroyed)} 후 파괴</color>"
+                        : $"<color={HudText.Red}>파손: {SpaceStation.Core.TimeText.Clock(dmg.TimeUntilDestroyed)} 후 파괴</color>")
+                      + (dmg.SpreadPending ? $" · <color={HudText.Orange}>{SpaceStation.Core.TimeText.Clock(dmg.TimeUntilSpread)} 후 이웃으로 확산</color>" : "");
             }
             else if (!_station.Connectivity.IsActive(module))
             {
@@ -440,16 +552,16 @@ namespace SpaceStation.UI
                 float strength = _station.Simulation.Defense.GetStrength(module);
                 float left = (1f - _station.Simulation.Cargo.GetProgress(module)) * module.Data.CargoInterval / Mathf.Max(0.01f, strength);
                 state = strength > 0.01f
-                    ? $"다음 화물선 {Mathf.CeilToInt(left)}초 <color={HudText.Muted}>(가장 부족한 자원 · 가동률 {strength * 100f:0}%)</color>"
+                    ? $"다음 화물선 {SpaceStation.Core.TimeText.Clock(left)} <color={HudText.Muted}>(가장 부족한 자원 · 가동률 {strength * 100f:0}%)</color>"
                     : $"<color={HudText.Orange}>화물선 대기 중지 (가동률 0)</color>";
             }
             else if (_resources.Simulation.PowerEfficiency < 1f && UsesPower(module.Data))
             {
-                state = $"<color={EfficiencyBands.Hex(EfficiencyBands.Classify(_resources.Simulation.PowerEfficiency), Time.time)}>전력 부족: 가동률 {_resources.Simulation.PowerEfficiency * 100f:0}%</color>";
+                state = $"<color={EfficiencyBands.Hex(EfficiencyBands.Classify(_resources.Simulation.PowerEfficiency), Time.time)}>{HudTheme.Icon("power")} ▲ {_resources.Simulation.PowerEfficiency * 100f:0}%</color>";
             }
             else
             {
-                state = "정상";
+                state = string.Empty; // 정상은 줄 없음
             }
 
             string durabilityLine = string.Empty;
@@ -460,14 +572,21 @@ namespace SpaceStation.UI
                 float eff = durability.EfficiencyFor(dur.Current);
                 // 노후로 효율이 깎이면 내구도 숫자가 빨강 (퍼센트는 이름 옆 "효율 N%" 하나로 통일, 7-1)
                 string color = eff < 1f ? HudText.Red : dur.Current < 60f ? HudText.Yellow : "#FFFFFF";
-                durabilityLine = $"\n<size=85%>내구도 <color={color}>{dur.Current:0}</color> / 최대 {dur.Max:0}" +
+                durabilityLine = $"\n<size=85%>{HudTheme.Icon("worn")} <color={color}>{dur.Current:0}</color><color={HudText.Muted}> / {dur.Max:0}</color>" +
                                  (dur.MaintenanceCount > 0 ? $"  <color={HudText.Muted}>정비 {dur.MaintenanceCount}회</color>" : "") + "</size>";
             }
             string adjacencyLine = string.Empty;
             var applied = _resources.Adjacency.GetApplied(module);
             if (applied.Count > 0)
-                adjacencyLine = $"\n<size=85%><color={HudText.Muted}>인접</color> {AdjacencySystem.DescribeAll(applied)}</size>";
-            view.Info = $"<b>{Name(module)}</b>  <size=85%>{efficiencyText}</size>\n<size=85%>{state}</size>{durabilityLine}{adjacencyLine}{DefenseLine(module)}{NeedsLine(module)}{HomeEnvironmentLine(module)}{ResidentsLine(module)}";
+                adjacencyLine = "\n<size=85%>" + AdjacencyIcons(applied) + "</size>";
+            string modeText = _station.Simulation.ModuleInfoText?.Invoke(module); // 판이 더하는 한 줄 (엔드리스 광맥 = 채굴 도킹 생산 비율)
+            string modeLine = string.IsNullOrEmpty(modeText) ? string.Empty : $"\n<size=85%>{modeText}</size>";
+            string heatText = _station.Simulation.Heat?.StateText(module); // CONNECT A10 열 · 온기 · 과열
+            string heatLine = string.IsNullOrEmpty(heatText) ? string.Empty : $"\n<size=85%>{heatText}</size>"; // 글이 "열 …"로 시작
+            string overload = _station.Simulation.Heat?.OverloadText(module); // CONNECT A11 배전 범위 밖 (안쪽만, 글이 "배전 범위 밖"으로 시작)
+            if (!string.IsNullOrEmpty(overload))
+                heatLine += $"\n<size=85%>{overload}</size>";
+            view.Info = $"<b>{Name(module)}</b>  <size=85%>{efficiencyText}</size>{(string.IsNullOrEmpty(state) ? "" : $"\n<size=85%>{state}</size>")}{durabilityLine}{adjacencyLine}{heatLine}{modeLine}{DefenseLine(module)}{NeedsLine(module)}{HomeEnvironmentLine(module)}{ResidentsLine(module)}";
 
             var sim = _resources.Simulation;
 
@@ -487,8 +606,8 @@ namespace SpaceStation.UI
             {
                 view.CanRepair = damaged && !repairing && sim.CanAfford(repairCost);
                 string slotNote = damage.HasFreeRepairSlot ? "" : $" · <color={HudText.Yellow}>대기</color>";
-                view.RepairLabel = !damaged ? $"수리 ({K(GameAction.Repair)})\n<size=80%>파손 아님</size>"
-                    : repairing ? "수리 중\n<size=80%>진행 중</size>"
+                view.RepairLabel = !damaged ? "수리"
+                    : repairing ? "수리 중"
                     : $"수리 ({K(GameAction.Repair)})\n<size=80%>{HudText.Cost(repairCost)}{slotNote}</size>";
             }
 
@@ -498,13 +617,13 @@ namespace SpaceStation.UI
                 bool atMax = dur.Current >= dur.Max - 0.5f;
                 var cost = durability.GetMaintenanceCost(module);
                 view.CanMaintain = !atMax && sim.CanAfford(cost);
-                view.MaintainLabel = atMax ? $"정비 ({K(GameAction.Maintain)})\n<size=80%>최대 내구도</size>"
+                view.MaintainLabel = atMax ? "정비"
                     : $"정비 ({K(GameAction.Maintain)}) →{durability.MaxAfterMaintenance(dur):0}\n<size=80%>{HudText.Cost(cost)}</size>";
             }
             else
             {
                 view.CanMaintain = false;
-                view.MaintainLabel = $"정비 ({K(GameAction.Maintain)})\n<size=80%>노후화 없음</size>";
+                view.MaintainLabel = "정비";
             }
 
             // 재건축
@@ -517,9 +636,25 @@ namespace SpaceStation.UI
             else
             {
                 view.CanRebuild = false;
-                view.RebuildLabel = $"재건축 ({K(GameAction.Rebuild)})\n<size=80%>불가</size>";
+                view.RebuildLabel = "재건축";
             }
             return view;
+        }
+
+        /// <summary>8번 HUD H3: 받는 인접 효과 = 배치 미리보기와 같은 모양 (아이콘 + 수치, 좋으면 초록 · 나쁘면 주황).</summary>
+        private static string AdjacencyIcons(IReadOnlyList<AppliedAdjacency> applied)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var a in applied)
+            {
+                if (sb.Length > 0)
+                    sb.Append("  ");
+                var resource = AdjacencySystem.EffectResource(a.Rule, a.Target);
+                sb.Append(resource.HasValue ? HudTheme.Icon(resource.Value) : HudTheme.Icon(AdjacencyEffects.IconName(a.Rule.Effect)))
+                  .Append(" <color=").Append(AdjacencySystem.IsBeneficial(a.Rule, a.Total) ? "#7CFF9A" : HudText.Orange).Append('>')
+                  .Append(AdjacencySystem.ShortValue(a.Rule, a.Total)).Append("</color>");
+            }
+            return sb.ToString();
         }
 
         private void Refresh()
@@ -527,12 +662,29 @@ namespace SpaceStation.UI
             _dirty = false;
             var module = _build.Selected == null ? _selection.Selected : null;
             bool visible = module != null;
-            _group.alpha = visible ? 1f : 0f;
+            if (visible && module != _lastShown)
+            {
+                _lastShown = module;
+                FollowSelected();
+                _tween?.Play(); // 새로 고를 때마다 등장 효과
+            }
+            else if (!visible && _lastShown != null)
+            {
+                _lastShown = null;
+                _tween?.Hide();
+            }
+            if (_tween == null)
+                _group.alpha = visible ? 1f : 0f;
             _group.blocksRaycasts = visible;
             _group.interactable = visible;
             _blinking = false;
             if (!visible)
                 return;
+            if (_selection.IsGroup)
+            {
+                RefreshGroup(module);
+                return;
+            }
 
             var view = Describe(module);
             _blinkOn = EfficiencyBands.BlinkOn(Time.time);
@@ -576,8 +728,103 @@ namespace SpaceStation.UI
             if (_enterButton != null)
             {
                 _enterButton.interactable = _interior != null && _interior.CheckEnter(module) == null && TutorialGate.IsAllowed(TutorialAction.EnterInterior);
-                _enterLabel.SetText($"들어가기 ({K(GameAction.EnterInterior)})\n<size=80%>1인칭 내부 둘러보기</size>");
+                _enterLabel.SetText("들어가기");
             }
+            RefreshBranchButton(module);
+        }
+
+        // ---------------- CONNECT M7 묶음 ----------------
+
+        /// <summary>묶음을 고른 동안: 종류별 개수 · [묶음 옮기기] (모듈 하나만 하는 일은 꺼 둠).</summary>
+        private void RefreshGroup(ModuleInstance primary)
+        {
+            var group = _selection.Group;
+            var sim = _station.Simulation;
+            _title.SetText(GroupInfo(group, primary));
+            SetOneOnly(_repairButton, _repairLabel, "수리");
+            SetOneOnly(_maintainButton, _maintainLabel, "정비");
+            SetOneOnly(_rebuildButton, _rebuildLabel, "재건축");
+            SetOneOnly(_demolishButton, _demolishLabel, "철거");
+            if (_cancelRepairButton != null && _cancelRepairButton.gameObject.activeSelf)
+                _cancelRepairButton.gameObject.SetActive(false);
+            if (_enterButton != null)
+                SetOneOnly(_enterButton, _enterLabel, "들어가기");
+            if (_moveButton != null)
+            {
+                var block = sim.CheckGroupMovable(group, out var blocker);
+                var cost = sim.GetGroupMoveCost(group);
+                bool movable = block == MoveBlock.None;
+                _moveButton.interactable = movable && sim.Resources.CanAfford(cost) && TutorialGate.IsAllowed(TutorialAction.Move);
+                _moveLabel.SetText(movable
+                    ? $"묶음 옮기기 ({K(GameAction.Move)})\n<size=80%>{HudText.Cost(cost)}</size>"
+                    : $"옮기기 불가\n<size=80%>{MoveBlockText(block)}{(blocker != null ? $" · {Name(blocker)}" : "")}</size>");
+            }
+            RefreshBranchButton(primary);
+        }
+
+        private static void SetOneOnly(Button button, TMP_Text label, string name)
+        {
+            button.interactable = false;
+            label.SetText($"{name}\n<size=80%>모듈 하나만</size>");
+        }
+
+        /// <summary>"묶음 N개 · 대표" + 종류별 개수 (많은 순, 한 줄에 둘 · 두 줄까지 — 정보 창 너비) + 비활성 수 + 조작 안내.</summary>
+        private string GroupInfo(IReadOnlyList<ModuleInstance> group, ModuleInstance primary)
+        {
+            var counts = new Dictionary<string, int>();
+            var order = new List<string>();
+            int inactive = 0;
+            foreach (var m in group)
+            {
+                string name = Name(m);
+                if (!counts.ContainsKey(name))
+                {
+                    counts[name] = 0;
+                    order.Add(name);
+                }
+                counts[name]++;
+                if (!_station.Connectivity.IsActive(m))
+                    inactive++;
+            }
+            order.Sort((a, b) => counts[b].CompareTo(counts[a]));
+            var sb = new System.Text.StringBuilder($"<b>묶음 {group.Count}개</b>  <size=85%><color={HudText.Muted}>대표 {Name(primary)}</color></size>");
+            int shown = Mathf.Min(order.Count, 4);
+            for (int i = 0; i < shown; i++)
+            {
+                sb.Append(i % 2 == 0 ? "\n<size=85%>" : " · ");
+                sb.Append(order[i]).Append(' ').Append(counts[order[i]]);
+                if (i % 2 == 1 || i == shown - 1)
+                    sb.Append("</size>");
+            }
+            if (order.Count > shown)
+                sb.Append($"\n<size=85%><color={HudText.Muted}>외 {order.Count - shown}종</color></size>");
+            if (inactive > 0)
+                sb.Append($"\n<size=85%><color={HudText.Orange}>비활성 {inactive}개 (코어와 분리됨)</color></size>");
+            sb.Append($"\n<size=85%><color={HudText.Muted}>Shift+클릭: 더하기 · 빼기</color></size>");
+            return sb.ToString();
+        }
+
+        /// <summary>[가지 선택]: 대표 모듈을 빼면 끊기는 쪽 수 (이미 다 골랐으면 꺼 둠).</summary>
+        private void RefreshBranchButton(ModuleInstance primary)
+        {
+            if (_branchButton == null || _branchLabel == null)
+                return;
+            _station.Simulation.CollectBranch(primary, _branch);
+            int beyond = _branch.Count - 1;
+            int missing = 0;
+            var group = _selection.Group;
+            foreach (var m in _branch)
+            {
+                bool inGroup = false;
+                for (int i = 0; i < group.Count && !inGroup; i++)
+                    inGroup = group[i] == m;
+                if (!inGroup)
+                    missing++;
+            }
+            _branchButton.interactable = beyond > 0 && missing > 0;
+            _branchLabel.SetText(beyond <= 0 ? $"가지 선택 ({K(GameAction.SelectBranch)})\n<size=80%>너머 없음</size>"
+                : missing == 0 ? $"가지 선택 ({K(GameAction.SelectBranch)})\n<size=80%>너머 {beyond}개 · 다 고름</size>"
+                : $"가지 선택 ({K(GameAction.SelectBranch)})\n<size=80%>이 너머 {beyond}개</size>");
         }
     }
 }

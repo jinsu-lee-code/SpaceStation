@@ -174,6 +174,10 @@ namespace SpaceStation.Data
         [Tooltip("12-3 종합 복지: 같은 반경 · 담당 인원으로 함께 맡는 요구 (요구마다 담당 인원을 따로 씀)")]
         [SerializeField] private List<ResidentNeed> _extraServiceNeeds = new List<ResidentNeed>();
 
+        [Header("Adjacency Tags (CONNECT A2 · A8)")]
+        [Tooltip("인접 태그 (성질, 모듈마다 1~2개 — 예: 수원 · 녹지 · 소음원). 규칙이 태그 쌍으로 걸림. 표 = CONNECT_1121 A8")]
+        [SerializeField] private List<AdjacencyTag> _adjacencyTags = new List<AdjacencyTag>();
+
         public ResidentNeed ServiceNeed => _serviceCapacity > 0 ? _serviceNeed : ResidentNeed.None;
 
         /// <summary>이 요구를 맡는 서비스 모듈인지 (주 요구 + 12-3 추가 요구).</summary>
@@ -244,11 +248,47 @@ namespace SpaceStation.Data
                 if (_faceDepths[i].Cell == localCell && _faceDepths[i].Direction == localDir)
                 {
                     depth = _faceDepths[i].Depth;
-                    return depth >= 0f;
+                    return _faceDepths[i].HasLink;
                 }
             }
             depth = DefaultFaceDepth;
             return true;
+        }
+
+        /// <summary>
+        /// ⑪ 3 · 4단계 다리 데크 높이에서 잰 깊이 (섬 · 받침 가장자리). 따로 잰 값이 없으면 <see cref="TryGetFaceDepth"/>의 깊이.
+        /// </summary>
+        public float DeckDepth(Vector3Int localCell, Vector3Int localDir, float fallback)
+        {
+            for (int i = 0; i < _faceDepths.Count; i++)
+            {
+                if (_faceDepths[i].Cell == localCell && _faceDepths[i].Direction == localDir)
+                    return _faceDepths[i].Deck > 0f ? _faceDepths[i].Deck : fallback;
+            }
+            return fallback;
+        }
+
+        /// <summary>
+        /// ⑪ 1 · 2단계 얇은 받침 위에 옆 통로 끝을 내려앉히는 면이면 true (height = 칸 가운데 기준 음수 높이, depth = 그 높이의 끝 깊이,
+        /// minDepth = 경사가 가파를 때 받침 위로 밀어 넣을 수 있는 가장 안쪽 깊이).
+        /// </summary>
+        public bool TryGetLanding(Vector3Int localCell, Vector3Int localDir, out float height, out float depth, out float minDepth)
+        {
+            for (int i = 0; i < _faceDepths.Count; i++)
+            {
+                var f = _faceDepths[i];
+                if (f.Cell == localCell && f.Direction == localDir && f.Lands)
+                {
+                    height = f.Land;
+                    depth = f.LandDepth;
+                    minDepth = f.LandMin;
+                    return true;
+                }
+            }
+            height = 0f;
+            depth = 0f;
+            minDepth = 0f;
+            return false;
         }
 
         /// <summary>12-5 연결점을 두지 않는 면인지 (회전 0 기준).</summary>
@@ -293,6 +333,9 @@ namespace SpaceStation.Data
         public string ComingSoonNote => _comingSoonNote;
         public StationRule RequiredRule => _requiredRule;
         public bool AdjacencyRelay => _adjacencyRelay;
+        /// <summary>CONNECT A2 인접 태그 (성질).</summary>
+        public IReadOnlyList<AdjacencyTag> AdjacencyTags => _adjacencyTags;
+        public bool HasAdjacencyTag(AdjacencyTag tag) => tag != null && _adjacencyTags != null && _adjacencyTags.Contains(tag);
         public float WarningBonus => _warningBonus;
         public float ResearchSpeedBonus => _researchSpeedBonus;
         public bool ImmigrationPort => _immigrationPort;

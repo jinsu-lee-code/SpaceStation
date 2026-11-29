@@ -12,9 +12,9 @@ namespace SpaceStation.Interior
     /// 정자 시냅스 수정 부채를 보고 F = 정자 앞 서는 자리에서 수정 뇌를 봄 → 뇌 뿌리에서 빛 알이 금빛 줄기를 타고 시냅스로 날아가 차례로 켬 →
     /// 같은 순서로 시냅스를 보고 클릭 (또는 숫자 1 ~ 6 = 왼쪽부터) → 다 맞히면 하나 더 길어지고 빨라짐, 틀리면 끝 (기억한 길이 · 최고 기록).
     /// 시냅스는 색이 아니라 자리 · 숫자와 밝기로 구분: 수정 속 빛 알맹이 크기 · 밝기 (어둡게 · 겨눔 반쯤 · 켜짐 환히 + 반짝이), 틀리면 고른 시냅스는 깜박이고 맞는 시냅스는 환히.
-    /// 빛 쇼 중에는 시작하지 않음. 클릭 = 다시, F · ESC = 내려옴. 실제 시간.
+    /// 빛 쇼 중에는 시작하지 않음. 클릭 = 다시, F · Esc = 내려옴. 실제 시간.
     /// </summary>
-    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 선 채 누른 F · ESC를 여기서 먼저 씀
+    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 선 채 누른 F · Esc를 여기서 먼저 씀
     public sealed class InteriorSynapseMemory : MonoBehaviour
     {
         private const float DimCore = 0.07f, AimCore = 0.12f, LitCore = 0.19f, CoreRest = 0.045f;
@@ -422,7 +422,7 @@ namespace SpaceStation.Interior
                 case DroneMemoryGame.Phase.Done:
                     bool record = _game.Score > 0 && _game.Score >= _best;
                     ShowHint($"틀렸어요 (환한 시냅스가 맞는 차례)  ·  {_game.Score}개까지 기억했어요  ·  " + (record ? "최고 기록!" : $"최고 {Mathf.Max(_best, 0)}개") +
-                             $"\n<size=80%>클릭 = 다시 · {f} · ESC = 내려오기</size>");
+                             "\n<size=80%>" + SpaceStation.UI.ExperienceHints.Keys(("클릭", "다시"), (f + " · Esc", "체험 종료")) + "</size>");
                     break;
                 default:
                     ShowHint(null);
@@ -461,6 +461,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -469,6 +470,7 @@ namespace SpaceStation.Interior
             back.transform.SetParent(go.transform, false);
             Place(back.rectTransform, new Vector2(980f, 88f));
             back.color = new Color(0.03f, 0.05f, 0.1f, 0.62f);
+            SpaceStation.UI.ExperienceHints.Frame(back); // 사용자 2026-11-29: HUD 테크 틀 + 글자 고정
             back.raycastTarget = false;
             _hint = new GameObject("Hint", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             _hint.transform.SetParent(go.transform, false);

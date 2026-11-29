@@ -11,11 +11,11 @@ namespace SpaceStation.Interior
     /// <summary>
     /// 항성 발전망 체험 "정자 꽃 그네" (사용자 4안 — F 박자로 굴러 높이 오르기 · 수정 꽃송이 종 울리기, 규칙 = <see cref="FlowerSwing"/>):
     /// 정자 뒤쪽 그네 자리를 보고 F = 앉음 → 그네가 앞뒤 끝에 닿을 때 F로 굴러 점점 높이. 굴대 위 가지에 늘어진 수정 꽃송이 종 (앞뒤 셋씩, 28° · 44° · 60°)은
-    /// 그네가 그 높이에 닿으면 흔들리며 반짝 울림, 여섯 개를 다 울리면 걸린 시간 · 최고 기록 (글자). S 꾹 = 발로 끌어 멈추고 내림, ESC = 바로 내림.
+    /// 그네가 그 높이에 닿으면 흔들리며 반짝 울림, 여섯 개를 다 울리면 걸린 시간 · 최고 기록 (글자). S 꾹 = 발로 끌어 멈추고 내림, Esc = 바로 내림.
     /// 그네 조각 = 굴대 피벗 아래 (z축으로 흔들림, + = 앞 +x), 시선은 줄 위 눈 자리에 실려 그네 기울기의 0.4배만큼 위아래로 (내부 걸음 흔들림 설정을 끄면 수평).
     /// 박자 안내 = 끝에 다가오면 "지금 F!"가 깜박임 (색 대신 글 · 밝기, 색약). 시간 = 실제 시간. 값 = <see cref="StellarGrid"/>.
     /// </summary>
-    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 앉은 채 누른 F · ESC를 여기서 먼저 씀
+    [DefaultExecutionOrder(-320)] // InteriorMode(-300)보다 먼저: 앉은 채 누른 F · Esc를 여기서 먼저 씀
     public sealed class InteriorFlowerSwing : MonoBehaviour
     {
         private const float RideEye = 0.85f;           // 자리 윗면 → 눈 (줄 방향)
@@ -180,7 +180,7 @@ namespace SpaceStation.Interior
             switch (kick)
             {
                 case FlowerSwing.Kick.Start:
-                    Notice("출발! 그네가 앞뒤 끝에 닿을 때마다 F", 3f);
+                    Notice(SpaceStation.UI.ExperienceHints.Intro("swing.go", "출발! 그네가 앞뒤 끝에 닿을 때마다 F") ?? "출발!", 3f); // 8번 HUD H11
                     AudioService.TryPlay(l => l.GameStart);
                     break;
                 case FlowerSwing.Kick.Perfect:
@@ -245,7 +245,7 @@ namespace SpaceStation.Interior
             _seated = true;
             if (_seat != null)
                 _seat.enabled = false;
-            Notice("F = 출발 · 그네가 앞뒤 끝에 닿을 때 F로 굴러 수정 종 여섯 개를 울려요", 5f);
+            Notice(SpaceStation.UI.ExperienceHints.Intro("swing", "그네가 앞뒤 끝에 닿을 때 굴러 수정 종 여섯 개를 울려요"), 5f); // 8번 HUD H11: 처음 탈 때만
             AudioService.TryPlay(l => l.RideBoard);
         }
 
@@ -407,8 +407,9 @@ namespace SpaceStation.Interior
                 string cue = "";
                 if (!_swing.AtRest && !_swing.Kicked && _swing.Timing >= FlowerSwing.GoodWindow)
                     cue = Mathf.Repeat(Time.unscaledTime * 4f, 1f) < 0.6f ? "   <b>지금 F!</b>" : "   <alpha=#55><b>지금 F!</b><alpha=#FF>";   // 깜박임 (색 대신 밝기)
-                text = $"높이 {_swing.Amplitude:F0}°  ·  수정 종 {_swing.RungCount} / {FlowerSwing.BellCount}{cue}\n"
-                     + $"<size=80%>그네가 앞뒤 끝에 닿을 때 {KeyBindings.Label(GameAction.Interact)} · {KeyBindings.Label(GameAction.CameraBack)} 꾹 = 멈추고 내리기 · ESC 바로 내리기</size>";
+                // 8번 HUD H11: 진행 칩 + 키 모양 한 단어 (타이밍은 '지금 F!' 깜빡임이 알려 줌)
+                text = $"{SpaceStation.UI.ExperienceHints.Chip("종", _swing.RungCount, FlowerSwing.BellCount)}   <size=80%><color={SpaceStation.UI.HudText.Muted}>{_swing.Amplitude:F0}°</color></size>{cue}\n"
+                     + "<size=80%>" + SpaceStation.UI.ExperienceHints.Keys((KeyBindings.Label(GameAction.Interact), "굴리기"), (KeyBindings.Label(GameAction.CameraBack) + " 꾹", "멈추기"), ("Esc", "체험 종료")) + "</size>";
                 if (_noticeTimer > 0f && !string.IsNullOrEmpty(_notice))
                     text = _notice + "\n<size=80%>" + text + "</size>";
             }
@@ -440,6 +441,7 @@ namespace SpaceStation.Interior
             _canvas = go.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
+            _canvas.gameObject.AddComponent<InteriorExperienceOverlay>(); // 8번 HUD H10: 체험 중 = HUD 일부 숨김
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -448,6 +450,7 @@ namespace SpaceStation.Interior
             back.transform.SetParent(go.transform, false);
             Place(back.rectTransform, new Vector2(1060f, 112f));
             back.color = new Color(0.03f, 0.05f, 0.1f, 0.62f);
+            SpaceStation.UI.ExperienceHints.Frame(back); // 사용자 2026-11-29: HUD 테크 틀 + 글자 고정
             back.raycastTarget = false;
             _hint = new GameObject("Hint", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             _hint.transform.SetParent(go.transform, false);

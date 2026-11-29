@@ -102,6 +102,9 @@ namespace SpaceStation.Simulation
         }
 
         public BalanceConfig Balance { get; }
+
+        /// <summary>12-12 자유 건설 판 (자원 무한 · 모든 모듈 · 한도 없음 — 붙이는 쪽 = 타이쿤 SandboxSystem). 화면 · 기록이 봄. 기본 false.</summary>
+        public bool FreeBuild { get; set; }
         public StationGrid Grid { get; }
         public StationConnectivity Connectivity { get; }
         public ResourceSimulation Resources { get; }
@@ -162,6 +165,28 @@ namespace SpaceStation.Simulation
         /// <summary>13-1: 규칙이 열렸는지 — 규칙을 정하는 쪽이 있으면 그쪽, 없으면 기존 등급 조건(byGrade).</summary>
         public bool RuleOpen(StationRule rule, bool byGrade) => Rules != null ? Rules.Allows(rule) : byGrade;
 
+        /// <summary>
+        /// 연구 화면 ⑥ 효과 규칙 (다리 <see cref="BridgeResearchData.RequiredRule"/>)이 지금 열렸는지 — 그 시스템이 실제로 도는지와 같게.
+        /// 칸 단위 열 = <see cref="HeatSystem.Active"/> (규칙을 정하는 쪽 · 없으면 등급), 그 밖 = 규칙을 정하는 쪽 (없으면 열림). None = 늘 열림. 여러 비트면 모두 열려야 함.
+        /// </summary>
+        public bool EffectRuleOpen(StationRule rule)
+        {
+            if (rule == StationRule.None)
+                return true;
+            for (int bit = 1; bit != 0 && bit <= (int)rule; bit <<= 1)
+            {
+                var one = (StationRule)bit;
+                if ((rule & one) == 0)
+                    continue;
+                bool open = one == StationRule.Heat
+                    ? (Heat != null ? Heat.Active : RuleOpen(StationRule.Heat, Progression.GradeIndex >= Balance.HeatMinGrade))
+                    : Rules == null || Rules.Allows(one);
+                if (!open)
+                    return false;
+            }
+            return true;
+        }
+
         /// <summary>13-1: 규칙을 정하는 쪽을 붙인다 (모듈 해금의 규칙 조건도 함께).</summary>
         public void SetRules(IStationRules rules)
         {
@@ -184,6 +209,28 @@ namespace SpaceStation.Simulation
 
         /// <summary>12-3c 과열 생산 배율 (열 관리 전 · 한도 이하면 1).</summary>
         public float HeatMultiplier(ModuleInstance module) => Heat != null ? Heat.ProductionMultiplier(module) : 1f;
+
+        /// <summary>
+        /// CONNECT_1121 M3 공통 고리: 판이 정하는 모듈별 생산 배율 (null = 1). 엔드리스 광맥 = 채굴 도킹의 제자리 고갈 · 광맥 2배.
+        /// 자원 틱 · 모듈 효율(선택 테두리 · 정보 창)에 곱해짐.
+        /// </summary>
+        public Func<ModuleInstance, float> ModuleProductionScale { get; set; }
+
+        public float ProductionScaleOf(ModuleInstance module) => ModuleProductionScale != null ? ModuleProductionScale(module) : 1f;
+
+        /// <summary>판이 모듈 정보 창에 더하는 한 줄 (null · 빈 글 = 없음). 엔드리스 광맥 = 채굴 도킹의 제자리 · 광맥 생산 비율.</summary>
+        public Func<ModuleInstance, string> ModuleInfoText { get; set; }
+
+        /// <summary>
+        /// CONNECT_1121 7번 ③ 공통 고리: 판이 정하는 모듈별 가동률 배율 (null = 1). 엔드리스 공급 사슬 = 대륙급 고급 모듈의 공급 비율.
+        /// 서비스 · 방어 · 화물 가동률, 수리 슬롯, 연구 속도 보너스에 곱해짐 (생산은 <see cref="ModuleProductionScale"/>).
+        /// </summary>
+        public Func<ModuleInstance, float> ModuleStrengthScale { get; set; }
+
+        public float StrengthScaleOf(ModuleInstance module) => ModuleStrengthScale != null ? ModuleStrengthScale(module) : 1f;
+
+        /// <summary>CONNECT_1121 7번 ④ 공통 고리: 판이 더하는 만족도 상한 (null = 0). 엔드리스 상징 모듈 = 가동 중 +5.</summary>
+        public Func<float> SatisfactionCapBonus { get; set; }
 
         /// <summary>12-3c 국가급 상시 정책 (설정에 없으면 null).</summary>
         public PolicySystem Policies { get; }
@@ -245,10 +292,17 @@ namespace SpaceStation.Simulation
 
             // Phase 6 연구: 효과 하나를 모든 시스템이 공유 (연구가 없으면 밸런스 값 그대로)
             Effects = new ResearchEffects(Balance);
+            Effects.BridgeRuleOpen = EffectRuleOpen; // ⑥ 다리 효과 규칙이 닫혀 있으면 읽는 순간 지금 값
             Resources.Effects = Effects;
             Damage.Effects = Effects;
             Durability.Effects = Effects;
             Adjacency.Effects = Effects;
+            // CONNECT_1121 A14-2 인접 효과 14종 (2026-11-28): 모듈마다 읽는 시스템에 조회를 건넴 (규칙이 없으면 늘 1 → 예전 결과 그대로)
+            Func<ModuleInstance, AdjacencyEffect, float> adjacency = (m, e) => Adjacency.Value(m, e);
+            Damage.AdjacencyLookup = adjacency;
+            Defense.AdjacencyLookup = adjacency;
+            Needs.AdjacencyLookup = adjacency;
+            Cargo.AdjacencyLookup = adjacency;
             Defense.Effects = Effects;
             Needs.Effects = Effects;
             Research = new ResearchSystem(settings.ResearchCategories, settings.ResearchCaps, Effects);
@@ -444,7 +498,7 @@ namespace SpaceStation.Simulation
                 Resources.SolarMultiplier = DayNight.SolarMultiplier(ElapsedSeconds); // 이번 틱 시작 시점의 낮/밤
                 Resources.ExtraPowerDemand = Research.RunningPowerDemand // 진행 중인 연구 (Phase 6)
                     + (ResearchExpansion != null ? ResearchExpansion.RunningPowerDemand : 0f); // 12-4 레시피 · 연계 연구
-                Resources.Tick(_stats.ActiveModules, _stats.ProductionMultipliers, _stats.ConsumptionMultipliers, dt);
+                Resources.Tick(_stats.ActiveModules, _stats.ProductionMultipliers, _stats.ConsumptionMultipliers, _stats.PowerMultipliers, dt);
             });
             Add(TickStepNames.Incidents, dt => Incidents.Tick(dt, Resources)); // 11-17 ④ 놓친 사고의 누출
             Add(TickStepNames.Research, dt => Research.Tick(dt, Resources.PowerEfficiency * Effects.ResearchSpeedMultiplier)); // 전력 효율 × 과학자 × 정책
@@ -541,6 +595,13 @@ namespace SpaceStation.Simulation
             Adjacency.Preview(Grid, data, origin, rotation, self, neighborEffects);
         }
 
+        /// <summary>CONNECT M7 묶음 옮기기 미리보기 (묶음 전체 — 사용자 2026-11-29).</summary>
+        public void PreviewGroupAdjacency(IReadOnlyList<ModuleInstance> modules, IReadOnlyList<UnityEngine.Vector3Int> origins, IReadOnlyList<int> rotations,
+            List<GroupAdjacencyPreview> self, List<NeighborAdjacencyPreview> neighborEffects)
+        {
+            Adjacency.PreviewGroup(Grid, modules, origins, rotations, self, neighborEffects);
+        }
+
         /// <summary>위치와 무관한 건설 가능 여부 (해금·최대 설치 수).</summary>
         public PlacementResult CheckBuildable(ModuleData data) => _construction.CheckBuildable(data);
 
@@ -590,6 +651,26 @@ namespace SpaceStation.Simulation
         /// <summary>12-3b 비용을 내고 즉시 옮김 (같은 모듈 — 내구도 · 주민 · 상자 그대로).</summary>
         public bool TryMove(ModuleInstance module, UnityEngine.Vector3Int origin, int rotation) => _construction.TryMove(module, origin, rotation);
 
+        /// <summary>CONNECT M7 묶음째 옮길 수 있는지 (모듈마다 한 개 옮기기 조건 · 받침은 묶음 밖 모듈만). blocker = 막는 모듈.</summary>
+        public MoveBlock CheckGroupMovable(IReadOnlyList<ModuleInstance> group, out ModuleInstance blocker) => _construction.CheckGroupMovable(group, out blocker);
+
+        /// <summary>CONNECT M7 묶음 이동 비용 = 모듈마다 이동 비용의 합.</summary>
+        public List<ResourceAmount> GetGroupMoveCost(IReadOnlyList<ModuleInstance> group) => _construction.GetGroupMoveCost(group);
+
+        /// <summary>연구 화면 ④ 합성 재료를 옮겨 오는 비용 합 = 재료마다 이동 비용 × 개수 (묶음 옮기기와 같은 계산, BALANCE 33번).</summary>
+        public List<ResourceAmount> GetIngredientMoveCost(RecipeData recipe) => _construction.GetIngredientMoveCost(recipe != null ? recipe.Ingredients : null);
+
+        /// <summary>CONNECT M7 묶음 옮길 자리 판정 (모양 그대로 한 덩어리). cut = 옮기면 코어에서 끊기는 모듈 수 (경고만).</summary>
+        public PlacementResult EvaluateGroupMove(IReadOnlyList<ModuleInstance> group, IReadOnlyList<UnityEngine.Vector3Int> origins, IReadOnlyList<int> rotations, out int cut)
+            => _construction.EvaluateGroupMove(group, origins, rotations, out cut);
+
+        /// <summary>CONNECT M7 비용을 내고 묶음을 즉시 옮김.</summary>
+        public bool TryMoveGroup(IReadOnlyList<ModuleInstance> group, IReadOnlyList<UnityEngine.Vector3Int> origins, IReadOnlyList<int> rotations)
+            => _construction.TryMoveGroup(group, origins, rotations);
+
+        /// <summary>CONNECT M7 가지 선택: 이 모듈을 빼면 코어에서 끊기는 쪽 (이 모듈 포함, 맨 앞).</summary>
+        public void CollectBranch(ModuleInstance module, List<ModuleInstance> into) => Connectivity.CollectBranch(module, into);
+
         /// <summary>파괴 (방치 등): 환급 없음. 코어는 파괴되지 않는다.</summary>
         public bool DestroyModule(ModuleInstance module) => _construction.DestroyModule(module);
 
@@ -624,6 +705,20 @@ namespace SpaceStation.Simulation
         public float SensorWarningBonus => _stats.SensorWarningBonus;
         /// <summary>12-5 가동 중인 여객 도킹 포트 수 (이민선).</summary>
         public int ImmigrationPorts => _stats.ImmigrationPorts;
+
+        /// <summary>CONNECT A8 유입 ← 주거: visit번째 이민선이 들른 포트의 인접 승객 + (가동 중인 포트를 차례로, 없으면 0).</summary>
+        public float ImmigrationPassengerBonus(int visit)
+        {
+            var list = _stats.PortPassengerBonus;
+            return list.Count > 0 ? list[(visit % list.Count + list.Count) % list.Count] : 0f;
+        }
+
+        /// <summary>CONNECT A8 검역 ← 유입: 역병 유입 확률 배율 (가장 센 검역 모듈 하나, 없으면 1).</summary>
+        public float PlagueChanceScale => _stats.PlagueChanceScale;
+        /// <summary>CONNECT A8 행정 ← 중심: 정책 시행 대기 배율 (없으면 1).</summary>
+        public float PolicyDelayScale => _stats.PolicyDelayScale;
+        /// <summary>CONNECT A8 통신 ← 감지: 신호 해독 속도 배율 (없으면 1).</summary>
+        public float DecodeSpeedScale => _stats.DecodeSpeedScale;
 
         /// <summary>가중치 랜덤 이벤트 즉시 발생 (디버그 F5).</summary>
         public GameEventData TriggerRandomEvent() => Events.TriggerRandom(_eventPool);
@@ -781,8 +876,8 @@ namespace SpaceStation.Simulation
         /// 11-17 ③ 주민 요청을 들어줌 (BALANCE 30번): 정거장 만족도 + 그 주민 기분 보너스, 가끔 연구 포인트.
         /// roll01 = 연구 포인트 판정 난수 (없으면 상자 난수). text = 받은 것 (알림용).
         /// </summary>
-        public bool CompleteResidentRequest(Resident resident, out string text, float? roll01 = null)
-            => _interior.CompleteResidentRequest(resident, out text, roll01);
+        public bool CompleteResidentRequest(Resident resident, out string text, float? roll01 = null, float scale = 1f)
+            => _interior.CompleteResidentRequest(resident, out text, roll01, scale); // scale = CONNECT A8 이웃 보상 배율
 
         /// <summary>11-17 ④ 내부 사고를 처리함 (BALANCE 31번): 주민들이 안심 → 만족도 조금. text = 알림용.</summary>
         public string ResolveIncident() => _interior.ResolveIncident();
@@ -791,8 +886,8 @@ namespace SpaceStation.Simulation
         /// 11-17 ④ 내부 사고를 놓침 (처리 시간이 지났거나 밖으로 나감, BALANCE 31번): 상한 있는 짧은 손실 후 정비 인력이 처리한 것으로 끝.
         /// 누출 = 물/산소가 나눠서 샘, 차단기 = 그 방 생산 배율, 화재 = 그 방 내구도(5 아래로는 안 내려감) + 만족도, 환기 = 산소 + 만족도. text = 알림용.
         /// </summary>
-        public string MissIncident(IncidentKind kind, ModuleInstance module, ResourceType leakResource = ResourceType.Oxygen)
-            => _interior.MissIncident(kind, module, leakResource);
+        public string MissIncident(IncidentKind kind, ModuleInstance module, ResourceType leakResource = ResourceType.Oxygen, IncidentMiss mods = IncidentMiss.None)
+            => _interior.MissIncident(kind, module, leakResource, mods); // CONNECT A5 결과 단계 (이웃이 손실을 바꿈)
 
         /// <summary>11-17 ③ 요청을 들어준 주민의 기분 보너스 (끝났으면 0).</summary>
         public float CheerOf(Resident resident) => _interior.CheerOf(resident);
