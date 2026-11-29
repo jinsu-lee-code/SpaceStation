@@ -1741,6 +1741,108 @@ namespace SpaceStation.Editor
             Debug.Log($"[ChapterSetup] 장 {chapters.Count}개 (4장 좁아진 하늘 · 5~7장 그레이박스)");
         }
 
+        private const string RaidFleetPath = Folder + "/RaidFleetCampaign.asset";
+        private const string ContactConfigPath = "Assets/_Project/Data/Contact/ContactConfig.asset";
+
+        /// <summary>
+        /// 14-5c 7장 함대 습격 (사용자 결정 2026-11-30 — 세부 전투 켬): 캠페인 함대 설정 (`RaidFleetCampaign` — 값은 공통 가안 그대로 + 세부 전투) ·
+        /// 방문 세력 설정에 연결 (`ContactConfig._fleet` → 함대 습격 시스템이 붙음) · 함선 모델 · 재질 (`RaidFleetArtSetup`) ·
+        /// 씬 연결 (정거장 아래 바깥 표시 `RaidFleetView` · 외부 접촉 창 옆 습격 창 `RaidFleetPanel`). 엔드리스 `TycoonSetup.SetupRaidFleet`과 같은 일.
+        /// 씬을 먼저 연 뒤 에셋을 잡음 (편집 메뉴에서 OpenScene 뒤 앞서 잡은 에셋 참조가 null로 저장되던 것).
+        /// </summary>
+        [MenuItem("SpaceStation/Chapters/Setup Raid Fleet (7장)")]
+        public static void SetupRaidFleet()
+        {
+            var scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != GameScene)
+                scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+
+            var fleet = AssetDatabase.LoadAssetAtPath<RaidFleetConfig>(RaidFleetPath);
+            if (fleet == null)
+            {
+                fleet = ScriptableObject.CreateInstance<RaidFleetConfig>();
+                AssetDatabase.CreateAsset(fleet, RaidFleetPath);
+            }
+            fleet.EditorSetDetailed(true);
+            EditorUtility.SetDirty(fleet);
+            var contact = AssetDatabase.LoadAssetAtPath<ContactConfig>(ContactConfigPath);
+            if (contact == null)
+            {
+                Debug.LogError("[ChapterSetup] 방문 세력 설정 없음: " + ContactConfigPath);
+                return;
+            }
+            var cso = new SerializedObject(contact);
+            cso.FindProperty("_fleet").objectReferenceValue = fleet;
+            cso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(contact);
+            AssetDatabase.SaveAssets();
+
+            var models = RaidFleetArtSetup.Setup();
+            var smoke = RaidFleetArtSetup.SmokeMaterial();
+            var station = Object.FindFirstObjectByType<StationController>();
+            if (station == null)
+            {
+                Debug.LogError("[ChapterSetup] 게임 씬에 StationController 없음");
+                return;
+            }
+            var view = Object.FindFirstObjectByType<RaidFleetView>(FindObjectsInactive.Include);
+            if (view == null)
+            {
+                var go = new GameObject("RaidFleetView");
+                go.transform.SetParent(station.transform, false);
+                view = go.AddComponent<RaidFleetView>();
+            }
+            var vso = new SerializedObject(view);
+            vso.FindProperty("_station").objectReferenceValue = station;
+            var list = vso.FindProperty("_models");
+            list.arraySize = models.Count;
+            for (int i = 0; i < models.Count; i++)
+            {
+                var e = list.GetArrayElementAtIndex(i);
+                e.FindPropertyRelative("Class").enumValueIndex = (int)models[i].Class;
+                e.FindPropertyRelative("Faction").enumValueIndex = (int)models[i].Faction;
+                e.FindPropertyRelative("Prefab").objectReferenceValue = models[i].Prefab;
+            }
+            vso.FindProperty("_flashMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("MeteorFlash");
+            vso.FindProperty("_sparkMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("Spark");
+            vso.FindProperty("_smokeMaterial").objectReferenceValue = smoke;
+            vso.FindProperty("_trailMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("MeteorTrail");
+            vso.FindProperty("_shieldMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("ShieldShell");
+            vso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(view);
+            AddHudPanel<SpaceStation.UI.RaidFleetPanel>("RaidFleetPanel", station);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[ChapterSetup] 7장 함대 습격: 세부 전투 켬 · 모델 {models.Count} · 연기 재질 {(smoke != null)} · 씬 연결 (바깥 표시 · 습격 창)");
+        }
+
+        /// <summary>HUD 창 하나를 외부 접촉 창 옆에 새로 만들고 공용 글꼴 · 스프라이트를 연구 창에서 가져와 연결 (같은 이름이 있으면 바꿈).</summary>
+        private static T AddHudPanel<T>(string objectName, StationController station) where T : MonoBehaviour
+        {
+            var research = Object.FindFirstObjectByType<SpaceStation.UI.ResearchPanel>(FindObjectsInactive.Include);
+            var contactPanel = Object.FindFirstObjectByType<SpaceStation.UI.ContactPanel>(FindObjectsInactive.Include);
+            var anchor = contactPanel != null ? contactPanel.transform : research.transform;
+            var old = anchor.parent.Find(objectName);
+            if (old != null)
+                Object.DestroyImmediate(old.gameObject);
+            var go = new GameObject(objectName, typeof(RectTransform));
+            go.transform.SetParent(anchor.parent, false);
+            go.transform.SetSiblingIndex(anchor.GetSiblingIndex() + 1);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var panel = go.AddComponent<T>();
+            var rso = new SerializedObject(research);
+            var pso = new SerializedObject(panel);
+            pso.FindProperty("_station").objectReferenceValue = station;
+            foreach (var f in new[] { "_font", "_fillSprite", "_frameSprite", "_buttonSprite", "_holoArt" })
+                pso.FindProperty(f).objectReferenceValue = rso.FindProperty(f).objectReferenceValue;
+            pso.ApplyModifiedPropertiesWithoutUndo();
+            return panel;
+        }
+
         /// <summary>14-1c: 기록 복원 갈래 · 단계 에셋만 다시 (씬 연구 목록은 같은 에셋을 가리키므로 그대로).</summary>
         [MenuItem("SpaceStation/Chapters/Setup Records (기록 복원)")]
         public static void SetupRecords()

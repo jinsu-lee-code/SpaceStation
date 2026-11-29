@@ -62,3 +62,4 @@ MonoBehaviour:
   _boardingSeconds: 150
   _droneHoldSeconds: 1.5
   _boardingMetalLoss: 120
+  _fleet: {fileID: 11400000, guid: e23bb0627dd8f11468d13bd0648b70b0, type: 2}
