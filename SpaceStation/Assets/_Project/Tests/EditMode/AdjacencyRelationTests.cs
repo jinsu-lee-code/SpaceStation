@@ -85,6 +85,10 @@ namespace SpaceStation.Tests
             system.DescribeRulesFor(bay, lines);
             Assert.AreEqual(1, lines.Count);
             StringAssert.Contains("수리 시간 -20%", lines[0]);
+            system.DescribeRuleChipsFor(farm, lines);
+            Assert.AreEqual(0, lines.Count, "아이콘판도 같은 규칙만");
+            system.DescribeRuleChipsFor(bay, lines);
+            Assert.AreEqual(new[] { SpaceStation.UI.HudTheme.Icon("adj_wrench") + " -20% → 옆 모듈" }, lines.ToArray(), "아이콘판 툴팁 = 효과 아이콘 + 값 + 짧은 대상");
             Assert.IsTrue(AdjacencySystem.IsBeneficial(rule, -0.2f), "수리 시간 −는 좋은 효과");
             Assert.AreEqual("-20%", AdjacencySystem.ShortValue(rule, -0.2f));
         }
@@ -215,6 +219,13 @@ namespace SpaceStation.Tests
             system.DescribeRulesFor(hub, lines);
             Assert.AreEqual(1, lines.Count);
             StringAssert.Contains("안: 놓친 사고를 대신 처리", lines[0]);
+            system.DescribeRuleChipsFor(furnace, lines);
+            Assert.AreEqual(new[] { SpaceStation.UI.HudTheme.Icon("warning") + SpaceStation.UI.HudTheme.Icon("adj_crack") + " -30%  "
+                                    + SpaceStation.UI.HudTheme.Icon("warning") + SpaceStation.UI.HudTheme.Icon("inc_fire") + " 불길 2 → 산소원" }, lines.ToArray(),
+                "주는 쪽 = 나쁜 효과 · 나쁜 안쪽 얼굴 모두 warning 모양 (색이 아니라), 대상은 태그 이름만");
+            system.DescribeRuleChipsFor(oxygen, lines);
+            StringAssert.StartsWith(SpaceStation.UI.HudTheme.Icon("warning") + SpaceStation.UI.HudTheme.Icon("adj_crack") + " -30%", lines[0]);
+            StringAssert.EndsWith("← 발열원 (최대 2)", lines[0], "받는 쪽 = ← 이웃 태그 이름 (최대 중첩)");
             Assert.AreSame(set.Rules[1], system.FindInnerRule(furnace, InnerFace.MissNoLoss), "아무 방이나 받을 수 있는 안쪽 얼굴");
             Assert.IsNull(system.FindInnerRule(furnace, InnerFace.FireTwoFlames), "발열원 방은 인화 위험의 대상이 아님");
         }

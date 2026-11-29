@@ -4,6 +4,7 @@ using System.Text;
 using SpaceStation.Core;
 using SpaceStation.Data;
 using UnityEngine;
+using HudTheme = SpaceStation.UI.HudTheme;
 
 namespace SpaceStation.Simulation
 {
@@ -471,7 +472,8 @@ namespace SpaceStation.Simulation
                 return;
             foreach (var rule in _rules.Rules)
             {
-                if (rule.AppliesTo(data) && !rule.AnyTarget) // 모든 모듈 규칙은 이웃 쪽 줄로만 (모든 모듈 설명에 같은 줄이 붙지 않게)
+                int side = SideOf(rule, data);
+                if (side == 1)
                 {
                     string who = !rule.AnyNeighbor ? (rule.Neighbor == null ? Tagged(rule.NeighborTag) : rule.NeighborName)
                         : rule.ExcludeSameType ? $"{data.DisplayName} 외 모든 모듈" : "모든 모듈";
@@ -481,7 +483,7 @@ namespace SpaceStation.Simulation
                         ? $"{who} 옆: 안: {AdjacencyEffects.InnerText(rule.Inner)}"
                         : $"{who} 옆: {Describe(rule, data, 1, BoostFor(rule))} / 개 (최대 {rule.MaxStacks}회{free}){inner}");
                 }
-                else if (!rule.AnyNeighbor && rule.CouldNeighbor(data) && (rule.Target != null || rule.TargetTag != null || rule.AnyTarget))
+                else if (side == 2)
                 {
                     string what = rule.Effect == AdjacencyEffect.InnerOnly ? "" : Describe(rule, rule.Target, 1, BoostFor(rule));
                     string inner = rule.Inner != InnerFace.None ? $"{(what.Length > 0 ? " · " : "")}안: {AdjacencyEffects.InnerText(rule.Inner)}" : "";
@@ -490,6 +492,117 @@ namespace SpaceStation.Simulation
                         : $"{(rule.Target == null ? Tagged(rule.TargetTag) : rule.TargetName)} 옆에 두면 그 모듈 {what}{inner}");
                 }
             }
+        }
+
+        /// <summary>
+        /// 그 규칙이 이 모듈 설명에 어느 쪽으로 붙는지 (<see cref="DescribeRulesFor"/> · <see cref="DescribeRuleChipsFor"/> 공용):
+        /// 1 = 이 모듈이 받는 규칙, 2 = 이 모듈이 이웃으로 주는 규칙, 0 = 붙지 않음.
+        /// 모든 모듈 규칙은 이웃 쪽 줄로만 (모든 모듈 설명에 같은 줄이 붙지 않게).
+        /// </summary>
+        private static int SideOf(AdjacencyRule rule, ModuleData data)
+        {
+            if (rule.AppliesTo(data) && !rule.AnyTarget)
+                return 1;
+            if (!rule.AnyNeighbor && rule.CouldNeighbor(data) && (rule.Target != null || rule.TargetTag != null || rule.AnyTarget))
+                return 2;
+            return 0;
+        }
+
+        private readonly List<string> _chipScratch = new List<string>();
+
+        /// <summary>
+        /// 건설 메뉴 툴팁 아이콘판 (피드백 "글이 너무 많다" 2026-11-29 — <see cref="DescribeRulesFor"/>와 같은 규칙 · 같은 순서):
+        /// 받는 효과 = "{수용} -1 ← 소음원 (최대 3)", 주는 효과 = "{산소} +15% → 산소 생성기", 안쪽 얼굴은 칩으로 뒤에.
+        /// 태그는 이름만 (모듈 나열 없음), 값은 이웃 하나당 (연구 반영). 나쁜 효과 · 얼굴은 warning 아이콘 (색이 아니라 모양).
+        /// </summary>
+        public void DescribeRuleChipsFor(ModuleData data, List<string> lines)
+        {
+            lines.Clear();
+            if (!HasRules || data == null)
+                return;
+            foreach (var rule in _rules.Rules)
+            {
+                int side = SideOf(rule, data);
+                if (side == 0)
+                    continue;
+                _chipScratch.Clear();
+                if (rule.Effect != AdjacencyEffect.InnerOnly)
+                    _chipScratch.Add(Chip(rule, side == 1 ? data : rule.Target, rule.ValuePerNeighbor + BoostFor(rule)));
+                InnerChips(rule.Inner, _chipScratch);
+                string chips = string.Join("  ", _chipScratch);
+                if (side == 2)
+                {
+                    lines.Add($"{chips} → {(rule.AnyTarget ? "옆 모듈" : rule.TargetName)}");
+                    continue;
+                }
+                string who = !rule.AnyNeighbor ? rule.NeighborName : rule.ExcludeSameType ? "다른 종류" : "모든 모듈";
+                string limit = "";
+                if (rule.Effect != AdjacencyEffect.InnerOnly)
+                {
+                    if (rule.MaxStacks > 1)
+                        limit = $"최대 {rule.MaxStacks}";
+                    if (rule.FreeNeighbors > 0)
+                        limit += $"{(limit.Length > 0 ? " · " : "")}{rule.FreeNeighbors}개 면제";
+                }
+                lines.Add($"{chips} ← {who}{(limit.Length > 0 ? $" ({limit})" : "")}");
+            }
+        }
+
+        /// <summary>
+        /// 효과 칩 "{아이콘} +15%" (방 안 상태 화면 · 건설 메뉴 툴팁, 2026-11-29): 자원 효과 = 자원 아이콘 (자원을 모르면 생산 아이콘), 나머지 = 효과 아이콘
+        /// (<see cref="AdjacencyEffects.IconName"/>). 나쁜 효과는 앞에 warning 아이콘 (색이 아니라 모양 — 색약).
+        /// </summary>
+        public static string Chip(AppliedAdjacency applied) => Chip(applied.Rule, applied.Target ?? applied.Rule.Target, applied.Total);
+
+        /// <inheritdoc cref="Chip(AppliedAdjacency)"/>
+        public static string Chip(AdjacencyRule rule, ModuleData target, float total)
+        {
+            var resource = EffectResource(rule, target);
+            string icon = resource.HasValue ? HudTheme.Icon(resource.Value)
+                : HudTheme.Icon(rule.Effect == AdjacencyEffect.Production || rule.Effect == AdjacencyEffect.Consumption ? "production" : AdjacencyEffects.IconName(rule.Effect));
+            string chip = icon + " " + ShortValue(rule, total);
+            return IsBeneficial(rule, total) ? chip : HudTheme.Icon("warning") + chip;
+        }
+
+        /// <summary>
+        /// 안쪽 얼굴 칩 ("{화재} 불길 2") — 얼굴마다 하나 (<see cref="AdjacencyEffects.InnerText"/>와 같은 순서), 나쁜 이웃 얼굴(<see cref="AdjacencyEffects.BadInner"/>)은
+        /// 앞에 warning 아이콘. 아이콘 = 그 사고 아이콘 (누출 · 화재 · 차단기 · 환기), 부탁 = 만족도, 현장 수리 = 수리, 가져다주기 = 상자.
+        /// </summary>
+        public static void InnerChips(InnerFace face, List<string> chips)
+        {
+            if (face == InnerFace.None)
+                return;
+            void Add(InnerFace f, string icon, string text)
+            {
+                if ((face & f) == 0)
+                    return;
+                string chip = HudTheme.Icon(icon) + " " + text;
+                chips.Add((AdjacencyEffects.BadInner & f) != 0 && icon != "warning" ? HudTheme.Icon("warning") + chip : chip);
+            }
+            Add(InnerFace.LeakNeighborValve, "inc_leak", "밸브 +1");       // 누출 때 옆방에서도 잠금 · 물 회수
+            Add(InnerFace.FireDoorExtinguisher, "inc_fire", "소화기 +1");  // 화재 때 문 옆 소화기 하나 더
+            Add(InnerFace.FireTwoFlames, "inc_fire", "불길 2");           // 화재 때 불길 두 곳 · 시간 짧음
+            Add(InnerFace.BreakerOneSwitch, "inc_breaker", "스위치 1");    // 차단기 때 스위치 하나만
+            Add(InnerFace.BreakerForgiving, "inc_breaker", "힌트");        // 차단기 때 틀려도 처음으로 안 돌아감
+            Add(InnerFace.BreakerBacked, "inc_breaker", "손실 0");         // 차단기를 놓쳐도 손실 없음
+            Add(InnerFace.FilterEasy, "inc_filter", "간단");               // 환기 경보 때 필터 교체 없이 환기구만
+            Add(InnerFace.FilterTwo, "inc_filter", "필터 2");              // 환기 경보 때 필터 두 장
+            Add(InnerFace.FilterFrequent, "inc_filter", "잦음");           // 환기 경보가 잦음
+            Add(InnerFace.FilterRadiation, "inc_filter", "방사선");        // 방사선 경보
+            Add(InnerFace.MissNoMood, "satisfaction", "손실 0");           // 놓친 사고의 만족도 손실 막음
+            Add(InnerFace.MissNoLoss, "shield", "대신 처리");              // 놓친 사고를 대신 처리
+            Add(InnerFace.MissHalf, "shield", "손실 1/2");                 // 놓친 사고 손실 절반
+            Add(InnerFace.NoSpread, "adj_crack", "번짐 0");                // 놓친 사고가 번지지 않음
+            Add(InnerFace.RepairQuick, "repair", "빨리");                  // 현장 수리 빨리 (F 짧게)
+            Add(InnerFace.RepairFewer, "repair", "지점 -1");               // 현장 수리 손상 지점 하나 적게
+            Add(InnerFace.FetchNearby, "adj_cargo", "옆방");               // 가져다주기 물건이 바로 옆방에
+            Add(InnerFace.FetchHere, "adj_cargo", "이 방");                // 가져다주기 물건을 이 방에서 바로
+            Add(InnerFace.TalkBonus, "satisfaction", "말동무 ↑");          // 말동무 보상 ↑
+            Add(InnerFace.RequestLight, "satisfaction", "가볍게");         // 부탁이 가벼움
+            Add(InnerFace.RequestBonus, "satisfaction", "↑");              // 부탁 보상 ↑
+            Add(InnerFace.RequestPenalty, "satisfaction", "↓");            // 부탁 보상 ↓
+            Add(InnerFace.NoiseComplaint, "warning", "민원");              // 소음 민원
+            Add(InnerFace.MapAlerts, "need_admin", "지도");                // 관제소 지도에 사고 · 부탁 방 표시
         }
 
         /// <summary>태그 이름 + 해당 모듈 ("소음원(채굴 도킹 · 제련소 · 방어 포탑)") — 태그만으로는 어떤 모듈인지 모름 (CONNECT A14-8 읽히게).</summary>

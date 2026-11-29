@@ -4081,3 +4081,18 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-29 같은 코드.
+
+## M-395. 방 안 상태 화면 · 건설 메뉴 인접 설명 = 아이콘 칩 (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29, 개선 제안 2차 "글 줄이기"): 방 상태 화면 (최대 6줄 · 5초마다 넘김) · 건설 메뉴 인접 설명 문장 → 아이콘 + 짧은 값.
+
+- `InteriorStatusScreens`: 모듈 칩 줄 + 이웃 · 열 칩 줄 (8개 이하면 넘김 없음, `<nobr>` 칩), `HeatSystem.AppendRoomLines` = 칩 (♨ 온기 · 과열 ▲ · 서늘 · 배전 범위 밖)
+- `AdjacencySystem.Chip` · `InnerChips` · `DescribeRuleChipsFor` (+ `SideOf`) — `DescribeRulesFor` 문장은 그대로, `BuildMenu` 툴팁만 칩판
+- `HudTheme.IconName(ResidentNeed)` (ResourcePanel의 요구 아이콘 표를 옮김)
+- 시험: InteriorStatusScreensTests · HeatTests · AdjacencyRelationTests 기대값을 칩으로
+- 주의: Simulation이 `SpaceStation.UI.HudTheme.Icon` (`<sprite name=…>` 글)을 부름 — 같은 어셈블리, 의존 방향만 바뀜
+
+**확인 (tycoon)**: 시험 49 통과, 식량 공장 상태 화면 · 수경 농장 건설 툴팁 화면. main = csc 컴파일 (ResourcePanel · HeatTests는 판마다 달라 바뀐 부분만 패치).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.

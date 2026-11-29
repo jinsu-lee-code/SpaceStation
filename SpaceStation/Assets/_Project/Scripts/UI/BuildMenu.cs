@@ -220,7 +220,7 @@ namespace SpaceStation.UI
             if (_tooltip == null)
                 return;
             string text = HudText.ModuleTooltip(data, _station.Simulation.Effects);
-            _station.Simulation.Adjacency.DescribeRulesFor(data, _ruleLines);
+            _station.Simulation.Adjacency.DescribeRuleChipsFor(data, _ruleLines); // 2026-11-29 "글이 너무 많다" → 아이콘 + 값 + 짧은 대상 ("{수용} -1 ← 소음원")
             if (_ruleLines.Count > 0)
                 text += $"\n<color={HudText.Muted}>인접 효과</color>\n" + string.Join("\n", _ruleLines);
             string heat = _station.Simulation.Heat?.PreferenceText(data); // CONNECT A10 좋아하는 온도
