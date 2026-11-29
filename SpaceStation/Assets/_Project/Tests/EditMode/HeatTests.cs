@@ -225,6 +225,31 @@ namespace SpaceStation.Tests
             Assert.Less(sim.HeatMultiplier(c), 1f);
         }
 
+        /// <summary>건설 메뉴 열 칩 (피드백 "글이 너무 많다" 2026-11-29): 문장 대신 ♨ 구간 → 아이콘 + 값, 열 규칙 전에만 흐린 "(열 열린 뒤)".</summary>
+        [Test]
+        public void PreferenceChip_IconsAndShortValues_NoteOnlyBeforeHeatOpens()
+        {
+            var warm = Consumer("MD_TestWarm", 5f, ResourceType.Food, 2f);
+            var idle = Consumer("MD_TestWarmIdle", 5f, ResourceType.Food, 0f);
+            var cool = Consumer("MD_TestCool", 8f, ResourceType.Food, 0f);
+            var sim = Sim();
+            Assert.IsNull(sim.Heat.PreferenceChip(warm), "설정이 없으면(캠페인) 없음");
+            sim.Heat.Comfort = Comfort(new[] { warm, idle }, new[] { cool });
+            Assert.AreEqual("♨ 0.5~4 → <sprite name=power> -20%  <sprite name=production> +15%", sim.Heat.PreferenceChip(warm));
+            Assert.AreEqual("♨ 0.5~4 → <sprite name=power> -20%", sim.Heat.PreferenceChip(idle), "생산이 없으면 전력만");
+            Assert.AreEqual("<sprite name=inc_coolant>♨ 한도 3 (보통 6)", sim.Heat.PreferenceChip(cool));
+            Assert.IsNull(sim.Heat.PreferenceChip(_plain), "무관");
+
+            var b = new SerializedObject(_config);
+            b.FindProperty("_heatMinGrade").intValue = 1;
+            b.ApplyModifiedPropertiesWithoutUndo();
+            var before = Sim();
+            before.Heat.Comfort = sim.Heat.Comfort;
+            Assert.IsFalse(before.Heat.Active);
+            StringAssert.StartsWith("♨ 0.5~4 → ", before.Heat.PreferenceChip(warm));
+            StringAssert.EndsWith("(열 열린 뒤)</color>", before.Heat.PreferenceChip(warm));
+        }
+
         [Test]
         public void Preview_MatchesHeatAfterPlacing_AndCountsWarmedNeighbors()
         {

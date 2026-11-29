@@ -4096,3 +4096,16 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-29 같은 코드.
+
+## M-396. 건설 메뉴 툴팁 나머지 = 아이콘 칩 (2026-11-29, `main` — tycoon과 같은 변경)
+
+사용자 (2026-11-29): "건설 메뉴 설명 창 아래의 문장들도 묶어서 아이콘으로 간소화".
+
+- `HudText.ModuleTooltip` 칩 줄 (이름 · 칸 · 비용 · 전력 / 생산 → 소비 · 입력 보호 · 식단 / 특성 칩 한 줄 4개까지, 나쁜 특성 · 제약은 warning 아이콘 함께), `AppendPowerChips` · `AppendFlowChips` · `AppendTraitChips`
+- `HeatSystem.PreferenceChip` (전 PreferenceText — 열 규칙 열리기 전만 흐리게 "(열 열린 뒤)"), `BuildMenu`가 머리말 없이 붙임. 레시피 창의 `ModuleEffects` 문장은 그대로
+- 시험: HudTextTests (농장 두 칩 줄 · 모든 모듈 짧은 칩만), HeatTests (열 선호 칩)
+
+**확인 (tycoon)**: 시험 19 통과. main = csc 컴파일 (HudText · HeatSystem · 시험 둘은 판마다 달라 바뀐 부분만 패치).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 변경.

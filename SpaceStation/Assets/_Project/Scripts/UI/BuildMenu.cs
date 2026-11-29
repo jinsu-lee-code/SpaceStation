@@ -219,13 +219,14 @@ namespace SpaceStation.UI
         {
             if (_tooltip == null)
                 return;
+            // 2026-11-29 "글이 너무 많다" → 모듈 줄 · 인접 · 열 모두 아이콘 + 짧은 값 칩 ("{금속} 60   {전력} -5" · "{수용} -1 ← 소음원" · "♨ 0.5~4 → …")
             string text = HudText.ModuleTooltip(data, _station.Simulation.Effects);
-            _station.Simulation.Adjacency.DescribeRuleChipsFor(data, _ruleLines); // 2026-11-29 "글이 너무 많다" → 아이콘 + 값 + 짧은 대상 ("{수용} -1 ← 소음원")
+            _station.Simulation.Adjacency.DescribeRuleChipsFor(data, _ruleLines);
             if (_ruleLines.Count > 0)
                 text += $"\n<color={HudText.Muted}>인접 효과</color>\n" + string.Join("\n", _ruleLines);
-            string heat = _station.Simulation.Heat?.PreferenceText(data); // CONNECT A10 좋아하는 온도
+            string heat = _station.Simulation.Heat?.PreferenceChip(data); // CONNECT A10 좋아하는 온도 (♨ 칩이라 머리말 없이)
             if (!string.IsNullOrEmpty(heat))
-                text += $"\n<color={HudText.Muted}>열</color> {heat}";
+                text += "\n" + heat;
             var buildable = _station.CheckBuildable(data);
             if (buildable != PlacementResult.Valid)
                 text += $"\n<color={HudText.Red}>{BlockedDetail(data, buildable)}</color>";
