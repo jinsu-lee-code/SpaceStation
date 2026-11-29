@@ -1753,8 +1753,23 @@ namespace SpaceStation.Editor
             CoreLines(); // 14-1d 4장 코어 문장
             chapters.AddRange(LaterChapters(grades, fox, penguin, dog, cat));
             SetChapterList(config, chapters);
+            Ending(config);
             AssetDatabase.SaveAssets();
             Debug.Log($"[ChapterSetup] 장 {chapters.Count}개 (4장 좁아진 하늘 · 5~7장 그레이박스)");
+        }
+
+        /// <summary>
+        /// 14-6 엔딩 (사용자 결정 2026-11-30): 갈래 = 캠페인 전체 기록 (마지막 위기 '잃음' = 홀로 남은 코어 · 깔끔 4개 이상 = 번영 · 그 밖 = 상처, 4는 가안) ·
+        /// 마지막 송신 = 비어 있던 열두 번째 서명 칸 (기록 19 · 31의 '코어에게 맡긴다' · 구조 기록의 '서명란 열두 칸, 이름은 열한 개'를 맺음). 문장은 확인용 초안.
+        /// </summary>
+        private static void Ending(ChapterConfig config)
+        {
+            config.EditorSetEnding(4, "번영한 새 지구", "상처 입은 새 지구", "홀로 남은 코어",
+                "마지막 기록. 우리는 알고 있었다. 지구를 이렇게 만든 것이 우리라는 것을.\n" +
+                "그래서 방주에 우리 자리는 두지 않았다. 동물들과, 그들을 지킬 코어만 태웠다.\n" +
+                "설계도의 서명란은 열두 칸. 열한 칸에 우리 이름을 적었다.\n" +
+                "마지막 칸은 비워 둔다. 그 칸에 누가 이름을 적든, 이 방주의 선택은 결국 사람의 것이다.");
+            EditorUtility.SetDirty(config);
         }
 
         private const string RaidFleetPath = Folder + "/RaidFleetCampaign.asset";
@@ -2174,6 +2189,21 @@ namespace SpaceStation.Editor
                 ("transition.7", CorePole.Neutral, CoreAxis.Care, "함대가 지나갔다.\n아래 불빛은 이제 하나만 남았다."),
                 ("transition.7", CorePole.First, CoreAxis.Scope, "문을 닫았다.\n지킬 것은 이 방주 하나다."),
                 ("transition.7", CorePole.Second, CoreAxis.Scope, "손을 내밀었다.\n바깥에도 불빛은 있다."),
+                // 14-6 엔딩 독백 (사용자 결정 2026-11-30): 갈래 한 줄 + 4축마다 기운 쪽 한 줄 (균형인 축은 건너뜀) + 맺는 줄 — 거울, 판정 없음 (확인용 초안)
+                ("ending.Prosperous", CorePole.Neutral, CoreAxis.Care, "방주는 이제 작은 지구다. 내가 고르고, 그들이 살아 낸 지구."),
+                ("ending.Scarred", CorePole.Neutral, CoreAxis.Care, "상처가 많은 지구다. 그래도 아직 불이 켜져 있다."),
+                ("ending.Alone", CorePole.Neutral, CoreAxis.Care, "방들은 그대로다. 불도 켜져 있다. 다만 아무도 없다."),
+                ("ending.axis.Care", CorePole.First, CoreAxis.Care, "나는 숫자를 먼저 봤다. 덕분에 버텼고, 그만큼 잃었다."),
+                ("ending.axis.Care", CorePole.Second, CoreAxis.Care, "나는 얼굴을 먼저 봤다. 셈은 늘 조금씩 늦었다."),
+                ("ending.axis.Control", CorePole.First, CoreAxis.Control, "나는 자리를 정해 주었다. 아무도 헤매지 않았다."),
+                ("ending.axis.Control", CorePole.Second, CoreAxis.Control, "나는 갈 길을 그들에게 맡겼다. 가끔은 엇갈렸다."),
+                ("ending.axis.Scope", CorePole.First, CoreAxis.Scope, "나는 지킬 수 있는 만큼만 품었다."),
+                ("ending.axis.Scope", CorePole.Second, CoreAxis.Scope, "나는 늘 조금 더 멀리 뻗었다."),
+                ("ending.axis.Memory", CorePole.First, CoreAxis.Memory, "나는 꺼진 불빛을 끝까지 세었다."),
+                ("ending.axis.Memory", CorePole.Second, CoreAxis.Memory, "나는 뒤를 돌아보지 않았다."),
+                ("ending.axis.none", CorePole.Neutral, CoreAxis.Care, "나는 어느 쪽으로도 크게 기울지 않았다. 그것도 하나의 선택이었다."),
+                ("ending.close", CorePole.Neutral, CoreAxis.Care, "이것이 내가 만든 또 하나의 지구다."),
+                ("ending.close.Alone", CorePole.Neutral, CoreAxis.Care, "그래도 이것이 내가 만든 지구다."),
                 // 13-8 ③ 보완 (사용자 결정 2026-10-25): 장 안에서 지구 불빛이 한 단계 줄 때 코어 혼잣말 (상태 줄 "코어 · " 머리 + 지구 깜빡임)
                 ("earth.dim", CorePole.Neutral, CoreAxis.Care, "저 아래 불빛이 또 꺼졌다."),
                 ("earth.dim", CorePole.First, CoreAxis.Memory, "불빛이 또 하나 꺼졌다. 세어 둔다."),

@@ -905,9 +905,11 @@ namespace SpaceStation.UI
                 ShowEnding();
         }
 
+        /// <summary>14-6 엔딩 연대기 (엔딩 연출 뒤 · 끝난 판을 불러왔을 때): 갈래 제목 · 장마다 결과와 방향 · 깔끔 수 · 지금 주민 · 코어 성향 → 계속 플레이 / 메인 메뉴.</summary>
         private void ShowEnding()
         {
-            _modalTitle.SetText($"<color={Gold}>이어질 이야기</color>\n<size=60%>캠페인 1~{_chapters.Count}장</size>");
+            var branch = CampaignEnding.Branch(_chapters);
+            _modalTitle.SetText($"<color={Gold}>{CampaignEnding.Title(_chapters, branch)}</color>\n<size=60%>또 하나의 지구 · 연대기 1~{_chapters.Count}장</size>");
             _sb.Clear();
             foreach (var r in _chapters.Records)
             {
@@ -918,7 +920,17 @@ namespace SpaceStation.UI
                         choice = $"  ·  방향 <b>{option.Title}</b>";
                 _sb.Append($"{c.DisplayName}  ·  {OutcomeText(r.Outcome, c.Climax)}{choice}\n");
             }
-            _sb.Append($"\n<color={Soft}>다음 장은 아직 준비 중입니다. 지금 정거장으로 계속 플레이할 수 있습니다.</color>");
+            _sb.Append($"\n<color={Soft}>위기 깔끔 {CampaignEnding.CleanCount(_chapters)} / {_chapters.Records.Count} · 지금 주민 {_sim.Resources.Population}명</color>\n");
+            var core = _sim.GetSystem<CorePersonalitySystem>();
+            if (core != null)
+            {
+                var leans = new System.Collections.Generic.List<string>();
+                foreach (var axis in CampaignEnding.Axes)
+                    if (core.Lean(axis) != CorePole.Neutral)
+                        leans.Add(core.Describe(axis));
+                _sb.Append($"<color={CoreTint}>코어 · {(leans.Count > 0 ? string.Join(" · ", leans) : "어느 쪽으로도 기울지 않음")}</color>\n");
+            }
+            _sb.Append($"\n<color={Soft}>이야기는 여기까지입니다. 이 방주에서 계속 살아갈 수 있습니다.</color>");
             _modalBody.SetText(_sb.ToString());
             ClearButtons();
             AddButton("계속 플레이", () => CloseModal(resume: true), tall: false);

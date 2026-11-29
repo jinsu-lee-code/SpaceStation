@@ -475,6 +475,71 @@ MonoBehaviour:
     Axis: 2
     Text: "\uC190\uC744 \uB0B4\uBC00\uC5C8\uB2E4.\n\uBC14\uAE65\uC5D0\uB3C4 \uBD88\uBE5B\uC740
       \uC788\uB2E4."
+  - Key: ending.Prosperous
+    Pole: 0
+    Axis: 0
+    Text: "\uBC29\uC8FC\uB294 \uC774\uC81C \uC791\uC740 \uC9C0\uAD6C\uB2E4. \uB0B4\uAC00
+      \uACE0\uB974\uACE0, \uADF8\uB4E4\uC774 \uC0B4\uC544 \uB0B8 \uC9C0\uAD6C."
+  - Key: ending.Scarred
+    Pole: 0
+    Axis: 0
+    Text: "\uC0C1\uCC98\uAC00 \uB9CE\uC740 \uC9C0\uAD6C\uB2E4. \uADF8\uB798\uB3C4
+      \uC544\uC9C1 \uBD88\uC774 \uCF1C\uC838 \uC788\uB2E4."
+  - Key: ending.Alone
+    Pole: 0
+    Axis: 0
+    Text: "\uBC29\uB4E4\uC740 \uADF8\uB300\uB85C\uB2E4. \uBD88\uB3C4 \uCF1C\uC838
+      \uC788\uB2E4. \uB2E4\uB9CC \uC544\uBB34\uB3C4 \uC5C6\uB2E4."
+  - Key: ending.axis.Care
+    Pole: 1
+    Axis: 0
+    Text: "\uB098\uB294 \uC22B\uC790\uB97C \uBA3C\uC800 \uBD24\uB2E4. \uB355\uBD84\uC5D0
+      \uBC84\uD17C\uACE0, \uADF8\uB9CC\uD07C \uC783\uC5C8\uB2E4."
+  - Key: ending.axis.Care
+    Pole: 2
+    Axis: 0
+    Text: "\uB098\uB294 \uC5BC\uAD74\uC744 \uBA3C\uC800 \uBD24\uB2E4. \uC148\uC740
+      \uB298 \uC870\uAE08\uC529 \uB2A6\uC5C8\uB2E4."
+  - Key: ending.axis.Control
+    Pole: 1
+    Axis: 1
+    Text: "\uB098\uB294 \uC790\uB9AC\uB97C \uC815\uD574 \uC8FC\uC5C8\uB2E4. \uC544\uBB34\uB3C4
+      \uD5E4\uB9E4\uC9C0 \uC54A\uC558\uB2E4."
+  - Key: ending.axis.Control
+    Pole: 2
+    Axis: 1
+    Text: "\uB098\uB294 \uAC08 \uAE38\uC744 \uADF8\uB4E4\uC5D0\uAC8C \uB9E1\uACBC\uB2E4.
+      \uAC00\uB054\uC740 \uC5C7\uAC08\uB838\uB2E4."
+  - Key: ending.axis.Scope
+    Pole: 1
+    Axis: 2
+    Text: "\uB098\uB294 \uC9C0\uD0AC \uC218 \uC788\uB294 \uB9CC\uD07C\uB9CC \uD488\uC5C8\uB2E4."
+  - Key: ending.axis.Scope
+    Pole: 2
+    Axis: 2
+    Text: "\uB098\uB294 \uB298 \uC870\uAE08 \uB354 \uBA40\uB9AC \uBED7\uC5C8\uB2E4."
+  - Key: ending.axis.Memory
+    Pole: 1
+    Axis: 3
+    Text: "\uB098\uB294 \uAEBC\uC9C4 \uBD88\uBE5B\uC744 \uB05D\uAE4C\uC9C0 \uC138\uC5C8\uB2E4."
+  - Key: ending.axis.Memory
+    Pole: 2
+    Axis: 3
+    Text: "\uB098\uB294 \uB4A4\uB97C \uB3CC\uC544\uBCF4\uC9C0 \uC54A\uC558\uB2E4."
+  - Key: ending.axis.none
+    Pole: 0
+    Axis: 0
+    Text: "\uB098\uB294 \uC5B4\uB290 \uCABD\uC73C\uB85C\uB3C4 \uD06C\uAC8C \uAE30\uC6B8\uC9C0
+      \uC54A\uC558\uB2E4. \uADF8\uAC83\uB3C4 \uD558\uB098\uC758 \uC120\uD0DD\uC774\uC5C8\uB2E4."
+  - Key: ending.close
+    Pole: 0
+    Axis: 0
+    Text: "\uC774\uAC83\uC774 \uB0B4\uAC00 \uB9CC\uB4E0 \uB610 \uD558\uB098\uC758
+      \uC9C0\uAD6C\uB2E4."
+  - Key: ending.close.Alone
+    Pole: 0
+    Axis: 0
+    Text: "\uADF8\uB798\uB3C4 \uC774\uAC83\uC774 \uB0B4\uAC00 \uB9CC\uB4E0 \uC9C0\uAD6C\uB2E4."
   - Key: earth.dim
     Pole: 0
     Axis: 0
