@@ -38,8 +38,9 @@ namespace SpaceStation.UI
         [SerializeField] private float _refreshSeconds = 0.25f;
 
         /// <summary>
-        /// 연구 화면 ② 동안의 숨은 스위치: 1이면 T · [관리] 연구 칸 · K가 새 화면을 엶 (설계상 ③부터 새 화면이 기본, ⑪에서 옛 창 코드와 함께 지움).
-        /// 에디터 메뉴 SpaceStation/Research/New Research Screen 으로 켜고 끔. 누를 때마다 읽으므로 플레이 중에 바꿔도 바로 따름.
+        /// 연구 화면 스위치: 1이면 T · [관리] 연구 칸 · K가 새 화면을 엶 (⑪에서 옛 창 코드와 함께 지움).
+        /// ③-가 (2026-11-29): 옛 창의 연계 연구 · 정비 자동화 설정이 새 화면에 아직 없어 기본은 그대로 옛 창 (0) —
+        /// 설정 게임 탭 "연구 화면" 줄 · 에디터 메뉴 SpaceStation/Research/New Research Screen 으로 켜고 끔. 누를 때마다 읽으므로 플레이 중에 바꿔도 바로 따름.
         /// </summary>
         public static bool UseNewScreen
         {

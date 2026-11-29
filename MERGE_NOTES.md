@@ -4154,3 +4154,18 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-29 같은 코드.
+
+## M-400. 연구 화면 ③-가 — 스킬트리 줄기 · 노드 · 흐르는 빛 · 카드 (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29, ③ 모양): 인크리멘탈 스킬트리 — A 줄기와 가지 · 노드 = 작은 숫자 + 진행 테 · 켜진 선에 빛이 흐름.
+
+- 새 파일 `Simulation/ResearchTreeModel` · `UI/ResearchNodeGraphic` · `UI/ResearchTreeLayout` · `UI/ResearchTreeLayer` · `UI/ResearchNodeCard` · `UI/ResearchActions` · 시험 `ResearchTreeTests` 18
+- `ResearchScreen`: ②의 네모 탭 → 층 두 장 (줄기 8 + 둥근 이웃 4), 층 미끄러짐, 카드, 1 ~ 8 · Enter · Esc, 완료 연출, 열린 동안 아래 알림 줄을 화면 맨 아래 띠로
+- `ResearchView` (옛 창): 시작 · 취소 · 까닭 · 할인 글을 `ResearchActions`로 (동작 · 글 그대로)
+- `SettingsPanel` 게임 탭 "연구 화면 [옛 창 (기본) / 새 화면 (만드는 중)]", `ResearchStartable.CountIn` (분야별), `StatusBar` (열린 동안 1 ~ 9를 건설 칸 써 봄으로 세지 않음)
+- 기본은 아직 옛 창 (연계 · 정비 자동화가 새 화면에 오기 전까지)
+
+**확인 (tycoon)**: EditMode 91 통과, 3번 슬롯 플레이 (줄기 · 켜짐 · 진행 중 고정 카드 · 알림 줄 자리). main = csc 컴파일 (ResearchView · StatusBar는 판마다 달라 바뀐 줄만).
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.

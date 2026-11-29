@@ -38,5 +38,31 @@ namespace SpaceStation.Simulation
                         count++;
             return count;
         }
+
+        /// <summary>
+        /// 연구 화면 ③: 분야 하나에서 지금 시작 가능한 수 (이웃 노드 숨쉬기, 설계 1-5 ⑤) — <see cref="Count"/>와 같은 판정을 그 분야 것만:
+        /// 다음 레벨 + 그 분야 연계 연구 (+ <paramref name="includeBridges"/>면 그 분야가 낀 다리).
+        /// </summary>
+        public static int CountIn(StationSimulation sim, SpaceStation.Data.ResearchCategoryData category, bool tutorialAllowed = true, bool includeBridges = false)
+        {
+            if (sim == null || category == null || !tutorialAllowed)
+                return 0;
+            var research = sim.Research;
+            if (research == null || !research.IsOpen || !research.HasFreeSlot)
+                return 0;
+            int count = sim.CanStartResearch(category) == ResearchStartResult.Ok ? 1 : 0;
+            var ex = sim.ResearchExpansion;
+            if (ex == null)
+                return count;
+            if (research.ShowLinked && ex.Linked != null)
+                foreach (var linked in ex.Linked)
+                    if (linked != null && linked.Category == category.Category && ex.CanStart(linked) == ExpansionStartResult.Ok)
+                        count++;
+            if (includeBridges && ex.Bridges != null)
+                foreach (var bridge in ex.Bridges)
+                    if (bridge != null && bridge.Touches(category.Category) && ex.CanStart(bridge) == ExpansionStartResult.Ok)
+                        count++;
+            return count;
+        }
     }
 }

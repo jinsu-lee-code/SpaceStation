@@ -1,0 +1,84 @@
+using SpaceStation.Audio;
+using SpaceStation.Data;
+using SpaceStation.Simulation;
+using UnityEngine;
+
+namespace SpaceStation.UI
+{
+    /// <summary>
+    /// 연구 화면 ③ (docs/DESIGN_research_screen.md 1-10): 옛 연구 창 (<see cref="ResearchView"/>)의 시작 · 취소 · 까닭 글 · 연구 포인트 할인 토글을 꺼낸 정적 도우미.
+    /// 옛 창과 새 화면 (<see cref="ResearchScreen"/>)이 같이 써서 비용 · 결과 · 글이 늘 같음 (시험: ResearchTreeTests).
+    /// - 시작 = <see cref="StationSimulation.TryStartResearch"/> (할인은 포인트가 있을 때만) + 소리 (성공 = 고르기, 실패 = 오류)
+    /// - 취소 = <see cref="StationSimulation.CancelResearch"/> + 닫는 소리 (진행률 · 시작 비용은 돌려받지 않음)
+    /// 공통 코드 (main): 판 전용 시스템을 부르지 않음.
+    /// </summary>
+    public static class ResearchActions
+    {
+        /// <summary>시작 버튼 옆 작은 줄 (옛 창 그대로).</summary>
+        public const string NoRefundLine = "시작 비용은 취소해도 돌려받지 않습니다";
+
+        /// <summary>할인을 실제로 쓰는지: 켜 두었고 연구 포인트가 하나 이상 있을 때만 (11-17 ②).</summary>
+        public static bool PointUsable(StationSimulation sim, bool wanted) => wanted && sim != null && sim.Supply.ResearchPoints > 0;
+
+        /// <summary>그 분야 다음 레벨을 시작 (옛 창 "연구 시작"과 같음).</summary>
+        /// <param name="wantPoint">연구 포인트 할인을 켜 두었는지 (포인트가 없으면 할인 없이)</param>
+        public static ResearchStartResult Start(StationSimulation sim, ResearchCategoryData category, bool wantPoint)
+        {
+            if (sim == null || category == null)
+                return ResearchStartResult.Unknown;
+            var result = sim.TryStartResearch(category, PointUsable(sim, wantPoint));
+            AudioService.TryPlay(l => result == ResearchStartResult.Ok ? l.BuildSelect : l.UiError);
+            return result;
+        }
+
+        /// <summary>진행 중인 연구 취소 (옛 창 "취소"와 같음). 반환 = 취소했는지.</summary>
+        public static bool Cancel(StationSimulation sim, ResearchCategoryData category)
+        {
+            if (sim == null || category == null || !sim.CancelResearch(category))
+                return false;
+            AudioService.TryPlay(l => l.UiClose);
+            return true;
+        }
+
+        /// <summary>할인 단추 글: "연구 포인트 켜짐 / 꺼짐" + "보유 N · -20%".</summary>
+        public static string PointButtonText(StationSimulation sim, bool wanted)
+            => $"연구 포인트 {OnOff(PointUsable(sim, wanted))}\n<size=80%><color={HudText.Muted}>보유 {sim.Supply.ResearchPoints} · -{sim.Balance.ResearchPointDiscount * 100f:0}%</color></size>";
+
+        /// <summary>비용 줄 뒤에 붙는 할인 표시 (쓰지 않으면 빈 글).</summary>
+        public static string DiscountNote(StationSimulation sim, bool wanted)
+            => PointUsable(sim, wanted) ? $"  <color={HudText.Yellow}>(연구 포인트 -{sim.Balance.ResearchPointDiscount * 100f:0}%)</color>" : "";
+
+        public static string OnOff(bool on) => on ? $"<color={HudTheme.GreenHex}>켜짐</color>" : $"<color={HudText.Muted}>꺼짐</color>";
+
+        /// <summary>연구를 시작할 수 없는 사유 (없으면 null) — 옛 창 글 그대로.</summary>
+        public static string Reason(StationSimulation sim, ResearchStartResult result, ResearchCategoryData category, int nextLevel)
+        {
+            var research = sim.Research;
+            switch (result)
+            {
+                case ResearchStartResult.GradeTooLow:
+                    int grade = Mathf.Min(research.RequiredGrade(category, nextLevel), sim.Progression.GradeCount - 1);
+                    return $"{sim.Progression.GetGrade(grade).DisplayName} 등급 필요";
+                case ResearchStartResult.PopulationTooLow:
+                    return $"인구 {research.RequiredPopulation(nextLevel)}명 필요 (현재 {sim.Resources.Population})";
+                case ResearchStartResult.NoFreeLab:
+                    return sim.Research.LabSlots == 0 ? "연구소 필요" : "빈 연구소 없음";
+                case ResearchStartResult.InsufficientResources:
+                    return "자원 부족";
+                case ResearchStartResult.Gated: // M-19 판 고리 (서사판: 기록 조각 등)
+                    return research.Gate?.BlockReason(category, nextLevel);
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>남은 시간 "분:초" (멈춤 · 아주 긴 시간 = "-") — 옛 창 글 그대로.</summary>
+        public static string FormatTime(float seconds)
+        {
+            if (float.IsInfinity(seconds) || seconds > 99 * 60)
+                return "-";
+            int s = Mathf.CeilToInt(seconds);
+            return $"{s / 60}:{s % 60:00}";
+        }
+    }
+}

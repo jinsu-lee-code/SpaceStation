@@ -1,0 +1,433 @@
+using System;
+using System.Text;
+using SpaceStation.Core;
+using SpaceStation.Data;
+using SpaceStation.Simulation;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace SpaceStation.UI
+{
+    /// <summary>효과 칩 글: ResearchStat + 값 → "아이콘 짧은 말 값" (그 레벨의 최종값, 옛 창 설명 줄과 같은 데이터).</summary>
+    public static class ResearchStatText
+    {
+        private const char Nb = ' '; // 칩 안 공백 (U+00A0은 글꼴에 없어 네모로 나옴 — 칩은 <nobr>로 묶어 줄이 끊기지 않게)
+
+        private enum Kind
+        {
+            Percent,      // 0.25 = 25 %
+            Multiplier,   // 0.95 = -5 %, 1.5 = +50 %
+            PercentPoint, // 0.1 = +10 %p
+            Count,        // +N
+            Cells,        // +N칸
+            Seconds,      // N초
+            Flag,         // 켜짐
+            Plain,        // N
+        }
+
+        public static string Chip(ResearchModifier m, string fallbackIcon)
+        {
+            Describe(m.Stat, out string label, out var kind);
+            return $"<nobr>{HudTheme.Icon(ResearchStatIcons.Icon(m.Stat, fallbackIcon))}{Nb}{label}{Nb}{Value(kind, m.Value)}</nobr>";
+        }
+
+        private static string Value(Kind kind, float v)
+        {
+            switch (kind)
+            {
+                case Kind.Percent: return $"{v * 100f:0.#}%";
+                case Kind.Multiplier:
+                    float p = (v - 1f) * 100f;
+                    return Mathf.Abs(p) < 0.05f ? "0%" : p > 0f ? $"+{p:0.#}%" : $"-{-p:0.#}%";
+                case Kind.PercentPoint: return $"+{v * 100f:0.#}%p";
+                case Kind.Count: return v >= 0f ? $"+{v:0.#}" : $"-{-v:0.#}";
+                case Kind.Cells: return $"+{v:0.#}칸";
+                case Kind.Seconds: return $"{v:0.#}초";
+                case Kind.Flag: return v > 0.5f ? "켜짐" : "꺼짐";
+                default: return $"{v:0.#}";
+            }
+        }
+
+        private static void Describe(ResearchStat stat, out string label, out Kind kind)
+        {
+            switch (stat)
+            {
+                case ResearchStat.RepairCostRate: label = "수리비"; kind = Kind.Percent; return;
+                case ResearchStat.RepairDuration: label = "수리"; kind = Kind.Seconds; return;
+                case ResearchStat.DecayMultiplier: label = "노후 속도"; kind = Kind.Multiplier; return;
+                case ResearchStat.DurabilityEfficiencyFloor: label = "노후 효율 최저"; kind = Kind.Percent; return;
+                case ResearchStat.RebuildCostMultiplier: label = "재건축비"; kind = Kind.Multiplier; return;
+                case ResearchStat.DefenseRadiusBonus: label = "실드 · 포탑 반경"; kind = Kind.Cells; return;
+                case ResearchStat.HitImmunityChance: label = "파손 면역"; kind = Kind.Percent; return;
+                case ResearchStat.RicochetChance: label = "튕김 명중"; kind = Kind.Percent; return;
+                case ResearchStat.TurretInterceptMultiplier: label = "격추"; kind = Kind.Multiplier; return;
+                case ResearchStat.TurretMaxIntercept: label = "격추 상한"; kind = Kind.Percent; return;
+                case ResearchStat.LifeSupportProductionMultiplier: label = "산소 · 물 · 식량"; kind = Kind.Multiplier; return;
+                case ResearchStat.AdjacencyBonusBoost: label = "좋은 인접"; kind = Kind.PercentPoint; return;
+                case ResearchStat.MiningBonus: label = "채굴 금속"; kind = Kind.Count; return;
+                case ResearchStat.MinPowerEfficiency: label = "최소 효율"; kind = Kind.Percent; return;
+                case ResearchStat.SolarMultiplier: label = "태양광"; kind = Kind.Multiplier; return;
+                case ResearchStat.BatteryMultiplier: label = "배터리"; kind = Kind.Multiplier; return;
+                case ResearchStat.SatisfactionCapBonus: label = "만족 상한"; kind = Kind.Count; return;
+                case ResearchStat.ServiceRadiusBonus: label = "의료 · 휴게 반경"; kind = Kind.Cells; return;
+                case ResearchStat.HousingBonus: label = "수용"; kind = Kind.Count; return;
+                case ResearchStat.BuildCostMultiplier: label = "건설비"; kind = Kind.Multiplier; return;
+                case ResearchStat.DemolishRefundRate: label = "철거 환급"; kind = Kind.Percent; return;
+                case ResearchStat.StorageBonusAdd: label = "창고 한도"; kind = Kind.Count; return;
+                case ResearchStat.MaintenanceAutomation: label = "자동 정비"; kind = Kind.Flag; return;
+                case ResearchStat.EarlyWarningSeconds: label = "조기 경보"; kind = Kind.Seconds; return;
+                case ResearchStat.MeteorTargetPreview: label = "맞을 곳 표시"; kind = Kind.Flag; return;
+                case ResearchStat.ResidentLifeConsumption: label = "주민 소비"; kind = Kind.Multiplier; return;
+                case ResearchStat.RelayPowerBonus: label = "통신"; kind = Kind.Count; return;
+                case ResearchStat.ServiceRadiusExtra: label = "서비스 반경"; kind = Kind.Cells; return;
+                case ResearchStat.HeatOutputMultiplier: label = "발열"; kind = Kind.Multiplier; return;
+                case ResearchStat.SecurityRadiusExtra: label = "치안 반경"; kind = Kind.Cells; return;
+                case ResearchStat.TensionCalmBonus: label = "긴장 완화"; kind = Kind.Count; return;
+                case ResearchStat.OreVeinReach: label = "광맥 닿는 거리"; kind = Kind.Cells; return;
+                case ResearchStat.WarmRangeMax: label = "온기 위 끝"; kind = Kind.Plain; return;
+                case ResearchStat.GridRangeBonus: label = "배전 범위"; kind = Kind.Cells; return;
+                case ResearchStat.SpreadDelaySeconds: label = "확산까지"; kind = Kind.Seconds; return;
+                case ResearchStat.SpreadDamage: label = "번진 피해"; kind = Kind.Plain; return;
+                case ResearchStat.EvacuationShare: label = "미리 대피"; kind = Kind.Percent; return;
+                case ResearchStat.ServiceHubRelay: label = "허브 중계"; kind = Kind.Count; return;
+                case ResearchStat.FrameExposureScale: label = "노출 무게"; kind = Kind.Multiplier; return;
+                case ResearchStat.PowerPriorityAuto: label = "전력 배분 자동"; kind = Kind.Flag; return;
+                default: label = stat.ToString(); kind = Kind.Plain; return;
+            }
+        }
+    }
+
+    /// <summary>고정 카드 버튼 상태.</summary>
+    public struct ResearchCardButtons
+    {
+        public bool Start, StartEnabled, Cancel, CancelArmed, Point, PointOn;
+        public string PointText;
+    }
+
+    /// <summary>
+    /// 연구 화면 ③ 안내 카드 (마우스 올림) · 고정 카드 (클릭) (docs/DESIGN_research_screen.md 1-6): 테크 틀 (<see cref="HoloUi.TechPanel"/>, 처음 안내 카드와 같은 꼴),
+    /// 아이콘 + 이름 / 효과 칩 / 조건 칩 (등급 · 인구 · 필요 레벨) / 비용 칩 (자원 · 전력 · 시간 · 포인트) / 막힌 까닭 한 줄 (경고 아이콘 + 글 — 색만 X) / 키 줄.
+    /// 고정 카드 = 같은 내용 + [시작] · [취소] · [연구 포인트] 단추 (Q4: 고르기 + [시작]) + "시작 비용은 취소해도 돌려받지 않습니다" 작은 줄.
+    /// 안내 카드는 마우스를 받지 않음 (카드가 노드 마우스를 가로채 깜빡이지 않게). 글은 바뀔 때만 다시 쓰고 크기를 맞춤.
+    /// </summary>
+    public sealed class ResearchNodeCard
+    {
+        public const float Width = 420f;
+        private const float Pad = 20f;
+        private const float ButtonHeight = 44f, NoteHeight = 22f;
+        private const float BodySize = 16f;
+
+        private readonly RectTransform _rect;
+        private readonly TMP_Text _text, _note;
+        private readonly Button _start, _cancel, _point;
+        private readonly TMP_Text _startLabel, _cancelLabel, _pointLabel;
+        private readonly bool _pinned;
+        private string _shownText, _shownNote;
+        private ResearchCardButtons _shownButtons;
+        private bool _hasButtons;
+
+        public RectTransform Rect => _rect;
+        public bool Visible => _rect.gameObject.activeSelf;
+        public Vector2 Size => _rect.sizeDelta;
+        /// <summary>카드가 보고 있는 레벨 (0 = 없음).</summary>
+        public int Level { get; set; }
+
+        private ResearchNodeCard(RectTransform rect, TMP_Text text, TMP_Text note, Button start, Button cancel, Button point, bool pinned)
+        {
+            _rect = rect;
+            _text = text;
+            _note = note;
+            _start = start;
+            _cancel = cancel;
+            _point = point;
+            _pinned = pinned;
+            _startLabel = start != null ? start.GetComponentInChildren<TMP_Text>() : null;
+            _cancelLabel = cancel != null ? cancel.GetComponentInChildren<TMP_Text>() : null;
+            _pointLabel = point != null ? point.GetComponentInChildren<TMP_Text>() : null;
+        }
+
+        public static ResearchNodeCard Create(HoloUi ui, RectTransform parent, bool pinned, Action start = null, Action cancel = null, Action point = null)
+        {
+            var rect = HoloUi.Rect(pinned ? "PinnedCard" : "HoverCard", parent);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(Width, 200f);
+            var accent = HudTheme.Accent;
+            ui.TechPanel(rect.gameObject, new Color(0.03f, 0.08f, 0.12f, 0.94f), new Color(accent.r, accent.g, accent.b, pinned ? 0.85f : 0.6f), null, pinned ? 0.3f : 0.18f); // 고정 카드 = 테두리 · 번짐이 더 밝음 (밝기로 구분)
+            var group = rect.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = pinned; // 안내 카드는 마우스를 받지 않음
+            group.interactable = pinned;
+            var back = rect.GetComponent<Image>();
+            if (back != null)
+                back.raycastTarget = pinned;
+
+            var text = ui.Label(rect, "", BodySize, TextAlignmentOptions.TopLeft, wrap: true);
+            text.lineSpacing = 4f;
+            HoloUi.Place(text.rectTransform, new Vector2(Pad, -Pad), new Vector2(Width - 2f * Pad, 100f));
+
+            TMP_Text note = null;
+            Button s = null, c = null, p = null;
+            if (pinned)
+            {
+                note = ui.Label(rect, "", 13f, TextAlignmentOptions.MidlineLeft, wrap: true);
+                s = ui.TechButton(rect, "연구 시작", 16f, () => start?.Invoke());
+                c = ui.TechButton(rect, "취소", 16f, () => cancel?.Invoke());
+                p = ui.TechButton(rect, "", 13f, () => point?.Invoke());
+                foreach (var b in new[] { s, c, p })
+                {
+                    var rt = (RectTransform)b.transform;
+                    rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 0f);
+                }
+                Place(s, new Vector2(-Pad, Pad), new Vector2(150f, ButtonHeight));
+                Place(c, new Vector2(-Pad, Pad), new Vector2(150f, ButtonHeight));
+                Place(p, new Vector2(-Pad - 158f, Pad), new Vector2(170f, ButtonHeight));
+                var nrt = note.rectTransform;
+                nrt.anchorMin = nrt.anchorMax = nrt.pivot = new Vector2(0f, 0f);
+                nrt.anchoredPosition = new Vector2(Pad, Pad + ButtonHeight + 6f);
+                nrt.sizeDelta = new Vector2(Width - 2f * Pad, NoteHeight);
+            }
+            rect.gameObject.SetActive(false);
+            return new ResearchNodeCard(rect, text, note, s, c, p, pinned);
+        }
+
+        private static void Place(Button b, Vector2 position, Vector2 size)
+        {
+            var rt = (RectTransform)b.transform;
+            rt.anchoredPosition = position;
+            rt.sizeDelta = size;
+        }
+
+        public void Show(bool on)
+        {
+            if (_rect.gameObject.activeSelf != on)
+                _rect.gameObject.SetActive(on);
+        }
+
+        public void SetPosition(Vector2 center) => _rect.anchoredPosition = new Vector2(Mathf.Round(center.x), Mathf.Round(center.y));
+
+        /// <summary>내용 (글이 바뀔 때만 다시 쓰고 높이를 맞춤). 반환 = 크기가 바뀌었는지.</summary>
+        public bool SetContent(string text, string note, ResearchCardButtons buttons)
+        {
+            bool changed = false;
+            if (text != _shownText)
+            {
+                _shownText = text;
+                _text.SetText(text);
+                changed = true;
+            }
+            if (_pinned)
+            {
+                if (note != _shownNote)
+                {
+                    _shownNote = note;
+                    _note.SetText(note ?? "");
+                }
+                if (!_hasButtons || !Same(buttons, _shownButtons))
+                {
+                    _hasButtons = true;
+                    _shownButtons = buttons;
+                    SetActive(_start, buttons.Start);
+                    _start.interactable = buttons.StartEnabled;
+                    SetActive(_cancel, buttons.Cancel);
+                    _cancelLabel.SetText(buttons.CancelArmed ? "<b>취소 확인</b> (Enter)" : "취소");
+                    SetActive(_point, buttons.Point);
+                    if (buttons.Point)
+                        _pointLabel.SetText(buttons.PointText ?? "");
+                    changed = true;
+                }
+            }
+            if (changed)
+                Fit();
+            return changed;
+        }
+
+        private static bool Same(ResearchCardButtons a, ResearchCardButtons b)
+            => a.Start == b.Start && a.StartEnabled == b.StartEnabled && a.Cancel == b.Cancel && a.CancelArmed == b.CancelArmed
+               && a.Point == b.Point && a.PointOn == b.PointOn && a.PointText == b.PointText;
+
+        private static void SetActive(Button b, bool on)
+        {
+            if (b.gameObject.activeSelf != on)
+                b.gameObject.SetActive(on);
+        }
+
+        private void Fit()
+        {
+            float w = Width - 2f * Pad;
+            float h = Mathf.Ceil(_text.GetPreferredValues(_shownText ?? "", w, 0f).y) + 4f;
+            _text.rectTransform.sizeDelta = new Vector2(w, h);
+            float foot = 0f;
+            if (_pinned)
+            {
+                bool buttons = _shownButtons.Start || _shownButtons.Cancel || _shownButtons.Point;
+                bool note = !string.IsNullOrEmpty(_shownNote);
+                if (buttons)
+                    foot += ButtonHeight + 8f;
+                if (note)
+                    foot += NoteHeight + 2f;
+                if (_note.gameObject.activeSelf != note)
+                    _note.gameObject.SetActive(note);
+                var nrt = _note.rectTransform;
+                nrt.anchoredPosition = new Vector2(Pad, Pad + (buttons ? ButtonHeight + 6f : 0f));
+            }
+            _rect.sizeDelta = new Vector2(Width, Pad * 2f + h + foot);
+            HoloUi.RefitDecor(_rect);
+        }
+
+        // ---------------- 내용 글 ----------------
+
+        /// <summary>
+        /// 카드 글 (레벨 노드 하나): 첫 줄 = 아이콘 + 분야 이름 Lv + 상태, 효과 칩 + 설명 (+ 판 고리 한 줄), 조건 칩 · 비용 칩 (켜짐이 아니면), 막힌 까닭, 키 줄.
+        /// 다음 레벨의 판정 · 비용 · 까닭은 모델 (= 옛 창과 같은 판정)을 그대로 씀.
+        /// </summary>
+        public static string Content(StationSimulation sim, ResearchTreeModel model, int level, bool pinned, bool usePoint, bool cancelArmed)
+        {
+            var node = model.Node(level);
+            if (node == null)
+                return "";
+            var data = model.Data;
+            string field = ResearchStatIcons.FieldName(data, model.Category);
+            string fieldIcon = ResearchStatIcons.Field(data, model.Category);
+            var sb = new StringBuilder(512);
+            sb.Append(HudTheme.Icon(ResearchStatIcons.FirstEffect(node.Data, fieldIcon))).Append(" <b>").Append(field).Append(" Lv.").Append(level).Append("</b>  <size=82%>")
+              .Append(StateText(node)).Append("</size>");
+            if (node.Data == null)
+            {
+                sb.Append($"\n<size=88%><color={HudText.Muted}>이 레벨은 아직 준비 중입니다</color></size>");
+                return sb.ToString();
+            }
+
+            // 효과
+            var mods = node.Data.Modifiers;
+            if (mods != null && mods.Count > 0)
+            {
+                sb.Append('\n');
+                for (int i = 0; i < mods.Count; i++)
+                {
+                    if (i > 0)
+                        sb.Append(HudText.ChipGap);
+                    sb.Append(ResearchStatText.Chip(mods[i], fieldIcon));
+                }
+            }
+            if (!string.IsNullOrEmpty(node.Data.Description))
+                sb.Append($"\n<size=84%><color={HudText.Muted}>{node.Data.Description}</color></size>");
+            string gateNote = sim.Research.Gate?.Note(data, level); // M-19 판 고리 한 줄
+            if (!string.IsNullOrEmpty(gateNote))
+                sb.Append($"\n<size=84%>{gateNote}</size>");
+
+            if (node.State != ResearchNodeState.Lit)
+            {
+                AppendConditions(sb, sim, node, level);
+                AppendCost(sb, sim, node, level == model.NextLevel && ResearchActions.PointUsable(sim, usePoint));
+                if (!string.IsNullOrEmpty(node.Reason) && node.State != ResearchNodeState.Researching && node.State != ResearchNodeState.Paused) // 멈춤 까닭은 첫 줄에
+                    sb.Append($"\n{HudTheme.Icon("warning")} <color={HudText.Orange}>{node.Reason}</color>");
+            }
+            sb.Append($"\n<size=78%><color={HudText.Muted}>{KeyLine(node, pinned, cancelArmed)}</color></size>");
+            return sb.ToString();
+        }
+
+        /// <summary>고정 카드 단추 상태 (다음 레벨만 시작 · 취소, 포인트는 보유하고 시작 전일 때만 — 옛 창과 같음).</summary>
+        public static ResearchCardButtons Buttons(StationSimulation sim, ResearchTreeModel model, int level, bool usePoint, bool cancelArmed)
+        {
+            var node = model.Node(level);
+            var b = new ResearchCardButtons();
+            if (node == null || node.Data == null || level != model.NextLevel)
+                return b;
+            bool researching = node.State == ResearchNodeState.Researching || node.State == ResearchNodeState.Paused;
+            b.Cancel = researching;
+            b.CancelArmed = researching && cancelArmed;
+            b.Start = !researching;
+            b.StartEnabled = node.Check == ResearchStartResult.Ok;
+            b.Point = !researching && sim.Supply.ResearchPoints > 0;
+            b.PointOn = ResearchActions.PointUsable(sim, usePoint);
+            b.PointText = b.Point ? ResearchActions.PointButtonText(sim, usePoint) : null;
+            return b;
+        }
+
+        /// <summary>고정 카드 작은 줄: 시작 전 = 돌려받지 않음, 취소 확인 중 = 경고.</summary>
+        public static string Note(ResearchTreeModel model, int level, bool cancelArmed)
+        {
+            var node = model.Node(level);
+            if (node == null || node.Data == null || level != model.NextLevel)
+                return null;
+            if (node.State == ResearchNodeState.Researching || node.State == ResearchNodeState.Paused)
+                return cancelArmed
+                    ? $"{HudTheme.Icon("warning")} <color={HudText.Orange}>한 번 더 Enter = 취소 · 진행률과 시작 비용을 잃습니다</color>"
+                    : $"<color={HudText.Muted}>취소하면 진행률과 시작 비용을 잃습니다</color>";
+            return $"<color={HudText.Muted}>{ResearchActions.NoRefundLine}</color>";
+        }
+
+        private static string StateText(ResearchLevelNode node)
+        {
+            switch (node.State)
+            {
+                case ResearchNodeState.Empty: return $"<color={HudText.Muted}>준비 중</color>";
+                case ResearchNodeState.Lit: return $"<color={HudTheme.GreenHex}>완료</color>";
+                case ResearchNodeState.Researching:
+                    return $"<color={HudTheme.AccentHex}>연구 중 {node.Progress * 100f:0}% · 남은 {ResearchActions.FormatTime(node.RemainingSeconds)}</color>"
+                           + (node.Rate < 0.999f ? $" <color={HudText.Yellow}>(전력 {node.Rate * 100f:0}%)</color>" : "");
+                case ResearchNodeState.Paused:
+                    return $"{HudTheme.Icon("pause")} <color={HudText.Orange}>멈춤 {node.Progress * 100f:0}% (연구소 부족)</color>";
+                case ResearchNodeState.Startable:
+                    return node.CanStartNow ? $"<color={HudTheme.GreenHex}>시작 가능</color>" : $"<color={HudText.Orange}>시작 가능 · 지금은 못 함</color>";
+                default: return $"<color={HudText.Muted}>아직</color>";
+            }
+        }
+
+        private static void AppendConditions(StringBuilder sb, StationSimulation sim, ResearchLevelNode node, int level)
+        {
+            int n = 0;
+            var line = new StringBuilder(128);
+            void Add(bool met, string text)
+            {
+                if (n++ > 0)
+                    line.Append(HudText.ChipGap);
+                line.Append(met ? $"<nobr><color={HudText.Muted}>{text}</color></nobr>" : $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{text}</color></nobr>");
+            }
+            if (level > 1)
+                Add(node.PreviousDone, $"Lv.{level - 1} 완료");
+            if (node.RequiredGrade > 0)
+            {
+                int grade = Mathf.Min(node.RequiredGrade, sim.Progression.GradeCount - 1);
+                Add(node.GradeMet, $"{HudTheme.Icon("grade")} {sim.Progression.GetGrade(grade).DisplayName} 등급");
+            }
+            if (node.RequiredPopulation > 0)
+                Add(node.PopulationMet, $"{HudTheme.Icon("population")} 인구 {node.RequiredPopulation}명");
+            if (n > 0)
+                sb.Append($"\n<size=82%><color={HudText.Muted}>조건</color></size>  ").Append(line);
+        }
+
+        private static void AppendCost(StringBuilder sb, StationSimulation sim, ResearchLevelNode node, bool discounted)
+        {
+            sb.Append($"\n<size=82%><color={HudText.Muted}>비용</color></size>  ");
+            var res = sim.Resources;
+            if (node.Cost.Count == 0)
+                sb.Append("무료");
+            for (int i = 0; i < node.Cost.Count; i++)
+            {
+                var a = node.Cost[i];
+                if (i > 0)
+                    sb.Append(HudText.ChipGap);
+                bool lacking = !res.Unlimited && ResourceSimulation.IsStock(a.Type) && res.GetStock(a.Type) < a.Amount;
+                string chip = $"{HudTheme.Icon(a.Type)} {a.Amount:0.#}";
+                sb.Append(lacking ? $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{chip}</color></nobr>" : $"<nobr>{chip}</nobr>");
+            }
+            sb.Append(HudText.ChipGap).Append($"<nobr>{HudTheme.Icon(ResourceType.Power)} +{node.PowerDemand:0}</nobr>");
+            sb.Append(HudText.ChipGap).Append($"<nobr><color={HudText.Muted}>시간</color> {TimeText.Clock(node.Duration)}</nobr>");
+            if (discounted)
+                sb.Append($"\n<size=82%><color={HudText.Yellow}>연구 포인트 -{sim.Balance.ResearchPointDiscount * 100f:0}% 적용</color></size>");
+        }
+
+        private static string KeyLine(ResearchLevelNode node, bool pinned, bool cancelArmed)
+        {
+            bool researching = node.State == ResearchNodeState.Researching || node.State == ResearchNodeState.Paused;
+            if (!pinned)
+                return $"{ControlHints.Cap("클릭")} 고르기" + (node.State == ResearchNodeState.Startable ? $"   {ControlHints.Cap("Enter")} 시작" : "");
+            if (researching)
+                return cancelArmed ? $"{ControlHints.Cap("Enter")} 취소   {ControlHints.Cap("Esc")} 닫기" : $"{ControlHints.Cap("Enter")} 취소 확인   {ControlHints.Cap("Esc")} 닫기";
+            if (node.State == ResearchNodeState.Startable)
+                return $"{ControlHints.Cap("Enter")} 시작   {ControlHints.Cap("Esc")} 닫기";
+            return $"{ControlHints.Cap("Esc")} 닫기";
+        }
+    }
+}

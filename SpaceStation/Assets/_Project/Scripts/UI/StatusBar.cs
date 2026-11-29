@@ -184,7 +184,7 @@ namespace SpaceStation.UI
             if (KeyBindings.WasPressed(GameAction.NextCategory))
                 ControlHints.Used("out.tab");
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
-            if (keyboard != null)
+            if (keyboard != null && !HudWindows.FullScreen) // 연구 화면 ③: 1 ~ 8 = 레벨 고르기 (건설 칸을 쓴 것으로 세지 않음)
                 for (var k = UnityEngine.InputSystem.Key.Digit1; k <= UnityEngine.InputSystem.Key.Digit9; k++)
                     if (keyboard[k].wasPressedThisFrame)
                     {
