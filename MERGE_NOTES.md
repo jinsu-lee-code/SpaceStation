@@ -4041,3 +4041,19 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-29 같은 코드.
+
+## M-392. 묶음 옮기기 = 묶음 전체로 통로 · 인접 미리보기 (2026-11-29, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-29, 개선 제안 2차): 묶음을 옮길 때 통로 · 인접 효과 미리보기가 대표 모듈 하나만 (통로는 아예 꺼짐 · 옛 자리도 이웃으로 셈) → 묶음 전체로.
+
+- `ConnectorLayout.ForGroup` (묶음 모듈들이 만드는 통로, 묶음끼리 한 번만) · `StationConnectors.ShowGroupPreview` (묶음을 `PeekGroupMove`로 잠깐 옮겨 둔 채 계산 · 고스트 — 단계 모양도 옮겨 둔 칸 기준, 자리가 바뀔 때만 다시)
+- `AdjacencySystem.PreviewGroup` + `GroupAdjacencyPreview` · `StationSimulation.PreviewGroupAdjacency`: 묶음 모듈마다 새 자리에서 받을 효과 + 묶음 밖 이웃 (옛 · 새 자리) 효과 변화 (줄면 음수 중첩)
+- `BuildController`: `GroupOrigins` · `GroupRotations` · `GroupTargetVersion` 공개, 묶음이면 `ShowGroupPreview` (전엔 `HidePreview`)
+- `AdjacencyPreviewMarkers`: 묶음 모드 — 옮긴 모듈은 새 자리 위, 이웃은 제자리 위에 아이콘
+- `StatusBar`: 옮기기 · 묶음 옮기기 줄도 H8 키 모양 + 한 단어
+- 시험 `AdjacencyTests.PreviewGroup_CountsWholeGroupAndOldNeighbors`
+
+**확인 (tycoon)**: 인접 · 옮기기 시험 23 + 새 시험 통과, 3번 슬롯 묶음 2개를 코어 위로 → 통로 고스트 2 · 옛 이웃 효과 변화 아이콘. main = csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-29 같은 코드.

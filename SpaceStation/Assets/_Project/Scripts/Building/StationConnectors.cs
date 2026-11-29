@@ -557,6 +557,46 @@ namespace SpaceStation.Building
             _ghostRoot.gameObject.SetActive(true);
         }
 
+        /// <summary>
+        /// CONNECT M7 묶음 옮기기 미리보기 (사용자 2026-11-29 "묶음 전체로" — 전엔 묶음이면 통로 미리보기를 껐음): 묶음을 새 자리에 잠깐 옮겨 둔 채
+        /// 묶음 모듈들이 만들 통로 전부 (묶음끼리 · 바깥 이웃). 모양 계산 · 고스트 만들기는 자리가 바뀔 때만 (recompute), 색은 매번.
+        /// </summary>
+        public void ShowGroupPreview(IReadOnlyList<ModuleInstance> group, IReadOnlyList<Vector3Int> origins, IReadOnlyList<int> rotations, Color color, bool recompute)
+        {
+            if (_station == null || _ghostRoot == null)
+                return;
+            if (recompute || _ghostData != null)
+            {
+                var grid = _station.Grid;
+                var result = grid.PeekGroupMove(group, origins, rotations, () =>
+                {
+                    ConnectorLayout.ForGroup(grid, group, _specs);
+                    if (_ghosts.Count != _specs.Count || _ghostData != null || NeedsRebuild())
+                    {
+                        HidePreview();
+                        foreach (var spec in _specs)
+                            _ghosts.Add(Build(spec, _ghostRoot, true)); // 단계 모양 = 그 칸의 (옮겨 둔) 모듈
+                    }
+                    return PlacementResult.Valid;
+                });
+                if (result != PlacementResult.Valid)
+                {
+                    HidePreview();
+                    return;
+                }
+            }
+            _block.Clear();
+            _block.SetColor(BaseColorId, color);
+            foreach (var g in _ghosts)
+            {
+                foreach (var r in g.Hull)
+                    r.SetPropertyBlock(_block);
+                foreach (var r in g.Strips)
+                    r.SetPropertyBlock(_block);
+            }
+            _ghostRoot.gameObject.SetActive(_ghosts.Count > 0);
+        }
+
         private bool NeedsRebuild()
         {
             for (int i = 0; i < _specs.Count; i++)

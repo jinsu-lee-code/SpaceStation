@@ -125,6 +125,45 @@ namespace SpaceStation.Core
             }
         }
 
+        /// <summary>
+        /// CONNECT M7 묶음 옮기기 미리보기 (사용자 2026-11-29 "묶음 전체로"): 지금 격자에서 묶음 모듈들이 만드는 통로 전부 —
+        /// 묶음을 새 자리에 잠깐 옮겨 둔 채 (<see cref="StationGrid.PeekGroupMove"/> 안에서) 부름. 묶음끼리 통로는 한 번만.
+        /// </summary>
+        public static void ForGroup(StationGrid grid, IReadOnlyList<ModuleInstance> group, List<ConnectorSpec> results)
+        {
+            results.Clear();
+            if (grid == null || group == null)
+                return;
+            for (int i = 0; i < group.Count; i++)
+            {
+                var m = group[i];
+                if (m == null || m.Data == null)
+                    continue;
+                foreach (var cell in m.Cells)
+                {
+                    foreach (var dir in GridDirections.Faces)
+                    {
+                        var neighborCell = cell + dir;
+                        if (!grid.TryGetModule(neighborCell, out var other) || other == m || other.Data == null)
+                            continue;
+                        int j = IndexIn(group, other);
+                        if (j >= 0 && j < i)
+                            continue; // 묶음끼리는 앞 모듈 쪽에서 한 번만
+                        if (TryMake(m.Data, m.Origin, m.Rotation, cell, other.Data, other.Origin, other.Rotation, neighborCell, dir, out var spec))
+                            results.Add(spec);
+                    }
+                }
+            }
+        }
+
+        private static int IndexIn(IReadOnlyList<ModuleInstance> list, ModuleInstance m)
+        {
+            for (int i = 0; i < list.Count; i++)
+                if (list[i] == m)
+                    return i;
+            return -1;
+        }
+
         /// <summary>월드 칸·방향의 표면 깊이 (모듈 회전을 되돌려 데이터에서 찾음).</summary>
         public static bool TryGetDepth(ModuleData data, Vector3Int origin, int rotation, Vector3Int worldCell, Vector3Int worldDir, out float depth)
         {

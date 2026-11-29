@@ -105,6 +105,12 @@ namespace SpaceStation.Building
         public ModuleInstance Moving => _moving;
         /// <summary>CONNECT M7 묶음째 옮기는 중이면 그 묶음 (아니면 null).</summary>
         public IReadOnlyList<ModuleInstance> MovingGroup => _movingGroup;
+        /// <summary>묶음 옮기기: 모듈마다 새 자리 · 회전 (<see cref="MovingGroup"/> 순서, 미리보기용).</summary>
+        public IReadOnlyList<Vector3Int> GroupOrigins => _groupOrigins;
+        public IReadOnlyList<int> GroupRotations => _groupRotations;
+        /// <summary>묶음 자리 · 회전 · 격자가 바뀔 때마다 오름 (미리보기가 다시 계산할 때를 앎).</summary>
+        public int GroupTargetVersion { get; private set; }
+        private int _groupPreviewVersion = -1;
         /// <summary>CONNECT M7 지금 자리로 옮기면 코어에서 끊기는 모듈 수 (묶음 · 대상이 있을 때만 의미).</summary>
         public int GroupCut => _groupCut;
         /// <summary>CONNECT M7 묶음 이동 비용 (묶음 옮기는 중일 때만).</summary>
@@ -468,6 +474,7 @@ namespace SpaceStation.Building
                 _groupKeyRotation = _rotation;
                 _groupKeyVersion = grid.Version;
                 GroupMove.Resolve(_movingGroup, _moving, _targetCell, delta, _groupOrigins, _groupRotations);
+                GroupTargetVersion++;
                 _groupSpatial = _station.Simulation.EvaluateGroupMove(_movingGroup, _groupOrigins, _groupRotations, out _groupCut);
                 if (_groupSpatial == PlacementResult.InsufficientResources)
                     _groupSpatial = PlacementResult.Valid; // 비용은 아래에서 매 프레임
@@ -636,7 +643,12 @@ namespace SpaceStation.Building
             if (_connectors != null)
             {
                 if (_movingGroup != null)
-                    _connectors.HidePreview(); // 묶음은 통로 미리보기 없음 (놓으면 새로 이어짐)
+                {
+                    // 사용자 2026-11-29: 묶음 전체로 통로 미리보기 (전엔 묶음이면 껐음) — 모양은 자리가 바뀔 때만
+                    bool recompute = GroupTargetVersion != _groupPreviewVersion;
+                    _groupPreviewVersion = GroupTargetVersion;
+                    _connectors.ShowGroupPreview(_movingGroup, _groupOrigins, _groupRotations, _ghostColor, recompute);
+                }
                 else
                     _connectors.ShowPreview(_selected, _targetCell, _rotation, _ghostColor, _moving);
             }
