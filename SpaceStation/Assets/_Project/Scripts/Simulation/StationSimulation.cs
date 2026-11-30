@@ -275,6 +275,8 @@ namespace SpaceStation.Simulation
         public RemoteRepairSystem RemoteRepair { get; }
         /// <summary>연구 화면 ⑩-7 방어 목표 규칙 (연구 확장 설정이 없으면 null — 요격 교범을 익히지 않았으면 아무것도 안 함 = 지금 그대로, 저장 칸 없음).</summary>
         public DefensePrioritySystem DefensePriority { get; }
+        /// <summary>연구 화면 ⑩-8 정거장 행사 (연구 확장 설정이 없으면 null — 정거장 행사를 익히지 않았거나 열지 않았으면 아무것도 안 함 = 지금 그대로, 저장 칸 없음 · 명소 등록 탈것 승객도 여기서 셈).</summary>
+        public LandmarkEventSystem LandmarkEvents { get; }
 
         public StationSimulation(StationSimulationSettings settings)
         {
@@ -416,6 +418,8 @@ namespace SpaceStation.Simulation
                 RemoteRepair = AddSystem(new RemoteRepairSystem(), null);
             if (ResearchExpansion != null) // 연구 화면 ⑩-7 방어 목표: 고른 규칙만 (틱 없음 · 맨 뒤) — 요격 교범 전엔 아무것도 안 함
                 DefensePriority = AddSystem(new DefensePrioritySystem(), null);
+            if (ResearchExpansion != null) // 연구 화면 ⑩-8 정거장 행사: 틱 = 행사 남은 시간 · 다시 열기까지 · 예보가 뜨면 일찍 끝 (맨 뒤 — 열기 전엔 아무것도 안 함)
+                LandmarkEvents = AddSystem(new LandmarkEventSystem(), null);
             if (settings.Contact != null)
                 Contact = AddSystem(new ContactSystem(settings.Contact, settings.HazardRandom01), HeatSystem.SystemKey); // 지구급 전에는 아무것도 안 함
             if (Contact != null && settings.Contact.Fleet != null) // REVIEW_1115 6번 단계형 습격 (규칙 '함대 습격'이 열려야 넘겨받음)
@@ -431,6 +435,12 @@ namespace SpaceStation.Simulation
         /// 차례대로 끄기를 고르지 않았으면 늘 false.
         /// </summary>
         public bool IsPowerShed(ModuleInstance module) => PowerPriority != null && PowerPriority.IsShed(module);
+
+        /// <summary>
+        /// 연구 화면 ⑩-8: 정거장 행사로 본래 일을 쉬는 명소 모듈인지 — 가동률 · 생산 · 수리 슬롯 · 연구소 · 센서 0 (전력 · 소비 · 수용 · 저장 · 3D 모습은 그대로).
+        /// 행사를 열지 않았으면 늘 false.
+        /// </summary>
+        public bool IsEventResting(ModuleInstance module) => LandmarkEvents != null && LandmarkEvents.IsResting(module);
 
         /// <summary>⑩-4 활성 모듈 (자원 틱 목록과 같은 순서 — 전력 배분이 번호로 모듈을 찾음).</summary>
         internal IReadOnlyList<ModuleInstance> ActiveModuleInstances => _stats.ActiveInstances;
@@ -871,6 +881,9 @@ namespace SpaceStation.Simulation
         /// 연구 확장 설정이 없는 판 = <see cref="RemoteRepairStatus.Locked"/>.
         /// </summary>
         public RemoteRepairStatus TryRemoteFieldRepair(ModuleInstance module) => RemoteRepair != null ? RemoteRepair.TryRepair(module) : RemoteRepairStatus.Locked;
+
+        /// <summary>연구 화면 ⑩-8 명소에서 정거장 행사를 엶 (모듈 정보 창 단추, 정거장 행사 연구 전 · 연구 확장이 없는 판 = 막힘).</summary>
+        public LandmarkEventStatus TryOpenStationEvent(ModuleInstance module) => LandmarkEvents != null ? LandmarkEvents.TryOpen(module) : LandmarkEventStatus.Locked;
 
         /// <summary>대기 중인 수리를 맨 앞으로 (4-6).</summary>
         public bool TryPrioritizeRepair(ModuleInstance module) => _repairs.TryPrioritizeRepair(module);

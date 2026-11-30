@@ -182,6 +182,16 @@ namespace SpaceStation.Simulation
         /// 꺼짐 = 반격은 살아 있는 첫 함선 · 기함은 파츠 무작위, 튕김 · 끌어오기는 지금 그대로.
         /// </summary>
         public bool DefensePriorityRules => Get(ResearchStat.DefensePriorityRules, 0f) > 0.5f;
+        /// <summary>
+        /// 명소 모듈에서 정거장 행사를 열 수 있는지 (명소 등록 — ⑩-8 2026-11-30, 해 봄형 연계라 익히면 늘 켜짐). 읽는 곳 = LandmarkEventSystem (정보 창 단추 · 연계 카드).
+        /// 꺼짐 = 행사 없음 (지금 그대로).
+        /// </summary>
+        public bool StationEvents => Get(ResearchStat.StationEvents, 0f) > 0.5f;
+        /// <summary>
+        /// 타 본 탈것 모듈 종류마다 이민선 승객 +N (명소 등록 — ⑩-8 2026-11-30, 해 봄형 연계라 익히면 늘 켜짐). 읽는 곳 = LandmarkEventSystem.RidePassengers (ImmigrationSystem.PassengersFor).
+        /// 0 = 지금 그대로.
+        /// </summary>
+        public float ImmigrantPerRide => Math.Max(0f, Get(ResearchStat.ImmigrantPerRide, 0f));
 
         // 연구 화면 ① 통합 연구 (다리) 층: 다리만 정하는 새 값을 따로 읽는다 (Get과 달리 레벨 · 연계 값에 가려지지 않음).
         // ⑥ 읽는 곳: 원거리 채굴 = OreVeinSystem (타이쿤) · 열 회수 = HeatSystem.WarmMax · 피해 통제 = DamageSystem.Damage · StationEventEffects.HandleSpreadDue.

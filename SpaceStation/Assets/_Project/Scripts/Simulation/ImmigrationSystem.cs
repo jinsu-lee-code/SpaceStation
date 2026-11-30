@@ -45,11 +45,12 @@ namespace SpaceStation.Simulation
         public float Interval => Sim.ImmigrationPorts > 0 ? Sim.Balance.ImmigrationInterval / Sim.ImmigrationPorts : -1f;
 
         /// <summary>
-        /// ⑩-5: visit번째 (0부터) 이민선에 탄 승객 수 — 빈 집과 상관없이 (내리는 수 = 빈 집까지). 이민선 규모 × 정책 + 포트 인접 승객 (CONNECT A8), 최소 1.
+        /// ⑩-5: visit번째 (0부터) 이민선에 탄 승객 수 — 빈 집과 상관없이 (내리는 수 = 빈 집까지). 이민선 규모 × 정책 + 포트 인접 승객 (CONNECT A8), 최소 1 · 그 위에 ⑩-8 명소 등록 승객 (탄 탈것 종류마다, 판 데이터 최대).
         /// </summary>
         public int PassengersFor(int visit)
             => Math.Max(1, Mathf.RoundToInt(Sim.Balance.ImmigrationSize * Sim.Effects.Policy(SpaceStation.Data.PolicyStat.ImmigrationSize)
-                                            + Sim.ImmigrationPassengerBonus(visit))); // REVIEW_1115 5번 정책 (귀환 허가) · CONNECT A8 유입 ← 주거 (마중 — 포트를 차례로)
+                                            + Sim.ImmigrationPassengerBonus(visit))) // REVIEW_1115 5번 정책 (귀환 허가) · CONNECT A8 유입 ← 주거 (마중 — 포트를 차례로)
+               + (Sim.LandmarkEvents != null ? Sim.LandmarkEvents.RidePassengers : 0); // 연구 화면 ⑩-8 명소 등록: 탄 탈것 종류마다 + (연구 전 = 0 — 정수 0을 더함 = 지금 그대로)
 
         /// <summary>⑩-5: 다음 이민선에 탄 승객 수 (지금 그대로면).</summary>
         public int NextPassengers => PassengersFor(Visits);

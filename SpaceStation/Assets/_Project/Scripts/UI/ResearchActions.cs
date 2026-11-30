@@ -214,6 +214,8 @@ namespace SpaceStation.UI
                     if (field != null && field.MaxLevel <= 1 && row <= 1) // ⑨ 자동화 줄: 줄 = 한 단계짜리 정비 자동화
                         return $"{field.DisplayName} 연구 뒤에 시작 가능";
                     return Cached(LinkedLevelText, row, n => $"이 분야 Lv.{n} 필요");
+                case ExpansionStartResult.PreviousTierMissing: // ⑩-8 선행 연계 연구 (정거장 행사 = 명소 등록 뒤)
+                    return linked != null && linked.AfterLinked != null ? $"{linked.AfterLinked.DisplayName} 연구 뒤에 시작 가능" : "앞 연구 뒤에 시작 가능";
                 case ExpansionStartResult.ComingSoon:
                     return "준비 중";
                 case ExpansionStartResult.NoFreeSlot:
@@ -248,8 +250,11 @@ namespace SpaceStation.UI
 
         private static readonly string[] LinkedWaitText = new string[10];
 
-        private static string ModuleName(LinkedResearchData linked)
-            => linked != null && linked.RequiredModule != null ? linked.RequiredModule.DisplayName : "?";
+        /// <summary>필요 모듈 이름 (⑩-8 계통 모듈이 있으면 "문화 센터 계통").</summary>
+        public static string ModuleName(LinkedResearchData linked)
+            => linked != null && linked.RequiredModule != null
+                ? linked.RequiredModule.DisplayName + (linked.LineModules != null && linked.LineModules.Count > 0 ? " 계통" : "")
+                : "?";
 
         /// <summary>효과 규칙이 닫힌 다리 한 줄 ("'칸 단위 열' 시스템이 열리면 효과가 켜집니다").</summary>
         public static string BridgeRuleText(StationRule rule)

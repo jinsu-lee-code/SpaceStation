@@ -4452,3 +4452,16 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - `Building/RaidFleetView` 조준 테 (빌보드 고리 · 호 넷 · 돎 · 밝기 숨쉬기 — 기존 `_flashMaterial` + MaterialPropertyBlock, 새 셰이더 · 에셋 · 씬 변경 없음, 바깥 궤도 카메라에서만), 대상 = `RingTargetsFor` = 노림 줄과 같음, `DefensePriority.CanCounter` · `TurretCount`, `DefensePriorityUi` 두 줄 글, 개발 메뉴 로그. 무료 몫 등급 (`_defenseTargetGrade`, main 기본 −1) 전이면 테 없음 → main 화면 그대로.
 
 **확인 (tycoon)**: EditMode 1041 통과 (DefensePriorityTests 7). main = port8 (5 복사, 모두 같은 판) + csc 컴파일. 테 크기 · 굵기 · 밝기 화면 확인은 남음.
+
+## M-421. 연구 화면 ⑩-8 — 명소 등록 · 정거장 행사 + 고른 모듈 정보 글 줄바꿈 (2026-12-01, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30): 연구 둘로 나눔 (명소 등록 = 해 봄형 · 탄 탈것 종류마다 이민선 승객 +1 / 정거장 행사 = 문화 센터 계통 모듈 가동형 · 명소 등록 뒤), 명소 = 드론 정비창 · 요새 포대, 행사 중 예보가 뜨면 바로 끝, 바깥 연출 = 있는 불꽃 · 드론 쇼를 세게 (소리 없음).
+
+- 새 `ResearchStat` 둘 (끝에 덧붙임): `StationEvents` = 54 · `ImmigrantPerRide` = 55. 새 파일 `Simulation/LandmarkEventSystem` (판정 · 명령 · 틱 · 세이브 + 탈것 기록 · 승객) · `UI/LandmarkEventUi` · 시험 `LandmarkEventTests` 10.
+- 연계 연구 공통 칸 둘: `LinkedResearchData._lineModules` (계통 — 이 중 하나가 가동이면 가동으로 셈) · `_afterLinked` (선행 — 끝나기 전 = `PreviousTierMissing` · 대기열은 조건 기다림). 옛 에셋은 둘 다 비어 있어 판정 그대로.
+- 탈것 기록: 탑승 순간 `InteriorMode`가 그 방 모듈을 `ride:2:<모듈 에셋 이름>` 키로 남김 (명소 등록 연구가 있는 판에서만). 승객 + = `ImmigrationSystem.PassengersFor` 끝에 정수로 (예보 ⑩-5와 실제 도착이 같은 값).
+- 정보 창: 명소 정보 창 수리 줄 아래 (파손이면 원격 현장 수리 줄 아래) [정거장 행사 열기] 한 줄, 행사 중 = 상태 줄 + 흐린 단추, 쉬는 명소 = 가동률 · 생산 · 수리 슬롯 0. 연출 = `FireworkFx.Festival` · `DroneShowFx.Festival` (켜고 끄기 = `StationController`, 새 셰이더 · 에셋 없음).
+- **고른 모듈 정보 글 줄바꿈** (`SelectionActionsPanel` 시작 때 `_title` = 줄바꿈): 화면 확인에서 ⑩-4 "꺼짐 · 전력 배분 (… 다시 켜져요)" 줄이 창 오른쪽 밖으로 넘쳐 자원 창을 덮었음. 세로 레이아웃 그룹이 글 높이를 정하므로 긴 줄은 두 줄 + 창이 아래로 늘어남 (장갑 파손 · 비상 연결 같은 옛 긴 줄도 함께). 서사판 화면에도 같은 효과.
+- main = 판 데이터 (`ResearchExpansionConfig` 명소 목록 · 연계 에셋)가 없어 명소 등록 · 정거장 행사가 꺼진 채 → 결과 · 세이브 · 봇 그대로 (끈 상태 시험 `Off_SameTimeseries_NoSaveState`).
+
+**확인 (tycoon 72786785)**: EditMode 1052 통과. 3번 슬롯 화면 확인 (연구 카드 둘 · 행사 단추 · 행사 중 상태 · 드론 쇼 세게 · 이민선 승객 "(명소 +N)"). 화면 확인에서 정거장 행사 줄을 5로 고정 (tycoon 메뉴 데이터만 — main 영향 없음). main = port18 (고친 공통 24 + 새 3, 3-way 6) + csc 컴파일 (main_rt · Editor · Tests 오류 0).

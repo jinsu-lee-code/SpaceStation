@@ -93,6 +93,9 @@ namespace SpaceStation.Data
         ImmigrationForecast,     // 1이면 이민선 예보에 승객 수 · 특성까지 + 도착 전 알림 카드 (정시 운행), 기본 0 (무료 몫 = 남은 시간만 — 등급 = 판 데이터)
         // 연구 화면 ⑩-7 방어 목표 우선순위 (2026-11-30, 설계 2-6 · 2-7) — 읽는 곳 = DefensePriority (습격 반격 대상 · 튕김 · 장갑 격벽 끌어오기 차례) · DefensePrioritySystem (고른 규칙)
         DefensePriorityRules,    // 1이면 방어 목표 규칙 (큰 것 먼저 · 거주 쪽 먼저 · 기함 파츠 먼저 중 고름 — 요격 교범), 기본 0 (반격 = 첫 함선 · 기함 파츠 무작위, 튕김 · 끌어오기 = 지금 그대로)
+        // 연구 화면 ⑩-8 정거장 행사 (2026-11-30, 설계 2-6 · 2-7 · CONNECT R14) — 읽는 곳 = LandmarkEventSystem (명소 모듈 정보 창 [정거장 행사] 단추 · 연계 카드)
+        StationEvents,           // 1이면 명소 모듈 (판 데이터 목록)에서 정거장 행사를 열 수 있음 (정거장 행사 연계 — 문화 센터 계통 가동형), 기본 0 (행사 없음 = 지금 그대로)
+        ImmigrantPerRide,        // 타 본 탈것 모듈 종류마다 이민선 승객 +N (명소 등록 — 그 모듈이 가동 중일 때, 최대 = 판 데이터), 기본 0 (읽는 곳 = LandmarkEventSystem.RidePassengers · ImmigrationSystem.PassengersFor)
     }
 
     [Serializable]

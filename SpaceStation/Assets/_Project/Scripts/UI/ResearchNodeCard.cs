@@ -122,6 +122,9 @@ namespace SpaceStation.UI
                 case ResearchStat.ImmigrationForecast: label = "이민선 예보"; kind = Kind.Flag; return;
                 // ⑩-7 방어 목표 우선순위 (2026-11-30)
                 case ResearchStat.DefensePriorityRules: label = "방어 목표 규칙"; kind = Kind.Flag; return;
+                // ⑩-8 정거장 행사 (2026-11-30)
+                case ResearchStat.StationEvents: label = "정거장 행사"; kind = Kind.Flag; return;
+                case ResearchStat.ImmigrantPerRide: label = "탈것마다 이민선 승객"; kind = Kind.Count; return;
                 default: label = stat.ToString(); kind = Kind.Plain; return;
             }
         }
@@ -958,6 +961,10 @@ namespace SpaceStation.UI
                 sb.Append(RemoteRepairUi.CardLines(sim));
             if (DefensePriorityUi.CanCycle(sim, node)) // ⑩-7 요격 교범 (끝남): 고른 방어 목표 규칙 · 설명 (고르기 = 셋째 단추 [규칙 바꾸기])
                 sb.Append(DefensePriorityUi.CardLines(sim));
+            if (LandmarkEventUi.CardShown(sim, node)) // ⑩-8 정거장 행사 (켜짐): 지금 열 수 있는지 / 행사 중 · 다시 열기까지 · 여는 곳 · 값
+                sb.Append(LandmarkEventUi.CardLines(sim));
+            if (LandmarkEventUi.RideCardShown(sim, node)) // ⑩-8 명소 등록 (켜짐): 지금 더하는 이민선 승객 · 가동 중인 탄 탈것 종류
+                sb.Append(LandmarkEventUi.RideCardLines(sim));
             bool free = node.State == LinkedNodeState.ExperienceWaiting;
             if (!done && !free)
                 AppendLinkedCost(sb, sim, node);
@@ -1093,6 +1100,16 @@ namespace SpaceStation.UI
                     : $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{lv} (지금 {node.FieldLevel})</color></nobr>");
                 any = true;
             }
+            if (l.AfterLinked != null) // ⑩-8 선행 연계 연구 (정거장 행사 = 명소 등록 뒤): 마침 = 흐림 · 아니면 경고 + 글 (색만으로 X)
+            {
+                if (any)
+                    sb.Append(HudText.ChipGap);
+                string after = l.AfterLinked.DisplayName;
+                sb.Append(node.AfterDone
+                    ? $"<nobr><color={HudText.Muted}>{after} 완료</color></nobr>"
+                    : $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{after} 먼저</color></nobr>");
+                any = true;
+            }
             if (ResearchExpansionSystem.NeedsModule(l))
             {
                 if (any)
@@ -1110,8 +1127,7 @@ namespace SpaceStation.UI
 
         private static void AppendModuleChip(StringBuilder sb, ResearchLinkedNode node)
         {
-            var module = node.Linked.RequiredModule;
-            string name = module != null ? module.DisplayName : "?";
+            string name = ResearchActions.ModuleName(node.Linked); // ⑩-8 계통 모듈이 있으면 "문화 센터 계통"
             sb.Append(node.ModuleActive
                 ? $"<nobr><color={HudText.Muted}>{HudTheme.Icon("module")} {name} 가동 중</color></nobr>"
                 : $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{HudTheme.Icon("module")} {name} 가동 필요</color></nobr>");

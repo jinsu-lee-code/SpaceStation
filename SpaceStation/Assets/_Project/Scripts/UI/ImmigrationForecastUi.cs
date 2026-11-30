@@ -60,7 +60,7 @@ namespace SpaceStation.UI
                       .Append(NoticeSeconds(sim) > 0f ? $" · 도착 {NoticeSeconds(sim):0}초 전 알림" : "").Append("</color>");
                 return sb.ToString();
             }
-            sb.Append('\n').Append("승객 ").Append(o.Passengers).Append("명");
+            sb.Append('\n').Append("승객 ").Append(o.Passengers).Append("명").Append(LandmarkEventUi.RideNote(sim)); // ⑩-8 명소 등록 승객이 있으면 " (명소 +N)"
             if (o.Landing >= o.Passengers)
                 sb.Append(" · 모두 내림");
             else
