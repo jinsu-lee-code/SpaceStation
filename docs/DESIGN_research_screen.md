@@ -588,3 +588,15 @@ BridgeResearchData : ScriptableObject   (파일 BR_*, 메뉴 SpaceStation/Resear
 - **구역 계획** (공통, `NeedsSystem`): 서비스 반경 안 가동 중 연결 허브 (`AdjacencyRelay` = MD_ConnectorHub)에서 같은 반경을 다시 잼 (2차 = 허브의 허브). 한 집은 한 번만 · 정원 그대로, 배치 미리보기 `CountHabitatsInRange` 같은 판정. 인접 중계 (12-5)는 맞닿은 이웃 효과만이라 겹치지 않음. 사교 특성의 "여가 시설 범위 안"은 중계 안 함. 글: 서비스 칩 "허브 중계 N" · 허브 칩 · 배치 안내 "허브 중계 Y개".
 - **외곽 설계** (tycoon): `GrowthThreatSystem.WeightedExposure` — 위협 규모 셈에서 `GrowthThreatConfig._shellModules` (구조 프레임 · 장갑 격벽) 노출 면만 × 0.5 / 0.25, 운석 피격 무게 (`ModuleMeteorWeight`)는 그대로. 위협 규모 줄 "노출 면 14 (외곽 설계 −2 → 12)" · 대상 모듈 정보 줄 (`OreVeinSystem`이 정보 줄 고리를 덮어쓰던 것을 이어 붙이게 고침). 설계 표의 "main `CountExposedFaces` 모듈별 무게 고리"는 실제로 없음 (있는 것은 운석 피격 무게).
 - 플레이 (3번 슬롯, 다리 넷 2차): 배전 3 → 5, 중계 집 1, 노출 면 1252 → 1248.25 (외곽 설계가 덜 센 면 3.75 — 이 정거장은 프레임 · 격벽이 적어 체감이 약함 → 봇 날에 노출 면 · 운석 수와 함께 보고, 필요하면 대상 모듈 · 배율 다시), 오류 0.
+
+## ⑧ 구현 메모 (2026-11-30, main M-407)
+
+사용자 결정 (2026-11-30): 해 본 뒤 그 분야가 줄 레벨에 닿을 때 켜짐 (tycoon `_experienceWaitsForRow` 켬, 코드 기본은 끔) · 도중에 해 보면 시작 비용 전액 환급 · 냉각 순환 판마다 다르게 (tycoon 에너지 · 중형, main 서사판 생산) · 궤도 감시는 예보가 있을 때만 +20초 · 비상 연결 유예 중 모두 그대로 + 3D 밝기 깜빡임 + 1인칭 내부 글 · 자재 회수 재건축 겹침 그대로 (50 → 36) · 해 본 순간 알림 추가.
+
+- 공통 새 파일: `Simulation/ExperienceLog` (+ `ExperienceKeys`) · `Interior/InteriorExperienceMarks` (방 안 체험 → 기록 다리) · `Simulation/ResearchLinkedBranch` · `UI/ResearchLinkedView` · `UI/PointerHoverRelay` · `Editor/ResearchLinkedDevMenu` · 시험 `ResearchExperienceTests` 12 · `LinkedEffectsTests` · `ResearchLinkedScreenTests` 14.
+- tycoon 전용: `Editor/LinkedResearchSetup` (메뉴 Setup Linked) · `LR_*` 8 에셋 · `ResearchExpansionConfig` 목록 + 구간 표 · `OreVeinSystem` 탐광 · `SupplyChainSystem` · `SymbolSystem` (IsRunning) · `LinkedResearchTycoonTests`.
+- 기록은 일어나는 곳에서 `Mark`만 (기록이 다른 시스템을 고치지 않음), 옛 세이브 = 빈 기록 (채워 넣지 않음 — 판 세이브에 횟수가 없음).
+- 비상 연결: `StationSimulation.IsRunning(m)` = 연결됨 또는 유예 중 (`Connectivity` 판정은 그대로 — 핵심 규칙 5), 유예 중 = 연결된 것과 똑같이 가동, 다시 이으면 끝, 철거 · 파괴는 유예 없음, 세이브 안 함 (30초). 모습 = `ModuleView` MaterialPropertyBlock 밝기 1 ↔ 0.45 (남은 시간이 줄면 0.4초까지 빨라짐), 내부 방 제목 · 들어가기 화면 · 패드 칩 "비상 연결: 0:25 뒤 멈춤".
+- 연계 가지 (줄기 왼쪽): 방패 노드 (이웃 원 노드와 흑백에서 섞이지 않게), 해 봄 알약 손 + n/m → 다 하면 채움 + 체크, 경보 배너 칸 (`NoticeReach`)을 늘 비킴, 분야 이름은 Lv.2 연계 줄 아래 (main 화면도 약 20 px 내려감). 모듈 가동형 ↔ 레시피 네모 선은 줄기를 가로질러 하지 않음.
+- 옛 창 (`ResearchView`)도 해 봄 조건 한 줄 · 구간 비용 · 준비 중 칸 숨김. 분야마다 2칸이라 다음 묶음부터 넘침 (⑪ 옛 창 지우기 전까지 주의).
+- 봇: `BalanceBotExpansion.UseBracketLinked = false` (해 봄형 · 구간 연계는 사지 않음 — 기준선 그대로), 측정은 2026-12-01부터.

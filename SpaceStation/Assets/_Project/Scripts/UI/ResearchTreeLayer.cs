@@ -18,7 +18,8 @@ namespace SpaceStation.UI
     /// - ④ 오른쪽 = 레시피 가지: 레시피가 공개되는 레벨 줄에서 줄기 → 첫 네모 → 다음 네모를 선으로 이음 (자리 = <see cref="ResearchTreeLayout.FitRecipeRow"/>).
     ///   네모로 가는 선 = 그 네모 상태: 해금 = 밝은 실선 + 왼쪽 → 오른쪽으로 흐르는 빛, 해금 연구 가능 = 숨쉬기, 연구 중 · 멈춤 · 그림자 = 가는 실선, 공개 전 = 점선.
     ///   노드 번호 = <see cref="RecipeKey"/> + 가지 번호 (레벨 노드 1 ~ 8과 따로). 줄기 비용 칩은 그 줄에 네모가 있으면 아래 줄 사이로 (<see cref="ResearchTreeLayout.CostChipAnchor"/>)
-    /// - 왼쪽 (⑧ 연계 가지) 자리는 비움 — 그 줄 높이 = <see cref="ResearchTreeLayout.Level"/>
+    /// - ⑧ 왼쪽 = 연계 가지 (<see cref="ResearchLinkedView"/>, 자리 = <see cref="ResearchTreeLayout.FitLinkedRow"/>): 그 연구의 줄 레벨 줄에서 줄기 Lv 글 왼쪽 → 첫 방패 → 다음 방패 (바깥으로).
+    ///   노드 번호 = <see cref="LinkedKey"/> + 가지 번호, 완료 = 선을 따라 빛이 달려가 불이 들어옴 (<see cref="PlayLinkedCompletion"/>)
     /// - ⑥ 줄기 ↔ 이웃 선 가운데 = 다리 마름모 두 겹 (<see cref="ResearchBridgeView"/>, 노드 번호 = <see cref="BridgeKey"/> + 쪽): 빈 다리 자리 = 점선 마름모 + 지나는 레시피 그림
     /// - ⑤ 왼쪽 위 줄 (해금 줄) 칩에 마우스 = 그 규칙이 막는 네모 · 다리 윤곽이 빠르게 숨쉼 (<see cref="SetMarkedRule"/>)
     /// 갱신 (<see cref="Show"/>)은 0.25초마다 · 돌 때만, 움직임 (<see cref="Tick"/>)은 프레임마다 (할당 없음, 바뀐 색만 씀).
@@ -33,6 +34,8 @@ namespace SpaceStation.UI
             public Action<int> RecipeEnter, RecipeExit, RecipeClick, RecipeDoubleClick;
             /// <summary>⑥ 다리 마름모 (상하좌우): 올림 · 내림 · 클릭.</summary>
             public Action<ResearchScreenSide> BridgeEnter, BridgeExit, BridgeClick;
+            /// <summary>⑧ 연계 방패 (가지 번호 0 ~): 올림 · 내림 · 클릭.</summary>
+            public Action<int> LinkedEnter, LinkedExit, LinkedClick;
         }
 
         /// <summary>④ 레시피 노드 번호 = 이 값 + 가지 번호 (레벨 노드 = 1 ~ 8).</summary>
@@ -45,6 +48,11 @@ namespace SpaceStation.UI
         public static bool IsBridge(int key) => key >= BridgeKey && key < BridgeKey + 4;
         public static ResearchScreenSide BridgeSide(int key) => (ResearchScreenSide)(key - BridgeKey);
         public static int BridgeKeyOf(ResearchScreenSide side) => BridgeKey + (int)side;
+
+        /// <summary>⑧ 연계 방패 노드 번호 = 이 값 + 가지 번호 (레시피 100 ~ · 다리 200 ~ 203과 겹치지 않게).</summary>
+        public const int LinkedKey = 300;
+        public static bool IsLinked(int key) => key >= LinkedKey && key < LinkedKey + 100;
+        public static int LinkedIndex(int key) => key - LinkedKey;
         private const int MaxRecipeDots = 16;
 
         // 선 굵기 (캔버스 단위, 배율 전)
@@ -88,6 +96,7 @@ namespace SpaceStation.UI
         private readonly ResearchNodeGraphic[] _neighbors = new ResearchNodeGraphic[4];
         private readonly TMP_Text[] _neighborLabels = new TMP_Text[4];
         private ResearchBridgeView _bridges; // ⑥ 줄기 ↔ 이웃 선 + 가운데 다리 마름모
+        private ResearchLinkedView _linked;  // ⑧ 줄기 왼쪽 연계 가지 (방패)
         private readonly ResearchNeighborNode[] _info = new ResearchNeighborNode[4];
         private readonly float[] _neighborFlash = new float[4];
         private readonly Image[] _dots = new Image[MaxDots];
@@ -199,6 +208,9 @@ namespace SpaceStation.UI
             // ⑥ 줄기 ↔ 이웃 선 (가운데 틈 = 다리 마름모) — 레벨 노드보다 먼저 (같은 노드 묶음에서 뒤)
             layer._bridges = ResearchBridgeView.Create(ui, nodes, glows, links, flow,
                 side => hooks?.BridgeEnter?.Invoke(side), side => hooks?.BridgeExit?.Invoke(side), side => hooks?.BridgeClick?.Invoke(side));
+            // ⑧ 줄기 왼쪽 연계 가지 (방패 · 알약 · 선 · 흐르는 빛, 완료 빛은 노드 앞 묶음)
+            layer._linked = ResearchLinkedView.Create(ui, nodes, glows, links, flow, neighbors,
+                i => hooks?.LinkedEnter?.Invoke(i), i => hooks?.LinkedExit?.Invoke(i), i => hooks?.LinkedClick?.Invoke(i));
             for (int i = 0; i < MaxDots; i++)
             {
                 layer._dots[i] = Img(flow, $"Flow{i}", ResearchNodeSprites.Dot, FlowDotSize);
@@ -214,7 +226,7 @@ namespace SpaceStation.UI
                 var lrt = lv.rectTransform;
                 lrt.anchorMin = lrt.anchorMax = new Vector2(0.5f, 0.5f);
                 lrt.pivot = new Vector2(1f, 0.5f);
-                lrt.anchoredPosition = new Vector2(-(ResearchTreeLayout.BaseNode * 0.4330127f + 6f), 0f);
+                lrt.anchoredPosition = new Vector2(-(ResearchTreeLayout.BaseNode * 0.4330127f + ResearchTreeLayout.LvLabelGap), 0f); // ⑧ 연계 선은 이 칸 왼쪽 끝에서 (ResearchTreeLayout.LinkedStemX)
                 lrt.sizeDelta = new Vector2(ResearchTreeLayout.LvLabelWidth, 22f);
                 layer._lvLabels[i] = lv;
                 layer._lvShown[i] = (ResearchNodeState)(-1);
@@ -293,6 +305,7 @@ namespace SpaceStation.UI
                 _resource = layout.ResourceNominal(); // 실제 자원 창 자리는 화면이 SetAvoid로
             _bridges.SetResource(_resource);
             PlaceRecipes();
+            _linked.Place(layout); // ⑧ 연계 가지 (피할 칸이 모두 화면 크기에서 정해짐 — 자원 창 · 목록과 상관없음)
             PlaceSelect();
             PlaceChip();
             _title.rectTransform.anchoredPosition = layout.TitleAnchor;
@@ -333,9 +346,34 @@ namespace SpaceStation.UI
             _bridges.Place(_layout, side, _rightY); // ⑥ 선 (가운데 틈 = 마름모) · 마름모 · 지나는 레시피 그림
         }
 
-        /// <summary>그 노드 가운데 (레벨 1 ~ 8 · ④ 레시피 <see cref="RecipeKey"/> + 번호 · ⑥ 다리 <see cref="BridgeKey"/> + 쪽, 연구 화면 가운데 기준, 지금 미끄러진 만큼 포함).</summary>
+        /// <summary>그 노드 가운데 (레벨 1 ~ 8 · ④ 레시피 <see cref="RecipeKey"/> + 번호 · ⑥ 다리 <see cref="BridgeKey"/> + 쪽 · ⑧ 연계 <see cref="LinkedKey"/> + 번호, 연구 화면 가운데 기준, 지금 미끄러진 만큼 포함).</summary>
         public Vector2 NodePosition(int key)
-            => (IsBridge(key) ? _bridges.Center(BridgeSide(key)) : IsRecipe(key) ? RecipeCenter(RecipeIndex(key)) : _layout.Level(key)) + _root.anchoredPosition;
+            => (IsLinked(key) ? _linked.Center(LinkedIndex(key)) : IsBridge(key) ? _bridges.Center(BridgeSide(key)) : IsRecipe(key) ? RecipeCenter(RecipeIndex(key)) : _layout.Level(key))
+               + _root.anchoredPosition;
+
+        /// <summary>⑧ 그 연계 방패가 있는 줄 상자 (배지 포함, 미끄러짐 포함) — 연계 카드가 그 줄 왼쪽 끝 바깥에 섬.</summary>
+        public Rect LinkedRowRect(int index)
+        {
+            var r = _linked.RowRect(index);
+            if (r.width > 0f)
+                r.position += _root.anchoredPosition;
+            return r;
+        }
+
+        /// <summary>⑧ 지금 그린 연계 가지 줄 상자들 (카드가 피함, 미끄러짐 포함). 할당 없음.</summary>
+        public void LinkedRects(List<Rect> list) => _linked.AddRects(list, _root.anchoredPosition);
+
+        /// <summary>⑧ 연계 방패 수 (지금 분야).</summary>
+        public int LinkedCount => _linked.Count;
+
+        /// <summary>⑧ 그 연계 연구가 켜짐 (완료 · 해 봄): 선을 따라 빛이 달려가 닿으면 불이 들어옴 (지금 분야일 때).</summary>
+        public void PlayLinkedCompletion(int index, bool byExperience) => _linked.PlayCompletion(index, byExperience);
+
+        /// <summary>⑧ 해 봄으로 켜짐: 그 방패 알약이 한 번 커졌다 돌아옴 (달리는 빛이 있으면 닿을 때).</summary>
+        public void MarkLinkedExperience(int index) => _linked.MarkExperience(index);
+
+        /// <summary>⑧ 완료 빛이 달려가는 중인 연계 방패 (없으면 -1, 확인용).</summary>
+        public int LinkedRunning => _linked.Running;
 
         /// <summary>⑥ 그 다리 마름모 + 지나는 레시피 그림 칸 (미끄러짐 포함) — 다리 카드가 그 옆에 섬.</summary>
         public Rect BridgeArea(ResearchScreenSide side)
@@ -424,6 +462,7 @@ namespace SpaceStation.UI
                 for (int i = 0; i < _recipeFlash.Count; i++)
                     _recipeFlash[i] = 0f;
                 _bridges.ClearFlash();
+                _linked.ClearFlash();
             }
             _shown = layout;
             _hasShown = true;
@@ -453,6 +492,7 @@ namespace SpaceStation.UI
                 _stemLook[i] = look;
             }
             ShowRecipes(); // ④ 칩 자리가 가지 줄을 보므로 먼저
+            _linked.Show(Model.Linked, fieldIcon); // ⑧ 줄기 왼쪽 연계 가지
             ShowChip();
             foreach (var side in ResearchScreenLayout.Sides)
             {
@@ -674,12 +714,13 @@ namespace SpaceStation.UI
             _chip.localScale = new Vector3(_layout.Scale, _layout.Scale, 1f);
         }
 
-        /// <summary>고른 노드 테두리 (0 = 없음, 레벨 1 ~ 8 · ④ 레시피 <see cref="RecipeKey"/> + 번호 · ⑥ 다리 <see cref="BridgeKey"/> + 쪽).</summary>
+        /// <summary>고른 노드 테두리 (0 = 없음, 레벨 1 ~ 8 · ④ 레시피 <see cref="RecipeKey"/> + 번호 · ⑥ 다리 <see cref="BridgeKey"/> + 쪽 · ⑧ 연계 <see cref="LinkedKey"/> + 번호).</summary>
         public void SetSelected(int key)
         {
             _selected = key;
             PlaceSelect();
             _bridges.SetSelected(IsBridge(key) ? (int)BridgeSide(key) : -1);
+            _linked.SetSelected(IsLinked(key) ? LinkedIndex(key) : -1);
         }
 
         private void PlaceSelect()
@@ -809,6 +850,7 @@ namespace SpaceStation.UI
                 _neighbors[i].Animate(time, 0f, _neighborFlash[i] * _neighborFlash[i] * 0.6f, _hoverNeighbor == i ? 1f : 0f);
             }
             TickRecipes(time, dt, scale);
+            _linked.Tick(time, dt, IsLinked(_hover) ? LinkedIndex(_hover) : -1); // ⑧ 연계 가지
         }
 
         /// <summary>④ 레시피 네모 밝기 · 선 숨쉬기 · 해금된 네모로 가는 선 위 흐르는 빛 (왼쪽 → 오른쪽, 한 물결이 줄을 따라 이어짐 — 듬성듬성).</summary>

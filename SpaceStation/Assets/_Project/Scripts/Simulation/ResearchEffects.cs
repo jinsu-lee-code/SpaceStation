@@ -64,14 +64,35 @@ namespace SpaceStation.Simulation
         /// <summary>12-5 가동 중인 데이터 센터의 연구 속도 증가 합 (0.1 = +10%). StationModuleStats가 매 틱 갱신.</summary>
         public float DataCenterResearchBonus { get; set; }
         public float DurabilityEfficiencyFloor => Get(ResearchStat.DurabilityEfficiencyFloor, 0f);
-        public float RebuildCostMultiplier => Get(ResearchStat.RebuildCostMultiplier, 1f);
+        /// <summary>
+        /// 재건축 순비용 배율 = 레벨 값 (유지보수 연구) + 연구 화면 ⑧ 자재 회수 (<see cref="RebuildCostExtra"/>, -0.1 = 원래 비용의 10%p 덜, 사용자 결정 2026-11-30 "더하기").
+        /// 0 아래로 내리지 않음. 자재 회수가 없으면 레벨 값 그대로.
+        /// </summary>
+        public float RebuildCostMultiplier
+        {
+            get
+            {
+                float m = RebuildCostBase;
+                float extra = RebuildCostExtra;
+                return extra != 0f ? Math.Max(0f, m + extra) : m;
+            }
+        }
+        /// <summary>자재 회수를 더하기 전 재건축 순비용 배율 (레벨 값).</summary>
+        public float RebuildCostBase => Get(ResearchStat.RebuildCostMultiplier, 1f);
         public int DefenseRadiusBonus => (int)Math.Round(Get(ResearchStat.DefenseRadiusBonus, 0f));
         public float HitImmunityChance => Get(ResearchStat.HitImmunityChance, 0f);
         public float RicochetChance => Get(ResearchStat.RicochetChance, _config.ShieldRicochetChance);
         public float TurretInterceptMultiplier => Get(ResearchStat.TurretInterceptMultiplier, 1f);
         public float TurretMaxIntercept => Get(ResearchStat.TurretMaxIntercept, _config.TurretMaxIntercept);
-        /// <summary>운석·태양 폭풍을 몇 초 전에 알리는지 (0 = 경보 없음).</summary>
+        /// <summary>운석·태양 폭풍을 몇 초 전에 알리는지 (0 = 경보 없음). 방어 레벨 값만 — 실제 경보 시간은 <see cref="EarlyWarningLead"/>.</summary>
         public float EarlyWarningSeconds => Math.Max(0f, Get(ResearchStat.EarlyWarningSeconds, 0f));
+        /// <summary>
+        /// 연구 화면 ⑧ 궤도 감시: 지금 경보에 더해지는 초. 예보 (방어 레벨 <see cref="EarlyWarningSeconds"/>)가 있을 때만 — 없으면 0
+        /// (사용자 결정 2026-11-30 "예보가 있을 때만 +20초"). 유성우 · 포격 예보 (센서 어레이)에는 더하지 않음.
+        /// </summary>
+        public float EarlyWarningExtra => EarlyWarningSeconds > 0f ? Math.Max(0f, Get(ResearchStat.EarlyWarningExtra, 0f)) : 0f;
+        /// <summary>운석 · 태양 폭풍 경보 시간 (초, 0 = 경보 없음) = 방어 레벨 값 + 궤도 감시 (<see cref="EarlyWarningExtra"/>). 궤도 감시가 없으면 레벨 값 그대로.</summary>
+        public float EarlyWarningLead => EarlyWarningSeconds + EarlyWarningExtra;
         /// <summary>경보 중인 운석의 대상 모듈을 미리 정해 보여주는지.</summary>
         public bool MeteorTargetPreview => Get(ResearchStat.MeteorTargetPreview, 0f) > 0.5f;
         public float LifeSupportProductionMultiplier => Get(ResearchStat.LifeSupportProductionMultiplier, 1f);
@@ -84,7 +105,21 @@ namespace SpaceStation.Simulation
         public int ServiceRadiusBonus => (int)Math.Round(Get(ResearchStat.ServiceRadiusBonus, 0f));
         public int HousingBonus => (int)Math.Round(Get(ResearchStat.HousingBonus, 0f));
         public float BuildCostMultiplier => Get(ResearchStat.BuildCostMultiplier, 1f);
-        public float DemolishRefundRate => Get(ResearchStat.DemolishRefundRate, _config.DemolishRefundRate);
+        /// <summary>
+        /// 철거 환급률 = 레벨 값 (건설 연구) + 연구 화면 ⑧ 자재 회수 (<see cref="DemolishRefundExtra"/>, 사용자 결정 2026-11-30 "더하기").
+        /// 더한 값은 판 설정 상한 (<see cref="BalanceConfig.DemolishRefundCap"/>)까지만, 레벨 값보다 내리지는 않음. 자재 회수가 없으면 레벨 값 그대로.
+        /// </summary>
+        public float DemolishRefundRate
+        {
+            get
+            {
+                float rate = DemolishRefundBase;
+                float extra = DemolishRefundExtra;
+                return extra > 0f ? Math.Max(rate, Math.Min(_config.DemolishRefundCap, rate + extra)) : rate;
+            }
+        }
+        /// <summary>자재 회수를 더하기 전 철거 환급률 (레벨 값, 안내 글이 늘어난 몫을 보일 때).</summary>
+        public float DemolishRefundBase => Get(ResearchStat.DemolishRefundRate, _config.DemolishRefundRate);
         public float StorageBonusAdd => Get(ResearchStat.StorageBonusAdd, 0f);
         /// <summary>자동 정비·재건축·일괄 정비 개방 (자동화 연구).</summary>
         public bool MaintenanceAutomation => Get(ResearchStat.MaintenanceAutomation, 0f) > 0.5f;
@@ -95,6 +130,22 @@ namespace SpaceStation.Simulation
         public int RelayPowerBonus => (int)Math.Round(Get(ResearchStat.RelayPowerBonus, 0f));
         /// <summary>의료 · 여가 반경 +칸 (공공 복지, 레벨 효과에 더함).</summary>
         public int ServiceRadiusExtra => (int)Math.Round(Get(ResearchStat.ServiceRadiusExtra, 0f));
+        /// <summary>M-127 모듈 발열 배율 (냉각 순환).</summary>
+        public float HeatOutputMultiplier => Math.Max(0f, Get(ResearchStat.HeatOutputMultiplier, 1f));
+
+        // 연구 화면 ⑧ 연계 연구 첫 묶음 (2026-11-30, docs/DESIGN_research_screen.md 2-3 · 2-7 "연계 (더하기 전용)") — 레벨이 정하지 않는 새 값이라 Get이 가리지 않음.
+        // 읽는 곳: 탐광 = OreVeinSystem.RespawnDelay (타이쿤) · 비상 연결 = StationSimulation.IsRunning · 자재 회수 = 위 DemolishRefundRate · RebuildCostMultiplier ·
+        //   궤도 감시 = 위 EarlyWarningLead (StationSimulation 이벤트 단계) · 상담 창구 = ResidentRoster.ComplaintOf (주민 명단). 켜지지 않으면 모두 지금 값 그대로.
+        /// <summary>광맥을 다 캔 뒤 새 신호까지 (초, 탐광). baseDelay = 판 설정값, 연계는 줄이기만 함 (늘리지 않음).</summary>
+        public float VeinRespawnDelay(float baseDelay) => Math.Max(0f, Math.Min(baseDelay, Get(ResearchStat.VeinRespawnDelay, baseDelay)));
+        /// <summary>가지가 끊겨도 끊긴 쪽 모듈이 가동을 이어 가는 시간 (초, 비상 연결). 0 = 끊기면 바로 멈춤 (지금 그대로).</summary>
+        public float DisconnectGrace => Math.Max(0f, Get(ResearchStat.DisconnectGrace, 0f));
+        /// <summary>철거 환급률에 더하는 몫 (0.1 = +10%p, 자재 회수). 상한은 <see cref="DemolishRefundRate"/>가 판 설정에서.</summary>
+        public float DemolishRefundExtra => Math.Max(0f, Get(ResearchStat.DemolishRefundExtra, 0f));
+        /// <summary>재건축 순비용 배율에 더하는 몫 (-0.1 = 10%p 덜, 자재 회수). 0이면 없음.</summary>
+        public float RebuildCostExtra => Get(ResearchStat.RebuildCostExtra, 0f);
+        /// <summary>주민 명단에 불만 원인 아이콘을 보이는지 (상담 창구).</summary>
+        public bool ResidentComplaintCause => Get(ResearchStat.ResidentComplaintCause, 0f) > 0.5f;
 
         // 연구 화면 ① 통합 연구 (다리) 층: 다리만 정하는 새 값을 따로 읽는다 (Get과 달리 레벨 · 연계 값에 가려지지 않음).
         // ⑥ 읽는 곳: 원거리 채굴 = OreVeinSystem (타이쿤) · 열 회수 = HeatSystem.WarmMax · 피해 통제 = DamageSystem.Damage · StationEventEffects.HandleSpreadDue.

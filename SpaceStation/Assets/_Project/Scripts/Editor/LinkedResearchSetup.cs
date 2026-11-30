@@ -1,0 +1,219 @@
+using System.Collections.Generic;
+using SpaceStation.Data;
+using SpaceStation.Simulation;
+using UnityEditor;
+using UnityEngine;
+
+namespace SpaceStation.Editor
+{
+    /// <summary>
+    /// 연구 화면 ⑧ 연계 연구 첫 묶음 = 중형 열 8개 (타이쿤판, 메뉴 SpaceStation/Research/Setup Linked, docs/DESIGN_research_screen.md 2-3 표,
+    /// 사용자 결정 2026-11-29 Q10 "중형 열 모두" · Q12 "해 보면 저절로 켜짐 + 알림, 안 해 봤으면 자원 + 시간"). 여러 번 실행해도 결과가 같다.
+    /// - 에셋 LR_* (Data/Research) + ResearchExpansionConfig의 연계 연구 목록 (기존 셋 · 다른 메뉴가 넣은 것 뒤에 붙임, 씬은 이미 그 설정을 씀 = 씬 작업 없음)
+    ///   + 구간 표 (2-3 바깥 비용 가안: 중형 · 도시 · 대륙 · 지구 — 국가는 설계에 값이 없어 뺌, 첫 묶음은 중형만 씀).
+    /// - 해 봄형 다섯 (현장 교범 · 사고 대응 훈련 · 상담 창구 · 탐광 · 비상 연결) · 모듈 가동형 셋 (자재 회수 · 냉각 순환 · 궤도 감시), 모두 구간 = 중형.
+    /// - 효과 값 (2-7 "연계 (더하기 전용)" · 새 기능 켜기)은 에셋 값 — 읽는 곳은 ResearchEffects의 ⑧ 묶음 (2026-11-30 효과 단계, 시험 LinkedEffectsTests · OreVeinTests).
+    ///   현장 교범 · 사고 대응 훈련은 새 기능 ⑩이라 설명에 "(준비 중)" (값만, 읽는 곳 없음).
+    /// - 해 봄 대기 (<see cref="ExperienceWaitsForRow"/>) = 켬 (사용자 결정 2026-11-30).
+    /// - 냉각 순환 = 서사판 (main M-127)의 LR_CoolingLoop와 같은 이름 · guid (세이브 이름이 같게), 분야는 이 표대로 에너지 (main은 생산) · 비용은 구간 표.
+    /// </summary>
+    public static class LinkedResearchSetup
+    {
+        private const string ResearchDir = "Assets/_Project/Data/Research";
+        private const string EvolvedDir = "Assets/_Project/Data/Modules/Evolved";
+        private const string ConfigPath = ResearchDir + "/ResearchExpansionConfig.asset";
+
+        /// <summary>구간 = 정거장 등급 인덱스 (StationGrades).</summary>
+        public const int Mid = 2, City = 4, Continent = 6, Planet = 7;
+
+        /// <summary>해 봄으로 켜지는 것도 줄 레벨을 기다리는지 (사용자 결정 2026-11-30 "해 봤지만 그 분야 레벨이 줄 전이면 레벨에 닿을 때 켜짐" = 켬, 설정 SO 값).</summary>
+        public const bool ExperienceWaitsForRow = true;
+
+        /// <summary>구간 표 (2-3 "바깥 비용 가안 (구간별 고정)" + "구간 → 줄"). 산소 · 물 · 금속 · 전력 · 초.</summary>
+        public static readonly (int Grade, int Row, float Oxygen, float Water, float Metal, float Power, float Duration)[] Brackets =
+        {
+            (Mid, 3, 60f, 60f, 120f, 10f, 150f),
+            (City, 5, 80f, 80f, 200f, 14f, 180f),       // = 폐쇄 순환 · 공공 복지 (둘은 에셋 값 그대로 — 구간 없음)
+            (Continent, 7, 120f, 120f, 320f, 20f, 240f), // = 심우주 청취 (에셋 값 그대로)
+            (Planet, 8, 160f, 160f, 420f, 26f, 300f),
+        };
+
+        /// <summary>연계 연구 하나의 정의 (2-3 표 한 줄).</summary>
+        public sealed class Def
+        {
+            public string File, Name;
+            public ResearchCategory Category;
+            public LinkedResearchKind Kind;
+            /// <summary>모듈 가동형: Data/Modules/Evolved의 에셋 이름.</summary>
+            public string Module;
+            /// <summary>해 봄형: 기록 키 (쉼표 = 모두) · 키마다 횟수 · 조건 글.</summary>
+            public string Key, Condition;
+            public int Count = 1;
+            public int Bracket = Mid;
+            public string Description;
+            public ResearchModifier[] Modifiers;
+        }
+
+        /// <summary>첫 묶음 8개 (2-3 표의 중형 열).</summary>
+        public static readonly Def[] Defs =
+        {
+            new Def
+            {
+                File = "LR_FieldManual", Name = "현장 교범", Category = ResearchCategory.Maintenance, Kind = LinkedResearchKind.Experience,
+                Key = ExperienceKeys.FieldRepair, Condition = "내부에서 현장 긴급 수리 1회",
+                Description = "바깥에서 원격 현장 수리 (현장 수리와 같은 효과 · 다시 쓰기까지 90초) (준비 중)",
+                Modifiers = new[] { M(ResearchStat.RemoteFieldRepair, 1f) },
+            },
+            new Def
+            {
+                File = "LR_IncidentDrill", Name = "사고 대응 훈련", Category = ResearchCategory.Maintenance, Kind = LinkedResearchKind.Experience,
+                Key = string.Join(",", ExperienceKeys.Incident(IncidentKind.Leak), ExperienceKeys.Incident(IncidentKind.Breaker),
+                    ExperienceKeys.Incident(IncidentKind.Fire), ExperienceKeys.Incident(IncidentKind.Filter)),
+                Condition = "내부 기본 사고 네 종류 (누출 · 차단기 · 화재 · 환기) 각 1회 처리",
+                Description = "방 상태 화면에 다음 사고 종류 아이콘 + 남은 시간 (준비 중)",
+                Modifiers = new[] { M(ResearchStat.IncidentForecast, 1f) },
+            },
+            new Def
+            {
+                File = "LR_CounselDesk", Name = "상담 창구", Category = ResearchCategory.Habitation, Kind = LinkedResearchKind.Experience,
+                Key = ExperienceKeys.Request, Condition = "내부에서 주민 요청 1회 들어주기",
+                Description = "주민 명단에 불만 원인 아이콘",
+                Modifiers = new[] { M(ResearchStat.ResidentComplaintCause, 1f) },
+            },
+            new Def
+            {
+                File = "LR_Prospecting", Name = "탐광", Category = ResearchCategory.Production, Kind = LinkedResearchKind.Experience,
+                Key = ExperienceKeys.VeinExhausted, Condition = "광맥 하나를 다 캐기",
+                Description = "광맥을 다 캔 뒤 새 신호까지 5분 → 3분",
+                Modifiers = new[] { M(ResearchStat.VeinRespawnDelay, 180f) },
+            },
+            new Def
+            {
+                File = "LR_EmergencyLink", Name = "비상 연결", Category = ResearchCategory.Construction, Kind = LinkedResearchKind.Experience,
+                Key = ExperienceKeys.BranchCut, Condition = "가동 중인 모듈이 끊겨 멈춰 보기",
+                Description = "가지가 끊겨도 끊긴 쪽 모듈이 30초 동안 가동을 이어 감",
+                Modifiers = new[] { M(ResearchStat.DisconnectGrace, 30f) },
+            },
+            new Def
+            {
+                File = "LR_MaterialRecovery", Name = "자재 회수", Category = ResearchCategory.Construction, Kind = LinkedResearchKind.Module,
+                Module = "MD_Evo_MaterialReclaimer",
+                Description = "자재 재생 플랜트가 철거 자재를 되살려 철거 환급 +10%p (최대 90%) · 재건축 비용 -10%p",
+                Modifiers = new[] { M(ResearchStat.DemolishRefundExtra, 0.1f), M(ResearchStat.RebuildCostExtra, -0.1f) },
+            },
+            new Def
+            {
+                File = "LR_CoolingLoop", Name = "냉각 순환", Category = ResearchCategory.Energy, Kind = LinkedResearchKind.Module,
+                Module = "MD_Evo_FusionStation",
+                Description = "융합 발전소의 냉각수를 정거장 전체로 돌려 모든 모듈의 발열 -25%",
+                Modifiers = new[] { M(ResearchStat.HeatOutputMultiplier, 0.75f) },
+            },
+            new Def
+            {
+                File = "LR_OrbitWatch", Name = "궤도 감시", Category = ResearchCategory.Defense, Kind = LinkedResearchKind.Module,
+                Module = "MD_Evo_ShieldMatrix",
+                Description = "실드 매트릭스가 궤도를 늘 살펴 운석 · 태양 폭풍 예보 +20초",
+                Modifiers = new[] { M(ResearchStat.EarlyWarningExtra, 20f) },
+            },
+        };
+
+        [MenuItem("SpaceStation/Research/Setup Linked")]
+        public static void Run()
+        {
+            var config = AssetDatabase.LoadAssetAtPath<ResearchExpansionConfig>(ConfigPath);
+            if (config == null)
+            {
+                Debug.LogError("[LinkedResearchSetup] ResearchExpansionConfig 없음 — SpaceStation/Research/Setup Expansion 먼저");
+                return;
+            }
+            config.EditorSetLinkedBrackets(CreateBrackets(), ExperienceWaitsForRow);
+
+            var list = new List<LinkedResearchData>();
+            foreach (var l in config.Linked)
+                if (l != null && !IsFirstBatch(l.name))
+                    list.Add(l); // 기존 셋 (Setup Expansion) · 다른 것은 앞에 그대로
+            foreach (var def in Defs)
+            {
+                string path = $"{ResearchDir}/{def.File}.asset";
+                var asset = AssetDatabase.LoadAssetAtPath<LinkedResearchData>(path);
+                if (asset == null)
+                {
+                    asset = ScriptableObject.CreateInstance<LinkedResearchData>();
+                    AssetDatabase.CreateAsset(asset, path);
+                }
+                ModuleData module = null;
+                if (def.Kind == LinkedResearchKind.Module)
+                {
+                    module = AssetDatabase.LoadAssetAtPath<ModuleData>($"{EvolvedDir}/{def.Module}.asset");
+                    if (module == null)
+                        Debug.LogWarning($"[LinkedResearchSetup] {def.File}: 필요 모듈 {def.Module} 없음");
+                }
+                Apply(asset, def, module);
+                EditorUtility.SetDirty(asset);
+                list.Add(asset);
+            }
+            config.EditorSetLinked(list);
+            EditorUtility.SetDirty(config);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[LinkedResearchSetup] 연계 연구 첫 묶음 {Defs.Length}개 · 구간 표 {Brackets.Length}줄 · 목록 {list.Count}개 완료");
+        }
+
+        /// <summary>첫 묶음 에셋 이름인지 (봇 · 시험).</summary>
+        public static bool IsFirstBatch(string assetName)
+        {
+            foreach (var def in Defs)
+                if (def.File == assetName)
+                    return true;
+            return false;
+        }
+
+        /// <summary>구간 표 (시험은 저장하지 않은 설정에 같은 값을 넣어 검사).</summary>
+        public static List<LinkedBracket> CreateBrackets()
+        {
+            var list = new List<LinkedBracket>();
+            foreach (var b in Brackets)
+            {
+                list.Add(new LinkedBracket
+                {
+                    Grade = b.Grade, Row = b.Row, PowerDemand = b.Power, Duration = b.Duration,
+                    StartCost = new List<ResourceAmount>
+                    {
+                        new ResourceAmount(ResourceType.Oxygen, b.Oxygen), new ResourceAmount(ResourceType.Water, b.Water), new ResourceAmount(ResourceType.Metal, b.Metal),
+                    },
+                });
+            }
+            return list;
+        }
+
+        /// <summary>정의를 에셋에 씀. 비용 · 전력 · 시간은 구간 표라 Level에는 설명 · 효과만 (Level의 비용 칸은 비워 둠).</summary>
+        public static void Apply(LinkedResearchData asset, Def def, ModuleData module)
+        {
+            asset.EditorSet(def.Name, def.Category, def.Kind == LinkedResearchKind.Module ? module : null, new ResearchLevel
+            {
+                StartCost = new List<ResourceAmount>(),
+                PowerDemand = 0f,
+                Duration = 1f,
+                Description = def.Description,
+                Modifiers = new List<ResearchModifier>(def.Modifiers),
+            });
+            bool experience = def.Kind == LinkedResearchKind.Experience;
+            asset.EditorSetLinkKind(def.Kind, experience ? def.Key : "", def.Count, experience ? def.Condition : "", 0, false, def.Bracket);
+        }
+
+        /// <summary>저장하지 않은 첫 묶음 8개 (시험용, 다 쓰면 DestroyImmediate). 모듈 가동형의 모듈은 modules(이름)로 (없으면 null).</summary>
+        public static List<LinkedResearchData> CreateInMemory(System.Func<string, ModuleData> modules = null)
+        {
+            var list = new List<LinkedResearchData>();
+            foreach (var def in Defs)
+            {
+                var l = ScriptableObject.CreateInstance<LinkedResearchData>();
+                l.name = def.File;
+                Apply(l, def, def.Kind == LinkedResearchKind.Module && modules != null ? modules(def.Module) : null);
+                list.Add(l);
+            }
+            return list;
+        }
+
+        private static ResearchModifier M(ResearchStat stat, float value) => new ResearchModifier { Stat = stat, Value = value };
+    }
+}

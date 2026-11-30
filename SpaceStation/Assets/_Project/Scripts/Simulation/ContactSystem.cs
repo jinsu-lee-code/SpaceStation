@@ -120,7 +120,7 @@ namespace SpaceStation.Simulation
                 {
                     if (m.Data == null || m.Data.RelayPower <= 0)
                         continue;
-                    if (!Sim.Connectivity.IsActive(m) || Sim.Damage.IsDamaged(m) || Sim.IsHalted(m))
+                    if (!Sim.IsRunning(m) || Sim.Damage.IsDamaged(m) || Sim.IsHalted(m)) // 연구 화면 ⑧ 비상 연결 유예 중도 가동
                         continue;
                     sum += m.Data.RelayPower * Sim.Adjacency.Multiplier(m, AdjacencyEffect.RelayPower); // CONNECT A8 통신 ← 보호막 (전파 차폐)
                 }
@@ -594,6 +594,7 @@ namespace SpaceStation.Simulation
             if (!Boarding)
                 return;
             DronesLeft--;
+            Sim.Experience.Mark(ExperienceKeys.DroneOff); // 연구 화면 ⑧ 해 봄 기록 (한 대마다 1, 근접 방어 — 준비 중)
             if (DronesLeft <= 0)
             {
                 Sim.Report($"침입 드론을 모두 껐습니다 · {ModuleName(BoardingTarget)} 안전", true);

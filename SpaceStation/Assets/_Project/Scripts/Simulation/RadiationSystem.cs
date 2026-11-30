@@ -191,7 +191,7 @@ namespace SpaceStation.Simulation
         }
 
         private bool Running(ModuleInstance m)
-            => Sim.Connectivity.IsActive(m) && !Sim.Damage.IsDamaged(m) && !Sim.IsHalted(m);
+            => Sim.IsRunning(m) && !Sim.Damage.IsDamaged(m) && !Sim.IsHalted(m); // 연구 화면 ⑧ 비상 연결 유예 중도 가동
 
         // ---------------- 세이브 ----------------
 

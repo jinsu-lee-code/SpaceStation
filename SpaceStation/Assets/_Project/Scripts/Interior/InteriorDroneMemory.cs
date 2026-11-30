@@ -323,6 +323,7 @@ namespace SpaceStation.Interior
         private void Record()
         {
             _recorded = true;
+            InteriorExperienceMarks.Game("drone-memory"); // 연구 화면 ⑧ 해 봄 기록 (수리 순서 후보)
             bool record = _game.Score > 0 && _game.Score > _best;
             if (record)
                 _best = _game.Score;

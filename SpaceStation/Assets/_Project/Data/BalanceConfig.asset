@@ -131,6 +131,7 @@ MonoBehaviour:
   _maxDurabilityFloor: 25
   _meteorDurabilityDamage: 20
   _demolishRefundRate: 0.5
+  _demolishRefundCap: 0.9
   _repairCostRate: 0.3
   _moveCostRate: 0.2
   _showerMinGrade: 4

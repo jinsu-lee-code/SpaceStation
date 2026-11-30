@@ -1,0 +1,212 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using SpaceStation.Data;
+using SpaceStation.Editor;
+using SpaceStation.Simulation;
+using UnityEditor;
+
+namespace SpaceStation.Tests
+{
+    /// <summary>
+    /// 연구 화면 ⑧ 타이쿤판 몫 (docs/DESIGN_research_screen.md 2-3, 사용자 결정 2026-11-29 Q10 "중형 열 모두"):
+    /// 첫 묶음 8개가 연구 확장 설정 목록에 있고 값이 만드는 메뉴 (<see cref="LinkedResearchSetup"/>)와 같음 · 기존 셋은 그대로 (모듈 가동형 · 구간 없음 · 에셋 비용) ·
+    /// 구간 표 = 메뉴 값 · 줄 = 레벨 상한 표의 그 등급 줄 · 모듈 가동형 셋은 모듈 레시피가 있어 줄이 정해짐 · 효과 값이 레벨 값에 가려지지 않음.
+    /// 규칙 (무료 · 바로 · 바깥 비용 · 세이브)은 공통 <see cref="ResearchExperienceTests"/>, 광맥 기록은 <see cref="OreVeinTests"/>.
+    /// </summary>
+    public class LinkedResearchTycoonTests
+    {
+        private const string ResearchDir = "Assets/_Project/Data/Research";
+        private static readonly string[] OldThree = { "LR_ClosedLoop", "LR_PublicWelfare", "LR_DeepListening" };
+
+        private static ResearchExpansionConfig Config()
+        {
+            var config = AssetDatabase.LoadAssetAtPath<ResearchExpansionConfig>(ResearchDir + "/ResearchExpansionConfig.asset");
+            Assert.IsNotNull(config, "ResearchExpansionConfig");
+            return config;
+        }
+
+        private static LinkedResearchData Find(ResearchExpansionConfig config, string name)
+        {
+            foreach (var l in config.Linked)
+                if (l != null && l.name == name)
+                    return l;
+            return null;
+        }
+
+        [Test]
+        public void FirstBatch_EightInConfigList_ValuesSameAsMenu()
+        {
+            var config = Config();
+            Assert.AreEqual(8, LinkedResearchSetup.Defs.Length, "중형 열 8개");
+            Assert.AreEqual(OldThree.Length + 8, config.Linked.Count, "기존 셋 + 첫 묶음 8");
+            for (int i = 0; i < OldThree.Length; i++)
+                Assert.AreEqual(OldThree[i], config.Linked[i].name, "기존 셋이 앞 (봇이 보는 순서 그대로)");
+
+            int experience = 0;
+            foreach (var def in LinkedResearchSetup.Defs)
+            {
+                var l = Find(config, def.File);
+                Assert.IsNotNull(l, def.File + " 가 설정 목록에 없음");
+                Assert.AreEqual(def.Name, l.DisplayName, def.File);
+                Assert.AreEqual(def.Category, l.Category, def.File);
+                Assert.AreEqual(def.Kind, l.Kind, def.File);
+                Assert.AreEqual(def.Bracket, l.Bracket, def.File + " 구간");
+                Assert.AreEqual(2, l.Bracket, def.File + " 구간 = 중형");
+                Assert.AreEqual(0, l.Row, def.File + " 줄 = 자동");
+                Assert.IsFalse(l.ComingSoon, def.File);
+                Assert.AreEqual(def.Description, l.Level.Description, def.File + " 설명");
+                Assert.AreEqual(0, l.Level.StartCost.Count, def.File + " 비용은 구간 표 (에셋의 Level 비용은 비움)");
+                Assert.AreEqual(def.Modifiers.Length, l.Level.Modifiers.Count, def.File + " 효과 수");
+                for (int m = 0; m < def.Modifiers.Length; m++)
+                {
+                    Assert.AreEqual(def.Modifiers[m].Stat, l.Level.Modifiers[m].Stat, def.File);
+                    Assert.AreEqual(def.Modifiers[m].Value, l.Level.Modifiers[m].Value, 1e-5f, def.File);
+                }
+                if (def.Kind == LinkedResearchKind.Experience)
+                {
+                    experience++;
+                    Assert.AreEqual(def.Key, l.ExperienceKey, def.File + " 기록 키");
+                    Assert.AreEqual(def.Count, l.ExperienceCount, def.File);
+                    Assert.AreEqual(def.Condition, l.ExperienceText, def.File + " 해 봄 조건 글");
+                    Assert.IsFalse(string.IsNullOrEmpty(l.ExperienceText), def.File + " 조건 글이 있어야 함");
+                    Assert.IsNull(l.RequiredModule, def.File);
+                }
+                else
+                {
+                    Assert.IsNotNull(l.RequiredModule, def.File + " 필요 모듈");
+                    Assert.AreEqual(def.Module, l.RequiredModule.name, def.File);
+                    Assert.AreEqual("", l.ExperienceKey, def.File);
+                }
+            }
+            Assert.AreEqual(5, experience, "해 봄형 다섯 · 모듈 가동형 셋");
+            StringAssert.Contains("(준비 중)", Find(config, "LR_FieldManual").Level.Description, "현장 교범 = 새 기능 ⑩");
+            StringAssert.Contains("(준비 중)", Find(config, "LR_IncidentDrill").Level.Description, "사고 대응 훈련 = 새 기능 ⑩");
+        }
+
+        [Test]
+        public void OldThree_StayModuleKind_NoBracket_OwnCost()
+        {
+            var config = Config();
+            foreach (var name in OldThree)
+            {
+                var l = Find(config, name);
+                Assert.IsNotNull(l, name);
+                Assert.AreEqual(LinkedResearchKind.Module, l.Kind, name + " = 모듈 가동형 (새 칸 없음)");
+                Assert.AreEqual(0, l.Bracket, name + " 구간 없음 = 에셋 비용 그대로");
+                Assert.AreEqual(0, l.Row, name);
+                Assert.IsFalse(l.ComingSoon, name);
+                Assert.IsNotNull(l.RequiredModule, name);
+                Assert.Greater(l.Level.StartCost.Count, 0, name + " 에셋 비용");
+            }
+            var closed = Find(config, "LR_ClosedLoop");
+            Assert.AreEqual(180f, closed.Level.Duration, 1e-4f);
+            Assert.AreEqual(14f, closed.Level.PowerDemand, 1e-4f);
+        }
+
+        [Test]
+        public void Brackets_SameAsMenu_RowIsFirstLevelOfThatGrade()
+        {
+            var config = Config();
+            var caps = AssetDatabase.LoadAssetAtPath<ResearchLevelCapConfig>(ResearchDir + "/ResearchLevelCaps.asset");
+            Assert.IsNotNull(caps);
+            Assert.AreEqual(LinkedResearchSetup.Brackets.Length, config.LinkedBrackets.Count);
+            Assert.AreEqual(LinkedResearchSetup.ExperienceWaitsForRow, config.ExperienceWaitsForRow, "해 봄 대기 = 메뉴 값");
+            Assert.IsTrue(config.ExperienceWaitsForRow, "해 봄 대기 = 켬 (사용자 결정 2026-11-30: 해 봤어도 그 분야 레벨이 줄에 닿을 때 켜짐)");
+            foreach (var b in LinkedResearchSetup.Brackets)
+            {
+                var row = config.BracketFor(b.Grade);
+                Assert.IsNotNull(row, "구간 " + b.Grade);
+                Assert.AreEqual(b.Row, row.Row, "줄 " + b.Grade);
+                Assert.AreEqual(b.Power, row.PowerDemand, 1e-4f);
+                Assert.AreEqual(b.Duration, row.Duration, 1e-4f);
+                Assert.AreEqual(b.Oxygen, Amount(row.StartCost, ResourceType.Oxygen), 1e-4f);
+                Assert.AreEqual(b.Water, Amount(row.StartCost, ResourceType.Water), 1e-4f);
+                Assert.AreEqual(b.Metal, Amount(row.StartCost, ResourceType.Metal), 1e-4f);
+                int first = 0;
+                for (int level = 1; level <= caps.Levels.Count && first == 0; level++)
+                    if (caps.Get(level).Grade == b.Grade)
+                        first = level;
+                Assert.AreEqual(first, row.Row, $"구간 {b.Grade} 줄 = 레벨 상한 표에서 그 등급이 처음 필요한 레벨 (등급이 위, 연구가 아래)");
+            }
+            var mid = config.BracketFor(LinkedResearchSetup.Mid);
+            Assert.AreEqual(3, mid.Row, "중형 = Lv.3");
+            Assert.AreEqual(120f, Amount(mid.StartCost, ResourceType.Metal), 1e-4f, "중형 60 · 60 · 120 · +10 · 150초");
+            Assert.IsNull(config.BracketFor(0), "구간 0 = 없음");
+        }
+
+        [Test]
+        public void ModuleKind_HasRecipe_RowIsRecipeRevealLevel()
+        {
+            var config = Config();
+            var recipes = new List<RecipeData>();
+            foreach (var guid in AssetDatabase.FindAssets("t:RecipeData", new[] { "Assets/_Project/Data/Recipes" }))
+            {
+                var r = AssetDatabase.LoadAssetAtPath<RecipeData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (r != null)
+                    recipes.Add(r);
+            }
+            foreach (var def in LinkedResearchSetup.Defs)
+            {
+                if (def.Kind != LinkedResearchKind.Module)
+                    continue;
+                var l = Find(config, def.File);
+                RecipeData recipe = null;
+                foreach (var r in recipes)
+                    if (r.Result == l.RequiredModule)
+                        recipe = r;
+                Assert.IsNotNull(recipe, def.File + ": 필요 모듈을 만드는 레시피가 있어야 줄 (공개 레벨)이 정해짐");
+                int row = config.ShadowLevelOffset + recipe.Stage;
+                Assert.That(row, Is.InRange(1, 8), def.File + " 줄");
+            }
+        }
+
+        [Test]
+        public void FirstBatch_StatsNotMaskedByLevels_KeysAreKnown()
+        {
+            var levelStats = new HashSet<ResearchStat>();
+            foreach (var guid in AssetDatabase.FindAssets("t:ResearchCategoryData", new[] { ResearchDir }))
+            {
+                var c = AssetDatabase.LoadAssetAtPath<ResearchCategoryData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (c == null)
+                    continue;
+                foreach (var level in c.Levels)
+                    foreach (var m in level.Modifiers)
+                        levelStats.Add(m.Stat);
+            }
+            var seen = new HashSet<ResearchStat>();
+            foreach (var def in LinkedResearchSetup.Defs)
+            {
+                foreach (var m in def.Modifiers)
+                {
+                    Assert.IsFalse(levelStats.Contains(m.Stat), $"{def.File}: {m.Stat}는 레벨 표도 정함 → 연계 값이 가려짐 (더하기 전용 새 값을 써야 함)");
+                    Assert.IsTrue(seen.Add(m.Stat), $"{def.File}: {m.Stat}가 다른 연계 연구와 겹침");
+                }
+                if (def.Kind != LinkedResearchKind.Experience)
+                    continue;
+                foreach (var part in def.Key.Split(','))
+                {
+                    string key = part.Trim();
+                    bool known = key == ExperienceKeys.FieldRepair || key == ExperienceKeys.Request || key == ExperienceKeys.VeinExhausted
+                        || key == ExperienceKeys.BranchCut || key == ExperienceKeys.Ride2 || key == ExperienceKeys.Promotion || key == ExperienceKeys.DroneOff
+                        || key.StartsWith(ExperienceKeys.IncidentPrefix) || key.StartsWith(ExperienceKeys.GamePrefix);
+                    Assert.IsTrue(known, $"{def.File}: 모르는 기록 키 {key}");
+                }
+            }
+            // 사고 대응 훈련 = 기본 사고 네 종류 (지금 처리하면 기록되는 키)
+            var drill = System.Array.Find(LinkedResearchSetup.Defs, d => d.File == "LR_IncidentDrill");
+            var expected = new List<string>();
+            foreach (var kind in IncidentCatalog.KindsForStage(0))
+                expected.Add(ExperienceKeys.Incident(kind));
+            CollectionAssert.AreEquivalent(expected, drill.Key.Split(','), "기본 사고 넷");
+        }
+
+        private static float Amount(IReadOnlyList<ResourceAmount> cost, ResourceType type)
+        {
+            float sum = 0f;
+            foreach (var a in cost)
+                if (a.Type == type)
+                    sum += a.Amount;
+            return sum;
+        }
+    }
+}

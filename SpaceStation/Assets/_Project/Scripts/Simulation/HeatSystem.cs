@@ -181,7 +181,7 @@ namespace SpaceStation.Simulation
                                     _near[m] = d;
                             }
                         }
-                        float output = s.Data.HeatOutput * OutputScale;
+                        float output = s.Data.HeatOutput * OutputScale * Sim.Effects.HeatOutputMultiplier;
                         foreach (var kv in _near)
                         {
                             float k = kv.Value == 0 ? 1f : kv.Value == 1 ? f1 : f2;
@@ -307,7 +307,7 @@ namespace SpaceStation.Simulation
         }
 
         private bool Running(ModuleInstance m)
-            => Sim.Connectivity.IsActive(m) && !Sim.Damage.IsDamaged(m) && !Sim.IsHalted(m);
+            => Sim.IsRunning(m) && !Sim.Damage.IsDamaged(m) && !Sim.IsHalted(m); // 연구 화면 ⑧ 비상 연결 유예 중도 가동
 
         // ---------------- 글 (CONNECT A10 — 색이 아니라 글자 · ♨ 표시로) ----------------
 

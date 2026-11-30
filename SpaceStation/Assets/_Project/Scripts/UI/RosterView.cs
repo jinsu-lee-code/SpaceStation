@@ -26,6 +26,9 @@ namespace SpaceStation.UI
             public Button Action, Exile;
             public Resident Resident;
             public ModuleInstance Target;
+            // 연구 화면 ⑧ 상담 창구: 보정 칸 위 마우스 자리 (원인이 있을 때만 켬) · 지금 보이는 원인
+            public PointerHoverRelay Hover;
+            public ComplaintCause Cause;
         }
 
         private readonly ResidentRoster _roster;
@@ -73,6 +76,7 @@ namespace SpaceStation.UI
             Column(ui, "보정", 552f, 48f);
             for (int i = 0; i < rowsPerPage; i++)
                 _rows.Add(BuildRow(ui, list, new Vector2(10f, -44f - i * 40f), listW - 20f));
+            BuildComplaintHint(ui, list);
 
             float pagerY = listTop - listH - 4f;
             // 2026-11-26 정한 것 S-3: "< >" 넘기기 = 탭 "톡" (확인음 대신)
@@ -142,7 +146,62 @@ namespace SpaceStation.UI
             HoloUi.Place((RectTransform)row.Exile.transform, new Vector2(w - 198f, -3f), new Vector2(94f, 30f));
             row.ExileLabel = row.Exile.GetComponentInChildren<TMP_Text>();
             row.Exile.gameObject.SetActive(false);
+            // 연구 화면 ⑧ 상담 창구: 보정 칸에 마우스를 올리면 불만 원인 글 (투명 판 = 레이캐스트만 받음)
+            var hit = HoloUi.Rect("ComplaintHover", row.Root);
+            HoloUi.Place(hit, new Vector2(MoodX, 0f), new Vector2(MoodW, 36f));
+            var hitImage = hit.gameObject.AddComponent<Image>();
+            hitImage.color = new Color(0f, 0f, 0f, 0f);
+            row.Hover = hit.gameObject.AddComponent<PointerHoverRelay>();
+            row.Hover.Entered += () => ShowComplaintHint(row);
+            row.Hover.Exited += () => HideComplaintHint(row);
+            hit.gameObject.SetActive(false);
             return row;
+        }
+
+        // ---------------- 연구 화면 ⑧ 상담 창구: 불만 원인 툴팁 ----------------
+
+        private const float MoodX = 552f, MoodW = 48f, HintW = 340f;
+        private RectTransform _hint;
+        private TMP_Text _hintText;
+        private Row _hintRow;
+
+        private void BuildComplaintHint(HoloUi ui, RectTransform list)
+        {
+            _hint = HoloUi.Rect("ComplaintHint", list);
+            var bg = _hint.gameObject.AddComponent<Image>();
+            bg.color = new Color(0.02f, 0.07f, 0.1f, 0.96f);
+            bg.raycastTarget = false; // 툴팁이 마우스를 가로채면 나감 · 들어옴이 깜빡임
+            _hintText = ui.Label(_hint, "", 13f, TextAlignmentOptions.TopLeft, wrap: true);
+            _hint.gameObject.SetActive(false);
+        }
+
+        private void ShowComplaintHint(Row row)
+        {
+            if (_hint == null || row.Resident == null || !row.Cause.Any)
+                return;
+            _hintRow = row;
+            string text = ResidentText.ComplaintText(_roster.Config, row.Cause);
+            float h = Mathf.Ceil(_hintText.GetPreferredValues(text, HintW - 16f, 0f).y) + 12f;
+            HoloUi.Place(_hint, row.Root.anchoredPosition + new Vector2(MoodX + MoodW - HintW, h + 2f), new Vector2(HintW, h));
+            HoloUi.Place(_hintText.rectTransform, new Vector2(8f, -6f), new Vector2(HintW - 16f, h - 12f));
+            _hintText.SetText(text);
+            _hint.SetAsLastSibling();
+            _hint.gameObject.SetActive(true);
+        }
+
+        private void HideComplaintHint(Row row)
+        {
+            if (_hint == null || (row != null && _hintRow != row))
+                return;
+            _hintRow = null;
+            _hint.gameObject.SetActive(false);
+        }
+
+        /// <summary>보정 칸 글: 불만 원인이 있으면 아이콘을 앞에 (상담 창구가 꺼져 있으면 지금 글 그대로).</summary>
+        private string MoodCell(Row row, float mood)
+        {
+            string icon = row.Cause.Any ? ResidentText.ComplaintIconName(row.Cause) : null;
+            return icon != null ? $"{HudTheme.Icon(icon)}{MoodText(mood)}" : MoodText(mood);
         }
 
         private bool ExileOpen => _exile != null && _exile.Unlocked;
@@ -272,6 +331,7 @@ namespace SpaceStation.UI
             _pageLabel.SetText($"{_page + 1} / {pages}");
             bool exileOpen = ExileOpen;
             bool blocked = exileOpen && _exile.Blocked;
+            bool complaints = _roster.ShowComplaintCause; // 연구 화면 ⑧ 상담 창구 (꺼져 있으면 지금 명단 그대로)
             _listHeader.SetText(_exiling != null ? ExileHeader(_exiling) : "");
             _columns.gameObject.SetActive(_exiling == null);
             for (int i = 0; i < _rows.Count; i++)
@@ -283,6 +343,8 @@ namespace SpaceStation.UI
                 {
                     row.Root.gameObject.SetActive(false);
                     row.Resident = null;
+                    row.Cause = default;
+                    SetComplaintHover(row, false);
                     continue;
                 }
                 var r = _sorted[index];
@@ -303,10 +365,23 @@ namespace SpaceStation.UI
                 row.Traits.SetText(ResidentText.Traits(_roster.Config, r));
                 string env = ResidentText.Environment(_roster.GetEnvironment(r.Home), r) + StressTag(r, r.Home);
                 row.Home.SetText(ResidentText.HomeName(_roster, r.Home) + (env.Length > 0 ? "  " + env : ""));
-                row.Mood.SetText(MoodText(_roster.PersonalMood(r)));
+                row.Cause = complaints ? _roster.ComplaintOf(r) : default; // 연구 화면 ⑧ 상담 창구
+                row.Mood.SetText(MoodCell(row, _roster.PersonalMood(r)));
+                SetComplaintHover(row, row.Cause.Any);
                 row.ActionLabel.SetText("이사");
                 row.Action.interactable = true;
             }
+        }
+
+        /// <summary>보정 칸 마우스 자리 켜고 끄기 + 지금 떠 있는 툴팁이 이 줄이면 새 원인으로 (원인이 없어졌으면 닫음).</summary>
+        private void SetComplaintHover(Row row, bool on)
+        {
+            if (row.Hover == null)
+                return;
+            if (row.Hover.gameObject.activeSelf != on)
+                row.Hover.gameObject.SetActive(on); // 끄면 OnDisable → 툴팁 닫힘
+            if (on && _hintRow == row)
+                ShowComplaintHint(row);
         }
 
         private void RefreshTargets()
@@ -331,6 +406,8 @@ namespace SpaceStation.UI
                 int index = _page * _rowsPerPage + i;
                 var row = _rows[i];
                 row.Resident = null;
+                row.Cause = default; // 연구 화면 ⑧ 집 고르기 줄에는 불만 원인 없음
+                SetComplaintHover(row, false);
                 row.Exile.gameObject.SetActive(false);
                 if (index >= _targets.Count)
                 {

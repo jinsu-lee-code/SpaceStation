@@ -191,16 +191,11 @@ namespace SpaceStation.UI
             if (ex == null || index >= _linkedShown.Count)
                 return;
             var l = _linkedShown[index];
+            // 시작 · 취소 · 소리는 새 화면 연계 가지와 같은 도우미 (ResearchActions, 연구 화면 ⑧)
             if (ex.ProjectOf(l) != null)
-            {
-                ex.Cancel(l);
-                AudioService.TryPlay(a => a.UiClose);
-            }
+                ResearchActions.CancelLinked(_sim, l);
             else
-            {
-                var result = ex.TryStart(l);
-                AudioService.TryPlay(a => result == ExpansionStartResult.Ok ? a.BuildSelect : a.UiError);
-            }
+                ResearchActions.StartLinked(_sim, l);
             Refresh();
         }
 
@@ -220,10 +215,10 @@ namespace SpaceStation.UI
                 return;
             }
             foreach (var l in ex.Linked)
-                if (l != null && l.Category == _selected.Category)
+                if (l != null && l.Category == _selected.Category && !l.ComingSoon) // ⑧ 준비 중 자리는 옛 창에 그리지 않음 (새 화면이 빈자리로)
                     _linkedShown.Add(l);
             _linkedHeader.SetText(_linkedShown.Count > 0
-                ? $"<b>연계 연구</b>  <color={HudText.Muted}>필요한 상위 모듈이 가동 중일 때만 연구 · 효과 (연구소 슬롯을 씀)</color>"
+                ? $"<b>연계 연구</b>  <color={HudText.Muted}>상위 모듈이 가동 중일 때 · 또는 해 보면 켜지는 특화 연구 (연구소 슬롯을 씀)</color>"
                 : $"<b>연계 연구</b>  <color={HudText.Muted}>이 분야는 아직 없음 · 상위 모듈을 지으면 열리는 특화 연구</color>");
             for (int i = 0; i < _linkedRows.Count; i++)
             {
@@ -234,27 +229,30 @@ namespace SpaceStation.UI
                     continue;
                 var l = _linkedShown[i];
                 string module = l.RequiredModule != null ? l.RequiredModule.DisplayName : "?";
-                bool has = ex.HasModule(l);
                 string state;
                 var project = ex.ProjectOf(l);
+                var cost = ex.StartCost(l); // ⑧ 구간 표 (없으면 에셋 값 그대로)
                 if (ex.IsDone(l))
-                    state = has ? $"<color={HudTheme.GreenHex}>완료 · 효과 켜짐</color>" : $"<color={HudText.Orange}>완료 · {module}이 없어 효과 꺼짐</color>";
+                    state = ex.IsActive(l) ? $"<color={HudTheme.GreenHex}>완료 · 효과 켜짐</color>" : $"<color={HudText.Orange}>완료 · {module}이 없어 효과 꺼짐</color>";
                 else if (project != null)
                     state = project.Paused ? $"<color={HudText.Orange}>연구 {project.Progress * 100f:0}% · 멈춤</color> (누르면 취소)" : $"<color={HudTheme.AccentHex}>연구 {project.Progress * 100f:0}% · {FormatTime(project.RemainingSeconds)}</color> (누르면 취소)";
                 else
                 {
                     var check = ex.CanStart(l);
+                    string reason = ResearchActions.LinkedReason(_sim, check, l);
                     state = check switch
                     {
-                        ExpansionStartResult.Ok => $"<color={HudTheme.GreenHex}>누르면 시작</color> · {HudText.Cost(l.Level.StartCost)} · 전력 +{l.Level.PowerDemand:0} · {l.Level.Duration:0}초",
-                        ExpansionStartResult.ModuleMissing => $"<color={HudText.Muted}>{module} 가동 중일 때 연구 가능</color>",
-                        ExpansionStartResult.NoFreeSlot => $"<color={HudText.Orange}>빈 연구소 없음</color> · {HudText.Cost(l.Level.StartCost)}",
-                        ExpansionStartResult.InsufficientResources => $"<color={HudText.Orange}>자원 부족</color> · {HudText.Cost(l.Level.StartCost)}",
+                        ExpansionStartResult.Ok => $"<color={HudTheme.GreenHex}>누르면 시작</color> · {HudText.Cost(cost)} · 전력 +{ex.PowerDemandOf(l):0} · {ex.DurationOf(l):0}초",
+                        ExpansionStartResult.ModuleMissing => $"<color={HudText.Muted}>{reason}</color>",
+                        ExpansionStartResult.LevelTooLow => ex.HasExperience(l) ? "" : $"<color={HudText.Muted}>{reason}</color>", // ⑧ 해 봄 대기는 조건 줄이 이미 말함 ("해 봄 완료 · Lv.3에 닿으면 켜짐")
+                        ExpansionStartResult.NoFreeSlot => $"<color={HudText.Orange}>{reason}</color> · {HudText.Cost(cost)}",
+                        ExpansionStartResult.InsufficientResources => $"<color={HudText.Orange}>{reason}</color> · {HudText.Cost(cost)}",
                         _ => "",
                     };
                 }
                 button.interactable = ex.IsDone(l) ? false : project != null || ex.CanStart(l) == ExpansionStartResult.Ok;
-                label.SetText($"<b>{l.DisplayName}</b> <size=85%><color={HudText.Muted}>필요: {module}</color></size>  {state}\n<size=85%>{l.Level.Description}</size>");
+                // 조건 줄: 모듈 가동형 = "필요: ○○" (그대로), 해 봄형 = "해 봄 n/m: (조건 글)" (⑧)
+                label.SetText($"<b>{l.DisplayName}</b> <size=85%><color={HudText.Muted}>{ResearchActions.LinkedConditionText(_sim, l)}</color></size>  {state}\n<size=85%>{l.Level.Description}</size>");
             }
         }
 

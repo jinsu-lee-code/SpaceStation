@@ -32,6 +32,8 @@ namespace SpaceStation.UI
         None,
         Lock,
         Pause,
+        /// <summary>⑧ 경고 세모 (완료 · 효과 꺼짐 — 1-4 표 끝에서 둘째 줄).</summary>
+        Warning,
     }
 
     /// <summary>
@@ -214,6 +216,49 @@ namespace SpaceStation.UI
         public static NodeLook ForCross(RecipeState state)
             => state == RecipeState.Unlocked ? CrossUnlocked : state == RecipeState.Shadow ? CrossShadow : CrossHidden;
 
+        // ---------------- ⑧ 연계 연구 방패 (줄기 표 그대로 + 해 봄 대기 · 효과 꺼짐) ----------------
+
+        /// <summary>해 봤는데 줄 레벨을 기다림: 가는 실선 · 54 % (아직 38 % · 지금은 못 함 70 % 사이 — 둘 다와 15 % 넘게 차이), 종류 배지가 밝게 채워진 완료 표시.</summary>
+        public static readonly NodeLook LinkedWaiting = new NodeLook(NodeOutline.Thin, false, false, 0.54f, 0.54f, NodeMotion.None, NodeBadge.None, 0.06f);
+        /// <summary>완료 · 효과 꺼짐 (필요 모듈을 잃음): 굵은 실선 · 가득 · 45 % + 경고 세모 배지 (1-4 표).</summary>
+        public static readonly NodeLook LinkedInactive = new NodeLook(NodeOutline.Thick, false, true, 0.45f, 0.45f, NodeMotion.None, NodeBadge.Warning, 0f);
+
+        /// <summary>연계 방패 모양 전부 (시험 · 상태 그림 확인용, 준비 중 → 효과 꺼짐 순서).</summary>
+        public static readonly (string Name, NodeLook Look)[] LinkedAll =
+        {
+            ("준비 중", Empty),
+            ("모듈 필요", LockedCondition),
+            ("줄 레벨 전", Locked),
+            ("해 봄 완료 · 레벨 대기", LinkedWaiting),
+            ("시작 가능", Startable),
+            ("시작 가능 · 지금은 못 함", StartableWaiting),
+            ("연구 중", Researching),
+            ("멈춤", Paused),
+            ("켜짐", Lit),
+            ("완료 · 효과 꺼짐", LinkedInactive),
+        };
+
+        /// <summary>
+        /// 연계 방패 모양: 준비 중 = 빈자리 점선 20 % · 모듈 필요 = 아직 + 자물쇠 (자기 조건 미달) · 줄 레벨 전 = 아직 (자물쇠 없음 — 줄기 "앞 레벨이 남음"과 같음) ·
+        /// 해 봄 대기 = 54 % · 시작 가능 = 숨쉬기 · 지금은 못 함 = 70 % 멈춘 채 · 연구 중 = 테 · 멈춤 = 깜빡임 + 배지 · 켜짐 = 굵은 실선 + 번짐 · 효과 꺼짐 = 45 % + 경고 세모.
+        /// </summary>
+        public static NodeLook For(LinkedNodeState state)
+        {
+            switch (state)
+            {
+                case LinkedNodeState.ComingSoon: return Empty;
+                case LinkedNodeState.NeedsModule: return LockedCondition;
+                case LinkedNodeState.LevelTooLow: return Locked;
+                case LinkedNodeState.ExperienceWaiting: return LinkedWaiting;
+                case LinkedNodeState.Startable: return Startable;
+                case LinkedNodeState.Blocked: return StartableWaiting;
+                case LinkedNodeState.Researching: return Researching;
+                case LinkedNodeState.Paused: return Paused;
+                case LinkedNodeState.Inactive: return LinkedInactive;
+                default: return Lit;
+            }
+        }
+
         /// <summary>숨쉬기 0 → 1 → 0 (2초, 부드럽게) — 노드 · 다음 노드로 가는 선이 같은 박자.</summary>
         public static float Breath(float time) => 0.5f - 0.5f * Mathf.Cos(time * (2f * Mathf.PI / BreatheSeconds));
 
@@ -288,6 +333,15 @@ namespace SpaceStation.UI
                 case ResearchStat.ServiceHubRelay: return "adj_relay";
                 case ResearchStat.FrameExposureScale: return "adj_meteor";
                 case ResearchStat.PowerPriorityAuto: return "power";
+                // ⑧ 연계 연구 첫 묶음 (있는 아이콘을 다시 씀, 2026-11-30)
+                case ResearchStat.VeinRespawnDelay: return "dock";
+                case ResearchStat.DisconnectGrace: return "unlink";
+                case ResearchStat.DemolishRefundExtra: return "metal";
+                case ResearchStat.RebuildCostExtra: return "construct";
+                case ResearchStat.EarlyWarningExtra: return "adj_meteor";
+                case ResearchStat.RemoteFieldRepair: return "repair";
+                case ResearchStat.IncidentForecast: return "event";
+                case ResearchStat.ResidentComplaintCause: return "satisfaction";
                 default: return fallback;
             }
         }
@@ -352,6 +406,7 @@ namespace SpaceStation.UI
         private static Sprite _circleFill, _circleSolid, _circleDashed, _ring, _glow, _dot, _lock, _pause;
         private static Sprite _squareFill, _squareThin, _squareSolid, _squareThick, _squareDashed, _squareRing, _rule;
         private static Sprite _diamondFill, _diamondThin, _diamondSolid, _diamondThick, _diamondDashed, _diamondRing;
+        private static Sprite _shieldFill, _shieldThin, _shieldSolid, _shieldThick, _shieldDashed, _shieldRing, _hand, _check, _warning;
         private static Texture2D _lineSolid, _lineDashed;
         /// <summary>④ 네모 모서리 둥글기 (텍셀).</summary>
         public const float SquareRound = 12f;
@@ -422,6 +477,88 @@ namespace SpaceStation.UI
         /// <summary>⑥ 마름모 진행 테 = 윤곽 자리의 띠 (Filled Radial360으로 위 꼭짓점에서 시계 방향으로 차오름 — "테 차오름").</summary>
         public static Sprite DiamondRing => Get(ref _diamondRing, "ResearchDiamondRing", (x, y) => Stroke(Diamond(x, y), RingWidth + 2f));
 
+        // ---------------- ⑧ 연계 연구 방패 ----------------
+
+        /// <summary>
+        /// 방패 모양 (모양 반지름 <see cref="ShapeRadius"/> 비율): 위 변 높이 · 곧은 옆 변이 끝나는 높이 · 아래 끝 · 폭 반 · 위 모서리 둥글기 · 아래 끝 둥글기.
+        /// 모양 크기 (이미지 칸) 40이면 그림 = 폭 32.8 · 높이 35.2 (위 0.43 · 아래 -0.44 × 크기 — 가운데가 거의 칸 가운데).
+        /// </summary>
+        public const float ShieldTop = 0.86f, ShieldJoin = 0.12f, ShieldTip = -0.9f, ShieldHalfWidth = 0.82f, ShieldCorner = 0.2f, ShieldTipRound = 0.1f;
+
+        /// <summary>⑧ 연계 방패 채움.</summary>
+        public static Sprite ShieldFill => Get(ref _shieldFill, "ResearchShieldFill", (x, y) => Fill(ShieldDistance(x, y)));
+
+        /// <summary>⑧ 연계 방패 윤곽 (점선 = 둘레 12조각, 틈 하나가 위 가운데).</summary>
+        public static Sprite ShieldOutline(NodeOutline outline)
+        {
+            switch (outline)
+            {
+                case NodeOutline.Dashed: return Get(ref _shieldDashed, "ResearchShieldDashed", (x, y) => Stroke(ShieldDistance(x, y), DashedWidth) * Dash(x, y, 12, 90f, 0.22f));
+                case NodeOutline.Thin: return Get(ref _shieldThin, "ResearchShieldThin", (x, y) => Stroke(ShieldDistance(x, y), ThinWidth));
+                case NodeOutline.Thick: return Get(ref _shieldThick, "ResearchShieldThick", (x, y) => Stroke(ShieldDistance(x, y), ThickWidth));
+                default: return Get(ref _shieldSolid, "ResearchShieldSolid", (x, y) => Stroke(ShieldDistance(x, y), SolidWidth));
+            }
+        }
+
+        /// <summary>⑧ 방패 진행 테 = 윤곽 자리의 띠 (다리 마름모처럼 — 위 종류 배지 · 아래 상태 배지 자리 밖으로 나가지 않게, Filled Radial360으로 위에서 시계 방향).</summary>
+        public static Sprite ShieldRing => Get(ref _shieldRing, "ResearchShieldRing", (x, y) => Stroke(ShieldDistance(x, y), RingWidth + 2f));
+
+        /// <summary>⑧ 해 봄 배지 (-1 ~ 1): 펼친 손 (손바닥 + 손가락 넷 + 엄지) — "직접 해 보면 무료".</summary>
+        public static Sprite Hand => Get(ref _hand, "ResearchHand", (x, y) => Supersample(x, y, HandShape));
+
+        /// <summary>⑧ 해 봄 완료 표시 (-1 ~ 1): 체크 (글꼴에 체크 글자가 없어 그림으로).</summary>
+        public static Sprite Check => Get(ref _check, "ResearchCheck", (x, y) => Supersample(x, y, CheckShape));
+
+        /// <summary>⑧ 효과 꺼짐 배지 (-1 ~ 1): 경고 세모 (가운데 느낌표 구멍).</summary>
+        public static Sprite Warning => Get(ref _warning, "ResearchWarning", (x, y) => Supersample(x, y, WarningShape));
+
+        /// <summary>
+        /// 방패까지의 거리 (텍셀, 안 = 음수): 위 = 둥근 모서리 상자 (아래로 끝보다 길게 — 아래는 호가 자름) ∩ (이음 높이 위 ∪ 아래 호 두 개가 만나는 둥근 끝 = vesica).
+        /// 아래 호는 이음 높이에서 옆 변과 같은 방향 (세로)이라 이음이 매끈함. 진행 테 끝 빛 자리도 이 거리로 찾음 (<see cref="ShieldRadius"/>).
+        /// </summary>
+        public static float ShieldDistance(float x, float y)
+        {
+            float r = ShapeRadius;
+            float hw = ShieldHalfWidth * r, top = ShieldTop * r, join = ShieldJoin * r, tip = ShieldTip * r, corner = ShieldCorner * r;
+            float bottom = tip - 0.2f * r; // 상자 아래 끝은 방패 끝보다 아래 (끝을 납작하게 자르지 않게)
+            float cy = (top + bottom) * 0.5f, hy = (top - bottom) * 0.5f;
+            float qx = Mathf.Abs(x) - hw + corner, qy = Mathf.Abs(y - cy) - hy + corner;
+            float box = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f)) + Mathf.Min(Mathf.Max(qx, qy), 0f) - corner;
+            float h = join - tip;
+            float rho = (hw * hw + h * h) / (2f * hw); // 이음 (hw, join)에서 세로로 닿고 끝 (0, tip)을 지나는 원
+            float d = rho - hw;
+            float t = ShieldTipRound * r;
+            float lens = Vesica(x, y - join, rho - t, d) - t;
+            float below = Mathf.Min(lens, join - y);
+            return Mathf.Max(box, below);
+        }
+
+        /// <summary>그 방향 (단위 벡터)으로 방패 윤곽 띠 가운데 (거리 = -inset 텍셀)까지 텍셀 거리 — 진행 테 끝 빛 자리 (상태가 바뀔 때만).</summary>
+        public static float ShieldRadius(Vector2 dir, float inset)
+        {
+            float lo = 0f, hi = Size * 0.6f;
+            for (int i = 0; i < 18; i++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                if (ShieldDistance(dir.x * mid, dir.y * mid) < -inset)
+                    lo = mid;
+                else
+                    hi = mid;
+            }
+            return (lo + hi) * 0.5f;
+        }
+
+        /// <summary>세로 vesica (원 둘 (-d, 0) · (d, 0), 반지름 r이 겹친 곳 — 위아래 끝은 x = 0) 까지의 거리. 정확한 거리라 반지름을 줄이고 빼면 끝이 둥글어짐.</summary>
+        private static float Vesica(float px, float py, float r, float d)
+        {
+            px = Mathf.Abs(px);
+            py = Mathf.Abs(py);
+            float b = Mathf.Sqrt(Mathf.Max(0f, r * r - d * d));
+            return (py - b) * d > px * b
+                ? Mathf.Sqrt(px * px + (py - b) * (py - b))
+                : Mathf.Sqrt((px + d) * (px + d) + py * py) - r;
+        }
+
         /// <summary>선 텍스처 (가로 = 길이 방향, 세로 = 굵기 방향 부드러운 끝). 점선은 가로 반복 (uvRect 너비 = 길이 / <see cref="DashPeriod"/>).</summary>
         public static Texture2D Line(bool dashed)
         {
@@ -442,12 +579,14 @@ namespace SpaceStation.UI
             _ = HexFill; _ = CircleFill; _ = Ring; _ = Glow; _ = Dot; _ = Lock; _ = Pause;
             _ = SquareFill; _ = SquareRing; _ = Rule;
             _ = DiamondFill; _ = DiamondRing;
+            _ = ShieldFill; _ = ShieldRing; _ = Hand; _ = Check; _ = Warning;
             foreach (NodeOutline o in Enum.GetValues(typeof(NodeOutline)))
             {
                 _ = HexOutline(o);
                 _ = CircleOutline(o);
                 _ = SquareOutline(o);
                 _ = DiamondOutline(o);
+                _ = ShieldOutline(o);
             }
             Line(true);
             Line(false);
@@ -600,6 +739,43 @@ namespace SpaceStation.UI
             return front || (back && !gap);
         }
 
+        private static readonly float[] FingerTops = { 0.5f, 0.74f, 0.7f, 0.52f };
+
+        /// <summary>펼친 손 (-1 ~ 1): 둥근 손바닥 + 손가락 넷 (가운데가 가장 김) + 왼쪽으로 벌린 엄지.</summary>
+        private static bool HandShape(float u, float v)
+        {
+            if (RoundBox(u - 0.04f, v + 0.3f, 0.4f, 0.36f, 0.16f))
+                return true;
+            for (int i = 0; i < 4; i++)
+                if (Capsule(u, v, -0.27f + i * 0.2f, -0.1f, -0.27f + i * 0.2f, FingerTops[i], 0.085f))
+                    return true;
+            return Capsule(u, v, -0.34f, -0.4f, -0.74f, 0.02f, 0.1f);
+        }
+
+        /// <summary>체크 (-1 ~ 1): 짧은 획 (왼쪽 아래로) + 긴 획 (오른쪽 위로).</summary>
+        private static bool CheckShape(float u, float v)
+            => Capsule(u, v, -0.62f, 0.02f, -0.18f, -0.44f, 0.14f) || Capsule(u, v, -0.18f, -0.44f, 0.64f, 0.5f, 0.14f);
+
+        /// <summary>경고 세모 (-1 ~ 1): 꼭짓점 위 (0, 0.82) · 아래 두 모서리 (±0.9, -0.7), 가운데 느낌표 (막대 + 점) 구멍.</summary>
+        private static bool WarningShape(float u, float v)
+        {
+            bool inside = v >= -0.7f && 1.52f * Mathf.Abs(u) + 0.9f * v <= 0.9f * 0.82f + 0.02f;
+            if (!inside)
+                return false;
+            bool bar = Mathf.Abs(u) < 0.09f && v > -0.12f && v < 0.42f;
+            bool dot = Disc(u, v + 0.38f, 0.11f);
+            return !(bar || dot);
+        }
+
+        /// <summary>선분 (a → b) 둘레 반지름 r 안인지.</summary>
+        private static bool Capsule(float u, float v, float ax, float ay, float bx, float by, float r)
+        {
+            float dx = bx - ax, dy = by - ay;
+            float t = Mathf.Clamp01(((u - ax) * dx + (v - ay) * dy) / Mathf.Max(1e-6f, dx * dx + dy * dy));
+            float px = u - (ax + dx * t), py = v - (ay + dy * t);
+            return px * px + py * py <= r * r;
+        }
+
         private static bool Disc(float u, float v, float r) => u * u + v * v <= r * r;
 
         private static bool RoundBox(float u, float v, float hx, float hy, float round)
@@ -649,6 +825,8 @@ namespace SpaceStation.UI
             Square,
             /// <summary>⑥ 다리 마름모 (진행 테는 윤곽 위 띠 — 바깥으로 나가지 않음, 좁은 다리 자리 안).</summary>
             Diamond,
+            /// <summary>⑧ 연계 연구 방패 (위 평평 · 아래 뾰족, 진행 테는 윤곽 위 띠 — 위 종류 배지 · 아래 상태 배지 자리 안).</summary>
+            Shield,
         }
 
         private static readonly Color BackColor = new Color(HudTheme.HoloDeep.r, HudTheme.HoloDeep.g, HudTheme.HoloDeep.b, 0.86f);
@@ -663,6 +841,11 @@ namespace SpaceStation.UI
         public const float CountHeight = 16f, CountFont = 12f;
         /// <summary>④ 네모 모서리 배지 (멈춤 · 해금 선택) 가운데 = 모서리에서 안쪽으로 (배지 반 12 → 바깥으로 7 = <see cref="ResearchTreeLayout.RecipeBadgeOut"/>).</summary>
         private const float SquareBadgeInset = 5f;
+        /// <summary>⑧ 방패 상태 배지 가운데 (모양 크기 대비) — 오른쪽 아래 (방패가 좁아지는 곳, 줄기 쪽). 배지 바깥 끝 = <see cref="ResearchTreeLayout.LinkedDown"/> · <see cref="ResearchTreeLayout.LinkedSide"/> 안.</summary>
+        public const float ShieldBadgeX = 0.27f, ShieldBadgeY = -0.3f;
+
+        /// <summary>⑧ 방패 상태 배지 가운데 (노드 안 좌표, 배율 전).</summary>
+        public static Vector2 ShieldBadgeAt(float size) => new Vector2(size * ShieldBadgeX, size * ShieldBadgeY);
 
         private readonly Shape _shape;
         private readonly float _size;
@@ -715,6 +898,7 @@ namespace SpaceStation.UI
                 case Shape.Hex: return ResearchNodeSprites.HexFill;
                 case Shape.Square: return ResearchNodeSprites.SquareFill;
                 case Shape.Diamond: return ResearchNodeSprites.DiamondFill;
+                case Shape.Shield: return ResearchNodeSprites.ShieldFill;
                 default: return ResearchNodeSprites.CircleFill;
             }
         }
@@ -726,6 +910,7 @@ namespace SpaceStation.UI
                 case Shape.Hex: return ResearchNodeSprites.HexOutline(outline);
                 case Shape.Square: return ResearchNodeSprites.SquareOutline(outline);
                 case Shape.Diamond: return ResearchNodeSprites.DiamondOutline(outline);
+                case Shape.Shield: return ResearchNodeSprites.ShieldOutline(outline);
                 default: return ResearchNodeSprites.CircleOutline(outline);
             }
         }
@@ -737,7 +922,9 @@ namespace SpaceStation.UI
         {
             var root = HoloUi.Rect(name, parent);
             root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0.5f);
-            root.sizeDelta = shape == Shape.Hex ? new Vector2(size * 0.866f, size) : new Vector2(size, size);
+            root.sizeDelta = shape == Shape.Hex ? new Vector2(size * 0.866f, size)
+                : shape == Shape.Shield ? new Vector2(size * ResearchNodeSprites.ShieldHalfWidth, size * (ResearchNodeSprites.ShieldTop - ResearchNodeSprites.ShieldTip) * 0.5f)
+                : new Vector2(size, size);
 
             var glowRect = HoloUi.Rect(name + "Glow", glowParent);
             glowRect.anchorMin = glowRect.anchorMax = glowRect.pivot = new Vector2(0.5f, 0.5f);
@@ -748,10 +935,11 @@ namespace SpaceStation.UI
             var back = Child(root, "Back", image, FillSprite(shape), BackColor);
             back.raycastTarget = true; // 마우스 받기 (상자 모양 — 노드가 작아 충분)
             var fill = Child(root, "Fill", image, FillSprite(shape), Color.clear);
-            float ringImage = shape == Shape.Diamond
-                ? image // ⑥ 마름모 = 윤곽 위 띠 (좁은 다리 자리 밖으로 나가지 않게)
+            float ringImage = shape == Shape.Diamond || shape == Shape.Shield
+                ? image // ⑥ 마름모 · ⑧ 방패 = 윤곽 위 띠 (좁은 자리 · 배지 자리 밖으로 나가지 않게)
                 : (size * 0.5f + RingGap) * ResearchNodeSprites.Size * 0.5f / ResearchNodeSprites.RingRadius * 2f; // 테 반지름 = 노드 반 + 6
-            var ringSprite = shape == Shape.Square ? ResearchNodeSprites.SquareRing : shape == Shape.Diamond ? ResearchNodeSprites.DiamondRing : ResearchNodeSprites.Ring;
+            var ringSprite = shape == Shape.Square ? ResearchNodeSprites.SquareRing : shape == Shape.Diamond ? ResearchNodeSprites.DiamondRing
+                : shape == Shape.Shield ? ResearchNodeSprites.ShieldRing : ResearchNodeSprites.Ring;
             var track = Child(root, "RingTrack", ringImage, ringSprite, Color.clear);
             var ring = Child(root, "Ring", ringImage, ringSprite, Color.clear);
             ring.type = Image.Type.Filled;
@@ -780,10 +968,11 @@ namespace SpaceStation.UI
             Image badgeBack = null, badge = null;
             // ⑥ 마름모 배지 = 아래 두 변 가운데 (꼭짓점 사이 상자 안), 좁은 자리라 조금 작게
             float badgeSize = shape == Shape.Diamond ? DiamondBadgeSize : BadgeSize;
-            if (badges && (shape == Shape.Hex || shape == Shape.Square || shape == Shape.Diamond))
+            if (badges && (shape == Shape.Hex || shape == Shape.Square || shape == Shape.Diamond || shape == Shape.Shield))
             {
                 float corner = size * 0.5f - SquareBadgeInset; // ④ 네모 모서리 배지 가운데 (바깥으로 ResearchTreeLayout.RecipeBadgeOut까지만)
-                var at = shape == Shape.Hex ? new Vector2(size * 0.3f, -size * 0.33f) : shape == Shape.Diamond ? new Vector2(size * 0.25f, -size * 0.25f) : new Vector2(corner, -corner);
+                var at = shape == Shape.Hex ? new Vector2(size * 0.3f, -size * 0.33f) : shape == Shape.Diamond ? new Vector2(size * 0.25f, -size * 0.25f)
+                    : shape == Shape.Shield ? ShieldBadgeAt(size) : new Vector2(corner, -corner);
                 badgeBack = Child(root, "BadgeBack", badgeSize + 4f, ResearchNodeSprites.CircleFill, new Color(BackColor.r, BackColor.g, BackColor.b, 0.95f));
                 badgeBack.rectTransform.anchoredPosition = at;
                 badge = Child(root, "Badge", badgeSize * 0.72f, ResearchNodeSprites.Lock, new Color(HudTheme.HoloBright.r, HudTheme.HoloBright.g, HudTheme.HoloBright.b, 0.95f));
@@ -951,7 +1140,8 @@ namespace SpaceStation.UI
                     bool badge = look.Badge != NodeBadge.None;
                     _badge.enabled = _badgeBack.enabled = badge;
                     if (badge)
-                        _badge.sprite = look.Badge == NodeBadge.Lock ? ResearchNodeSprites.Lock : ResearchNodeSprites.Pause;
+                        _badge.sprite = look.Badge == NodeBadge.Lock ? ResearchNodeSprites.Lock
+                            : look.Badge == NodeBadge.Warning ? ResearchNodeSprites.Warning : ResearchNodeSprites.Pause;
                 }
             }
             _look = look;
@@ -970,6 +1160,8 @@ namespace SpaceStation.UI
                         radius /= Mathf.Max(Mathf.Abs(dir.x), Mathf.Abs(dir.y));
                     else if (_shape == Shape.Diamond) // ⑥ 마름모 테 = 윤곽 위 (꼭짓점 반지름 = 크기 반, 띠 가운데)
                         radius = (_size * 0.5f - 2f) / Mathf.Max(1e-3f, Mathf.Abs(dir.x) + Mathf.Abs(dir.y));
+                    else if (_shape == Shape.Shield) // ⑧ 방패 테 = 윤곽 위 띠 가운데 (거리로 찾음, 1 텍셀 = 크기 / 120)
+                        radius = ResearchNodeSprites.ShieldRadius(dir, (ResearchNodeSprites.RingWidth + 2f) * 0.5f) * _size / (2f * ResearchNodeSprites.ShapeRadius);
                     _head.rectTransform.anchoredPosition = dir * radius;
                 }
             }

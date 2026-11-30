@@ -71,7 +71,7 @@ namespace SpaceStation.Simulation
         public bool IsSupplied(ModuleInstance module) => module != null && _config.SupplyOf(module.Data) != null;
 
         private bool Running(ModuleInstance m)
-            => m.Data != null && Sim.Connectivity.IsActive(m) && !Sim.Damage.IsDamaged(m) && !Sim.IsHalted(m);
+            => m.Data != null && Sim.IsRunning(m) && !Sim.Damage.IsDamaged(m) && !Sim.IsHalted(m);
 
         public override void Tick(float dt)
         {

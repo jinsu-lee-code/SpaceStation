@@ -114,6 +114,7 @@ namespace SpaceStation.Tests
             Tick(sim, 40);
             Assert.AreEqual(0f, site.Reserve, 1e-4f, "다 캠");
             Assert.AreEqual(1, veins.ExhaustedCount);
+            Assert.AreEqual(1, sim.Experience.Count(ExperienceKeys.VeinExhausted), "연구 화면 ⑧ 해 봄 기록 (탐광): 광맥 하나 다 캠 = 1");
             Assert.AreEqual(0.4f, veins.Scale(dock), 1e-4f, "다 캔 광맥에 붙어 있던 도킹 = 바닥값");
             Tick(sim, 32);
             Assert.AreEqual(2, veins.Round, "다 캔 뒤 일정 시간 → 새 신호");
@@ -122,6 +123,68 @@ namespace SpaceStation.Tests
             Assert.IsTrue(copy.Grid.TryPlace(_dock, site.Direction, 0, out var copyDock));
             restored.Restore(state, i => i == 1 ? copyDock : i == 0 ? copy.Core : null);
             Assert.AreEqual(1, restored.Round, "세이브: 묶음 번호");
+        }
+
+        /// <summary>
+        /// 연구 화면 ⑧ 탐광 (연계 · 해 봄형, 값은 에셋 VeinRespawnDelay): 다 캔 뒤 새 신호까지 = 판 설정 (여기 30초), 켜지면 그 값 (늘리지는 않음).
+        /// 꺼져 있으면 지금 그대로 · 첫 광맥을 다 캐서 켜지면 (기록 → 연구 확장이 켬) 기다리던 시간도 바로 당겨지고 알림 한 줄.
+        /// </summary>
+        [Test]
+        public void Prospecting_Off_SameAsBefore_On_ShortensRespawn_FirstVeinPullsTimerIn()
+        {
+            // 꺼짐 = 지금 그대로 (30초, 알림 글도 그대로)
+            var off = NewSim(out var offVeins);
+            var offReports = new List<string>();
+            off.EffectReported += (m, _) => offReports.Add(m);
+            Assert.AreEqual(30f, offVeins.RespawnDelay, 1e-4f);
+            ExhaustFirstVein(off, offVeins);
+            Assert.AreEqual(30f, offVeins.RespawnRemaining, 1e-3f, "꺼짐 = 판 설정 30초");
+            Assert.That(offReports, Has.Some.Contains("새 신호는 0.5분 뒤"));
+            Assert.That(offReports, Has.None.Contains("탐광"), "꺼짐 = 탐광 글 없음");
+
+            // 늘리지는 않음 (판 설정보다 긴 값은 무시)
+            off.Effects.SetLinked(new[] { new ResearchModifier { Stat = ResearchStat.VeinRespawnDelay, Value = 60f } });
+            Assert.AreEqual(30f, offVeins.RespawnDelay, 1e-4f, "탐광은 줄이기만");
+
+            // 첫 광맥을 다 캐는 순간 켜짐 (해 봄 기록을 들은 연구 확장이 켜는 것과 같은 때)
+            var on = NewSim(out var onVeins);
+            var reports = new List<string>();
+            on.EffectReported += (m, _) => reports.Add(m);
+            on.Experience.Marked += (key, _) =>
+            {
+                if (key == ExperienceKeys.VeinExhausted)
+                    on.Effects.SetLinked(new[] { new ResearchModifier { Stat = ResearchStat.VeinRespawnDelay, Value = 10f } });
+            };
+            ExhaustFirstVein(on, onVeins);
+            Assert.AreEqual(10f, onVeins.RespawnDelay, 1e-4f);
+            Assert.AreEqual(10f, onVeins.RespawnRemaining, 1e-3f, "켜진 순간 기다리던 30초가 10초로 당겨짐");
+            Assert.That(reports, Has.Some.Contains("탐광: 새 광맥 신호가"), "당겨졌다는 알림");
+            Tick(on, 11);
+            Assert.AreEqual(2, onVeins.Round, "10초 뒤 새 신호");
+
+            // 켜진 뒤 다음 광맥: 처음부터 새 값 + 알림에 "(탐광)"
+            reports.Clear();
+            var site = onVeins.Exploration.Sites[onVeins.Exploration.Sites.Count - 1];
+            var dockCell = site.Cell - site.Direction; // 새 광맥 바로 앞 칸 (같은 방향이면 첫 도킹 바깥 — 정거장 끝이 늘어 광맥이 한 칸 멀어짐)
+            if (!on.Grid.TryGetModule(dockCell, out _))
+                Assert.IsTrue(on.Grid.TryPlace(_dock, dockCell, 0, out _), "새 광맥 앞 도킹");
+            for (int i = 0; i < 200 && onVeins.ExhaustedCount < 2; i++)
+                on.Tick(1f);
+            Assert.AreEqual(2, onVeins.ExhaustedCount, "두 번째 광맥도 다 캠");
+            Assert.AreEqual(10f, onVeins.RespawnRemaining, 1e-3f);
+            Assert.That(reports, Has.Some.Contains("(탐광)"), "다 캔 알림에 탐광 표시");
+        }
+
+        /// <summary>첫 신호를 기다려 광맥에 맞닿게 도킹을 두고 다 캘 때까지 1초씩 (다 캔 틱에서 멈춤).</summary>
+        private void ExhaustFirstVein(StationSimulation sim, OreVeinSystem veins)
+        {
+            Tick(sim, 2);
+            Assert.AreEqual(1, veins.Exploration.Sites.Count);
+            var site = veins.Exploration.Sites[0];
+            Assert.IsTrue(sim.Grid.TryPlace(_dock, site.Direction, 0, out _));
+            for (int i = 0; i < 200 && veins.ExhaustedCount == 0; i++)
+                sim.Tick(1f);
+            Assert.AreEqual(1, veins.ExhaustedCount, "다 캠");
         }
 
         /// <summary>

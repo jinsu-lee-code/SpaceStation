@@ -817,8 +817,24 @@ namespace SpaceStation.Interior
         {
             if (_c.Station.Simulation.Damage.TryGetInfo(m, out _))
                 return _t.Damaged;
-            if (!_c.Station.Connectivity.IsActive(m))
+            if (!_c.Station.Simulation.IsRunning(m))
                 return _t.Inactive;
+            // 연구 화면 ⑧ 비상 연결 유예 중: 가동 색 그대로 밝기만 깜빡임 (바깥 3D 모습과 같은 뜻, 색약 — 색만으로 가르지 않음)
+            if (_c.Station.Simulation.InDisconnectGrace(m) && !EfficiencyBands.BlinkOn(Time.unscaledTime))
+                return GraceDim(RunningColor(m));
+            return RunningColor(m);
+        }
+
+        /// <summary>비상 연결 깜빡임의 어두운 쪽 (바깥 <see cref="ModuleView.EmergencyDimBrightness"/>와 같은 밝기, 투명도 그대로).</summary>
+        private static Color GraceDim(Color c)
+        {
+            float k = ModuleView.EmergencyDimBrightness;
+            return new Color(c.r * k, c.g * k, c.b * k, c.a);
+        }
+
+        /// <summary>가동 중인 모듈 색 (효율 구간 · 코어 · 분류).</summary>
+        private Color RunningColor(ModuleInstance m)
+        {
             // 효율이 떨어지면 바깥 선택 테두리와 같은 색 (노랑 50~90% · 빨강 50% 미만, 25% 미만 깜빡임)
             var band = EfficiencyBands.Classify(_c.Station.Simulation.GetModuleEfficiency(m));
             if (band == EfficiencyBand.Critical && !EfficiencyBands.BlinkOn(Time.unscaledTime))
@@ -939,7 +955,9 @@ namespace SpaceStation.Interior
             var sim = _c.Station.Simulation;
             if (sim.Damage.TryGetInfo(module, out var dmg))
                 return dmg.IsRepairing ? ("수리 중", HudTheme.Accent) : ("파손", HudTheme.Negative);
-            if (!_c.Station.Connectivity.IsActive(module))
+            if (sim.InDisconnectGrace(module)) // 연구 화면 ⑧ 비상 연결 (사용자 결정 2026-11-30): 끊겼지만 남은 시간 동안 가동
+                return ($"비상 연결: {SpaceStation.Core.TimeText.Clock(sim.DisconnectGraceLeft(module))} 뒤 멈춤", EfficiencyBands.WarningTint);
+            if (!sim.IsRunning(module))
                 return ("비활성", _t.Inactive);
             // 바깥과 같은 효율 색 (모형 색과 같은 규칙)
             float efficiency = _c.Station.Simulation.GetModuleEfficiency(module);

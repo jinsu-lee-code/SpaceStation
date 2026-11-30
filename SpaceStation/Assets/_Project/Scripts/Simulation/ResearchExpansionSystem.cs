@@ -52,6 +52,31 @@ namespace SpaceStation.Simulation
         LevelTooLow,
         /// <summary>통합 연구: 앞 단계 (1차)를 아직 마치지 않음.</summary>
         PreviousTierMissing,
+        /// <summary>연계 연구 (연구 화면 ⑧): 아직 기능이 없는 자리 (<see cref="LinkedResearchData.ComingSoon"/>) — 연구 · 효과 없음.</summary>
+        ComingSoon,
+    }
+
+    /// <summary>연계 연구 칸 상태 (연구 화면 ⑧ — 화면 · 옛 창이 같이 씀, <see cref="ResearchExpansionSystem.StateOf(LinkedResearchData)"/>).</summary>
+    public enum LinkedState
+    {
+        /// <summary>준비 중 (빈자리로 그림, 시작 불가).</summary>
+        ComingSoon,
+        /// <summary>모듈 가동형: 필요한 모듈이 가동 중이 아님.</summary>
+        NeedsModule,
+        /// <summary>해 봄형: 그 분야가 줄 레벨 전 (해 보면 그래도 켜짐 — <see cref="ResearchExpansionConfig.ExperienceWaitsForRow"/>가 끔일 때).</summary>
+        LevelTooLow,
+        /// <summary>지금 시작할 수 있음 (<see cref="ExpansionStartResult.Ok"/>).</summary>
+        Startable,
+        /// <summary>조건은 됐지만 지금 못 함 (빈 연구소 없음 · 자원 부족).</summary>
+        Blocked,
+        /// <summary>연구 중.</summary>
+        Researching,
+        /// <summary>연구 중 멈춤 (슬롯 모자람 · 모듈을 잃음).</summary>
+        Paused,
+        /// <summary>완료 · 효과 켜짐.</summary>
+        Active,
+        /// <summary>완료 · 모듈이 가동 중이 아니라 효과 꺼짐 (모듈 가동형만).</summary>
+        Inactive,
     }
 
     /// <summary>
@@ -65,6 +90,12 @@ namespace SpaceStation.Simulation
     ///   다음 단계를 일반 연구 슬롯에서 (연계 연구 다음 순서로 슬롯을 받음). 비용 · 전력 · 시간 = 분야 A의 Lv.(조건 + 1) 연구 값.
     ///   효과는 마치면 켜짐 (<see cref="ResearchEffects.SetBridges(IReadOnlyList{ResearchModifier}, IReadOnlyList{StationRule})"/>, 레벨 · 연계 층과 따로) —
     ///   다리의 효과 규칙 (<see cref="BridgeResearchData.RequiredRule"/>)이 닫혀 있는 동안은 읽는 곳에서 지금 값 (⑥).
+    /// - 연구 화면 ⑧ 해 봄형 연계 연구 (설계 2-3, 사용자 결정 2026-11-29 Q12 "해 보면 저절로 켜짐 + 알림, 안 해 봤으면 자원 + 시간"):
+    ///   해 봄 기록 (<see cref="StationSimulation.Experience"/>)이 필요 횟수에 닿으면 무료 · 바로 켜짐 + 알림 ("해 봄: ○○ 켜짐").
+    ///   연구 중이었으면 그 진행을 끝내고 시작 비용을 돌려줌 (저장 한도 안에서). 기본은 분야 레벨과 상관없이 바로 켜짐 (<see cref="ResearchExpansionConfig.ExperienceWaitsForRow"/>).
+    ///   그 설정이 켜져 레벨을 기다리면 해 본 순간 한 번 "해 봄 완료: ○○ · (분야) Lv.N에 닿으면 켜짐" (사용자 결정 2026-11-30, <see cref="NoticeExperienceWaiting"/>).
+    ///   해 보기 전에는 분야가 줄 레벨 (<see cref="RowOf"/>)에 닿으면 바깥 비용 (구간 표) + 시간 + 일반 연구소 슬롯으로 연구. 효과는 켜지면 늘 켜짐.
+    ///   준비 중 (<see cref="LinkedResearchData.ComingSoon"/>)은 연구 · 효과 없음. 모듈 가동형은 지금 그대로 (구간이 있으면 비용만 구간 표).
     /// 설정이 없으면 시스템 없음 (레시피는 자동 해금 표시만 = 12-3과 같음).
     /// </summary>
     public sealed class ResearchExpansionSystem : StationSystem
@@ -89,12 +120,27 @@ namespace SpaceStation.Simulation
         /// <summary>레시피가 해금됨 · 연계 연구가 끝남 · 통합 연구 한 단계가 끝남 (UI 알림).</summary>
         public event Action<RecipeData> RecipeUnlocked;
         public event Action<LinkedResearchData> LinkedCompleted;
+        /// <summary>연구 화면 ⑧ 해 봄으로 무료로 켜짐 (<see cref="LinkedCompleted"/>도 함께 옴 — 화면이 "해 봄" 연출을 따로 할 때).</summary>
+        public event Action<LinkedResearchData> LinkedByExperience;
         public event Action<BridgeResearchData, int> BridgeCompleted;
         public event Action Changed;
 
         public ResearchExpansionSystem(ResearchExpansionConfig config)
         {
             _config = config ?? throw new ArgumentNullException(nameof(config));
+        }
+
+        /// <summary>연구 화면 ⑧: 해 봄 기록을 들음 (기록은 늘 이 시스템보다 먼저 붙음 — StationSimulation).</summary>
+        protected override void OnAttached()
+        {
+            if (Sim.Experience != null)
+                Sim.Experience.MarkedFrom += HandleExperienceMarked; // 앞 횟수도 받음 (해 봄 완료 알림이 "이번에 찼는지"를 가름)
+        }
+
+        private void HandleExperienceMarked(string key, int before, int count)
+        {
+            NoticeExperienceWaiting(key, before); // 연구 화면 ⑧ 해 봄 완료 · 레벨 대기 알림 (사용자 결정 2026-11-30)
+            CompleteByExperience();
         }
 
         public override string Key => SystemKey;
@@ -224,8 +270,9 @@ namespace SpaceStation.Simulation
             return _activeData.Contains(linked.RequiredModule);
         }
 
-        /// <summary>효과가 켜져 있는지 (연구 완료 + 모듈 가동 중).</summary>
-        public bool IsActive(LinkedResearchData linked) => IsDone(linked) && HasModule(linked);
+        /// <summary>효과가 켜져 있는지 (연구 완료 + 모듈 가동 중 — 해 봄형은 켜지면 늘, 준비 중은 늘 꺼짐).</summary>
+        public bool IsActive(LinkedResearchData linked)
+            => IsDone(linked) && !linked.ComingSoon && (linked.IsExperience || HasModule(linked));
 
         public ExpansionProject ProjectOf(LinkedResearchData linked)
         {
@@ -235,19 +282,201 @@ namespace SpaceStation.Simulation
             return null;
         }
 
+        // ---- 연구 화면 ⑧: 줄 · 비용 · 해 봄 진행 (화면 · 옛 창 · 봇이 같이 씀) ----
+
+        /// <summary>
+        /// 기둥 줄 (Lv): 에셋에 정해 둔 줄 (<see cref="LinkedResearchData.Row"/> &gt; 0)이면 그 값, 0이면 자동 —
+        /// 모듈 가동형 = 그 모듈을 만드는 레시피의 공개 레벨 (<see cref="RevealLevel"/>, 레시피가 없으면 구간 줄 · 없으면 1),
+        /// 해 봄형 = 구간 표의 줄 (<see cref="LinkedBracket.Row"/>: 중형 3 · 도시 5 · 국가 6 · 대륙 7 · 지구 8, 구간이 없으면 1).
+        /// </summary>
+        public int RowOf(LinkedResearchData linked)
+        {
+            if (linked == null)
+                return 1;
+            if (linked.Row > 0)
+                return linked.Row;
+            if (!linked.IsExperience)
+            {
+                var recipe = RecipeFor(linked.RequiredModule);
+                if (recipe != null)
+                    return RevealLevel(recipe);
+            }
+            var bracket = _config.BracketFor(linked.Bracket);
+            return bracket != null ? Math.Max(1, bracket.Row) : 1;
+        }
+
+        /// <summary>그 모듈을 결과로 만드는 레시피 (없으면 null).</summary>
+        public RecipeData RecipeFor(ModuleData module)
+        {
+            if (module == null || Sim.Synthesis == null)
+                return null;
+            foreach (var r in Sim.Synthesis.Recipes)
+                if (r != null && r.Result == module)
+                    return r;
+            return null;
+        }
+
+        /// <summary>시작 비용 (구간이 있으면 구간 표, 없으면 에셋의 Level — 옛 연계 연구 셋). 복사본.</summary>
+        public List<ResourceAmount> StartCost(LinkedResearchData linked)
+        {
+            var cost = new List<ResourceAmount>();
+            var source = CostList(linked);
+            if (source != null)
+                foreach (var a in source)
+                    cost.Add(new ResourceAmount(a.Type, a.Amount));
+            return cost;
+        }
+
+        /// <summary>연구 중 전력 수요 (구간 표 또는 Level).</summary>
+        public float PowerDemandOf(LinkedResearchData linked)
+        {
+            if (linked == null)
+                return 0f;
+            var b = _config.BracketFor(linked.Bracket);
+            return b != null ? b.PowerDemand : linked.Level != null ? linked.Level.PowerDemand : 0f;
+        }
+
+        /// <summary>전력 100% 기준 소요 시간 (초, 구간 표 또는 Level, 1초 아래로 내리지 않음).</summary>
+        public float DurationOf(LinkedResearchData linked)
+        {
+            if (linked == null)
+                return 1f;
+            var b = _config.BracketFor(linked.Bracket);
+            return Math.Max(1f, b != null ? b.Duration : linked.Level != null ? linked.Level.Duration : 1f);
+        }
+
+        private IReadOnlyList<ResourceAmount> CostList(LinkedResearchData linked)
+        {
+            if (linked == null)
+                return null;
+            var b = _config.BracketFor(linked.Bracket);
+            if (b != null)
+                return b.StartCost;
+            return linked.Level != null ? linked.Level.StartCost : null;
+        }
+
+        /// <summary>
+        /// 해 봄 진행 (기록 have / 필요 need): 키마다 min(기록 횟수, 필요 횟수)의 합 / (키 수 × 필요 횟수).
+        /// 예 현장 교범 = 0/1 → 1/1, 사고 대응 훈련 (기본 사고 넷 각 1회) = 0/4 ~ 4/4. 해 봄형이 아니거나 키가 없으면 0/0.
+        /// </summary>
+        public void ExperienceProgress(LinkedResearchData linked, out int have, out int need)
+        {
+            have = need = 0;
+            if (linked == null || !linked.IsExperience)
+                return;
+            var keys = linked.ExperienceKeyList;
+            int per = linked.ExperienceCount;
+            var log = Sim.Experience;
+            foreach (var key in keys)
+            {
+                need += per;
+                have += Math.Min(per, log != null ? log.Count(key) : 0);
+            }
+        }
+
+        /// <summary>해 봄 조건을 채웠는지 (해 봄형 · 키가 있고 기록이 모두 닿음).</summary>
+        public bool HasExperience(LinkedResearchData linked)
+        {
+            ExperienceProgress(linked, out int have, out int need);
+            return need > 0 && have >= need;
+        }
+
+        /// <summary>키 하나의 횟수만 countForKey로 바꿔 본 해 봄 조건 (이번 기록 전에도 찼었는지 — <see cref="NoticeExperienceWaiting"/>).</summary>
+        private bool HasExperienceWith(LinkedResearchData linked, string key, int countForKey)
+        {
+            if (linked == null || !linked.IsExperience)
+                return false;
+            int per = linked.ExperienceCount, have = 0, need = 0;
+            var log = Sim.Experience;
+            foreach (var k in linked.ExperienceKeyList)
+            {
+                need += per;
+                int n = string.Equals(k, key, StringComparison.Ordinal) ? countForKey : log != null ? log.Count(k) : 0;
+                have += Math.Min(per, n);
+            }
+            return need > 0 && have >= need;
+        }
+
+        /// <summary>
+        /// 연구 화면 ⑧ 해 봄 완료 알림 (사용자 결정 2026-11-30): 이번 기록 (key: before → 지금)으로 해 봄 조건이 막 찼는데
+        /// 설정 "해 봄 대기" (<see cref="ResearchExpansionConfig.ExperienceWaitsForRow"/>)로 그 분야가 줄 레벨 전이라 아직 안 켜질 때 한 번
+        /// "해 봄 완료: ○○ · (분야) Lv.N에 닿으면 켜짐" (줄표 "—"는 글꼴에 없어 " · "). 레벨에 닿아 켜질 때의 "해 봄: ○○ 켜짐"은 그대로 (<see cref="CompleteByExperience"/>).
+        /// - 기록이 늘 때만 봄 (틱 · 세이브 복원은 알리지 않음 → 불러온 직후 다시 안 나옴).
+        /// - 조건이 이번 기록으로 찬 것만 (전에도 찼으면 X) — 기록은 줄지 않으므로 같은 연구로 두 번 안 나옴.
+        /// - 그 분야가 이 판에 없으면 (레벨에 닿을 길이 없음) 알리지 않음. 설정이 끔 (기본)이면 바로 켜지므로 이 알림 없음.
+        /// </summary>
+        private void NoticeExperienceWaiting(string key, int before)
+        {
+            if (!_config.ExperienceWaitsForRow)
+                return;
+            foreach (var l in _config.Linked)
+            {
+                if (l == null || !l.IsExperience || l.ComingSoon || _linkedDone.Contains(l))
+                    continue;
+                if (!HasExperience(l) || HasExperienceWith(l, key, before))
+                    continue; // 아직 안 참 · 전에도 찼음 (이 키를 안 쓰는 연구도 여기서 빠짐)
+                var category = Sim.Research.Find(l.Category);
+                if (category == null || RowReached(l))
+                    continue; // 분야 없음 · 이미 레벨에 닿음 (= CompleteByExperience가 바로 켜고 "해 봄: ○○ 켜짐")
+                string field = string.IsNullOrEmpty(category.DisplayName) ? "" : category.DisplayName + " ";
+                Sim.Report($"해 봄 완료: {l.DisplayName} · {field}Lv.{RowOf(l)}에 닿으면 켜짐", true);
+            }
+        }
+
+        /// <summary>그 분야가 줄 레벨에 닿았는지 (분야가 이 판에 없으면 false).</summary>
+        public bool RowReached(LinkedResearchData linked)
+        {
+            var category = linked != null ? Sim.Research.Find(linked.Category) : null;
+            return category != null && Sim.Research.GetLevel(category) >= RowOf(linked);
+        }
+
+        /// <summary>칸 상태 (화면 · 옛 창).</summary>
+        public LinkedState StateOf(LinkedResearchData linked)
+        {
+            if (linked == null || linked.ComingSoon)
+                return LinkedState.ComingSoon;
+            if (IsDone(linked))
+                return IsActive(linked) ? LinkedState.Active : LinkedState.Inactive;
+            var project = ProjectOf(linked);
+            if (project != null)
+                return project.Paused ? LinkedState.Paused : LinkedState.Researching;
+            switch (CanStart(linked))
+            {
+                case ExpansionStartResult.Ok: return LinkedState.Startable;
+                case ExpansionStartResult.ModuleMissing: return LinkedState.NeedsModule;
+                case ExpansionStartResult.LevelTooLow:
+                case ExpansionStartResult.Unknown: return LinkedState.LevelTooLow;
+                default: return LinkedState.Blocked;
+            }
+        }
+
+        /// <summary>
+        /// 시작 판정. 모듈 가동형 = 지금 그대로 (모듈 가동 중 · 빈 일반 연구소 · 자원). 해 봄형 = 그 분야가 줄 레벨 (<see cref="RowOf"/>) 이상 · 빈 일반 연구소 · 바깥 비용.
+        /// 준비 중 = <see cref="ExpansionStartResult.ComingSoon"/>.
+        /// </summary>
         public ExpansionStartResult CanStart(LinkedResearchData linked)
         {
             if (linked == null || linked.Level == null)
                 return ExpansionStartResult.Unknown;
+            if (linked.ComingSoon)
+                return ExpansionStartResult.ComingSoon;
             if (IsDone(linked))
                 return ExpansionStartResult.AlreadyDone;
             if (ProjectOf(linked) != null)
                 return ExpansionStartResult.AlreadyResearching;
-            if (!HasModule(linked))
+            if (linked.IsExperience)
+            {
+                if (Sim.Research.Find(linked.Category) == null)
+                    return ExpansionStartResult.Unknown; // 이 판에 없는 분야
+                if (!RowReached(linked))
+                    return ExpansionStartResult.LevelTooLow;
+            }
+            else if (!HasModule(linked))
                 return ExpansionStartResult.ModuleMissing;
             if (Sim.Research.Projects.Count + GeneralProjectCount >= Sim.Research.LabSlots)
                 return ExpansionStartResult.NoFreeSlot;
-            if (!Sim.Resources.CanAfford(linked.Level.StartCost))
+            var cost = CostList(linked);
+            if (cost != null && !Sim.Resources.CanAfford(cost))
                 return ExpansionStartResult.InsufficientResources;
             return ExpansionStartResult.Ok;
         }
@@ -257,13 +486,53 @@ namespace SpaceStation.Simulation
             var result = CanStart(linked);
             if (result != ExpansionStartResult.Ok)
                 return result;
-            if (!Sim.Resources.TrySpend(linked.Level.StartCost))
+            var cost = CostList(linked);
+            if (cost != null && !Sim.Resources.TrySpend(cost))
                 return ExpansionStartResult.InsufficientResources;
-            _linkedProjects.Add(new ExpansionProject { Linked = linked, Duration = Math.Max(1f, linked.Level.Duration), PowerDemand = linked.Level.PowerDemand });
+            _linkedProjects.Add(new ExpansionProject { Linked = linked, Duration = DurationOf(linked), PowerDemand = PowerDemandOf(linked) });
             Sim.Research.ReservedSlots = GeneralProjectCount;
             Sim.Report($"연계 연구 시작: {linked.DisplayName}", true);
             Changed?.Invoke();
             return ExpansionStartResult.Ok;
+        }
+
+        /// <summary>
+        /// 연구 화면 ⑧ 해 봄형: 기록이 필요 횟수에 닿은 것을 무료 · 바로 켬 + 알림 (기록이 늘 때 · 매 틱 — 불러온 세이브 · 레벨 대기도 여기서).
+        /// 연구 중이었으면 진행을 끝내고 시작 비용을 돌려줌 (저장 한도를 넘는 몫은 버려짐). 반환 = 하나라도 켰는지.
+        /// </summary>
+        private bool CompleteByExperience()
+        {
+            bool any = false;
+            foreach (var l in _config.Linked)
+            {
+                if (l == null || !l.IsExperience || l.ComingSoon || _linkedDone.Contains(l) || !HasExperience(l))
+                    continue;
+                if (_config.ExperienceWaitsForRow && !RowReached(l))
+                    continue; // 설정: 줄 레벨에 닿을 때까지 기다림 (기본 끔)
+                string refund = "";
+                var project = ProjectOf(l);
+                if (project != null)
+                {
+                    _linkedProjects.Remove(project);
+                    var cost = CostList(l);
+                    if (cost != null)
+                        foreach (var a in cost)
+                            Sim.Resources.AddStock(a.Type, a.Amount);
+                    refund = " · 연구 중이던 시작 비용을 돌려받음";
+                }
+                _linkedDone.Add(l);
+                any = true;
+                Sim.Report($"해 봄: {l.DisplayName} 켜짐{refund}", true);
+                LinkedCompleted?.Invoke(l);
+                LinkedByExperience?.Invoke(l);
+            }
+            if (!any)
+                return false;
+            Sim.Research.ReservedSlots = GeneralProjectCount;
+            RefreshActiveData();
+            RefreshLinkedEffects(true);
+            Changed?.Invoke();
+            return true;
         }
 
         public bool Cancel(LinkedResearchData linked)
@@ -418,6 +687,7 @@ namespace SpaceStation.Simulation
 
         public override void Tick(float dt)
         {
+            CompleteByExperience(); // 연구 화면 ⑧ 해 봄 (불러온 기록 · 줄 레벨 대기 — 해 봄형이 없으면 아무것도 안 함)
             RefreshActiveData();
             RecipeSlots = CountRecipeSlots();
             Sim.Research.ReservedSlots = GeneralProjectCount;
@@ -429,8 +699,8 @@ namespace SpaceStation.Simulation
             for (int i = 0; i < _linkedProjects.Count; i++)
             {
                 var p = _linkedProjects[i];
-                // 필요한 모듈을 잃으면 멈춤 (진행률 유지)
-                Advance(p, i >= free || !_activeData.Contains(p.Linked.RequiredModule), rate, dt);
+                // 필요한 모듈을 잃으면 멈춤 (진행률 유지) — 해 봄형은 모듈이 없음 (슬롯만)
+                Advance(p, i >= free || (!p.Linked.IsExperience && !_activeData.Contains(p.Linked.RequiredModule)), rate, dt);
             }
             // 통합 연구: 레벨 연구 · 연계 연구가 쓰고 남은 일반 슬롯에서 (모자라면 멈춤, 진행률 유지)
             for (int i = 0; i < _bridgeProjects.Count; i++)
@@ -486,7 +756,7 @@ namespace SpaceStation.Simulation
             _activeData.Clear();
             foreach (var m in Sim.Grid.Modules)
             {
-                if (m.Data == null || !Sim.Connectivity.IsActive(m) || Sim.Damage.IsDamaged(m) || Sim.IsHalted(m))
+                if (m.Data == null || !Sim.IsRunning(m) || Sim.Damage.IsDamaged(m) || Sim.IsHalted(m))
                     continue;
                 _activeData.Add(m.Data);
             }
@@ -499,21 +769,23 @@ namespace SpaceStation.Simulation
             {
                 if (m.Data == null || m.Data.RecipeSlots <= 0)
                     continue;
-                if (!Sim.Connectivity.IsActive(m) || Sim.Damage.IsDamaged(m) || Sim.IsHalted(m))
+                if (!Sim.IsRunning(m) || Sim.Damage.IsDamaged(m) || Sim.IsHalted(m))
                     continue;
                 n += m.Data.RecipeSlots;
             }
             return n;
         }
 
-        /// <summary>켜진 연계 연구가 바뀌면 효과를 다시 넣음 (모듈을 잃거나 다시 지었을 때).</summary>
+        /// <summary>켜진 연계 연구가 바뀌면 효과를 다시 넣음 (모듈을 잃거나 다시 지었을 때). 해 봄형은 마치면 늘 켜짐, 준비 중은 늘 꺼짐 (⑧).</summary>
         private void RefreshLinkedEffects(bool force)
         {
             var key = new System.Text.StringBuilder();
             _linkedModifiers.Clear();
             foreach (var l in _config.Linked)
             {
-                if (l == null || !_linkedDone.Contains(l) || l.RequiredModule == null || !_activeData.Contains(l.RequiredModule))
+                if (l == null || !_linkedDone.Contains(l) || l.ComingSoon)
+                    continue;
+                if (!l.IsExperience && (l.RequiredModule == null || !_activeData.Contains(l.RequiredModule)))
                     continue;
                 key.Append(l.name).Append('|');
                 _linkedModifiers.AddRange(l.Level.Modifiers);
@@ -654,9 +926,9 @@ namespace SpaceStation.Simulation
             foreach (var p in s.LinkedProjects)
             {
                 var l = FindLinked(p.Name);
-                if (l == null || _linkedDone.Contains(l) || ProjectOf(l) != null)
+                if (l == null || l.ComingSoon || _linkedDone.Contains(l) || ProjectOf(l) != null)
                     continue;
-                _linkedProjects.Add(new ExpansionProject { Linked = l, Progress = Mathf.Clamp(p.Progress, 0f, 0.999f), Duration = Math.Max(1f, l.Level.Duration), PowerDemand = l.Level.PowerDemand });
+                _linkedProjects.Add(new ExpansionProject { Linked = l, Progress = Mathf.Clamp(p.Progress, 0f, 0.999f), Duration = DurationOf(l), PowerDemand = PowerDemandOf(l) });
             }
             // 연구 화면 ① 통합 연구 (옛 세이브 = 빈 목록 → 아무 다리도 마치지 않은 상태)
             if (s.Bridges != null)

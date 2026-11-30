@@ -124,7 +124,7 @@ namespace SpaceStation.Simulation
             int range = GridRange; // ⑦ 부하 분산 (다리)까지 — 모듈마다 다시 묻지 않게 한 번
             foreach (var m in Sim.Grid.Modules)
             {
-                if (m == exclude || !IsPowerSource(m.Data) || !Sim.Connectivity.IsActive(m) || Sim.Damage.IsDamaged(m))
+                if (m == exclude || !IsPowerSource(m.Data) || !Sim.IsRunning(m) || Sim.Damage.IsDamaged(m))
                     continue;
                 if (Distance(cells, m.Cells) <= range)
                     return true;
@@ -134,7 +134,7 @@ namespace SpaceStation.Simulation
 
         /// <summary>과부하: 가동 중인 대전력 기본 모듈이 배전 범위 밖.</summary>
         public bool IsOverloaded(ModuleInstance module)
-            => Comfort != null && module != null && IsHeavyBasic(module.Data) && Sim.Connectivity.IsActive(module) && !InReach(module.Cells, module);
+            => Comfort != null && module != null && IsHeavyBasic(module.Data) && Sim.IsRunning(module) && !InReach(module.Cells, module);
 
         // ---------------- 글 ----------------
 

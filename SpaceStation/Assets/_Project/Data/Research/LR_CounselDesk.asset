@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb62ba3c3de152d4ea51cf1d8227dae1, type: 3}
+  m_Name: LR_CounselDesk
+  m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.LinkedResearchData
+  _displayName: "\uC0C1\uB2F4 \uCC3D\uAD6C"
+  _category: 4
+  _requiredModule: {fileID: 0}
+  _level:
+    StartCost: []
+    PowerDemand: 0
+    Duration: 1
+    Description: "\uC8FC\uBBFC \uBA85\uB2E8\uC5D0 \uBD88\uB9CC \uC6D0\uC778 \uC544\uC774\uCF58"
+    Modifiers:
+    - Stat: 47
+      Value: 1
+  _kind: 1
+  _experienceKey: request
+  _experienceCount: 1
+  _experienceText: "\uB0B4\uBD80\uC5D0\uC11C \uC8FC\uBBFC \uC694\uCCAD 1\uD68C \uB4E4\uC5B4\uC8FC\uAE30"
+  _row: 0
+  _comingSoon: 0
+  _bracket: 2

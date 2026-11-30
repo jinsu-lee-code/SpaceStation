@@ -57,6 +57,14 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 7855b13f9abdf4e4a8e4564cc9e41fee, type: 2}
   - {fileID: 11400000, guid: 5402d32c490c73146b91a7478785f64a, type: 2}
   - {fileID: 11400000, guid: 61cacbd92367c984db1a719d54739cde, type: 2}
+  - {fileID: 11400000, guid: 574aaf8d8d9a4a57bcfe038878c59327, type: 2}
+  - {fileID: 11400000, guid: 6d4b057f0d8142068039dbff96bd7314, type: 2}
+  - {fileID: 11400000, guid: b60c38205f3244a88aeeac2a34e4f9b6, type: 2}
+  - {fileID: 11400000, guid: 86eca36abaed41f0bae987fff14a2144, type: 2}
+  - {fileID: 11400000, guid: 8d7dffca0b624693b01f9ebeaaf6a2e5, type: 2}
+  - {fileID: 11400000, guid: 031f53d5510c40469855a6fadd034502, type: 2}
+  - {fileID: 11400000, guid: c3f1a7d25e8b4f6091a2b3c4d5e6f701, type: 2}
+  - {fileID: 11400000, guid: 1e72898506db4eaaaef59dce3320c1ac, type: 2}
   _bridges:
   - {fileID: 11400000, guid: a3c71387a6724ff4f9c8430d9c00bb94, type: 2}
   - {fileID: 11400000, guid: 73fbbe1a2b0a3094386abb444edc7328, type: 2}
@@ -66,3 +74,49 @@ MonoBehaviour:
   - {fileID: 11400000, guid: b000d8840b930524086850599c8a448d, type: 2}
   - {fileID: 11400000, guid: d18e0231cd953ab4f88b78c41b6c8bc0, type: 2}
   _shadowLevelOffset: 1
+  _linkedBrackets:
+  - Grade: 2
+    Row: 3
+    StartCost:
+    - Type: 1
+      Amount: 60
+    - Type: 2
+      Amount: 60
+    - Type: 4
+      Amount: 120
+    PowerDemand: 10
+    Duration: 150
+  - Grade: 4
+    Row: 5
+    StartCost:
+    - Type: 1
+      Amount: 80
+    - Type: 2
+      Amount: 80
+    - Type: 4
+      Amount: 200
+    PowerDemand: 14
+    Duration: 180
+  - Grade: 6
+    Row: 7
+    StartCost:
+    - Type: 1
+      Amount: 120
+    - Type: 2
+      Amount: 120
+    - Type: 4
+      Amount: 320
+    PowerDemand: 20
+    Duration: 240
+  - Grade: 7
+    Row: 8
+    StartCost:
+    - Type: 1
+      Amount: 160
+    - Type: 2
+      Amount: 160
+    - Type: 4
+      Amount: 420
+    PowerDemand: 26
+    Duration: 300
+  _experienceWaitsForRow: 1

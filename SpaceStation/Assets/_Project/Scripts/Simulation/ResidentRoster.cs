@@ -47,6 +47,37 @@ namespace SpaceStation.Simulation
         HardHome = 4,
     }
 
+    /// <summary>연구 화면 ⑧ 상담 창구: 주민 불만 원인의 종류 (주민 명단 아이콘, 세이브에 남지 않음).</summary>
+    public enum ResidentComplaint
+    {
+        None = 0,
+        /// <summary>집 없음 (이탈 순서 점수가 가장 큼 — 늘 맨 앞 원인).</summary>
+        Homeless = 1,
+        /// <summary>집이 힘듦 (M-120 집 환경 고리 — 판이 정하는 열 · 방사선 견딤).</summary>
+        HardHome = 2,
+        /// <summary>특성 하나가 만족도를 깎음 (<see cref="ComplaintCause.Trait"/>).</summary>
+        Trait = 3,
+    }
+
+    /// <summary>연구 화면 ⑧ 상담 창구: 한 주민의 가장 큰 불만 원인 (<see cref="ResidentRoster.ComplaintOf"/>).</summary>
+    public readonly struct ComplaintCause
+    {
+        public readonly ResidentComplaint Kind;
+        /// <summary><see cref="ResidentComplaint.Trait"/>일 때 그 특성.</summary>
+        public readonly ResidentTrait Trait;
+        /// <summary>그 원인이 깎는 본인 만족도 보정 (0 이하, 집 없음은 0).</summary>
+        public readonly float Mood;
+
+        public ComplaintCause(ResidentComplaint kind, ResidentTrait trait, float mood)
+        {
+            Kind = kind;
+            Trait = trait;
+            Mood = mood;
+        }
+
+        public bool Any => Kind != ResidentComplaint.None;
+    }
+
     /// <summary>REVIEW_1115 5번: 새로 도착하는 주민 대신 들어올 주민 (떠났던 주민의 귀환).</summary>
     public sealed class ResidentTemplate
     {
@@ -103,6 +134,8 @@ namespace SpaceStation.Simulation
         // 시뮬레이션이 연결
         internal StationGrid Grid;
         internal StationConnectivity Connectivity;
+        /// <summary>연구 화면 ⑧ 가동 판정 (<see cref="StationSimulation.IsRunning"/> — 비상 연결 유예 중도 가동). null이면 연결만 봄.</summary>
+        internal Func<ModuleInstance, bool> Running;
         internal Func<ModuleInstance, float> Housing;
         internal Func<ModuleInstance, float> Strength;
         internal ResearchEffects Effects;
@@ -366,6 +399,50 @@ namespace SpaceStation.Simulation
             return d;
         }
 
+        /// <summary>연구 화면 ⑧ 상담 창구 (연계 연구)가 켜져 주민 명단에 불만 원인을 보이는지.</summary>
+        public bool ShowComplaintCause => Effects != null && Effects.ResidentComplaintCause;
+
+        /// <summary>
+        /// 연구 화면 ⑧ 상담 창구: 만족도가 낮은 주민의 가장 큰 불만 원인 — 지금 만족도 계산의 재료 그대로 (<see cref="Discontent"/> · <see cref="PersonalMood"/>).
+        /// 집 없음 → 맨 앞. 아니면 본인 보정 가운데 가장 크게 깎는 것 (특성 하나 · 집이 힘듦). 본인 보정 합이 0 이상이고 집이 힘들지 않으면 원인 없음.
+        /// 정거장 전체 만족도 상한 (요구 · 서비스)은 주민 한 명의 원인이 아니라 여기서 다루지 않음. 읽기만 함.
+        /// </summary>
+        public ComplaintCause ComplaintOf(Resident r)
+        {
+            if (r == null)
+                return default;
+            if (r.Home == null)
+                return new ComplaintCause(ResidentComplaint.Homeless, default, 0f);
+            float total = 0f, worst = 0f;
+            var kind = ResidentComplaint.None;
+            ResidentTrait trait = default;
+            foreach (var t in r.Traits)
+            {
+                float v = MoodContribution(r, t);
+                total += v;
+                if (v < worst - 1e-4f)
+                {
+                    worst = v;
+                    kind = ResidentComplaint.Trait;
+                    trait = t;
+                }
+            }
+            bool stressed = StressAt(r, r.Home) > 0f;
+            if (stressed)
+            {
+                float v = -StressMoodPerResident;
+                total += v;
+                if (kind == ResidentComplaint.None || v <= worst)
+                {
+                    worst = v;
+                    kind = ResidentComplaint.HardHome;
+                }
+            }
+            if (!stressed && total >= -1e-4f)
+                return default; // 만족도가 낮지 않음 (깎는 특성이 있어도 다른 특성이 메움)
+            return kind == ResidentComplaint.None ? default : new ComplaintCause(kind, trait, Math.Min(0f, worst));
+        }
+
         private float Value(ResidentTrait trait) => _config.Get(trait)?.PerResident ?? 0f;
 
         private float MoodContribution(Resident r, ResidentTrait trait)
@@ -596,7 +673,7 @@ namespace SpaceStation.Simulation
             return true;
         }
 
-        private bool IsActive(ModuleInstance m) => Connectivity == null || Connectivity.IsActive(m);
+        private bool IsActive(ModuleInstance m) => Running != null ? Running(m) : Connectivity == null || Connectivity.IsActive(m);
 
         private static bool Contains(IReadOnlyList<ModuleData> list, ModuleData data)
         {

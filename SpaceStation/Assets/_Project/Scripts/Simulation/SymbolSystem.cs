@@ -67,7 +67,7 @@ namespace SpaceStation.Simulation
         public float RaidBonus => Started ? Math.Min(_config.MaxRaidBonus, _config.RaidStep * Level) : 0f;
 
         private bool Running(ModuleInstance m)
-            => m.Data == _config.Symbol && Sim.Connectivity.IsActive(m) && !Sim.Damage.IsDamaged(m) && !Sim.IsHalted(m);
+            => m.Data == _config.Symbol && Sim.IsRunning(m) && !Sim.Damage.IsDamaged(m) && !Sim.IsHalted(m);
 
         public override void Tick(float dt)
         {

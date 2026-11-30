@@ -74,7 +74,7 @@ namespace SpaceStation.Simulation
     ///   빈 연구소 · 자원 부족 → 시작 가능이지만 지금은 못 함 (<see cref="ResearchLevelNode.CanStartNow"/> = false, 까닭 글 있음)
     /// - 그보다 뒤 레벨 = 아직: 자기 등급 · 인구 조건이 안 되면 그 까닭 (옛 창과 같은 글), 되면 "Lv.N 먼저"
     /// - 대표 비용 = 가장 모자란 자원 (재고 / 필요가 가장 낮은 것), 모자란 것이 없으면 가장 큰 비용
-    /// - ④ 레시피 가지 = <see cref="Recipes"/> (<see cref="ResearchRecipeBranch"/>)
+    /// - ④ 레시피 가지 = <see cref="Recipes"/> (<see cref="ResearchRecipeBranch"/>, 줄기 오른쪽), ⑧ 연계 가지 = <see cref="Linked"/> (<see cref="ResearchLinkedBranch"/>, 줄기 왼쪽)
     /// 공통 코드 (main): 판 전용 시스템을 부르지 않음.
     /// </summary>
     public sealed class ResearchTreeModel
@@ -94,6 +94,9 @@ namespace SpaceStation.Simulation
 
         /// <summary>④ 그 분야의 레시피 가지 (줄기 오른쪽 네모, <see cref="Refresh(StationSimulation, ResearchCategory, bool)"/>가 함께 채움).</summary>
         public ResearchRecipeBranch Recipes { get; } = new ResearchRecipeBranch();
+
+        /// <summary>⑧ 그 분야의 연계 가지 (줄기 왼쪽 방패, <see cref="Refresh(StationSimulation, ResearchCategory, bool)"/>가 함께 채움).</summary>
+        public ResearchLinkedBranch Linked { get; } = new ResearchLinkedBranch();
 
         /// <summary>⑥ 상하좌우 다리 마름모 넷 (배치를 받는 <see cref="Refresh(StationSimulation, ResearchScreenLayout, bool)"/>가 함께 채움).</summary>
         public ResearchBridgeModel Bridges { get; } = new ResearchBridgeModel();
@@ -120,6 +123,7 @@ namespace SpaceStation.Simulation
             for (int i = 0; i < Levels; i++)
                 Fill(_nodes[i], sim, project, usePoint);
             Recipes.Refresh(sim, category);
+            Linked.Refresh(sim, category);
         }
 
         /// <summary>⑥ 그 배치의 가운데 분야 노드 8 · 레시피 가지 + 상하좌우 다리 넷.</summary>

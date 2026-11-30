@@ -96,7 +96,7 @@ namespace SpaceStation.Simulation
                 if (_config.Sensor == null)
                     return true;
                 foreach (var m in Sim.Grid.Modules)
-                    if (m.Data == _config.Sensor && Sim.Connectivity.IsActive(m))
+                    if (m.Data == _config.Sensor && Sim.IsRunning(m))
                         return true;
                 return false;
             }
@@ -151,6 +151,14 @@ namespace SpaceStation.Simulation
         /// </summary>
         public int Reach => Sim != null ? Sim.Effects.OreVeinReach : 0;
 
+        /// <summary>
+        /// 광맥을 다 캔 뒤 새 신호까지 (초) = 판 설정 <see cref="OreVeinConfig.RespawnDelay"/>, 연구 화면 ⑧ 탐광 (연계, 해 봄형)이 켜지면 그 값 (늘리지는 않음 —
+        /// <see cref="ResearchEffects.VeinRespawnDelay"/>). 탐광이 없으면 판 설정값 그대로.
+        /// </summary>
+        public float RespawnDelay => Sim != null ? Sim.Effects.VeinRespawnDelay(_config.RespawnDelay) : _config.RespawnDelay;
+
+        /// <summary>다음 신호까지 남은 초 (기다리는 중이 아니면 -1, 화면 · 시험).</summary>
+        public float RespawnRemaining => _respawn;
 
         /// <summary>도킹 정보 한 줄 (선택 창 등). 도킹이 아니면 null.</summary>
         public string DockInfo(ModuleInstance module)
@@ -195,7 +203,7 @@ namespace SpaceStation.Simulation
         {
             int reach = Reach;
             foreach (var m in _docks)
-                if (Sim.Connectivity.IsActive(m) && Within(m, site.Cell, reach))
+                if (Sim.IsRunning(m) && Within(m, site.Cell, reach))
                     return true;
             return false;
         }
@@ -263,7 +271,7 @@ namespace SpaceStation.Simulation
             }
             foreach (var m in _docks)
             {
-                if (!Sim.Connectivity.IsActive(m))
+                if (!Sim.IsRunning(m))
                     continue;
                 EnsureTracked(m);
                 float produced = _baseMetal * Sim.GetModuleEfficiency(m) * dt; // 효율에 이 시스템의 배율도 들어 있음
@@ -292,6 +300,9 @@ namespace SpaceStation.Simulation
             }
             if (_respawn >= 0f && dt > 0f)
             {
+                float delay = RespawnDelay;
+                if (delay < _config.RespawnDelay)
+                    _respawn = Math.Min(_respawn, delay); // 연구 화면 ⑧ 탐광: 기다리는 중에 켜져도 (불러온 판 포함) 남은 시간이 새 값을 넘지 않게 — 없으면 그대로
                 _respawn -= dt;
                 if (_respawn < 0f)
                 {
@@ -344,7 +355,7 @@ namespace SpaceStation.Simulation
                 if (site.Kind != SiteKind.Asteroid || site.Reserve <= 0f)
                     continue;
                 foreach (var m in _docks)
-                    if (!_onVein.ContainsKey(m) && Sim.Connectivity.IsActive(m) && Within(m, site.Cell, reach))
+                    if (!_onVein.ContainsKey(m) && Sim.IsRunning(m) && Within(m, site.Cell, reach))
                         _onVein[m] = site;
             }
         }
@@ -363,11 +374,25 @@ namespace SpaceStation.Simulation
                     docks++;
                 }
             }
+            float delay = RespawnDelay; // 연구 화면 ⑧ 탐광 (없으면 판 설정값)
             if (_respawn < 0f)
-                _respawn = _config.RespawnDelay;
-            Sim.Report($"{MeteorShowerSystem.DirectionName(site.Direction)} 광맥을 다 캤습니다 · 붙어 있던 도킹 {docks}개가 바닥 생산 ({_config.Floor * 100f:0}%) · 새 신호는 {_config.RespawnDelay / 60f:0.#}분 뒤", false);
+                _respawn = delay;
+            Sim.Report($"{MeteorShowerSystem.DirectionName(site.Direction)} 광맥을 다 캤습니다 · 붙어 있던 도킹 {docks}개가 바닥 생산 ({_config.Floor * 100f:0}%) · 새 신호는 {Minutes(delay)}분 뒤{ProspectingNote(delay)}", false);
             VeinExhausted?.Invoke(site);
+            Sim.Experience.Mark(ExperienceKeys.VeinExhausted); // 연구 화면 ⑧ 해 봄 기록 (탐광 — 알림 순서: 다 캔 알림 다음에 "해 봄: 탐광 켜짐")
+            // ⑧ 이 기록으로 탐광이 방금 켜졌으면 (첫 광맥) 기다리던 시간도 바로 새 값으로 줄이고 한 줄 더 알림 (위 알림은 켜지기 전 값)
+            float now = RespawnDelay;
+            if (_respawn > now)
+            {
+                _respawn = now;
+                Sim.Report($"탐광: 새 광맥 신호가 {Minutes(now)}분 뒤로 당겨졌습니다", true);
+            }
         }
+
+        private static string Minutes(float seconds) => (seconds / 60f).ToString("0.#");
+
+        /// <summary>탐광이 켜져 판 설정보다 짧으면 " (탐광)" — 없으면 빈 글.</summary>
+        private string ProspectingNote(float delay) => delay < _config.RespawnDelay - 1e-3f ? " (탐광)" : string.Empty;
 
         private void EnsureTracked(ModuleInstance m)
         {

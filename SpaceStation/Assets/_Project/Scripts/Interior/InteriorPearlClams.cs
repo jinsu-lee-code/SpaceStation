@@ -162,13 +162,19 @@ namespace SpaceStation.Interior
             _game.Tick(dt);         // 쉬는 동안도 (뚜껑이 천천히 열림)
             if (_game.Playing && KeyBindings.WasPressed(GameAction.Interact))
                 TryCatch();
+            bool walkedOff = false;
             if ((_game.Playing || _game.Current == PearlClamGame.Phase.Countdown) && !NearStage())
             {
                 _game.Finish();
                 Notice("잡기 단을 떠나서 끝났어요", 2f);
+                walkedOff = true;
             }
             if (before != PearlClamGame.Phase.Done && _game.Current == PearlClamGame.Phase.Done)
+            {
+                if (!walkedOff)
+                    InteriorExperienceMarks.Game("pearl-clams"); // 연구 화면 ⑧ 해 봄 기록 (잡기 단을 떠나 끝낸 판은 빼고)
                 EndGame();
+            }
             // 남은 시간 째깍: 5초부터 1초마다 (보이는 남은 초가 바뀌는 순간)
             int left = _game.Playing ? Mathf.CeilToInt(_game.Remaining) : -1;
             if (left != _tickLeft && left >= 1 && left <= 5)

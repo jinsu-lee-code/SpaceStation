@@ -51,6 +51,7 @@ namespace SpaceStation.Building
             _sim.Grid.ModuleRemoved += HandleModuleRemoved;
             _sim.Grid.ModuleMoved += HandleModuleMoved;
             _sim.Connectivity.ActiveStateChanged += HandleActiveStateChanged;
+            _sim.DisconnectGraceEnded += HandleGraceEnded; // 연구 화면 ⑧ 비상 연결이 끝나 멈춤
             _sim.Damage.Damaged += HandleDamaged;
             _sim.Damage.RepairStarted += HandleRepairStarted;
             _sim.Damage.Repaired += HandleRepaired;
@@ -71,6 +72,7 @@ namespace SpaceStation.Building
             _sim.Grid.ModuleRemoved -= HandleModuleRemoved;
             _sim.Grid.ModuleMoved -= HandleModuleMoved;
             _sim.Connectivity.ActiveStateChanged -= HandleActiveStateChanged;
+            _sim.DisconnectGraceEnded -= HandleGraceEnded;
             _sim.Damage.Damaged -= HandleDamaged;
             _sim.Damage.RepairStarted -= HandleRepairStarted;
             _sim.Damage.Repaired -= HandleRepaired;
@@ -117,6 +119,7 @@ namespace SpaceStation.Building
 
         private void Update()
         {
+            UpdateBlinking(); // 연구 화면 ⑧ 비상 연결 (유예 중인 모듈이 없으면 바로 돌아옴)
             if (_damageHold.Count == 0)
                 return;
             _releaseBuffer.Clear();
@@ -213,7 +216,7 @@ namespace SpaceStation.Building
                 view = go.AddComponent<ModuleView>();
             view.Initialize(module, _selectionRimMaterial, _wornRimMaterial, _wornRimStyle);
             // 연결 재계산은 시뮬레이션이 이미 끝냈으므로 현재 상태를 바로 반영
-            view.SetOperational(_sim.Connectivity.IsActive(module));
+            ApplyPowerLook(module, view); // 연구 화면 ⑧ 비상 연결 유예 중도 가동 모습 (+ 밝기 깜빡임)
             // 불러온 판: 이미 파손·노후된 모듈은 생성 즉시 표시 (평소 새 모듈은 둘 다 해당 없음)
             if (_sim.Damage.TryGetInfo(module, out var damage))
                 view.SetDamageVisual(damage.IsRepairing ? ModuleDamageVisual.Repairing : ModuleDamageVisual.Damaged);
@@ -224,6 +227,7 @@ namespace SpaceStation.Building
 
         private void HandleModuleRemoved(ModuleInstance module)
         {
+            _blinking.Remove(module); // 연구 화면 ⑧ 유예 중 철거 · 파괴
             if (_views.TryGetValue(module, out var view))
             {
                 _views.Remove(module);
@@ -244,7 +248,56 @@ namespace SpaceStation.Building
         private void HandleActiveStateChanged(ModuleInstance module, bool active)
         {
             if (_views.TryGetValue(module, out var view))
-                view.SetOperational(active);
+                ApplyPowerLook(module, view); // 연구 화면 ⑧ 끊겨도 비상 연결 유예 중이면 가동 모습 + 밝기 깜빡임 (시뮬레이션이 먼저 받아 유예가 이미 정해짐)
+        }
+
+        private void HandleGraceEnded(ModuleInstance module)
+        {
+            if (_views.TryGetValue(module, out var view))
+                ApplyPowerLook(module, view); // 유예 끝 = 지금처럼 비활성 모습 (깜빡임 끝)
+        }
+
+        // ---------------- 연구 화면 ⑧ 비상 연결 깜빡임 (사용자 결정 2026-11-30 "3D 모듈 밝기 깜빡임") ----------------
+
+        private readonly HashSet<ModuleInstance> _blinking = new HashSet<ModuleInstance>();
+        private readonly List<ModuleInstance> _blinkScratch = new List<ModuleInstance>();
+
+        /// <summary>
+        /// 가동 모습 (<see cref="ModuleView.PowerLookOf"/>)을 뷰에 반영: 멈춤 = 어둡게 (지금 그대로), 유예 중 = 가동 모습 + 남은 초를 넘겨 밝기 깜빡임.
+        /// 유예 중인 모듈은 <see cref="_blinking"/>에 두고 <see cref="UpdateBlinking"/>이 남은 초를 프레임마다 넘김 (빨라지는 깜빡임). 비상 연결이 없으면 On / Off만 = 지금과 같음.
+        /// </summary>
+        private void ApplyPowerLook(ModuleInstance module, ModuleView view)
+        {
+            var look = ModuleView.PowerLookOf(_sim, module);
+            view.SetOperational(look != ModulePowerLook.Off);
+            bool blink = look == ModulePowerLook.EmergencyBlink;
+            view.SetEmergencyLink(blink ? _sim.DisconnectGraceLeft(module) : 0f);
+            if (blink)
+                _blinking.Add(module);
+            else
+                _blinking.Remove(module);
+        }
+
+        /// <summary>유예 중인 모듈 뷰에 남은 초를 넘김 (없으면 아무것도 안 함). 끝은 <see cref="HandleGraceEnded"/> · 다시 이어짐은 연결 알림이 먼저 받지만, 놓쳐도 여기서 정리.</summary>
+        private void UpdateBlinking()
+        {
+            if (_blinking.Count == 0)
+                return;
+            _blinkScratch.Clear();
+            _blinkScratch.AddRange(_blinking);
+            for (int i = 0; i < _blinkScratch.Count; i++)
+            {
+                var module = _blinkScratch[i];
+                if (!_views.TryGetValue(module, out var view) || view == null)
+                {
+                    _blinking.Remove(module);
+                    continue;
+                }
+                if (_sim.InDisconnectGrace(module))
+                    view.SetEmergencyLink(_sim.DisconnectGraceLeft(module));
+                else
+                    ApplyPowerLook(module, view);
+            }
         }
 
         private void HandleDamaged(DamageInfo info)
