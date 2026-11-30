@@ -108,6 +108,32 @@ namespace SpaceStation.Simulation
         /// <summary>"거주 쪽 먼저"가 돌고 있음 (튕김 · 장갑 격벽 끌어오기 차례).</summary>
         public static bool HomesFirst(StationSimulation sim) => ActiveRule(sim) == DefenseRule.Habitat;
 
+        /// <summary>
+        /// 반격할 포탑이 있는지 (사용자 결정 2026-11-30): 포탑 계통 (<see cref="ModuleData.IsTurret"/>) 중 가동률 &gt; 0인 것이 하나라도 있음.
+        /// 없으면 습격 포격을 격추할 수 없어 반격도 없음 → 노림 글 = "반격할 포탑 없음" · 3D 조준 테 숨김. 읽기만 (모듈 전체를 훑음 — 화면은 몇 번에 한 번만 부름).
+        /// </summary>
+        public static bool CanCounter(StationSimulation sim)
+        {
+            if (sim == null || sim.Grid == null || sim.Defense == null)
+                return false;
+            foreach (var m in sim.Grid.Modules)
+                if (m.Data != null && m.Data.IsTurret && sim.Defense.GetStrength(m) > 0f)
+                    return true;
+            return false;
+        }
+
+        /// <summary>포탑 계통 모듈 수 (가동률과 상관없이 — "반격할 포탑 없음" 까닭 글).</summary>
+        public static int TurretCount(StationSimulation sim)
+        {
+            if (sim == null || sim.Grid == null)
+                return 0;
+            int n = 0;
+            foreach (var m in sim.Grid.Modules)
+                if (m.Data != null && m.Data.IsTurret)
+                    n++;
+            return n;
+        }
+
         // ---------------- 습격 반격 ----------------
 
         /// <summary>

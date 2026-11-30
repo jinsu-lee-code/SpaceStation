@@ -82,13 +82,28 @@ namespace SpaceStation.UI
             return $"\n<size=85%>{HudTheme.Icon(IconName)} <color={HudText.Muted}>노림</color> {Threat(sim, turret)}{RuleSuffix(sim)}</size>";
         }
 
-        /// <summary>습격 창 한 줄 (습격 중 · 무료 등급부터): "{조준} 포탑 반격 노림 <b>기함 방패 발생기</b> (12/12) · 규칙 큰 것 먼저". 보이지 않으면 null.</summary>
+        /// <summary>
+        /// 습격 창 한 줄 (습격 중 · 무료 등급부터): "{조준} 포탑 반격 노림 <b>기함 방패 발생기</b> (12/12) · 규칙 큰 것 먼저". 보이지 않으면 null.
+        /// 가동 중인 포탑이 없으면 (사용자 결정 2026-11-30) "{조준} <b>반격할 포탑 없음</b> (포탑 3곳 모두 가동률 0)".
+        /// </summary>
         public static string RaidLine(StationSimulation sim)
         {
             var raid = sim != null ? sim.RaidFleet : null;
             if (raid == null || !raid.Active || !DefensePriority.Shown(sim))
                 return null;
+            if (!DefensePriority.CanCounter(sim))
+                return $"{HudTheme.Icon(IconName)} <b>{NoCounterText}</b> <color={HudText.Muted}>({NoCounterWhy(sim)})</color>{RuleSuffix(sim)}";
             return $"{HudTheme.Icon(IconName)} <color={HudText.Muted}>포탑 반격 노림</color> {CounterText(raid, raid.CounterTargetNow)}{RuleSuffix(sim)}";
+        }
+
+        /// <summary>반격할 포탑이 없을 때 노림 글 (습격 창 · 포탑 정보 창).</summary>
+        public const string NoCounterText = "반격할 포탑 없음";
+
+        /// <summary>까닭: "포탑 없음" · "포탑 1곳 가동률 0" · "포탑 3곳 모두 가동률 0".</summary>
+        private static string NoCounterWhy(StationSimulation sim)
+        {
+            int n = DefensePriority.TurretCount(sim);
+            return n == 0 ? "포탑 없음" : n == 1 ? "포탑 1곳 가동률 0" : $"포탑 {n}곳 모두 가동률 0";
         }
 
         /// <summary>노림 줄 끝 "· 규칙 ○○" (요격 교범 뒤에만).</summary>
@@ -104,9 +119,14 @@ namespace SpaceStation.UI
         /// </summary>
         public static string Threat(StationSimulation sim, ModuleInstance turret)
         {
-            if (sim.Defense.GetStrength(turret) <= 0f)
-                return "멈춤 (가동률 0 · 격추 · 반격 없음)";
             var raid = sim.RaidFleet;
+            if (sim.Defense.GetStrength(turret) <= 0f)
+            {
+                // 습격 중인데 가동 중인 포탑이 하나도 없음 = 반격 없음 (사용자 결정 2026-11-30 — 습격 창 줄과 같은 말)
+                if (raid != null && raid.Active && !DefensePriority.CanCounter(sim))
+                    return $"멈춤 (가동률 0) · <b>{NoCounterText}</b>";
+                return "멈춤 (가동률 0 · 격추 · 반격 없음)";
+            }
             if (raid != null && raid.Active)
                 return "반격 " + CounterText(raid, raid.CounterTargetNow);
             int radius = sim.Defense.Effects.TurretRadius(turret.Data);
