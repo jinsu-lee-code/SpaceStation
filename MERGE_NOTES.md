@@ -4430,3 +4430,16 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드. tycoon만: `LR_FieldManual` "(준비 중)" 뗌 · `_remoteRepairCooldown` 값 · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.
+
+
+## M-419. 연구 화면 ⑩-7 — 방어 목표 우선순위 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30): 운석 쪽은 차례만 (격추 확률 그대로) · 큰 것 먼저 = 방패 발생기 → 함교 · 기함 파츠 = 주포 → 방패 → 격납고 → 엔진 → 함교 · 노림 표시 = 정보 창 + 습격 창 줄 **+ 3D 조준 테 (다음 M에서)**.
+
+- 새 파일 `Simulation/DefensePriority` · `Simulation/DefensePrioritySystem` · `UI/DefensePriorityUi` · 시험 `DefensePriorityTests` 6
+- `ResearchStat.DefensePriorityRules` = **53** (main 열거도 53), `RaidFleetSystem` 반격 대상 (규칙 없음 = 옛 길 · 난수 순서 그대로) · `StationMeteors` · `DefenseSystem` 튕김 · 격벽 차례, `SelectionActionsPanel` · `RaidFleetPanel` "노림" 줄, 무료 몫 등급 `_defenseTargetGrade` (**main 기본 −1 = 없음**). main에는 요격 교범 에셋이 없어 (tycoon `LR_InterceptManual`) 규칙 그대로.
+
+**확인 (tycoon)**: EditMode 1040 통과, 3번 슬롯 플레이 (기함 습격 → 습격 창 · 포탑 정보 창 노림 줄). main = port8 (18 복사 + 4 3-way, 충돌 0) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `LR_InterceptManual` · `_defenseTargetGrade` = 6 (대륙) · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.

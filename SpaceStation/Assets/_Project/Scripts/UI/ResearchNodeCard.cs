@@ -120,6 +120,8 @@ namespace SpaceStation.UI
                 case ResearchStat.RepairPriorityRules: label = "수리 순서 규칙"; kind = Kind.Flag; return;
                 // ⑩-5 이민선 예보 (2026-11-30)
                 case ResearchStat.ImmigrationForecast: label = "이민선 예보"; kind = Kind.Flag; return;
+                // ⑩-7 방어 목표 우선순위 (2026-11-30)
+                case ResearchStat.DefensePriorityRules: label = "방어 목표 규칙"; kind = Kind.Flag; return;
                 default: label = stat.ToString(); kind = Kind.Plain; return;
             }
         }
@@ -954,6 +956,8 @@ namespace SpaceStation.UI
                 sb.Append(RepairPriorityUi.CardLines(sim));
             if (RemoteRepairUi.CardShown(sim, node)) // ⑩-6 현장 교범 (끝남): 원격 현장 수리를 지금 쓸 수 있는지 / 다시 쓰기까지 · 쓰는 곳
                 sb.Append(RemoteRepairUi.CardLines(sim));
+            if (DefensePriorityUi.CanCycle(sim, node)) // ⑩-7 요격 교범 (끝남): 고른 방어 목표 규칙 · 설명 (고르기 = 셋째 단추 [규칙 바꾸기])
+                sb.Append(DefensePriorityUi.CardLines(sim));
             bool free = node.State == LinkedNodeState.ExperienceWaiting;
             if (!done && !free)
                 AppendLinkedCost(sb, sim, node);
@@ -1013,6 +1017,11 @@ namespace SpaceStation.UI
             {
                 b.Queue = true;
                 b.QueueText = RepairPriorityUi.CycleText;
+            }
+            if (DefensePriorityUi.CanCycle(sim, node)) // ⑩-7 요격 교범 (끝남) = 셋째 단추 자리 [규칙 바꾸기] (화면 QueuePinned가 받음)
+            {
+                b.Queue = true;
+                b.QueueText = DefensePriorityUi.CycleText;
             }
             return b;
         }

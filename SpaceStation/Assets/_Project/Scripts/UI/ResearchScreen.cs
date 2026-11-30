@@ -1374,6 +1374,12 @@ namespace SpaceStation.UI
                 RefreshResearch();
                 return;
             }
+            if (repairOrder != null && DefensePriorityUi.CanCycle(_c.Sim, repairOrder)) // ⑩-7 요격 교범 (끝남) = 셋째 단추 [규칙 바꾸기]
+            {
+                DefensePriorityUi.Cycle(_c.Sim);
+                RefreshResearch();
+                return;
+            }
             if (AutoCellAt(_pinned) is ResearchAutomationCell cell && cell.QueueGiver)
             {
                 if (QueueToClear())

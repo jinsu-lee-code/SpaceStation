@@ -177,6 +177,11 @@ namespace SpaceStation.Simulation
         /// 꺼짐 = 무료 몫 (판 데이터 등급부터 남은 시간만) 또는 없음 (지금 그대로).
         /// </summary>
         public bool ImmigrationForecast => Get(ResearchStat.ImmigrationForecast, 0f) > 0.5f;
+        /// <summary>
+        /// 방어 목표 규칙을 쓰는지 (요격 교범 — ⑩-7 2026-11-30, 해 봄형 연계라 익히면 늘 켜짐). 읽는 곳 = DefensePriority (습격 반격 대상 · 튕김 · 장갑 격벽 끌어오기 차례) · DefensePrioritySystem.
+        /// 꺼짐 = 반격은 살아 있는 첫 함선 · 기함은 파츠 무작위, 튕김 · 끌어오기는 지금 그대로.
+        /// </summary>
+        public bool DefensePriorityRules => Get(ResearchStat.DefensePriorityRules, 0f) > 0.5f;
 
         // 연구 화면 ① 통합 연구 (다리) 층: 다리만 정하는 새 값을 따로 읽는다 (Get과 달리 레벨 · 연계 값에 가려지지 않음).
         // ⑥ 읽는 곳: 원거리 채굴 = OreVeinSystem (타이쿤) · 열 회수 = HeatSystem.WarmMax · 피해 통제 = DamageSystem.Damage · StationEventEffects.HandleSpreadDue.

@@ -473,6 +473,7 @@ namespace SpaceStation.UI
                 int covered = defense.CountCoveredWithResearch(grid, module.Data, module.Cells) - 1; // 자신 제외, 연구 반경 반영
                 string color = EfficiencyBands.Hex(EfficiencyBands.Classify(strength), Time.time);
                 line += $"\n<size=85%><color={HudText.Muted}>방어</color> 범위 안 모듈 {covered}개 · <color={color}>가동률 {strength * 100f:0}%</color></size>";
+                line += DefensePriorityUi.TurretLine(_station.Simulation, module); // 연구 화면 ⑩-7 포탑 · 방어망이 지금 노리는 대상 (무료 등급 · 요격 교범 전이면 "")
             }
             float shield = defense.GetShieldBlockChance(grid, module);
             float intercept = defense.GetInterceptChance(grid, module);

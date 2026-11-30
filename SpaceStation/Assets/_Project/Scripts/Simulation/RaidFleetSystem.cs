@@ -640,11 +640,34 @@ namespace SpaceStation.Simulation
 
         // ---------------- 반격 · 피해 ----------------
 
-        /// <summary>습격 포격을 포탑이 격추하면 반격 (기함 단계 = 기함, 아니면 살아 있는 첫 함선).</summary>
+        /// <summary>
+        /// 연구 화면 ⑩-7: 포탑 반격이 지금 노리는 대상 (보이기 — 포탑 정보 창 · 습격 창 "노림" 줄). 요격 교범 전 = 기본 순서 (아래 반격과 같은 대상, 기함 세부 전투는 "파츠 무작위").
+        /// </summary>
+        public CounterTarget CounterTargetNow => DefensePriority.CounterTargetFor(Stage, _ships, Detailed, DefensePriority.ActiveRule(Sim));
+
+        /// <summary>
+        /// 습격 포격을 포탑이 격추하면 반격 (기함 단계 = 기함, 아니면 살아 있는 첫 함선).
+        /// 연구 화면 ⑩-7 요격 교범: 고른 규칙이 대상을 정함 (<see cref="DefensePriority.CounterTargetFor"/> — 큰 것 먼저 · 기함 파츠 먼저는 기함 파츠를 무작위 없이 겨눔).
+        /// 요격 교범 전 = 아래 기본 길 그대로 (난수 순서 포함).
+        /// </summary>
         private void HandleResolved(MeteorFlight flight)
         {
             if (!Active || !_bombarding || !Sim.MeteorShower.IsRaid || flight.InterceptedAt == null || _config.CounterDamage <= 0f)
                 return;
+            var rule = DefensePriority.ActiveRule(Sim);
+            if (rule != null)
+            {
+                var target = DefensePriority.CounterTargetFor(Stage, _ships, Detailed, rule);
+                if (!target.Valid)
+                    return;
+                if (target.RandomPart)
+                    DamageFlagship(_config.CounterDamage); // 거주 쪽 먼저 = 기함은 기본 (파츠 무작위 · 같은 난수)
+                else if (target.HasPart)
+                    DamagePart(target.Part, _config.CounterDamage); // 함교 = 선체 (방패 발생기가 살아 있으면 줄어듦)
+                else
+                    DamageShip(target.Ship, _config.CounterDamage);
+                return;
+            }
             if (Stage == RaidStage.Flagship)
                 DamageFlagship(_config.CounterDamage);
             else

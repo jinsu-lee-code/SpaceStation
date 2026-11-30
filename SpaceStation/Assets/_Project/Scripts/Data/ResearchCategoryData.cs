@@ -91,6 +91,8 @@ namespace SpaceStation.Data
         RepairPriorityRules,     // 1이면 수리 순서 규칙 (확산 임박 · 코어 가까움 · 거주 먼저 중 고름 — 수리 순서), 기본 0 (대기열 = 들어온 순서 · 자동 수리 = 파괴까지 남은 시간 순)
         // 연구 화면 ⑩-5 이민선 예보 (2026-11-30, 설계 2-6 · 2-7) — 읽는 곳 = ImmigrationForecast (자원 창 인구 줄 · 마우스 설명) · ImmigrationSystem (도착 전 알림)
         ImmigrationForecast,     // 1이면 이민선 예보에 승객 수 · 특성까지 + 도착 전 알림 카드 (정시 운행), 기본 0 (무료 몫 = 남은 시간만 — 등급 = 판 데이터)
+        // 연구 화면 ⑩-7 방어 목표 우선순위 (2026-11-30, 설계 2-6 · 2-7) — 읽는 곳 = DefensePriority (습격 반격 대상 · 튕김 · 장갑 격벽 끌어오기 차례) · DefensePrioritySystem (고른 규칙)
+        DefensePriorityRules,    // 1이면 방어 목표 규칙 (큰 것 먼저 · 거주 쪽 먼저 · 기함 파츠 먼저 중 고름 — 요격 교범), 기본 0 (반격 = 첫 함선 · 기함 파츠 무작위, 튕김 · 끌어오기 = 지금 그대로)
     }
 
     [Serializable]

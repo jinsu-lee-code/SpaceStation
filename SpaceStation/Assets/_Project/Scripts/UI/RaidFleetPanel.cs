@@ -39,6 +39,8 @@ namespace SpaceStation.UI
         private RectTransform _box, _barBack, _barFill;
         private CanvasGroup _group;
         private TMP_Text _title, _detail, _parts, _barText;
+        /// <summary>연구 화면 ⑩-7 "포탑 반격 노림" 줄 (무료 등급 · 요격 교범부터, 습격 중에만).</summary>
+        private TMP_Text _target;
         private Button _choiceA, _choiceB, _use;
         private TMP_Text _choiceALabel, _choiceBLabel, _useLabel;
         private float _nextRefresh;
@@ -102,6 +104,8 @@ namespace SpaceStation.UI
             HoloUi.Place(_barText.rectTransform, new Vector2(0f, -96f), new Vector2(BoxWidth, 22f));
             _parts = _ui.Label(_box, "", 17f, TextAlignmentOptions.Center, wrap: true);
             HoloUi.Place(_parts.rectTransform, new Vector2(20f, -118f), new Vector2(BoxWidth - 40f, 24f));
+            _target = _ui.Label(_box, "", 16f, TextAlignmentOptions.Left, wrap: true); // ⑩-7 자리는 Refresh가 (습격 창 = 왼쪽 위에 붙은 좁은 창)
+            _target.gameObject.SetActive(false);
             _choiceA = Btn(() => Choose(TrumpCard.ArkShield), new Vector2(150f, -146f), out _choiceALabel);
             _choiceB = Btn(() => Choose(TrumpCard.OrbitalStrike), new Vector2(490f, -146f), out _choiceBLabel);
             _use = Btn(Use, new Vector2(320f, -146f), out _useLabel);
@@ -224,6 +228,8 @@ namespace SpaceStation.UI
             SetActive(_barBack, raid && _raid.Stage == RaidStage.Flagship);
             SetActive(_barText.rectTransform, raid && _raid.Stage == RaidStage.Flagship);
             SetActive(_parts.rectTransform, raid && _raid.Stage == RaidStage.Flagship && _raid.Detailed);
+            string targetLine = raid ? DefensePriorityUi.RaidLine(_sim) : null; // 연구 화면 ⑩-7 (무료 등급 전 · 요격 교범 전 = null = 지금 창 그대로)
+            SetActive(_target.rectTransform, targetLine != null);
             SetActive(_choiceA.transform, choose);
             SetActive(_choiceB.transform, choose);
             bool canUse = _raid.CanUseTrump(out string why);
@@ -291,6 +297,15 @@ namespace SpaceStation.UI
                     _parts.SetText($"<color=#F4ECE8>{p}</color>");
                     height = 194f;
                 }
+            }
+            if (targetLine != null) // ⑩-7 포탑 반격 노림: 함선 · 파츠 줄 아래 · [쓰기] 위 (대상 = 이름 · 체력 · 손상 단계 글자)
+            {
+                float w = DockWidth - DockPad * 2f;
+                string text = $"<color=#F4ECE8>{targetLine}</color>";
+                _target.SetText(text);
+                float h = Mathf.Max(22f, _target.GetPreferredValues(text, w, 0f).y);
+                HoloUi.Place(_target.rectTransform, new Vector2(DockPad, -height), new Vector2(w, h));
+                height += h + 6f;
             }
             if (_use.gameObject.activeSelf)
             {
