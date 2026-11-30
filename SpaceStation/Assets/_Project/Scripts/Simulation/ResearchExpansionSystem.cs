@@ -442,7 +442,7 @@ namespace SpaceStation.Simulation
                 if (category == null || RowReached(l))
                     continue; // 분야 없음 · 이미 레벨에 닿음 (= CompleteByExperience가 바로 켜고 "해 봄: ○○ 켜짐")
                 string field = string.IsNullOrEmpty(category.DisplayName) ? "" : category.DisplayName + " ";
-                Sim.Report($"해 봄 완료: {l.DisplayName} · {field}Lv.{RowOf(l)}에 닿으면 켜짐", true);
+                Sim.Report($"체험 완료: {l.DisplayName} · {field}Lv.{RowOf(l)}에 닿으면 켜짐", true);
             }
         }
 
@@ -550,7 +550,7 @@ namespace SpaceStation.Simulation
                 }
                 _linkedDone.Add(l);
                 any = true;
-                Sim.Report($"해 봄: {l.DisplayName} 켜짐{refund}", true);
+                Sim.Report($"체험 완료: {l.DisplayName} 켜짐{refund}", true);
                 LinkedCompleted?.Invoke(l);
                 LinkedByExperience?.Invoke(l);
             }

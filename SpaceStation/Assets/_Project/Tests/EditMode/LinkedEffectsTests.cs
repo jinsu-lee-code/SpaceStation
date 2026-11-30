@@ -434,9 +434,9 @@ namespace SpaceStation.Tests
 
             sim.Experience.Mark(ExperienceKeys.FieldRepair);
             Assert.IsFalse(ex.IsDone(manual), "해 봤어도 Lv.3 전 = 기다림");
-            Assert.AreEqual("해 봄 완료 · Lv.3에 닿으면 켜짐", ResearchActions.LinkedConditionText(sim, manual), "옛 창 조건 글");
+            Assert.AreEqual("체험 완료 · Lv.3에 닿으면 켜짐", ResearchActions.LinkedConditionText(sim, manual), "옛 창 조건 글");
             sim.Tick(1f);
-            Assert.That(reports, Has.None.Contains("해 봄: 현장 교범 켜짐"), "레벨 전에는 알림 없음");
+            Assert.That(reports, Has.None.Contains("체험 완료: 현장 교범 켜짐"), "레벨 전에는 알림 없음");
 
             Assert.AreEqual(ResearchStartResult.Ok, sim.TryStartResearch(maintenance), "Lv.3 연구");
             int ticks = 0;
@@ -447,8 +447,8 @@ namespace SpaceStation.Tests
             }
             Assert.AreEqual(3, sim.Research.GetLevel(maintenance));
             Assert.IsTrue(ex.IsDone(manual), "레벨이 닿은 그 틱에 켜짐 (무료)");
-            Assert.AreEqual(1, reports.Count(m => m.Contains("해 봄: 현장 교범 켜짐")), "켜지는 순간 알림 한 번");
-            Assert.AreEqual("해 봄 1/1: 현장 긴급 수리 1회", ResearchActions.LinkedConditionText(sim, manual), "켜진 뒤 = 보통 조건 글");
+            Assert.AreEqual(1, reports.Count(m => m.Contains("체험 완료: 현장 교범 켜짐")), "켜지는 순간 알림 한 번");
+            Assert.AreEqual("체험 1/1: 현장 긴급 수리 1회", ResearchActions.LinkedConditionText(sim, manual), "켜진 뒤 = 보통 조건 글");
         }
 
         /// <summary>사용자 결정 2026-11-30: 해 본 순간 한 번 "해 봄 완료: ○○ · (분야) Lv.N에 닿으면 켜짐" — 두 번 X · 불러온 뒤 X · 레벨에 닿아 켜질 때 알림은 그대로.</summary>
@@ -464,19 +464,19 @@ namespace SpaceStation.Tests
 
             sim.Experience.Mark(ExperienceKeys.FieldRepair);
             Assert.IsFalse(ex.IsDone(manual), "Lv.3 전 = 기다림");
-            CollectionAssert.AreEqual(new[] { "해 봄 완료: 현장 교범 · RC_TestMaintenance Lv.3에 닿으면 켜짐" }, reports, "해 본 순간 알림 한 번 (분야 · 줄 레벨)");
+            CollectionAssert.AreEqual(new[] { "체험 완료: 현장 교범 · RC_TestMaintenance Lv.3에 닿으면 켜짐" }, reports, "해 본 순간 알림 한 번 (분야 · 줄 레벨)");
             sim.Experience.Mark(ExperienceKeys.FieldRepair); // 또 해 봄
             Tick(sim, 3);                                     // 틱은 알리지 않음
-            Assert.AreEqual(1, reports.Count(m => m.StartsWith("해 봄 완료: 현장 교범")), "같은 연구로 두 번 X");
+            Assert.AreEqual(1, reports.Count(m => m.StartsWith("체험 완료: 현장 교범")), "같은 연구로 두 번 X");
 
             // 키 둘: 하나만 해 보면 X, 둘째로 차는 순간 한 번 (여러 번 한꺼번에 기록해도), 그 뒤 다시 해도 X
             sim.Experience.Mark("test-a");
             Assert.AreEqual(0, reports.Count(m => m.Contains("사고 훈련")), "아직 1/2");
             sim.Experience.Mark("test-b", 2);
             sim.Experience.Mark("test-a");
-            Assert.AreEqual(1, reports.Count(m => m == "해 봄 완료: 사고 훈련 · RC_TestMaintenance Lv.3에 닿으면 켜짐"), "찬 순간 한 번");
+            Assert.AreEqual(1, reports.Count(m => m == "체험 완료: 사고 훈련 · RC_TestMaintenance Lv.3에 닿으면 켜짐"), "찬 순간 한 번");
             Assert.AreEqual(2, reports.Count, "알림은 연구마다 하나씩만");
-            Assert.AreEqual(0, reports.Count(m => m.StartsWith("해 봄: ")), "레벨 전 = 켜짐 알림 없음");
+            Assert.AreEqual(0, reports.Count(m => m.StartsWith("체험 완료: ") && !m.Contains("닿으면")), "레벨 전 = 켜짐 알림 없음");
 
             // 세이브 왕복: 불러온 뒤 틱 · 또 해 봄 = 다시 안 나옴
             var json = JsonUtility.ToJson(StationStateSerializer.Capture(sim));
@@ -488,7 +488,7 @@ namespace SpaceStation.Tests
             Tick(copy, 2);
             copy.Experience.Mark(ExperienceKeys.FieldRepair);
             copy.Experience.Mark("test-b");
-            Assert.AreEqual(0, copyReports.Count(m => m.StartsWith("해 봄 완료")), "불러온 뒤 다시 안 나옴");
+            Assert.AreEqual(0, copyReports.Count(m => m.StartsWith("체험 완료")), "불러온 뒤 다시 안 나옴");
             Assert.IsFalse(copy.ResearchExpansion.IsDone(manual), "아직 기다림");
 
             // 레벨에 닿으면 켜짐 + "해 봄: ○○ 켜짐" (그대로)
@@ -496,9 +496,9 @@ namespace SpaceStation.Tests
             copy.Tick(1f);
             Assert.IsTrue(copy.ResearchExpansion.IsDone(manual), "레벨에 닿으면 켜짐");
             Assert.IsTrue(copy.ResearchExpansion.IsDone(drill));
-            Assert.AreEqual(1, copyReports.Count(m => m == "해 봄: 현장 교범 켜짐"), "켜질 때 알림 그대로");
-            Assert.AreEqual(1, copyReports.Count(m => m == "해 봄: 사고 훈련 켜짐"));
-            Assert.AreEqual(0, copyReports.Count(m => m.StartsWith("해 봄 완료")));
+            Assert.AreEqual(1, copyReports.Count(m => m == "체험 완료: 현장 교범 켜짐"), "켜질 때 알림 그대로");
+            Assert.AreEqual(1, copyReports.Count(m => m == "체험 완료: 사고 훈련 켜짐"));
+            Assert.AreEqual(0, copyReports.Count(m => m.Contains("닿으면")));
         }
 
         /// <summary>해 봄 대기 판: 유지보수 분야 + 현장 교범 (현장 수리 1회) · 사고 훈련 (test-a · test-b 각 1회), 둘 다 구간 2 = Lv.3 줄, 설정 "해 봄 대기" 켬.</summary>

@@ -168,7 +168,7 @@ namespace SpaceStation.Tests
             Assert.AreEqual(metal, sim.Resources.GetStock(ResourceType.Metal), 1e-3f, "무료");
             Assert.IsTrue(sim.Research.HasFreeSlot, "연구소 슬롯을 쓰지 않음");
             Assert.AreEqual(1f, sim.Effects.Get(ResearchStat.RemoteFieldRepair, 0f), 1e-4f, "효과 값이 연계 층에 들어감");
-            Assert.That(reports, Has.Some.Contains("해 봄: 현장 교범 켜짐"), "알림");
+            Assert.That(reports, Has.Some.Contains("체험 완료: 현장 교범 켜짐"), "알림");
             CollectionAssert.AreEqual(new[] { _manual }, byExperience);
             Assert.AreEqual(ExpansionStartResult.AlreadyDone, ex.CanStart(_manual));
 

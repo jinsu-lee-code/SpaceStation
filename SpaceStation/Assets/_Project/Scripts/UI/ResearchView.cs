@@ -221,7 +221,7 @@ namespace SpaceStation.UI
                 if (l != null && l.Category == _selected.Category && !l.ComingSoon) // ⑧ 준비 중 자리는 옛 창에 그리지 않음 (새 화면이 빈자리로)
                     _linkedShown.Add(l);
             _linkedHeader.SetText(_linkedShown.Count > 0
-                ? $"<b>연계 연구</b>  <color={HudText.Muted}>상위 모듈이 가동 중일 때 · 또는 해 보면 켜지는 특화 연구 (연구소 슬롯을 씀)</color>"
+                ? $"<b>연계 연구</b>  <color={HudText.Muted}>상위 모듈이 가동 중일 때 · 또는 체험하면 켜지는 특화 연구 (연구소 슬롯을 씀)</color>"
                 : $"<b>연계 연구</b>  <color={HudText.Muted}>이 분야는 아직 없음 · 상위 모듈을 지으면 열리는 특화 연구</color>");
             for (int i = 0; i < _linkedRows.Count; i++)
             {

@@ -244,8 +244,8 @@ namespace SpaceStation.UI
                 ex.ExperienceProgress(linked, out have, out need);
             // ⑧ 설정 "해 봄 대기" (사용자 결정 2026-11-30): 해 봤지만 그 분야가 줄 레벨 전 = 레벨에 닿으면 무료로 켜짐
             if (ex != null && need > 0 && have >= need && !ex.IsDone(linked) && ex.Config.ExperienceWaitsForRow && !ex.RowReached(linked))
-                return Cached(LinkedWaitText, ex.RowOf(linked), n => $"해 봄 완료 · Lv.{n}에 닿으면 켜짐");
-            return $"해 봄 {have}/{need}: {linked.ExperienceText}";
+                return Cached(LinkedWaitText, ex.RowOf(linked), n => $"체험 완료 · Lv.{n}에 닿으면 켜짐");
+            return $"체험 {have}/{need}: {linked.ExperienceText}";
         }
 
         private static readonly string[] LinkedWaitText = new string[10];
