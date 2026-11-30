@@ -33,8 +33,11 @@ namespace SpaceStation.UI
         /// 알림 한 줄이 나올 때 (아이콘까지 붙인 글) — 연구 화면이 열린 동안 오른쪽 자원 창 아래 알림 카드 (<see cref="NoticeCards"/>)가 받음 (2026-11-30 사용자).
         /// </summary>
         public static event System.Action<string> MessageShown;
-        /// <summary>참이면 아래 가운데 알림 줄을 띄우지 않음 (알림 카드가 대신 보임 — 연구 화면이 열고 닫을 때 켜고 끔).</summary>
-        public static bool CardsTakeOver { get; set; }
+        /// <summary>참이면 아래 가운데 알림 줄을 띄우지 않음 (HUD 알림 카드 <see cref="HudNotices"/>가 있으면 늘 그쪽 — 시작 순서와 상관없이 지금 있는지로 판단).</summary>
+        public static bool CardsTakeOver => HudNotices.Instance != null;
+
+        /// <summary>바깥 조작 안내 줄 글자 크기 (2026-11-30 — 씬 값이 더 작으면 이것으로).</summary>
+        public const float HintFontSize = 18f;
 
         private float _messageUntil;
         private bool _helpPinned;      // H로 켠 상태
@@ -60,13 +63,12 @@ namespace SpaceStation.UI
 
         private void Start()
         {
-            CardsTakeOver = false; // 연구 화면이 열린 채 장면이 바뀌었어도 (정적 값) 새 판은 아래 알림 줄부터
-            // 2026-11-30 사용자 "조작 안내가 잘 안 보인다는 평": 안내 줄 글자를 키우고 밝게 + 글 뒤 어두운 판
+            // 2026-11-30 사용자 "조작 안내가 잘 안 보인다는 평" (두 번): 안내 줄 18 px · 밝은 글 + 글 뒤 진한 판 (둥근 틀), 접힌 줄도 같은 크기 · 밝기
             if (_hintText != null)
             {
-                _hintText.fontSize = Mathf.Max(_hintText.fontSize, 17f);
+                _hintText.fontSize = Mathf.Max(_hintText.fontSize, HintFontSize);
                 _hintText.color = new Color(0.86f, 0.92f, 0.98f, 1f);
-                TextBacking.Attach(_hintText);
+                TextBacking.Attach(_hintText, pad: new Vector2(18f, 8f));
             }
             _selection.Removed += HandleRemoved;
             _selection.RemoveRejected += HandleRemoveRejected;
@@ -391,7 +393,7 @@ namespace SpaceStation.UI
                     : damageState == 3 ? $"  ·  <color={HudText.Yellow}>{K(GameAction.Repair)}: 우선 수리  ·  {K(GameAction.CancelRepair)}: 대기 취소</color>" : string.Empty;
                 string lab = selected.Data != null && selected.Data.ResearchSlots > 0 ? $"  ·  <color=#B79CFF>{K(GameAction.Research)}: 연구 창</color>" : string.Empty;
                 if (groupCount > 1) // CONNECT M7 묶음
-                    _hintText.SetText($"묶음: <b>{groupCount}개</b> (대표 {name})  ·  {K(GameAction.Move)}: 묶음 옮기기  ·  {K(GameAction.SelectBranch)}: 가지 선택  ·  Shift+클릭: 더하기 · 빼기  ·  Esc: 선택 해제");
+                    _hintText.SetText($"묶음 <b>{groupCount}개</b> (대표 {name})    {ControlHints.Cap(K(GameAction.Move))} 묶음 옮기기    {ControlHints.Cap(K(GameAction.SelectBranch))} 가지 선택    {ControlHints.Cap("Shift+클릭")} 더하기 · 빼기    {ControlHints.Cap("Esc")} 해제");
                 else
                     _hintText.SetText($"{ControlHints.Cap("Shift+클릭")} 묶음    {ControlHints.Cap("Esc")} 해제{state}"); // 8번 HUD H3: 동작은 모듈 옆 창 단추에 (같은 말 두 번 X)
             }
@@ -401,9 +403,10 @@ namespace SpaceStation.UI
                 var hints = Settings.GameSettings.Hints;
                 bool full = _helpPinned || hints == Settings.HintMode.Always || (!_helpDismissed && hints == Settings.HintMode.FirstMinute);
                 string idle = full ? IdleHint(_helpPinned) : string.Empty; // 다 익숙해졌으면 비어서 접힌 안내만
+                // 2026-11-30 "조작 안내가 잘 안 보임": 접힌 줄을 작은 회색 (85 %) 대신 같은 크기 · 밝은 글로 (H를 누르면 모두 보임)
                 _hintText.SetText(!string.IsNullOrEmpty(idle)
-                    ? $"{idle}    <size=85%><color={HudText.Muted}>{ControlHints.Cap(K(GameAction.ToggleHelp))} 안내 {(_helpPinned ? "숨기기" : "고정")}</color></size>"
-                    : $"<size=85%><color={HudText.Muted}>{HudTheme.Icon("info")} {ControlHints.Cap(K(GameAction.ToggleHelp))} 조작 안내</color></size>");
+                    ? $"{idle}    {ControlHints.Cap(K(GameAction.ToggleHelp))} 안내 {(_helpPinned ? "숨기기" : "고정")}"
+                    : $"{HudTheme.Icon("info")} {ControlHints.Cap(K(GameAction.ToggleHelp))} 조작 안내 보기");
             }
         }
 

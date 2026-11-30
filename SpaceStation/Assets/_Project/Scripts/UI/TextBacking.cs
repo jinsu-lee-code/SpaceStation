@@ -12,7 +12,7 @@ namespace SpaceStation.UI
     [DisallowMultipleComponent]
     public sealed class TextBacking : MonoBehaviour
     {
-        public static readonly Color DefaultColor = new Color(0.01f, 0.04f, 0.07f, 0.72f);
+        public static readonly Color DefaultColor = new Color(0.01f, 0.04f, 0.07f, 0.84f);
         private static readonly Vector2 DefaultPad = new Vector2(14f, 6f);
 
         private TMP_Text _label;
@@ -50,6 +50,8 @@ namespace SpaceStation.UI
                 _image = go.AddComponent<Image>();
                 _image.raycastTarget = false;
             }
+            if (sprite == null)
+                sprite = HoloUi.SharedButton; // 둥근 모서리 (테크 단추와 같은 틀)
             if (sprite != null)
             {
                 _image.sprite = sprite;

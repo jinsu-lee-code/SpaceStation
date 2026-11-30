@@ -17,7 +17,7 @@ MonoBehaviour:
   _cellOffsets:
   - {x: 0, y: 0, z: 0}
   _prefab: {fileID: 5349404790429240606, guid: 1fdbd900d06f5044d822688560b1f247, type: 3}
-  _icon: {fileID: 0}
+  _icon: {fileID: -3771376026951578223, guid: 438c3f07a5821dc46bbfa5d1972dc05b, type: 3}
   _removable: 1
   _terminalOnly: 0
   _dockFront: {x: 0, y: 0, z: 1}
@@ -91,6 +91,10 @@ MonoBehaviour:
   _spreadTimeMultiplier: 1
   _heatOutput: 0
   _heatRemoval: 0
+  _radiationOutput: 0
+  _radiationLayers: 0
+  _radiationRemoval: 0
+  _shelterCapacity: 0
   _relayPower: 0
   _recipeSlots: 0
   _comingSoon: 0

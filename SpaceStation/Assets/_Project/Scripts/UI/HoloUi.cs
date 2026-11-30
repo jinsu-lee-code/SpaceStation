@@ -50,7 +50,15 @@ namespace SpaceStation.UI
 
         /// <summary>11-15 ② 창 아트가 있으면 테크 테마, 없으면 5-8 기본 스프라이트로.</summary>
         public static HoloUi For(HoloArt art, TMP_FontAsset font, Sprite fill, Sprite frame, Sprite button)
-            => art != null ? new HoloUi(art, tech: true) : new HoloUi(font, fill, frame, button);
+        {
+            var ui = art != null ? new HoloUi(art, tech: true) : new HoloUi(font, fill, frame, button);
+            if (SharedButton == null && ui.ButtonSprite != null)
+                SharedButton = ui.ButtonSprite; // 창 아트가 없는 곳 (상태 표시줄 안내 판 등)도 같은 둥근 틀을 쓰게
+            return ui;
+        }
+
+        /// <summary>처음 만든 테크 단추 틀 (없으면 null) — <see cref="TextBacking"/>의 기본 판 틀.</summary>
+        public static Sprite SharedButton { get; private set; }
 
         // ---------------- 11-15 ② 바깥 창 ----------------
 

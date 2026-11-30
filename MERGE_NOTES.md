@@ -4326,3 +4326,18 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드. tycoon만: `LR_IncidentDrill` "(준비 중)" 뗌 · `_incidentNoticeGrade` = 2 (중형) · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.
+
+
+## M-412. 알림 카드 = 평소 화면도 · 조작 안내 가시성 2차 · 기본 모듈 14종 건설 칸 그림 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 (2026-11-30): 평소 화면 알림도 자원 창 아래 카드로 · "조작 안내가 잘 안 보인다더라" · "늦게 만든 기본 모듈들 건설 칸에 그림이 없음".
+
+- 새 `UI/HudNotices` (연구 창 `ResearchPanel`이 시작할 때 만듦): 상태 표시줄 알림을 늘 오른쪽 자원 창 아래 카드로 — **아래 가운데 알림 줄은 이제 안 뜸** (`StatusBar.CardsTakeOver` = 카드 담당이 있으면). 연구 화면은 바닥만 정함 (`HudNotices.BottomOverride`). 서사판 장 소개 · 대사 화면은 따로라 그대로, 서사판 알림 (`ShowMessage`를 거치는 것)은 모두 카드로 감.
+- 조작 안내: HUD 안내 18 px · 접힌 줄 "[H] 조작 안내 보기" (전 85 % 회색) · 묶음 안내 키 칸 꼴 · 글 뒤 판 진하게 + 둥근 틀 (`HoloUi.SharedButton`) · "`" 키 칸 = "~" (`ControlHints.CapLabel`)
+- 썸네일 14 (`Art/UI/Thumbs/TH_*` — 관리국 · 통신 중계소 · 상업 · 연결 허브 · 데이터 센터 · 여객 도킹 포트 · 단백질 배양실 · 검역소 · 방사선 대피소 · 방열판 · 학교 · 센서 배열 · 구조 프레임 · 물 추출기) + `MD_*` `_icon` (`MD_Radiator`는 tycoon 방사선 칸 충돌 → main 칸 그대로 · 아이콘만) · 메뉴 SpaceStation/UI/Build Missing Module Thumbnails · 시험 `ModuleIconTests` (모델 있는 모듈은 모두 그림 — main도 빈 것 없음)
+- `Scenes/Main.unity`는 tycoon의 레이아웃 재계산 변경이라 옮기지 않음.
+
+**확인 (tycoon)**: EditMode 999 통과, 3번 슬롯 플레이. main = port8 (복사 + 3-way, 충돌 둘 = 위) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드.
