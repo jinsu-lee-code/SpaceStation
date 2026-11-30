@@ -282,6 +282,7 @@ namespace SpaceStation.UI
                 s.Node.SetVisible(true);
                 ApplyLook(i);
                 s.Node.SetIcon(node.State == LinkedNodeState.ComingSoon ? null : ResearchStatIcons.FirstEffect(node.Linked.Level, fallbackIcon)); // 준비 중 = 빈자리 (그림 없음)
+                s.Node.SetTag(ResearchQueueUi.Tag(node.Queued)); // ⑩-1 연구 대기열 차례
                 ShowPill(s, node);
                 var look = LinkLookOf(node.State);
                 if (look != s.Look && _hasLayout)

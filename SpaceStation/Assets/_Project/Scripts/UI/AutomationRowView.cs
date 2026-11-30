@@ -14,6 +14,7 @@ namespace SpaceStation.UI
     ///   색이 아니라 밝기 · 윤곽 (점선 · 실선 · 굵은 실선) · 숨쉬기 · 깜빡임 · 배지 (자물쇠 · 멈춤 · 경고)로 (사용자 색약).
     /// - 화면에 고정 (분야를 돌려도 그대로 — 층과 함께 미끄러지지 않음), 자리 = <see cref="ResearchTreeLayout.AutomationRow"/>.
     /// - 마우스 올림 = 안내 카드 · 클릭 = 고정 카드 (① 완료 = 자동화 설정 카드 <see cref="AutomationSettingsCard"/>), 노드 번호 = <see cref="Key"/> + 칸 번호.
+    /// - ⑩-1 (2026-11-30): ④ 학습 경로 칸 왼쪽 위 배지 = 연구 대기열 담은 수 / 칸 수 (익힌 뒤), ① ~ ③ 칸 = 대기열에 담겼으면 차례 (① ② ③). ④ 카드 = 대기열 목록 + [대기열 비우기] (<see cref="ResearchQueueUi.ListText"/>).
     /// 공통 코드 (main).
     /// </summary>
     public sealed class AutomationRowView
@@ -157,6 +158,8 @@ namespace SpaceStation.UI
                         g.SetIcon(null);
                         break;
                 }
+                // ⑩-1 배지: ④ 학습 경로 칸 = 대기열 담은 수 / 칸 수 (익힌 뒤), 그 밖 칸 = 대기열 차례
+                g.SetTag(cell.QueueGiver ? ResearchQueueUi.CountTag(sim) : ResearchQueueUi.Tag(cell.Queued)); // 익히기 전 = 없음, AI 중추가 멈춰도 칸은 남아 그대로 보임
                 bool picture = cell.Module != null;
                 var pr = _pictureRects[i];
                 if (pr.gameObject.activeSelf != picture)

@@ -130,7 +130,10 @@ namespace SpaceStation.Tests
                 "뇌 미로 · 시냅스 둘 다 (InteriorMazeRun · InteriorSynapseMemory가 남기는 키, 사용자 결정 2026-11-30)");
             Assert.AreEqual(2, config.Linked[start + 2].ExperienceKeyList.Count, "쉼표 = 모두 해 봐야 켜짐");
             Assert.AreEqual("MD_Evo_AICore", defs[2].Module, "처리 모듈 = AI 중추");
-            StringAssert.Contains("(준비 중)", defs[2].Description, "연구 대기열 = 새 기능 ⑩");
+            StringAssert.DoesNotContain("(준비 중)", defs[2].Description, "⑩-1 (2026-11-30) 연구 대기열이 생겨 준비 중을 뗌");
+            StringAssert.Contains("연구 대기열 3칸", defs[2].Description);
+            Assert.AreEqual(LinkedResearchSetup.IdleLabNoticeGrade, config.IdleLabNoticeGrade, "⑩-1 무료 몫 등급 = 메뉴 값");
+            Assert.AreEqual(1, config.IdleLabNoticeGrade, "연구소가 쉬면 알림 칩 = 소형부터 (설계 2-6 표)");
             Assert.AreEqual(LinkedResearchSetup.AutomationReach, config.AutomationReach, "닿는 거리 = 메뉴 값");
             Assert.AreEqual(6, config.AutomationReach, "둘레 6칸 (사용자 결정 2026-11-30)");
             Assert.IsNotNull(config.AutomationHub);

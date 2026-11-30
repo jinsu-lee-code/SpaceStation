@@ -17,8 +17,9 @@ namespace SpaceStation.Editor
     /// - 해 봄 대기 (<see cref="ExperienceWaitsForRow"/>) = 켬 (사용자 결정 2026-11-30).
     /// - 냉각 순환 = 서사판 (main M-127)의 LR_CoolingLoop와 같은 이름 · guid (세이브 이름이 같게), 분야는 이 표대로 에너지 (main은 생산) · 비용은 구간 표.
     /// - 연구 화면 ⑨ 자동화 줄 셋 (<see cref="AutomationDefs"/>, 설계 2-5 · 2-3 표 "자동화 줄", 2026-11-30): 분야 = 자동화, 줄 = 1 (① 정비 자동화를 마친 뒤),
-    ///   정비 규칙 확장 (모듈: 자동화 센터) · 자동 수리 (모듈: 정비 공창) = 구간 중형, 학습 경로 (해 봄: 뇌 미로 · 시냅스 각 1회 · 처리 모듈 = AI 중추) = 구간 대륙 · 효과는 새 기능 ⑩ (준비 중).
+    ///   정비 규칙 확장 (모듈: 자동화 센터) · 자동 수리 (모듈: 정비 공창) = 구간 중형, 학습 경로 (해 봄: 뇌 미로 · 시냅스 각 1회 · 처리 모듈 = AI 중추) = 구간 대륙 · 효과 = ⑩-1 연구 대기열 3칸.
     ///   목록 맨 뒤 (첫 묶음 다음). 연구 확장 설정의 자동화 닿는 거리 = 6칸 · 정거장 전체 모듈 = AI 중추 (사용자 결정 2026-11-30).
+    /// - 연구 화면 ⑩ 새 기능 무료 몫 등급 (설계 2-6 Q11 "기본형 = 등급 무료", U1 "얻는 법은 판마다"): ⑩-1 연구소가 쉬면 알림 칩 = 소형 (<see cref="IdleLabNoticeGrade"/>, 2026-11-30).
     /// </summary>
     public static class LinkedResearchSetup
     {
@@ -36,6 +37,9 @@ namespace SpaceStation.Editor
 
         /// <summary>해 봄으로 켜지는 것도 줄 레벨을 기다리는지 (사용자 결정 2026-11-30 "해 봤지만 그 분야 레벨이 줄 전이면 레벨에 닿을 때 켜짐" = 켬, 설정 SO 값).</summary>
         public const bool ExperienceWaitsForRow = true;
+
+        /// <summary>⑩-1 무료 몫: 연구소가 쉬면 알림 칩이 생기는 등급 (설계 2-6 표 "소형: 연구소가 놀면 알림 칩" — 1 = 소형, 설정 SO 값).</summary>
+        public const int IdleLabNoticeGrade = 1;
 
         /// <summary>구간 표 (2-3 "바깥 비용 가안 (구간별 고정)" + "구간 → 줄"). 산소 · 물 · 금속 · 전력 · 초.</summary>
         public static readonly (int Grade, int Row, float Oxygen, float Water, float Metal, float Power, float Duration)[] Brackets =
@@ -152,7 +156,7 @@ namespace SpaceStation.Editor
                 File = "LR_LearningPath", Name = "학습 경로", Category = ResearchCategory.Automation, Kind = LinkedResearchKind.Experience,
                 Key = string.Join(",", ExperienceKeys.Game("maze-run"), ExperienceKeys.Game("synapse")), Condition = "AI 중추에서 뇌 미로 · 시냅스 각 1회",
                 Module = "MD_Evo_AICore", Bracket = Continent, Row = 1,
-                Description = "AI 중추가 연구 순서를 익혀 연구 대기열 3칸 · AI 중추가 가동 중일 때 돎 (준비 중)",
+                Description = "AI 중추가 연구 순서를 익혀 연구 대기열 3칸 · AI 중추가 가동 중일 때 돎", // ⑩-1 (2026-11-30) "(준비 중)"을 뗌 — 규칙 설명은 익힌 뒤 ④ 칸 카드 목록 머리 (카드를 짧게)
                 Modifiers = new[] { M(ResearchStat.ResearchQueueSlots, 3f) },
             },
         };
@@ -208,6 +212,7 @@ namespace SpaceStation.Editor
             if (hub == null)
                 Debug.LogWarning($"[LinkedResearchSetup] 자동화 정거장 전체 모듈 {AutomationHub} 없음");
             config.EditorSetAutomation(AutomationReach, hub); // ⑨
+            config.EditorSetFreeGrades(IdleLabNoticeGrade); // ⑩-1 무료 몫 등급
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
             Debug.Log($"[LinkedResearchSetup] 연계 연구 첫 묶음 {Defs.Length}개 + 자동화 줄 {AutomationDefs.Length}개 · 구간 표 {Brackets.Length}줄 · 목록 {list.Count}개 완료");

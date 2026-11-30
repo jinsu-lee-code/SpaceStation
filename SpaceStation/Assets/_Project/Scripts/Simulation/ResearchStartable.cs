@@ -43,6 +43,25 @@ namespace SpaceStation.Simulation
         }
 
         /// <summary>
+        /// 연구 화면 ⑩-1 무료 몫 (설계 2-6 "연구 대기열 — 등급 무료: 연구소가 놀면 알림 칩", 2026-11-30): 판 데이터가 정한 등급
+        /// (<see cref="SpaceStation.Data.ResearchExpansionConfig.IdleLabNoticeGrade"/>, -1 = 없음)에 한 번이라도 닿았는지 (<see cref="StationProgression.HighestGradeIndex"/> — 등급이 내려가도 그대로).
+        /// 연구 확장 설정이 없는 판 = 없음.
+        /// </summary>
+        public static bool IdleNoticeUnlocked(StationSimulation sim)
+        {
+            var config = sim?.ResearchExpansion?.Config;
+            if (config == null || config.IdleLabNoticeGrade < 0)
+                return false;
+            return sim.Progression.HighestGradeIndex >= config.IdleLabNoticeGrade;
+        }
+
+        /// <summary>
+        /// ⑩-1 알림 칩에 쓸 수: 그 등급에 닿았고 (<see cref="IdleNoticeUnlocked"/>) 연구소 슬롯이 비었고 시작할 수 있는 연구가 있으면 <see cref="Count"/> (같은 판정), 아니면 0 = 칩 없음.
+        /// </summary>
+        public static int IdleNotice(StationSimulation sim, bool tutorialAllowed = true, bool includeBridges = true)
+            => IdleNoticeUnlocked(sim) ? Count(sim, tutorialAllowed, includeBridges) : 0;
+
+        /// <summary>
         /// 연구 화면 ③: 분야 하나에서 지금 시작 가능한 수 (이웃 노드 숨쉬기, 설계 1-5 ⑤) — <see cref="Count"/>와 같은 판정을 그 분야 것만:
         /// 다음 레벨 + 그 분야 연계 연구 (+ <paramref name="includeBridges"/>면 그 분야가 낀 다리).
         /// </summary>

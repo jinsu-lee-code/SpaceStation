@@ -216,6 +216,7 @@ namespace SpaceStation.UI
                 s.Inner.SetLook(inner, node.Inner.Progress);
                 s.Inner.SetIcon(node.Bridge != null && !string.IsNullOrEmpty(node.Bridge.Icon) ? node.Bridge.Icon : null);
                 s.Outer.SetRuleBadge(node.RuleClosed);
+                s.Outer.SetTag(ResearchQueueUi.Tag(node.Queued)); // ⑩-1 연구 대기열 차례 (담긴 단계는 카드 글)
                 s.Rule = node.Rule;
                 // 빈 다리 자리 = 지나는 레시피 그림 (낮은 화면에서 자리가 모자라면 줄임 — 카드 글에는 다 나옴)
                 int n = node.IsEmpty ? node.Cross.Count : 0;

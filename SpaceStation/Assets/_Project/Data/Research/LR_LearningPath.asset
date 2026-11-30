@@ -19,7 +19,7 @@ MonoBehaviour:
     StartCost: []
     PowerDemand: 0
     Duration: 1
-    Description: "AI \uC911\uCD94\uAC00 \uC5F0\uAD6C \uC21C\uC11C\uB97C \uC775\uD600 \uC5F0\uAD6C \uB300\uAE30\uC5F4 3\uCE78 \u00B7 AI \uC911\uCD94\uAC00 \uAC00\uB3D9 \uC911\uC77C \uB54C \uB3CE (\uC900\uBE44 \uC911)"
+    Description: "AI \uC911\uCD94\uAC00 \uC5F0\uAD6C \uC21C\uC11C\uB97C \uC775\uD600 \uC5F0\uAD6C \uB300\uAE30\uC5F4 3\uCE78 \u00B7 AI \uC911\uCD94\uAC00 \uAC00\uB3D9 \uC911\uC77C \uB54C \uB3CE"
     Modifiers:
     - Stat: 50
       Value: 3
