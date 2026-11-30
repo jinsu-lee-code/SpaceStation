@@ -116,6 +116,7 @@ namespace SpaceStation.UI
                 return;
             }
             _ui = HoloUi.For(_holoArt, _font, _fillSprite, _frameSprite, _buttonSprite);
+            HudNotices.Create(_ui, transform.parent); // 알림 = 오른쪽 자원 창 아래 카드 (2026-11-30 사용자 "평소도 카드로")
             _clock = FindFirstObjectByType<SimulationClock>();
             BuildLauncher();
             BuildWindow();

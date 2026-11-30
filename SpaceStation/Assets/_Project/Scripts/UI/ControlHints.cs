@@ -49,7 +49,10 @@ namespace SpaceStation.UI
         /// 키 모양 칸 (밝은 상자 안 흰 굵은 글자 — 색이 아니라 모양 · 밝기로 구분). 2026-11-30 사용자 "조작 안내가 잘 안 보인다는 평" → 상자를 더 밝게 (19 → 35 %) + 글자 흰색
         /// (안내 줄 전체가 흐린 색으로 감싸여도 키는 밝게).
         /// </summary>
-        public static string Cap(string key) => $"<mark=#9FD8FF5A padding=\"7,7,3,3\"><b><color=#FFFFFF>{key}</color></b></mark>";
+        public static string Cap(string key) => $"<mark=#9FD8FF5A padding=\"7,7,3,3\"><b><color=#FFFFFF>{CapLabel(key)}</color></b></mark>";
+
+        /// <summary>키 칸에 쓸 글: 가는 "`" (건설 탭 기본 키)는 같은 키에 함께 적힌 "~"로 (칸이 실처럼 가늘어 안 보였음 — 2026-11-30).</summary>
+        public static string CapLabel(string key) => key == "`" ? "~" : key;
 
         /// <summary>안내 줄 낱말 색 (흐린 회색보다 밝게 — 우주 · 정거장 위에서도 읽히게).</summary>
         public const string WordHex = "#D6E6F5";

@@ -17,10 +17,21 @@ namespace SpaceStation.Editor
         private const string ThumbDir = "Assets/_Project/Art/UI/Thumbs";
         private const string EvolvedFolder = "Assets/_Project/Data/Modules/Evolved";
 
+        private const string ModulesFolder = "Assets/_Project/Data/Modules";
+
         [MenuItem("SpaceStation/UI/Build Evolved Thumbnails")]
         public static void BuildMissing() => Build(false);
 
-        public static int Build(bool force)
+        /// <summary>
+        /// 2026-11-30 사용자 "늦게 만든 기본 모듈들 건설 칸에 그림이 없음": 기본 모듈 (Data/Modules, 하위 진화 폴더 포함) 가운데 아이콘이 빈 것만 같은 크기 · 각도 · 빛으로 찍음
+        /// (옛 <see cref="HudArtBuilder"/>는 썸네일을 처음 한 번에 만든 뒤로 다시 돌리지 않아, 그 뒤에 만든 기본 모듈 14종이 비어 있었음 — 시험 ModuleIconTests가 다시 비지 않게 지킴).
+        /// </summary>
+        [MenuItem("SpaceStation/UI/Build Missing Module Thumbnails")]
+        public static void BuildMissingAll() => Build(false, ModulesFolder);
+
+        public static int Build(bool force) => Build(force, EvolvedFolder);
+
+        public static int Build(bool force, string folder)
         {
             const int size = 160;
             var scene = EditorSceneManager.NewPreviewScene();
@@ -56,7 +67,7 @@ namespace SpaceStation.Editor
                 sunGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
 
                 Directory.CreateDirectory(ThumbDir);
-                foreach (var guid in AssetDatabase.FindAssets("t:ModuleData", new[] { EvolvedFolder }))
+                foreach (var guid in AssetDatabase.FindAssets("t:ModuleData", new[] { folder }))
                 {
                     var data = AssetDatabase.LoadAssetAtPath<ModuleData>(AssetDatabase.GUIDToAssetPath(guid));
                     if (data == null || data.Prefab == null || (!force && data.Icon != null))
@@ -114,7 +125,7 @@ namespace SpaceStation.Editor
                 Object.DestroyImmediate(rt);
                 EditorSceneManager.ClosePreviewScene(scene);
             }
-            Debug.Log($"[EvolvedThumbnails] 진화 모듈 썸네일 {made}개");
+            Debug.Log($"[EvolvedThumbnails] 모듈 썸네일 {made}개 ({folder})");
             return made;
         }
     }

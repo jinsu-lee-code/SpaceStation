@@ -216,8 +216,7 @@ namespace SpaceStation.UI
         private bool _statusMoved;
         private RectTransform _resourcePanel;
         private readonly Vector3[] _corners = new Vector3[4];
-        /// <summary>열린 동안 알림 = 오른쪽 자원 창 아래 카드 (2026-11-30 사용자 — 아래 띠는 줄기 · 아래 이웃 이름을 덮었음). 아래 띠 (<see cref="NoticeBottomY"/>)는 자리 계산에만 남음.</summary>
-        private NoticeCards _notices;
+        // 알림 = HUD 알림 카드 (<see cref="HudNotices"/>, 평소 · 연구 화면 같은 카드 — 2026-11-30 사용자). 열린 동안 카드 바닥만 정함 (오른쪽 이웃 노드 위).
 
         /// <summary>지금 열린 연구 화면 (없으면 null).</summary>
         public static ResearchScreen Instance { get; private set; }
@@ -358,10 +357,6 @@ namespace SpaceStation.UI
             _group.blocksRaycasts = true;
             _group.interactable = true;
             HideHud();
-            StatusBar.CardsTakeOver = true; // 아래 알림 줄 대신 자원 창 아래 카드
-            StatusBar.MessageShown -= HandleMessage;
-            StatusBar.MessageShown += HandleMessage;
-            _notices?.Root.SetAsLastSibling();
             _turn.Reset(ResearchScreenRotation.ParseView(PlayerPrefs.GetString(ResearchScreenRotation.ViewKey, ""), _turn.Octahedron));
             ResetCards();
             _row?.Reset(); // ⑤ 접힌 채로 열림
@@ -404,9 +399,7 @@ namespace SpaceStation.UI
                 _octa.SetShown(false);
             ResetCards();
             _row?.Reset();
-            StatusBar.CardsTakeOver = false;
-            StatusBar.MessageShown -= HandleMessage;
-            _notices?.Clear();
+            HudNotices.BottomOverride = null; // 알림 카드 바닥 = 평소 자리
             RestoreHud();
             _tween.Hide();
             _pause.Close(resume: _c.Clock == null || !_c.Clock.InputLocked);
@@ -567,7 +560,6 @@ namespace SpaceStation.UI
             _synthesisPage.gameObject.SetActive(false);
             _tab = ResearchScreenTab.Research;
 
-            _notices = NoticeCards.Create(_c.Ui, _root); // 맨 앞 (카드 · 탭 · Esc 위)
             Instance = this;
             HudWindows.Opened += HandleWindowOpened;
             _c.Sim.Research.Completed += HandleCompleted;
@@ -899,24 +891,13 @@ namespace SpaceStation.UI
             PlaceNotices();
         }
 
-        private void HandleMessage(string message) => _notices?.Push(message);
-
-        /// <summary>알림 카드 자리: 자원 창 바로 아래 (오른쪽 끝 · 폭 = 자원 창), 오른쪽 이웃 노드 위 끝 + 12보다 내려가지 않음 (넘치면 보이는 카드 수를 줄임).</summary>
+        /// <summary>HUD 알림 카드 바닥 (열린 동안): 오른쪽 이웃 노드 위 끝 + 12보다 내려가지 않음 (넘치면 보이는 카드 수를 줄임). 판 좌표 = 화면 가운데 기준 (HUD 알림 판과 같음).</summary>
         private void PlaceNotices()
         {
-            if (_notices == null)
-                return;
-            if (TryResourceRect(out var resource))
-            {
-                float bottom = _hasLayout ? _layout.RightNeighborY(resource.yMin) + ResearchTreeLayout.NeighborRadius + 12f : _root.rect.yMin + 200f;
-                _notices.Place(resource, bottom);
-            }
+            if (TryResourceRect(out var resource) && _hasLayout)
+                HudNotices.BottomOverride = _layout.RightNeighborY(resource.yMin) + ResearchTreeLayout.NeighborRadius + 12f;
             else
-            {
-                var r = _root.rect; // 자원 창이 없으면 오른쪽 위 모서리에서
-                _notices.Place(Rect.MinMaxRect(r.xMax - 456f, r.yMax - 16f, r.xMax - 16f, r.yMax - 16f), r.yMin + 200f);
-            }
-            _notices.Tick();
+                HudNotices.BottomOverride = null;
         }
 
         /// <summary>화면 크기 (해상도 · UI 크기)가 바뀌면 자리를 다시 계산해 두 층에 줌.</summary>
@@ -2014,9 +1995,8 @@ namespace SpaceStation.UI
         private void OnDestroy()
         {
             HudWindows.Opened -= HandleWindowOpened;
-            StatusBar.MessageShown -= HandleMessage;
             if (_open)
-                StatusBar.CardsTakeOver = false;
+                HudNotices.BottomOverride = null;
             if (_c?.Sim != null)
             {
                 _c.Sim.Research.Completed -= HandleCompleted;
