@@ -490,6 +490,8 @@ namespace SpaceStation.Tests
                 "RemoteFieldRepair", "IncidentForecast", "ResidentComplaintCause",
                 // 연구 화면 ⑨ 자동화 줄 (48 ~ 50)
                 "AutomationRuleSlots", "AutoRepair", "ResearchQueueSlots",
+                // 연구 화면 ⑩-3 수리 순서 (51)
+                "RepairPriorityRules",
             };
             var values = (ResearchStat[])Enum.GetValues(typeof(ResearchStat));
             Assert.GreaterOrEqual(values.Length, expected.Length, "값을 지우지 않음");
@@ -503,6 +505,7 @@ namespace SpaceStation.Tests
             Assert.AreEqual(48, (int)ResearchStat.AutomationRuleSlots, "LR_AutoRuleExpansion 에셋 값 (⑨)");
             Assert.AreEqual(49, (int)ResearchStat.AutoRepair, "LR_AutoRepair 에셋 값 (⑨)");
             Assert.AreEqual(50, (int)ResearchStat.ResearchQueueSlots, "LR_LearningPath 에셋 값 (⑨)");
+            Assert.AreEqual(51, (int)ResearchStat.RepairPriorityRules, "LR_RepairOrder 에셋 값 (⑩-3)");
         }
 
         // ---------------- 도우미 ----------------

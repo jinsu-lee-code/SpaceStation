@@ -87,6 +87,8 @@ namespace SpaceStation.Data
         AutomationRuleSlots,     // 정비 규칙 칸 +N (정비 규칙 확장 = +2 → 칸 1 → 3, 모듈 분류마다 다른 기준), 기본 0
         AutoRepair,              // 1이면 파손을 수리 대기열에 저절로 등록 (자동 수리, 자원 보호선 지킴), 기본 0
         ResearchQueueSlots,      // 연구 대기열 칸 수 (학습 경로 — 새 기능 ⑩, 준비 중), 기본 0
+        // 연구 화면 ⑩-3 수리 자동 우선순위 (2026-11-30, 설계 2-6 · 2-7) — 읽는 곳 = AutomationSystem (RepairOrder · 수리 대기열 다음 차례 · 자동 수리 순서)
+        RepairPriorityRules,     // 1이면 수리 순서 규칙 (확산 임박 · 코어 가까움 · 거주 먼저 중 고름 — 수리 순서), 기본 0 (대기열 = 들어온 순서 · 자동 수리 = 파괴까지 남은 시간 순)
     }
 
     [Serializable]

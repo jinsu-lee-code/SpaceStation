@@ -4369,3 +4369,19 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - [ ] `ChapterView.BuildCard()` 끝에 `HudNotices.RegisterAbove(_card);` (장 카드 = 그 CanvasGroup가 붙은 `_card`), `OnDestroy`에 `HudNotices.UnregisterAbove(_card);` → 3장 지점 등에서 알림 (예: 저장 불러옴)이 장 카드 아래에 뜨는지 확인. 장 카드 오른쪽 아래 버튼 · 안내가 있으면 그 칸도 같은 방법으로 등록.
 
 **확인 (tycoon)**: 시험 15 통과 (HudNoticesTests · ModuleIconTests · ResearchQueueTests). main = port8 (3 복사) + csc 컴파일.
+
+
+## M-415. 연구 화면 ⑩-3 — 수리 자동 우선순위 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30, 모두 추천안): 확산 임박 = 파괴까지 남은 시간 · 규칙 고르는 곳 = 연구 카드 + HUD 목록 머리 · 목록은 눌러서 펼침 · 우선 수리 (R · [우선])는 규칙이 있어도 맨 앞 고정.
+
+- 새 파일 `Simulation/RepairPriority` (규칙 셋 = 확산 임박 · 코어 가까움 · 거주 먼저, 무료 목록 판정) · `UI/RepairPriorityUi` · `UI/DamageListView` (왼쪽 위 파손 칩 → 펼친 목록, 연구 추적기 아래 · `TrackerHeight`에 들어감) · 시험 `RepairPriorityTests` 8
+- `ResearchStat.RepairPriorityRules` = **51** (끝에 덧붙임 — main 열거도 51), `DamageSystem` 대기열 줄 세우기 (규칙 없음 = 들어온 순서 그대로 · 우선 수리 고정 `Pinned` · 세이브 칸은 규칙이 기본이고 고정이 없으면 없음), `AutomationSystem` 자동 수리 순서가 규칙을 따름
+- 무료 몫 등급 = `ResearchExpansionConfig._repairListGrade` (**main 기본 −1 = 없음**, 서사판이 쓰려면 값만). 연구 몫 = main에 이 효과를 주는 연계 에셋 없음 (tycoon `LR_RepairOrder`) → 화면 · 결과 그대로
+- 개발 메뉴: Damage: Break 3 Modules · Repair Order: Mark Experience
+- 끈 상태 = 결과 · 세이브 그대로 (`Off_SameTimeseries_NoSaveState` · `AutoRepairSort_OffKey_SameAsOldComparison`)
+
+**확인 (tycoon)**: EditMode 1011 통과, 3번 슬롯 플레이 (칩 · 목록 · [수리] · 수리 순서 카드). main = port8 (17 복사 + `ResearchCategoryData` · `ResearchEffects` 3-way) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `LR_RepairOrder` · `_repairListGrade` = 2 (중형) · `LinkedResearchSetup.FeatureDefs` · `LinkedResearchTycoonTests`.

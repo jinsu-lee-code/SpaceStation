@@ -85,11 +85,12 @@ namespace SpaceStation.Simulation
     /// 낸 뒤에도 각 자원이 저장 한도 × 자원 보호선 (정비 규칙과 같은 값) 이상 남을 때만 — 못 내면 가장 급한 파손 몫을 모으며 기다림.
     /// 연구 (정비 공창이 가동 중일 때만 효과) 또는 판이 연구 없이 엶 (<see cref="AutomationSystem.AutoRepairGranted"/> — 서사판 M-125를 합친 자리) + 정비 자동화 연구 + 켬 (기본 켬)일 때만 돎.
     /// 보호선을 따지지 않게 (<see cref="AutomationSystem.AutoRepairKeepsReserve"/> = false — 옛 M-125 방식: 못 내는 파손은 건너뛰고 다음)도 할 수 있음 (판이 정함, 기본 지킴).
+    /// 연구 화면 ⑩-3 (2026-11-30): 수리 순서 연구가 켜지면 고른 규칙 (<see cref="AutomationSystem.RepairOrder"/>)의 순서로 (연구 전 = 확산 임박 = 위 순서 그대로).
     /// </summary>
     public sealed class AutoRepairRule : AutomationRule
     {
         private readonly AutomationSystem _owner;
-        private readonly List<(float Urgent, int Order, ModuleInstance Module)> _targets = new List<(float, int, ModuleInstance)>();
+        private readonly List<(RepairKey Key, int Order, ModuleInstance Module)> _targets = new List<(RepairKey, int, ModuleInstance)>();
         private readonly List<ResourceAmount> _free = new List<ResourceAmount>();
         private float _timer;
 
@@ -140,9 +141,13 @@ namespace SpaceStation.Simulation
             {
                 var m = modules[i];
                 if (sim.Damage.TryGetInfo(m, out var info) && !info.IsRepairing && !info.IsQueued && _owner.RepairReaches(m))
-                    _targets.Add((info.TimeUntilDestroyed, i, m)); // 방치해도 안 부서지는 것 (무한)은 자연히 마지막
+                    _targets.Add((_owner.RepairKeyOf(info), i, m)); // 연구 전 = (0, 파괴까지 남은 초, 0) — 방치해도 안 부서지는 것 (무한)은 자연히 마지막
             }
-            _targets.Sort((a, b) => a.Urgent != b.Urgent ? a.Urgent.CompareTo(b.Urgent) : a.Order.CompareTo(b.Order));
+            _targets.Sort((a, b) =>
+            {
+                int c = a.Key.CompareTo(b.Key); // 연구 전 = 남은 초가 다르면 그 순서, 같으면 그리드 순서 (⑩-3 전 코드와 같은 순서)
+                return c != 0 ? c : a.Order.CompareTo(b.Order);
+            });
             bool wasWaiting = Waiting;
             Waiting = false;
             int registered = 0;
@@ -193,6 +198,9 @@ namespace SpaceStation.Simulation
     ///   정비 규칙만 지금 코드 그대로 돌아 결과가 같음 (시험 AutomationSystemTests).
     /// - 세이브: 정비 규칙은 지금 칸 (<see cref="StationState.Automation"/>), 이 시스템 몫 (분류 규칙 · 자동 수리 켬 · 횟수 · ⑩-1 연구 대기열 칸 · 시작 수)은 시스템 상태 — 기본값이면 저장 칸 없음 (= 전과 같은 세이브),
     ///   옛 세이브 = 기본 (규칙 하나 · 자동 수리 켬 · 빈 대기열).
+    /// - ⑩-3 수리 순서 (2026-11-30, 수리 순서 연구 = <see cref="ResearchEffects.RepairPriorityRules"/>): 고른 규칙 (<see cref="RepairOrder"/>, 기본 확산 임박)이
+    ///   수리 대기열 다음 차례 (<see cref="DamageSystem.QueueKey"/>) · 자동 수리 등록 순서를 정함. 연구 전 = 둘 다 지금 그대로 (대기열 = 들어온 순서). 세이브 = 고른 규칙 · 우선 수리로 고정한 대기
+    ///   (기본 규칙 + 고정 없음이면 칸을 JSON에서 떼어 = 전과 같은 글자).
     /// 공통 코드 (main): 판 전용 시스템을 부르지 않음.
     /// </summary>
     public sealed class AutomationSystem : StationSystem
@@ -215,6 +223,8 @@ namespace SpaceStation.Simulation
         private int _slots = 1;
         private int _reach;
         private bool _wholeStation = true;
+        private readonly Func<DamageInfo, RepairKey> _queueKey;
+        private RepairOrder _repairOrder;
 
         public AutomationSystem(MaintenanceAutomation maintenance)
         {
@@ -232,6 +242,7 @@ namespace SpaceStation.Simulation
             _rules.Add(AutoRepair);
             _rules.Add(ResearchQueue); // ⑩-1 (2026-11-30) 규칙 목록 끝
             _thresholdFor = RuleThreshold;
+            _queueKey = info => RepairPriority.Key(_repairOrder, info, Sim?.Core); // ⑩-3 수리 대기열 줄 세우기 (연구가 켜졌을 때만 넣음)
         }
 
         public override string Key => SystemKey;
@@ -273,6 +284,39 @@ namespace SpaceStation.Simulation
         /// 자동 수리가 자원 보호선을 지키는지 (기본 true = 설계 2-5 "보호선 지킴"). false = 옛 M-125 방식 (보호선 무시 · 못 내는 파손은 건너뜀) — 판이 예전 그대로를 원할 때만.
         /// </summary>
         public bool AutoRepairKeepsReserve { get; set; } = true;
+
+        // ---------------- ⑩-3 수리 순서 ----------------
+
+        /// <summary>수리 순서 연구 효과가 켜졌는지 (해 봄형 연계 — 익히면 늘 켜짐). 아니면 대기열 = 들어온 순서 · 자동 수리 = 확산 임박 (지금 그대로).</summary>
+        public bool RepairRulesOn => Sim != null && Sim.Effects.RepairPriorityRules;
+
+        /// <summary>
+        /// 고른 수리 순서 규칙 (기본 = 확산 임박 = 지금 자동 수리 순서). 연구 전에도 값은 남지만 돌지 않음 (고르는 단추는 연구 뒤에만 — 연계 카드 · HUD 파손 목록).
+        /// 바꾸면 수리 대기열을 바로 다시 줄 세움.
+        /// </summary>
+        public RepairOrder RepairOrder
+        {
+            get => _repairOrder;
+            set
+            {
+                if ((int)value < 0 || (int)value >= RepairPriority.OrderCount)
+                    value = RepairOrder.Urgent;
+                if (_repairOrder == value)
+                    return;
+                _repairOrder = value;
+                RefreshRules();
+                Sim?.Damage.ReorderQueue();
+            }
+        }
+
+        /// <summary>지금 도는 규칙 (연구 전 = 확산 임박).</summary>
+        public RepairOrder ActiveRepairOrder => RepairRulesOn ? _repairOrder : RepairOrder.Urgent;
+
+        /// <summary>다음 규칙으로 (확산 임박 → 코어 가까움 → 거주 먼저 → …).</summary>
+        public void CycleRepairOrder() => RepairOrder = RepairPriority.Next(_repairOrder);
+
+        /// <summary>그 파손의 수리 순서 열쇠 (지금 도는 규칙 — 자동 수리 · HUD 목록이 씀).</summary>
+        public RepairKey RepairKeyOf(DamageInfo info) => RepairPriority.Key(ActiveRepairOrder, info, Sim?.Core);
 
         /// <summary>분류 규칙 하나라도 지금 도는지 (정비 규칙 고리 <see cref="MaintenanceAutomation.ThresholdFor"/>를 넣는 때).</summary>
         public bool CategoryRulesRunning
@@ -378,6 +422,7 @@ namespace SpaceStation.Simulation
 
         /// <summary>
         /// 칸 수 · 범위를 다시 읽고 정비 규칙 고리를 정함: 분류 규칙이 하나라도 돌면 <see cref="MaintenanceAutomation.ThresholdFor"/> = 이 시스템, 아니면 비움 (= 지금 코드 그대로).
+        /// ⑩-3: 수리 순서 연구가 켜졌으면 수리 대기열 줄 세우기 (<see cref="DamageSystem.QueueKey"/>) = 고른 규칙, 아니면 비움 (= 들어온 순서 그대로).
         /// 틱마다 · 칸을 고칠 때 · 복원 뒤.
         /// </summary>
         public void RefreshRules()
@@ -387,6 +432,7 @@ namespace SpaceStation.Simulation
             _slots = RuleSlots;
             RefreshScope();
             Maintenance.ThresholdFor = CategoryRulesRunning ? _thresholdFor : null;
+            Sim.Damage.QueueKey = RepairRulesOn ? _queueKey : null;
         }
 
         // ---------------- 범위 ----------------
@@ -510,7 +556,13 @@ namespace SpaceStation.Simulation
             /// <summary>⑩-1 연구 대기열 칸 (차례대로 · 에셋 이름 + 단계). 옛 세이브 = 없음 → 빈 대기열.</summary>
             public List<ResearchQueueRule.EntryState> Queue = new List<ResearchQueueRule.EntryState>();
             public int QueueStarted;
+            /// <summary>⑩-3 고른 수리 순서 규칙 (<see cref="Simulation.RepairOrder"/> 정수) · 우선 수리로 고정한 대기 (모듈 번호). 맨 끝 두 칸 — 기본이면 JSON에서 뗌 (<see cref="RepairTail"/>).</summary>
+            public int RepairOrder;
+            public List<int> RepairPinned = new List<int>();
         }
+
+        /// <summary>⑩-3 칸이 기본 (확산 임박 · 고정 없음)일 때 JSON 끝 — 떼어 내면 ⑩-3 전과 같은 글자 (끈 상태 = 같은 세이브).</summary>
+        internal const string RepairTail = ",\"RepairOrder\":0,\"RepairPinned\":[]}";
 
         [Serializable]
         private sealed class RuleState
@@ -529,6 +581,8 @@ namespace SpaceStation.Simulation
                     return false;
                 if (ResearchQueue.Count != 0 || ResearchQueue.StartedCount != 0)
                     return false; // ⑩-1 대기열을 쓴 적이 없으면 저장 칸 없음 (끈 상태 = 전과 같은 세이브)
+                if (_repairOrder != RepairOrder.Urgent || AnyRepairPinned())
+                    return false; // ⑩-3 규칙을 고르지 않았고 (연구 뒤) 고정한 대기가 없으면 저장 칸 없음
                 foreach (var r in _categoryRules)
                     if (r.Enabled || Math.Abs(r.Threshold - MaintenanceAutomation.DefaultThreshold) > 1e-4f)
                         return false;
@@ -541,11 +595,36 @@ namespace SpaceStation.Simulation
         {
             if (IsDefault)
                 return null;
-            var s = new State { AutoRepairOff = !AutoRepair.Enabled, AutoRepairCount = AutoRepair.Count, QueueStarted = ResearchQueue.StartedCount };
+            var s = new State { AutoRepairOff = !AutoRepair.Enabled, AutoRepairCount = AutoRepair.Count, QueueStarted = ResearchQueue.StartedCount, RepairOrder = (int)_repairOrder };
             foreach (var r in _categoryRules)
                 s.Rules.Add(new RuleState { Slot = r.Slot, Enabled = r.Enabled, Category = (int)r.Category, Threshold = r.Threshold });
             ResearchQueue.CaptureTo(s.Queue);
-            return JsonUtility.ToJson(s);
+            if (RepairRulesOn && Sim != null) // ⑩-3 고정은 규칙이 돌 때만 뜻이 있음 (연구 전 = 지금 그대로 · 저장하지 않음)
+            {
+                foreach (var info in Sim.Damage.Queue)
+                {
+                    if (!info.Pinned)
+                        continue;
+                    int index = indexOf(info.Module);
+                    if (index >= 0)
+                        s.RepairPinned.Add(index);
+                }
+            }
+            string json = JsonUtility.ToJson(s);
+            if (json.EndsWith(RepairTail, StringComparison.Ordinal)) // ⑩-3 칸이 기본이면 떼어 냄 (⑩-3 전과 같은 글자)
+                json = json.Substring(0, json.Length - RepairTail.Length) + "}";
+            return json;
+        }
+
+        /// <summary>⑩-3 우선 수리로 고정한 대기가 있는지 (규칙이 돌 때만 셈 — 연구 전 고정은 뜻이 없어 저장하지 않음).</summary>
+        private bool AnyRepairPinned()
+        {
+            if (!RepairRulesOn)
+                return false;
+            foreach (var info in Sim.Damage.Queue)
+                if (info.Pinned)
+                    return true;
+            return false;
         }
 
         public override void Restore(string state, Func<int, ModuleInstance> moduleAt)
@@ -569,6 +648,10 @@ namespace SpaceStation.Simulation
                 }
             }
             ResearchQueue.RestoreFrom(s.Queue, s.QueueStarted); // ⑩-1 (칸이 없는 옛 세이브 = 빈 대기열)
+            _repairOrder = s.RepairOrder >= 0 && s.RepairOrder < RepairPriority.OrderCount ? (RepairOrder)s.RepairOrder : RepairOrder.Urgent; // ⑩-3 (칸 없음 = 확산 임박)
+            if (s.RepairPinned != null && Sim != null) // 파손 · 대기열은 시스템보다 먼저 복원됨 (StationStateSerializer)
+                foreach (int index in s.RepairPinned)
+                    Sim.Damage.Pin(moduleAt(index));
             RefreshRules();
         }
     }
