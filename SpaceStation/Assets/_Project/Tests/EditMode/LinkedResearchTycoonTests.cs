@@ -80,7 +80,11 @@ namespace SpaceStation.Tests
                 }
             }
             Assert.AreEqual(5, experience, "해 봄형 다섯 · 모듈 가동형 셋");
-            StringAssert.Contains("(준비 중)", Find(config, "LR_FieldManual").Level.Description, "현장 교범 = 새 기능 ⑩");
+            var manual = Find(config, "LR_FieldManual");
+            StringAssert.DoesNotContain("(준비 중)", manual.Level.Description, "⑩-6 (2026-11-30) 원격 현장 수리가 생겨 준비 중을 뗌");
+            Assert.IsTrue(SpaceStation.UI.RemoteRepairUi.IsGiver(manual), "모듈 정보 창 단추 · 연계 카드가 알아봄 (효과 = 원격 현장 수리)");
+            Assert.AreEqual(90f, config.RemoteRepairCooldown, 1e-5f, "다시 쓰기까지 90초 (설정 기본값 · 연구 설명 글과 같은 초)");
+            StringAssert.Contains("다시 쓰기까지 90초", manual.Level.Description, "설명 글의 초 = 설정 값");
             StringAssert.DoesNotContain("(준비 중)", Find(config, "LR_IncidentDrill").Level.Description, "⑩-2 (2026-11-30) 다음 사고 예고가 생겨 준비 중을 뗌");
             StringAssert.Contains("다음 사고 종류", Find(config, "LR_IncidentDrill").Level.Description);
             Assert.IsFalse(Find(config, "LR_IncidentDrill").ComingSoon, "사고 대응 훈련 = 준비 중 아님 (연구 · 효과 있음)");

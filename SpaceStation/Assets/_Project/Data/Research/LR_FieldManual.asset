@@ -21,7 +21,7 @@ MonoBehaviour:
     Duration: 1
     Description: "\uBC14\uAE65\uC5D0\uC11C \uC6D0\uACA9 \uD604\uC7A5 \uC218\uB9AC
       (\uD604\uC7A5 \uC218\uB9AC\uC640 \uAC19\uC740 \uD6A8\uACFC \xB7 \uB2E4\uC2DC
-      \uC4F0\uAE30\uAE4C\uC9C0 90\uCD08) (\uC900\uBE44 \uC911)"
+      \uC4F0\uAE30\uAE4C\uC9C0 90\uCD08)"
     Modifiers:
     - Stat: 45
       Value: 1

@@ -13,7 +13,8 @@ namespace SpaceStation.Editor
     ///   + 구간 표 (2-3 바깥 비용 가안: 중형 · 도시 · 대륙 · 지구 — 국가는 설계에 값이 없어 뺌, 첫 묶음은 중형만 씀).
     /// - 해 봄형 다섯 (현장 교범 · 사고 대응 훈련 · 상담 창구 · 탐광 · 비상 연결) · 모듈 가동형 셋 (자재 회수 · 냉각 순환 · 궤도 감시), 모두 구간 = 중형.
     /// - 효과 값 (2-7 "연계 (더하기 전용)" · 새 기능 켜기)은 에셋 값 — 읽는 곳은 ResearchEffects의 ⑧ 묶음 (2026-11-30 효과 단계, 시험 LinkedEffectsTests · OreVeinTests).
-    ///   현장 교범은 새 기능 ⑩이라 설명에 "(준비 중)" (값만, 읽는 곳 없음). 사고 대응 훈련 = ⑩-2 다음 사고 예고 (2026-11-30 "(준비 중)"을 뗌 — 읽는 곳 = 방 상태 화면).
+    ///   현장 교범 = ⑩-6 원격 현장 수리 (2026-11-30 "(준비 중)"을 뗌 — 읽는 곳 = 모듈 정보 창 단추, 다시 쓰기 초는 연구 확장 설정 기본값 90 그대로).
+    ///   사고 대응 훈련 = ⑩-2 다음 사고 예고 (2026-11-30 "(준비 중)"을 뗌 — 읽는 곳 = 방 상태 화면).
     /// - 해 봄 대기 (<see cref="ExperienceWaitsForRow"/>) = 켬 (사용자 결정 2026-11-30).
     /// - 냉각 순환 = 서사판 (main M-127)의 LR_CoolingLoop와 같은 이름 · guid (세이브 이름이 같게), 분야는 이 표대로 에너지 (main은 생산) · 비용은 구간 표.
     /// - 연구 화면 ⑨ 자동화 줄 셋 (<see cref="AutomationDefs"/>, 설계 2-5 · 2-3 표 "자동화 줄", 2026-11-30): 분야 = 자동화, 줄 = 1 (① 정비 자동화를 마친 뒤),
@@ -100,7 +101,7 @@ namespace SpaceStation.Editor
             {
                 File = "LR_FieldManual", Name = "현장 교범", Category = ResearchCategory.Maintenance, Kind = LinkedResearchKind.Experience,
                 Key = ExperienceKeys.FieldRepair, Condition = "내부에서 현장 긴급 수리 1회",
-                Description = "바깥에서 원격 현장 수리 (현장 수리와 같은 효과 · 다시 쓰기까지 90초) (준비 중)",
+                Description = "바깥에서 원격 현장 수리 (현장 수리와 같은 효과 · 다시 쓰기까지 90초)", // ⑩-6 (2026-11-30) "(준비 중)"을 뗌 — 90초 = 연구 확장 설정 기본값 (RemoteRepairCooldown)
                 Modifiers = new[] { M(ResearchStat.RemoteFieldRepair, 1f) },
             },
             new Def
