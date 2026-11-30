@@ -68,7 +68,7 @@ namespace SpaceStation.UI
             {
                 _hintText.fontSize = Mathf.Max(_hintText.fontSize, HintFontSize);
                 _hintText.color = new Color(0.86f, 0.92f, 0.98f, 1f);
-                TextBacking.Attach(_hintText, pad: new Vector2(18f, 8f));
+                TextBacking.Attach(_hintText, pad: new Vector2(14f, 4f), keycaps: true); // C안: 진한 판 + 밝은 테두리 + 밝은 키 칸
             }
             _selection.Removed += HandleRemoved;
             _selection.RemoveRejected += HandleRemoveRejected;
@@ -342,10 +342,10 @@ namespace SpaceStation.UI
             {
                 var moving = _build.Moving; // 12-3b 이동 모드
                 string text = movingGroup != null // CONNECT M7 묶음째
-                    ? $"<b>묶음 {movingGroup.Count}개</b> 옮기기 ({HudText.Cost(_build.GroupCost)})    {ControlHints.Cap("좌클릭")} 확정    {ControlHints.Cap(K(GameAction.Rotate))} 회전 <size=80%>({build.DisplayName} 중심)</size>    {ControlHints.Cap("우클릭 · Esc")} 취소" // H8 꼴 (2026-11-29)
+                    ? $"<b>묶음 {movingGroup.Count}개</b> 옮기기 ({HudText.Cost(_build.GroupCost)})    {ControlHints.Key("좌클릭")} 확정    {ControlHints.Key(K(GameAction.Rotate))} 회전 <size=80%>({build.DisplayName} 중심)</size>    {ControlHints.Key("우클릭 · Esc")} 취소" // H8 꼴 (2026-11-29)
                     : moving != null
-                    ? $"<b>{build.DisplayName}</b> 옮기기 ({HudText.Cost(_station.Simulation.GetMoveCost(moving))})    {ControlHints.Cap("좌클릭")} 확정    {ControlHints.Cap(K(GameAction.Rotate))} 회전    {ControlHints.Cap("우클릭 · Esc")} 취소"
-                    : $"<b>{build.DisplayName}</b>    {ControlHints.Cap("좌클릭")} 배치    {ControlHints.Cap(K(GameAction.Rotate))} 회전    {ControlHints.Cap("우클릭 · Esc")} 취소";
+                    ? $"<b>{build.DisplayName}</b> 옮기기 ({HudText.Cost(_station.Simulation.GetMoveCost(moving))})    {ControlHints.Key("좌클릭")} 확정    {ControlHints.Key(K(GameAction.Rotate))} 회전    {ControlHints.Key("우클릭 · Esc")} 취소"
+                    : $"<b>{build.DisplayName}</b>    {ControlHints.Key("좌클릭")} 배치    {ControlHints.Key(K(GameAction.Rotate))} 회전    {ControlHints.Key("우클릭 · Esc")} 취소";
                 if (hasTarget && result != PlacementResult.Valid)
                     text += $"\n<color={HudText.Red}>{(moving != null ? "옮기기" : "배치")} 불가: {HudText.PlacementReason(result, _station.Simulation.BuildZone)}</color>";
                 else if (hasTarget && movingGroup != null)
@@ -393,9 +393,9 @@ namespace SpaceStation.UI
                     : damageState == 3 ? $"  ·  <color={HudText.Yellow}>{K(GameAction.Repair)}: 우선 수리  ·  {K(GameAction.CancelRepair)}: 대기 취소</color>" : string.Empty;
                 string lab = selected.Data != null && selected.Data.ResearchSlots > 0 ? $"  ·  <color=#B79CFF>{K(GameAction.Research)}: 연구 창</color>" : string.Empty;
                 if (groupCount > 1) // CONNECT M7 묶음
-                    _hintText.SetText($"묶음 <b>{groupCount}개</b> (대표 {name})    {ControlHints.Cap(K(GameAction.Move))} 묶음 옮기기    {ControlHints.Cap(K(GameAction.SelectBranch))} 가지 선택    {ControlHints.Cap("Shift+클릭")} 더하기 · 빼기    {ControlHints.Cap("Esc")} 해제");
+                    _hintText.SetText($"묶음 <b>{groupCount}개</b> (대표 {name})    {ControlHints.Key(K(GameAction.Move))} 묶음 옮기기    {ControlHints.Key(K(GameAction.SelectBranch))} 가지 선택    {ControlHints.Key("Shift+클릭")} 더하기 · 빼기    {ControlHints.Key("Esc")} 해제");
                 else
-                    _hintText.SetText($"{ControlHints.Cap("Shift+클릭")} 묶음    {ControlHints.Cap("Esc")} 해제{state}"); // 8번 HUD H3: 동작은 모듈 옆 창 단추에 (같은 말 두 번 X)
+                    _hintText.SetText($"{ControlHints.Key("Shift+클릭")} 묶음    {ControlHints.Key("Esc")} 해제{state}"); // 8번 HUD H3: 동작은 모듈 옆 창 단추에 (같은 말 두 번 X)
             }
             else
             {
@@ -405,8 +405,8 @@ namespace SpaceStation.UI
                 string idle = full ? IdleHint(_helpPinned) : string.Empty; // 다 익숙해졌으면 비어서 접힌 안내만
                 // 2026-11-30 "조작 안내가 잘 안 보임": 접힌 줄을 작은 회색 (85 %) 대신 같은 크기 · 밝은 글로 (H를 누르면 모두 보임)
                 _hintText.SetText(!string.IsNullOrEmpty(idle)
-                    ? $"{idle}    {ControlHints.Cap(K(GameAction.ToggleHelp))} 안내 {(_helpPinned ? "숨기기" : "고정")}"
-                    : $"{HudTheme.Icon("info")} {ControlHints.Cap(K(GameAction.ToggleHelp))} 조작 안내 보기");
+                    ? $"{idle}    {ControlHints.Key(K(GameAction.ToggleHelp))} 안내 {(_helpPinned ? "숨기기" : "고정")}"
+                    : $"{HudTheme.Icon("info")} {ControlHints.Key(K(GameAction.ToggleHelp))} 조작 안내 보기");
             }
         }
 

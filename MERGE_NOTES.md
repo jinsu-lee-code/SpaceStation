@@ -4341,3 +4341,18 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드.
+
+
+## M-413. 조작 안내 C안 — 진한 판 + 밝은 테두리 + 밝은 키 칸 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 (2026-11-30): "내부에 들어가면 모듈 색 때문에 또 안 보일 것" → 비교 그림 셋 중 C안.
+
+- `ControlHints.Key` (링크 "key" + 어두운 굵은 글) — **`TextBacking` 키 칸 모드 판이 붙은 글에만** (판이 없으면 어두운 글만 남음). `ControlHints.Line`은 이제 `Key`를 씀 → `Line`을 부르는 곳은 상태 표시줄 · 1인칭 내부 안내 둘 (둘 다 판 붙임). 서사판이 `Line`을 다른 글에 쓰면 그 글에도 `TextBacking.Attach(label, keycaps: true)`.
+- `TextBacking` keycaps 모드: 꽉 찬 단색 판 (0.94) + `Outline` 테두리 + 링크 자리마다 밝은 키 칸 (판의 자식 = 판 위 · 글 뒤)
+- 1인칭 내부 안내 글 = 회색 → 밝은 글 + 판 (`InteriorMode`), 연구 화면 안내 키 묶음 (↑↓←→ · WASD 한 칸씩)
+- 카드 · 단추 속 키 (`ControlHints.Cap`)는 그대로.
+
+**확인 (tycoon)**: EditMode 999 통과, 바깥 HUD · 바이오스피어 계단 위 화면. main = port8 (4 복사 + `StatusBar` 3-way) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드.
