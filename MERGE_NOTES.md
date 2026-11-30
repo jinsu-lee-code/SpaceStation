@@ -4443,3 +4443,12 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드. tycoon만: `LR_InterceptManual` · `_defenseTargetGrade` = 6 (대륙) · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.
+
+
+## M-420. 연구 화면 ⑩-7 후속 — 3D 조준 테 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30): 노림 표시에 3D 조준 테 · 기본 기함 (파츠 무작위) = 살아 있는 파츠마다 옅은 작은 테 · 반격할 포탑 없음 = 테 숨김 + 습격 창 · 포탑 정보 창 "반격할 포탑 없음".
+
+- `Building/RaidFleetView` 조준 테 (빌보드 고리 · 호 넷 · 돎 · 밝기 숨쉬기 — 기존 `_flashMaterial` + MaterialPropertyBlock, 새 셰이더 · 에셋 · 씬 변경 없음, 바깥 궤도 카메라에서만), 대상 = `RingTargetsFor` = 노림 줄과 같음, `DefensePriority.CanCounter` · `TurretCount`, `DefensePriorityUi` 두 줄 글, 개발 메뉴 로그. 무료 몫 등급 (`_defenseTargetGrade`, main 기본 −1) 전이면 테 없음 → main 화면 그대로.
+
+**확인 (tycoon)**: EditMode 1041 통과 (DefensePriorityTests 7). main = port8 (5 복사, 모두 같은 판) + csc 컴파일. 테 크기 · 굵기 · 밝기 화면 확인은 남음.

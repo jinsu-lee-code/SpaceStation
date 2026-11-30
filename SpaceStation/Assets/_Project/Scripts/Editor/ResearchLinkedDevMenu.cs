@@ -553,7 +553,17 @@ namespace SpaceStation.Editor
             var sb = new System.Text.StringBuilder();
             sb.Append($"[Defense] 개발: 보임 {SpaceStation.Simulation.DefensePriority.Shown(sim)} (등급 {SpaceStation.Simulation.DefensePriority.FreeUnlocked(sim)} · 요격 교범 {SpaceStation.Simulation.DefensePriority.RulesOn(sim)}) · 규칙 {RuleText(sim)}");
             if (sim.RaidFleet != null && sim.RaidFleet.Active)
+            {
                 sb.Append("\n  습격 반격: ").Append(DefensePriorityUi.CounterText(sim.RaidFleet, sim.RaidFleet.CounterTargetNow));
+                var rings = SpaceStation.Building.RaidFleetView.RingTargetsFor(sim, new System.Collections.Generic.List<SpaceStation.Building.RaidFleetView.RingTarget>());
+                var view = UnityEngine.Object.FindFirstObjectByType<SpaceStation.Building.RaidFleetView>();
+                sb.Append("\n  조준 테 (3D): ");
+                if (rings.Count == 0)
+                    sb.Append(SpaceStation.Simulation.DefensePriority.CanCounter(sim) ? "숨김" : "숨김 (반격할 포탑 없음)");
+                for (int i = 0; i < rings.Count; i++)
+                    sb.Append(i > 0 ? ", " : "").Append($"함선 {rings[i].Ship}{(rings[i].OnPart ? " " + SpaceStation.Simulation.RaidFleetSystem.PartName(rings[i].Part) : " 전체")}{(rings[i].Faint ? " (옅음)" : "")}");
+                sb.Append(" · 화면 ").Append(view != null ? view.RingDebug : "바깥 함대 그림 없음");
+            }
             int turrets = 0;
             foreach (var m in sim.Grid.Modules)
             {

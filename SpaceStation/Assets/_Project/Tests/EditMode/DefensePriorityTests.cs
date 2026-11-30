@@ -483,6 +483,10 @@ namespace SpaceStation.Tests
             string stopped = DefensePriorityUi.TurretLine(sim, turret);
             texts.Add(stopped);
             StringAssert.Contains("멈춤", stopped, "파손 포탑 = 노리지 않음 (글로)");
+            StringAssert.Contains("<b>반격할 포탑 없음</b>", stopped, "습격 중 가동 중인 포탑 없음 = 반격할 포탑 없음 (사용자 결정 2026-11-30)");
+            string noCounter = DefensePriorityUi.RaidLine(sim);
+            texts.Add(noCounter);
+            StringAssert.Contains("<b>반격할 포탑 없음</b>", noCounter);
 
             var node = new ResearchLinkedNode { Linked = _manual, State = LinkedNodeState.Active };
             Assert.IsTrue(DefensePriorityUi.IsGiver(_manual));
@@ -522,6 +526,116 @@ namespace SpaceStation.Tests
                 Assert.IsFalse(t.Contains("—"), "U+2014 (글꼴에 없음): " + t);
                 foreach (var n in names)
                     StringAssert.DoesNotContain(n, t, $"enum 이름 '{n}'이 화면 글에 나옴");
+            }
+        }
+
+        // ---------------- 3D 조준 테 (⑩-7 후속) ----------------
+
+        [Test]
+        public void Ring_TargetIsCounterTarget_FaintPartsAndNoTurretHides()
+        {
+            var hidden = Sim(Expansion(withManual: true, grade: -1), seeded: false);
+            Place(hidden, _turret, 1, 0, 0);
+            hidden.RaidFleet.Start(RaidStage.Fleet, ContactFaction.Outlaw, "무법 선단");
+            Assert.AreEqual(0, Rings(hidden).Count, "등급 전 · 요격 교범 전 = 테 없음 (노림 글과 같이)");
+
+            var bare = Sim(Expansion(withManual: true, grade: 0), seeded: false);
+            Place(bare, _block, 1, 0, 0);
+            bare.RaidFleet.Start(RaidStage.Fleet, ContactFaction.Outlaw, "무법 선단");
+            Assert.AreEqual(0, Rings(bare).Count, "포탑이 없으면 반격도 없음 = 테 숨김 (사용자 결정 2026-11-30)");
+            string bareLine = DefensePriorityUi.RaidLine(bare);
+            StringAssert.Contains("<b>반격할 포탑 없음</b>", bareLine);
+            StringAssert.Contains("(포탑 없음)", bareLine);
+
+            var sim = Sim(Expansion(withManual: true, grade: 0), seeded: false);
+            var turret = Place(sim, _turret, 1, 0, 0);
+            Assert.AreEqual(0, Rings(sim).Count, "습격 중에만");
+            var raid = sim.RaidFleet;
+            raid.Start(RaidStage.Fleet, ContactFaction.Outlaw, "무법 선단");
+            AssertOneRing(sim, "함대 = 살아 있는 첫 함선");
+            Assert.AreEqual(0, Rings(sim)[0].Ship);
+            Assert.IsFalse(Rings(sim)[0].OnPart, "함선 전체");
+            raid.DamageShip(0, 100f);
+            AssertOneRing(sim, "첫 함선이 꺾이면 다음 함선으로 옮겨 감");
+            Assert.AreEqual(1, Rings(sim)[0].Ship);
+            for (int i = 0; i < raid.Ships.Count; i++)
+                raid.DamageShip(i, 100f);
+            Assert.IsFalse(raid.Active);
+            Assert.AreEqual(0, Rings(sim).Count, "습격이 끝나면 숨김");
+
+            raid.Start(RaidStage.Flagship, ContactFaction.Outlaw, "무법 선단");
+            AssertFaintParts(sim, 5, "기함 기본 = 파츠 무작위 → 살아 있는 파츠마다 옅은 테");
+            raid.DamagePart(RaidPartKind.Hangar, 1000f);
+            AssertFaintParts(sim, 4, "꺾인 파츠 (격납고)의 테는 사라짐");
+            foreach (var r in Rings(sim))
+                Assert.AreNotEqual(RaidPartKind.Hangar, r.Part);
+            Done(sim, _manual);
+            sim.Tick(0f);
+            AssertOneRing(sim, "큰 것 먼저 = 큰 테 하나");
+            Assert.AreEqual(RaidPartKind.ShieldGen, Rings(sim)[0].Part);
+            Assert.IsTrue(sim.DefensePriority.SetRule(DefenseRule.FlagshipParts));
+            AssertOneRing(sim, "규칙을 바꾸면 테도 옮겨 감");
+            Assert.AreEqual(RaidPartKind.MainGunA, Rings(sim)[0].Part);
+            raid.DamagePart(RaidPartKind.MainGunA, 1000f);
+            AssertOneRing(sim, "파츠가 꺾이면 다음 파츠");
+            Assert.AreEqual(RaidPartKind.MainGunB, Rings(sim)[0].Part);
+            foreach (var p in raid.Flagship.Parts)
+                if (p.Alive) // 이미 꺾인 파츠를 또 치면 DamagePart가 함교 (선체)로 넘겨 기함이 꺾이고 습격이 끝남
+                    raid.DamagePart(p.Kind, 1000f);
+            Assert.IsTrue(raid.Active, "파츠만 꺾음 (기함은 살아 있음)");
+            AssertOneRing(sim, "다 꺾이면 함교");
+            Assert.AreEqual(RaidPartKind.Bridge, Rings(sim)[0].Part);
+            StringAssert.Contains("<b>기함 함교</b>", DefensePriorityUi.RaidLine(sim), "글 줄과 같은 대상");
+
+            sim.Damage.Damage(turret);
+            Assert.IsFalse(DefensePriority.CanCounter(sim));
+            Assert.AreEqual(0, Rings(sim).Count, "가동 중인 포탑이 없으면 테 숨김");
+            string none = DefensePriorityUi.RaidLine(sim);
+            StringAssert.Contains("<b>반격할 포탑 없음</b>", none, "습격 창 줄");
+            StringAssert.Contains("(포탑 1곳 가동률 0)", none, "까닭 = 포탑 수 · 가동률");
+            StringAssert.DoesNotContain("포탑 반격 노림", none);
+            string line = DefensePriorityUi.TurretLine(sim, turret);
+            StringAssert.Contains("멈춤 (가동률 0) · <b>반격할 포탑 없음</b>", line, "정보 창 노림 줄");
+        }
+
+        private static List<SpaceStation.Building.RaidFleetView.RingTarget> Rings(StationSimulation sim)
+            => SpaceStation.Building.RaidFleetView.RingTargetsFor(sim, new List<SpaceStation.Building.RaidFleetView.RingTarget>());
+
+        /// <summary>대상이 하나로 정해짐 = 큰 테 하나, 대상 = 포탑 반격 노림 대상 (습격 창 · 정보 창 노림 줄이 쓰는 것).</summary>
+        private static void AssertOneRing(StationSimulation sim, string message)
+        {
+            var rings = Rings(sim);
+            var aim = sim.RaidFleet.CounterTargetNow;
+            Assert.IsTrue(aim.Valid, message);
+            Assert.IsFalse(aim.RandomPart, message);
+            Assert.AreEqual(1, rings.Count, message);
+            var ring = rings[0];
+            Assert.IsFalse(ring.Faint, message + " (큰 테)");
+            Assert.AreEqual(aim.Ship, ring.Ship, message);
+            Assert.AreEqual(aim.HasPart, ring.OnPart, message);
+            if (aim.HasPart)
+                Assert.AreEqual(aim.Part, ring.Part, message);
+        }
+
+        /// <summary>기본 기함 "파츠 무작위" = 기함의 살아 있는 파츠마다 옅은 테 하나 (차례 = 파츠 목록).</summary>
+        private static void AssertFaintParts(StationSimulation sim, int alive, string message)
+        {
+            var rings = Rings(sim);
+            var aim = sim.RaidFleet.CounterTargetNow;
+            Assert.IsTrue(aim.Valid && aim.RandomPart, message);
+            Assert.AreEqual(RaidShipClass.Flagship, sim.RaidFleet.Ships[aim.Ship].Class, "호위함이 아니라 기함");
+            var want = new List<RaidPartKind>();
+            foreach (var p in sim.RaidFleet.Flagship.Parts)
+                if (p.Alive)
+                    want.Add(p.Kind);
+            Assert.AreEqual(alive, want.Count, message);
+            Assert.AreEqual(want.Count, rings.Count, message);
+            for (int i = 0; i < rings.Count; i++)
+            {
+                Assert.IsTrue(rings[i].Faint, message + " (옅은 테)");
+                Assert.IsTrue(rings[i].OnPart, message);
+                Assert.AreEqual(aim.Ship, rings[i].Ship, message);
+                Assert.AreEqual(want[i], rings[i].Part, message);
             }
         }
 
