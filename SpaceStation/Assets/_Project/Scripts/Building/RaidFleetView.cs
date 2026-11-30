@@ -87,6 +87,12 @@ namespace SpaceStation.Building
         private const int RingArcs = 4;
         private const int RingSteps = 14;
         private const float RingGapDegrees = 26f;
+        /// <summary>테 반지름 = 대상을 감싸는 구 × 이 값 (2026-12-01 1.08 → 0.55: 대상을 다 감싸는 큰 테 대신 노릴 자리를 짚는 조준점).</summary>
+        public const float RingReach = 0.55f;
+        /// <summary>테 밝기 배율 (2026-12-01: 실드 돔 안에서 옅었음 — 직렬화된 색 값은 그대로 두고 곱함).</summary>
+        public const float RingBoost = 1.4f;
+        /// <summary>조준 눈금: 호 가운데마다 안쪽으로 뻗는 짧은 눈금 (반지름 대비 길이) — 가운데가 노릴 자리라는 것을 모양으로.</summary>
+        public const float RingTickLength = 0.42f;
         private Camera _viewCam;
         private readonly List<RingVis> _rings = new List<RingVis>();
         private readonly List<RingTarget> _ringWant = new List<RingTarget>();
@@ -690,8 +696,8 @@ namespace SpaceStation.Building
             {
                 if (!r.Shown || r.Renderer == null)
                     continue;
-                // 숨쉬기 = 모든 테가 같은 박자, 옅은 테 = 큰 테 밝기의 45 %
-                float glow = Mathf.Lerp(0.4f, 1f, breath) * r.Fade * Mathf.Lerp(0.45f, 1f, r.Weight);
+                // 숨쉬기 = 모든 테가 같은 박자, 옅은 테 = 큰 테 밝기의 45 % (2026-12-01 더 밝게: 바닥 0.4 → 0.6 · 전체 × RingBoost — 실드 돔 안에서도 보이게)
+                float glow = Mathf.Lerp(0.6f, 1f, breath) * r.Fade * Mathf.Lerp(0.45f, 1f, r.Weight) * RingBoost;
                 _ringBlock.SetColor(BaseColorId, new Color(_ringColor.r * glow, _ringColor.g * glow, _ringColor.b * glow, 1f));
                 r.Renderer.SetPropertyBlock(_ringBlock);
                 if (_viewCam != null)
@@ -779,10 +785,11 @@ namespace SpaceStation.Building
         {
             if (r.On != null && TargetBounds(r, out var b) && EnsureRing(r))
             {
-                float reach = b.extents.magnitude; // 대상을 감싸는 구 — 어느 쪽에서 봐도 대상이 테 안에 들어옴
+                float reach = b.extents.magnitude; // 대상을 감싸는 구
                 float screen = ScreenUnit(_viewCam, b.center);
-                // 작은 파츠도 멀리서 보이게 (화면 높이 반의 5 % · 옅은 테 3.5 % 아래로 안 작아짐)
-                float radius = Mathf.Max(reach * 1.08f, screen * (r.Faint ? 0.035f : 0.05f));
+                // 조준점 (2026-12-01 사용자: "크기를 줄이더라도 조준점을 가져가야 하는 위치를 알려주는 느낌") = 대상 가운데에 작게 —
+                // 대상을 다 감싸지 않음 (구의 RingReach배). 작은 파츠도 멀리서 보이게 화면 높이 반의 4.5 % · 옅은 테 3 % 아래로 안 작아짐
+                float radius = Mathf.Max(reach * RingReach, screen * (r.Faint ? 0.03f : 0.045f));
                 if (!r.Shown)
                 {
                     r.Center = b.center;
@@ -798,8 +805,8 @@ namespace SpaceStation.Building
                 r.Reach = Mathf.Lerp(r.Reach, reach, k);
                 r.Fade = Mathf.MoveTowards(r.Fade, 1f, dt * 4f);
                 r.Weight = Mathf.MoveTowards(r.Weight, r.Faint ? 0f : 1f, dt * 3f);
-                // 굵기: 큰 테 = 반지름 6 % · 화면 높이 반 0.9 % 아래로 안 가늘어짐, 옅은 테 = 4 % · 0.6 % (가늘지만 가는 선 X)
-                float width = Mathf.Lerp(Mathf.Max(r.Radius * 0.04f, screen * 0.006f), Mathf.Max(r.Radius * 0.06f, screen * 0.009f), r.Weight);
+                // 굵기 (2026-12-01 더 굵게): 큰 테 = 반지름 14 % · 화면 높이 반 1.3 % 아래로 안 가늘어짐, 옅은 테 = 8 % · 0.7 % (가늘지만 가는 선 X)
+                float width = Mathf.Lerp(Mathf.Max(r.Radius * 0.08f, screen * 0.007f), Mathf.Max(r.Radius * 0.14f, screen * 0.013f), r.Weight);
                 float ratio = Mathf.Clamp(width / Mathf.Max(1e-3f, r.Radius), 0.03f, 0.35f);
                 if (Mathf.Abs(ratio - r.MeshWidth) > 0.004f)
                     BuildRingMesh(r, ratio);
@@ -927,6 +934,35 @@ namespace SpaceStation.Building
                     _ringTris.Add(p); _ringTris.Add(p + 2); _ringTris.Add(p + 1);
                     _ringTris.Add(p + 1); _ringTris.Add(p + 2); _ringTris.Add(p + 3);
                 }
+            }
+            // 조준 눈금 (2026-12-01): 호 가운데마다 안쪽으로 짧은 눈금 — 바깥 = 굵고 밝게, 안쪽 끝 = 가늘고 옅게 (가운데가 노릴 자리)
+            for (int a = 0; a < RingArcs; a++)
+            {
+                float angle = (a * 360f / RingArcs + 180f / RingArcs) * Mathf.Deg2Rad;
+                var dir = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+                var side = new Vector3(-dir.y, dir.x, 0f);
+                var outer = dir * (1f - half * 0.5f);
+                var inner = dir * Mathf.Max(0.12f, 1f - half - RingTickLength);
+                float wOut = half * 0.9f, wIn = half * 0.35f;
+                int p = _ringVerts.Count;
+                _ringVerts.Add(outer - side * wOut);
+                _ringVerts.Add(outer + side * wOut);
+                _ringVerts.Add(inner - side * wIn);
+                _ringVerts.Add(inner + side * wIn);
+                var cOut = new Color(1f, 1f, 1f, 1f);
+                var cIn = new Color(1f, 1f, 1f, 0.55f);
+                _ringColors.Add(cOut);
+                _ringColors.Add(cOut);
+                _ringColors.Add(cIn);
+                _ringColors.Add(cIn);
+                _ringUv.Add(new Vector2(0.5f, 0f));
+                _ringUv.Add(new Vector2(0.5f, 1f));
+                _ringUv.Add(new Vector2(0.5f, 0f));
+                _ringUv.Add(new Vector2(0.5f, 1f));
+                _ringTris.Add(p); _ringTris.Add(p + 1); _ringTris.Add(p + 2);
+                _ringTris.Add(p + 1); _ringTris.Add(p + 3); _ringTris.Add(p + 2);
+                _ringTris.Add(p); _ringTris.Add(p + 2); _ringTris.Add(p + 1);
+                _ringTris.Add(p + 1); _ringTris.Add(p + 2); _ringTris.Add(p + 3);
             }
             r.Mesh.Clear();
             r.Mesh.SetVertices(_ringVerts);

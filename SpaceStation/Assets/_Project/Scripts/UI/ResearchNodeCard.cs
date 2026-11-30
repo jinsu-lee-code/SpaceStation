@@ -197,6 +197,30 @@ namespace SpaceStation.UI
         }
 
         /// <param name="queue">⑩-1 대기열 단추 (넣기 · 빼기 · ④ 카드 = 비우기)</param>
+        /// <summary>카드 안쪽 불투명 판 색 · 틀 안쪽으로 들인 폭 (틀의 깎인 모서리 밖으로 나가지 않게).</summary>
+        public static readonly Color SolidBackColor = new Color(0.02f, 0.06f, 0.1f, 0.97f);
+        public const float SolidBackInset = 8f;
+
+        /// <summary>
+        /// 꽉 찬 진한 바탕 (2026-12-01 사용자 고른 안): 테크 틀 채움 그림은 가운데가 반투명이라 카드 아래 노드 표시가 글 위로 비쳤음 (정거장 행사 카드 "조건" 글자) →
+        /// 틀 안쪽에 단색 판을 깔음 (채움 위 · 틀 선 아래 — 틀 · 번짐 · 빗금 모양은 그대로).
+        /// </summary>
+        private static void AddSolidBack(RectTransform card)
+        {
+            var solid = HoloUi.Decorative(HoloUi.Rect("SolidBack", card));
+            HoloUi.Stretch(solid, new Vector2(SolidBackInset, SolidBackInset), new Vector2(-SolidBackInset, -SolidBackInset));
+            var frame = card.Find("Frame");
+            if (frame != null)
+                solid.SetSiblingIndex(frame.GetSiblingIndex()); // 틀 선 바로 아래
+            else
+                solid.SetAsFirstSibling();
+            var image = solid.gameObject.AddComponent<Image>();
+            image.sprite = null;
+            image.type = Image.Type.Simple;
+            image.color = SolidBackColor;
+            image.raycastTarget = false;
+        }
+
         public static ResearchNodeCard Create(HoloUi ui, RectTransform parent, bool pinned, Action start = null, Action cancel = null, Action point = null, Action queue = null)
         {
             var rect = HoloUi.Rect(pinned ? "PinnedCard" : "HoverCard", parent);
@@ -204,6 +228,7 @@ namespace SpaceStation.UI
             rect.sizeDelta = new Vector2(Width, 200f);
             var accent = HudTheme.Accent;
             ui.TechPanel(rect.gameObject, new Color(0.03f, 0.08f, 0.12f, 0.94f), new Color(accent.r, accent.g, accent.b, pinned ? 0.85f : 0.6f), null, pinned ? 0.3f : 0.18f); // 고정 카드 = 테두리 · 번짐이 더 밝음 (밝기로 구분)
+            AddSolidBack(rect);
             var group = rect.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = pinned; // 안내 카드는 마우스를 받지 않음
             group.interactable = pinned;
@@ -906,7 +931,7 @@ namespace SpaceStation.UI
         // ---------------- ⑧ 연계 방패 카드 ----------------
 
         /// <summary>해 봄형 카드 한 줄 (설계 2-3 · 사용자 결정 Q12 — 노드의 손 배지와 같은 말).</summary>
-        public const string ExperienceFreeLine = "직접 해 보면 무료로 켜짐";
+        public const string ExperienceFreeLine = "직접 체험하면 무료로 켜짐"; // 2026-12-01 사용자: "해 봄" 표기가 어색 → "체험"
 
         /// <summary>
         /// 연계 방패 카드 글 (⑧, 안내 · 고정): 첫 줄 = 효과 아이콘 + 이름 + 상태 (해 봄 대기 = "해 봄 완료 · Lv.N에 닿으면 켜짐"), 둘째 줄 = 연계 연구 · 분야 Lv.N 줄 · 종류,
@@ -927,7 +952,7 @@ namespace SpaceStation.UI
             var sb = new StringBuilder(640);
             sb.Append(HudTheme.Icon(ResearchStatIcons.FirstEffect(level, fieldIcon))).Append(" <b>").Append(l.DisplayName).Append("</b>  <size=82%>")
               .Append(LinkedStateText(node)).Append("</size>");
-            string kind = node.IsExperience ? "해 봄형" : "모듈 가동형";
+            string kind = node.IsExperience ? "체험형" : "모듈 가동형";
             sb.Append(l.Category == ResearchCategory.Automation // ⑨ 자동화 줄 (분야 줄기가 아니라 왼쪽 아래 줄)
                 ? $"\n<size=84%><color={HudText.Muted}>자동화 줄 · {kind}</color></size>"
                 : $"\n<size=84%><color={HudText.Muted}>연계 연구 · {field} Lv.{node.RowLevel} 줄 · {kind}</color></size>");
@@ -969,7 +994,7 @@ namespace SpaceStation.UI
             if (!done && !free)
                 AppendLinkedCost(sb, sim, node);
             if (node.IsExperience && !done && !free)
-                sb.Append($"\n<size=82%><color={HudText.Yellow}>{ExperienceFreeLine}</color> <color={HudText.Muted}>(연구 중에 해 보면 시작 비용을 돌려받음)</color></size>");
+                sb.Append($"\n<size=82%><color={HudText.Yellow}>{ExperienceFreeLine}</color> <color={HudText.Muted}>(연구 중에 체험하면 시작 비용을 돌려받음)</color></size>");
             if (node.State == LinkedNodeState.Inactive && !string.IsNullOrEmpty(node.Reason))
                 sb.Append($"\n{HudTheme.Icon("warning")} <color={HudText.Orange}>{node.Reason}</color>");
             else if (!done && !free && node.State != LinkedNodeState.Researching && node.State != LinkedNodeState.Paused && !string.IsNullOrEmpty(node.Reason))
@@ -1058,8 +1083,8 @@ namespace SpaceStation.UI
                 case LinkedNodeState.Inactive: return $"<color={HudText.Orange}>완료 · 효과 꺼짐</color>";
                 case LinkedNodeState.ExperienceWaiting:
                     return node.RowReached
-                        ? $"<color={HudTheme.GreenHex}>해 봄 완료 · 곧 켜짐</color>"
-                        : $"<color={HudTheme.GreenHex}>해 봄 완료 · Lv.{node.RowLevel}에 닿으면 켜짐</color>";
+                        ? $"<color={HudTheme.GreenHex}>체험 완료 · 곧 켜짐</color>"
+                        : $"<color={HudTheme.GreenHex}>체험 완료 · Lv.{node.RowLevel}에 닿으면 켜짐</color>";
                 case LinkedNodeState.Startable: return $"<color={HudTheme.GreenHex}>시작 가능</color>";
                 case LinkedNodeState.Blocked: return $"<color={HudText.Orange}>시작 가능 · 지금은 못 함</color>";
                 case LinkedNodeState.Researching:
@@ -1084,8 +1109,8 @@ namespace SpaceStation.UI
             {
                 string what = string.IsNullOrEmpty(l.ExperienceText) ? "" : $" · {l.ExperienceText}";
                 sb.Append(node.HasExperience
-                    ? $"<nobr><color={HudTheme.GreenHex}>해 봄 완료</color>{what}</nobr>"
-                    : $"<nobr>해 봄 {node.ExperienceHave}/{node.ExperienceNeed}{what}</nobr>");
+                    ? $"<nobr><color={HudTheme.GreenHex}>체험 완료</color>{what}</nobr>"
+                    : $"<nobr>체험 {node.ExperienceHave}/{node.ExperienceNeed}{what}</nobr>");
                 any = true;
             }
             if (node.IsExperience || l.Row > 0)

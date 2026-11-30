@@ -232,7 +232,7 @@ namespace SpaceStation.Tests
             Assert.IsFalse(drill.HasExperience);
             Assert.AreEqual(LinkedNodeState.LevelTooLow, drill.State, "다 해 보기 전엔 그대로");
             string text = ResearchNodeCard.LinkedContent(sim, model, drill, true, false);
-            StringAssert.Contains("해 봄 1/2", text);
+            StringAssert.Contains("체험 1/2", text);
             StringAssert.Contains(ResearchNodeCard.ExperienceFreeLine, text, "해 봄형 = '직접 해 보면 무료로 켜짐' 한 줄");
 
             sim.Research.SetLevel(_maintenance, 3);
@@ -271,7 +271,7 @@ namespace SpaceStation.Tests
             Assert.IsFalse(manual.CanStartNow, "돈 내고 시작하지 않음 (무료로 켜지기를 기다림)");
             Assert.AreEqual(NodeLooks.LinkedWaiting, NodeLooks.For(manual.State));
             string text = ResearchNodeCard.LinkedContent(sim, model, manual, true, false);
-            StringAssert.Contains("해 봄 완료", text);
+            StringAssert.Contains("체험 완료", text);
             StringAssert.Contains("Lv.3에 닿으면 켜짐", text);
             StringAssert.DoesNotContain(ResearchNodeCard.ExperienceFreeLine, text, "이미 해 봄");
             Assert.IsFalse(ResearchNodeCard.LinkedButtons(manual, false).Start, "단추 없음");

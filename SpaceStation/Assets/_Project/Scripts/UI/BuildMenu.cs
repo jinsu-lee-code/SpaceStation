@@ -54,6 +54,7 @@ namespace SpaceStation.UI
                     _tabs.Add(tab);
                 }
             }
+            AddSolidBacks();
             _build.ModulesChanged += Relayout;
             _build.RefreshModules();
             _revealed = CountRevealed();
@@ -71,6 +72,32 @@ namespace SpaceStation.UI
             if (_progression != null)
                 _progression.Changed += MarkDirty;
             HandleSelectionChanged(_build.Selected);
+        }
+
+        /// <summary>건설 바 안쪽 불투명 판 · 탭 뒤 판의 색 · 들인 폭.</summary>
+        public static readonly Color SolidColor = new Color(0.02f, 0.06f, 0.1f, 0.95f);
+        public const float BarSolidInset = 6f, TabSolidInset = 3f;
+        private RectTransform _barSolid;
+
+        /// <summary>
+        /// 건설 바 · 탭 뒤 불투명 판 (2026-12-01 사용자 "건설 바 · 탭만 진하게"): 바 바탕 (알파 0.82) · 홀로 단추 그림이 반투명이라
+        /// 밝은 3D (기함 실드 테두리)가 비쳐 UI 위로 올라온 것처럼 보였음 (HUD는 화면 덮개라 그리는 순서는 맞음).
+        /// 바 = 바 안쪽 맨 앞 자식 (바 채움 위 · 단추 아래 — 바가 숨으면 함께 숨음), 탭 = 탭마다 바로 뒤 형제 판 (<see cref="SolidBacking"/> — 고른 탭의 밝은 채움은 판 위에 그대로).
+        /// </summary>
+        private void AddSolidBacks()
+        {
+            if (_container != null && _barSolid == null)
+            {
+                _barSolid = HoloUi.Decorative(HoloUi.Rect("SolidBack", _container));
+                HoloUi.Stretch(_barSolid, new Vector2(BarSolidInset, BarSolidInset), new Vector2(-BarSolidInset, -BarSolidInset));
+                _barSolid.SetAsFirstSibling();
+                var image = _barSolid.gameObject.AddComponent<UnityEngine.UI.Image>();
+                image.sprite = null;
+                image.color = SolidColor;
+                image.raycastTarget = false;
+            }
+            foreach (var tab in _tabs)
+                SolidBacking.Attach((RectTransform)tab.transform, TabSolidInset, SolidColor);
         }
 
         private void RefreshTabHint()
@@ -185,6 +212,8 @@ namespace SpaceStation.UI
                     break;
                 }
             }
+            if (_barSolid != null)
+                _barSolid.SetAsFirstSibling(); // 단추가 앞 순서로 옮겨 와도 판은 늘 맨 뒤 (단추 아래)
             _stateDirty = true;
             HideTooltip(); // 숨겨진 버튼의 툴팁이 남지 않도록
             FitWidth();

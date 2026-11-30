@@ -229,7 +229,7 @@ namespace SpaceStation.UI
             ("준비 중", Empty),
             ("모듈 필요", LockedCondition),
             ("줄 레벨 전", Locked),
-            ("해 봄 완료 · 레벨 대기", LinkedWaiting),
+            ("체험 완료 · 레벨 대기", LinkedWaiting),
             ("시작 가능", Startable),
             ("시작 가능 · 지금은 못 함", StartableWaiting),
             ("연구 중", Researching),
