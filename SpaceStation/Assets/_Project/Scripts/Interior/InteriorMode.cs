@@ -330,17 +330,19 @@ namespace SpaceStation.Interior
             InputGate.Blocked = true; // 페이드 중에도 조작 막음
             AudioService.TryPlay(l => l.InteriorEnter);   // 2026-11-25 들어가기 "우웅" + 해치 (창 열기를 빌려 쓰던 자리, SOUND_LIST_NEW 4-1)
             // 들어가기 화면: 바깥 → 검정(0.25초) → 화면 내용이 서서히(0.25초) → 짓기 → 최소 0.8초 보인 뒤 "해치 여는 중" → 내용 사라짐 → 내부가 밝아짐
-            if (_enterScreen != null)
-                _enterScreen.Show(module.Data != null ? module.Data.DisplayName : module.ToString(), EnterState(module));
+            var enterScreen = _touring ? null : _enterScreen; // 둘러보기 연출은 들어가기 화면 없이 검게 → 밝게만
+            if (enterScreen != null)
+                enterScreen.Show(module.Data != null ? module.Data.DisplayName : module.ToString(), EnterState(module));
             yield return Fade(0f, 1f, 0.25f);
             float shownAt = Time.unscaledTime;
-            if (_enterScreen != null)
+            if (enterScreen != null)
                 yield return FadeEnterScreen(0f, 1f, 0.25f);
             yield return null; // 화면이 그려진 뒤 내부 짓기
 
             _inside = true;
             EnteredModule = module;
-            AnyEntered?.Invoke(module); // 12-13 도전 과제
+            if (!_touring)
+                AnyEntered?.Invoke(module); // 12-13 도전 과제 (둘러보기 연출은 세지 않음)
             _selection.Select(null);
             if (GameSettings.InteriorPause)
             {
@@ -472,14 +474,14 @@ namespace SpaceStation.Interior
             _tutorialRetry = 0f;
             _station.Simulation.Tutorial?.ReportInside(true); // 11-18 들어가기 단계 완료 (끝난 튜토리얼도 위치는 알림 — 완료 카드 표시용)
 
-            if (_enterScreen != null)
+            if (enterScreen != null)
             {
                 while (Time.unscaledTime - shownAt < EnterScreenMinSeconds)
                     yield return null;
-                _enterScreen.Complete();
+                enterScreen.Complete();
                 yield return new WaitForSecondsRealtime(0.3f);
                 yield return FadeEnterScreen(1f, 0f, 0.25f);
-                _enterScreen.Hide();
+                enterScreen.Hide();
             }
             yield return Fade(1f, 0f, 0.4f);
             _busy = false;
@@ -545,6 +547,66 @@ namespace SpaceStation.Interior
                         _tutorialRetry = Time.unscaledTime + (_incidents.ForceTutorialIncident() ? 0f : 2f);
                     break;
             }
+        }
+
+        // ---------------- 둘러보기 연출 (공통 고리, 서사판 14-7 '홀로 남은 코어') ----------------
+
+        private bool _touring;
+
+        /// <summary>둘러보기 연출 중 (조작 없이 정한 방들을 지나감).</summary>
+        public bool Touring => _touring;
+
+        /// <summary>
+        /// 연출용 둘러보기 (공통 고리 — 서사판 14-7 '홀로 남은 코어' 엔딩 컷이 씀): 정한 방들을 차례로 1인칭 시점으로 지나감.
+        /// 방마다 그 방 입구에서 <paramref name="secondsPerRoom"/>초 동안 천천히 고개를 돌리고, 방 사이는 검게 끊음. 조작 · 안내 · 방 제목 · 지도 없음.
+        /// 다른 연출이 시간 · 입력을 잠근 동안 불러도 됨 (들어가기 제한을 건너뛰고, 끝나면 잠금 · 시점을 부르기 전 그대로).
+        /// <paramref name="stop"/>이 true를 돌려주면 (건너뛰기) 바로 나옴. 이미 안에 있거나 바쁘면 아무것도 안 함.
+        /// </summary>
+        public IEnumerator Tour(IReadOnlyList<ModuleInstance> rooms, float secondsPerRoom, Func<bool> stop)
+        {
+            if (_inside || _busy || rooms == null || rooms.Count == 0)
+                yield break;
+            bool wasBlocked = InputGate.Blocked, wasLocked = _clock.InputLocked;
+            bool wasOrbit = _camera != null && _camera.GetComponent<OrbitCameraController>() is { enabled: true };
+            _touring = true;
+            yield return EnterRoutine(rooms[0]);
+            if (_player != null)
+                _player.enabled = false; // 마우스로 시선이 움직이지 않게 (시선은 여기서)
+            SyncExperienceHud(true);
+            _title?.SetText(string.Empty);
+            _tracker?.SetText(string.Empty);
+            _prompt?.SetText(string.Empty);
+            for (int i = 0; i < rooms.Count && _inside && !(stop != null && stop()); i++)
+            {
+                var room = rooms[i];
+                if (room == null || !_station.Grid.TryGetModule(room.Origin, out var still) || still != room)
+                    continue;
+                if (i > 0)
+                    yield return Fade(0f, 1f, 0.35f);
+                UpdateNearbyRooms(room, force: true);
+                var spawn = _builder.SpawnPoint(room, out float yaw);
+                _player.Teleport(spawn + Vector3.up * 0.05f, yaw, 6f);
+                if (i > 0)
+                    yield return Fade(1f, 0f, 0.45f);
+                for (float t = 0f; t < secondsPerRoom && _inside && !(stop != null && stop()); t += Mathf.Min(Time.unscaledDeltaTime, 0.05f))
+                {
+                    float k = t / Mathf.Max(0.01f, secondsPerRoom);
+                    _player.transform.rotation = Quaternion.Euler(0f, yaw + Mathf.Lerp(-28f, 28f, k), 0f); // 방을 천천히 훑음
+                    yield return null;
+                }
+            }
+            if (_inside)
+            {
+                SyncExperienceHud(false);
+                StartCoroutine(ExitRoutine(null));
+            }
+            while (_inside || _busy)
+                yield return null;
+            _touring = false;
+            InputGate.Blocked = wasBlocked;
+            _clock.InputLocked = wasLocked;
+            if (_orbit != null)
+                _orbit.enabled = wasOrbit;
         }
 
         public void Exit(string notice = null)
@@ -648,8 +710,8 @@ namespace SpaceStation.Interior
             SpaceStation.UI.WarningCards.Interior = false;
             InsideChanged?.Invoke(false);
             _station.Simulation.Tutorial?.ReportInside(false);
-            // 마지막에 있던 방을 선택해 둔다 (밖에서 위치 확인)
-            if (lastModule != null && _station.Grid.TryGetModule(lastModule.Origin, out var still) && still == lastModule)
+            // 마지막에 있던 방을 선택해 둔다 (밖에서 위치 확인 — 둘러보기 연출은 빼고)
+            if (!_touring && lastModule != null && _station.Grid.TryGetModule(lastModule.Origin, out var still) && still == lastModule)
                 _selection.Select(lastModule);
             if (notice != null)
                 Notice?.Invoke(notice);
@@ -674,6 +736,13 @@ namespace SpaceStation.Interior
             HoldToneDecay();
             if (!_inside || _busy)
                 return;
+            if (_touring)
+            {
+                // 둘러보기 연출: 방만 지음 (조작 · 안내 · 방 제목 · Esc 나가기 없음 — 건너뛰기는 연출 쪽이 정함)
+                UpdateNearbyRooms(RoomAtPlayer(), force: _builder.NeedsReshow);
+                PrefetchRoom();
+                return;
+            }
             NoteControlsUsed();
             SyncExperienceHud(InteriorExperienceOverlay.Active > 0);
             // 방 밖 빈 공간으로 떨어짐 (가장 긴 층 사이 낙하도 2초 안쪽): 있던 방 입구로 되돌림 — 개방형 방은 둘레 벽이 막으므로 마지막 안전장치
