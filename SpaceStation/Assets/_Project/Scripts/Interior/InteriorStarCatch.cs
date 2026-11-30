@@ -209,6 +209,7 @@ namespace SpaceStation.Interior
         private void Record()
         {
             _recorded = true;
+            InteriorExperienceMarks.Game("star-catch"); // 연구 화면 ⑧ 해 봄 기록
             bool record = _game.Score > 0 && _game.Score > _best;
             if (record)
                 _best = _game.Score;

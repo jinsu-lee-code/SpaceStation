@@ -119,14 +119,24 @@ namespace SpaceStation.Simulation
         public SupplyCrateSystem Supply { get; } = new SupplyCrateSystem();
         /// <summary>11-17 ④ 놓친 내부 사고의 짧은 손실 (누출 · 차단기).</summary>
         public IncidentEffects Incidents { get; } = new IncidentEffects();
+        /// <summary>
+        /// 연구 화면 ⑧ 해 봄 기록 (키별 횟수, 세이브 키 <see cref="ExperienceLog.SystemKey"/>) — 늘 있음. 그 일이 일어나는 곳이 Mark만 부르고,
+        /// 연구 확장이 듣고 해 봄형 연계 연구를 켬 (docs/DESIGN_research_screen.md 2-4).
+        /// </summary>
+        public ExperienceLog Experience { get; } = new ExperienceLog();
         public NeedsSystem Needs { get; }
         public FailureMonitor Failure { get; }
         /// <summary>Phase 6 연구 (진행·레벨). 효과는 <see cref="Effects"/>.</summary>
         public ResearchSystem Research { get; }
         /// <summary>현재 연구 효과 (각 시스템이 공유).</summary>
         public ResearchEffects Effects { get; }
-        /// <summary>자동 정비·재건축·일괄 정비 (자동화 연구 완료 후 동작).</summary>
+        /// <summary>자동 정비·재건축·일괄 정비 (자동화 연구 완료 후 동작). 연구 화면 ⑨부터 <see cref="AutomationRules"/>의 정비 규칙 (칸 1) — 코드 · 세이브 그대로.</summary>
         public MaintenanceAutomation Automation { get; }
+        /// <summary>
+        /// 연구 화면 ⑨ 자동화 규칙 (규칙 목록 · 규칙 칸 수 · 범위 · 처리 속도, docs/DESIGN_research_screen.md 2-5 · SPLIT 3-1) — 늘 있음, 틱 자리 = 옛 자동화 단계 그대로 (화물 뒤).
+        /// 정비 규칙 (<see cref="Automation"/>) · 정비 규칙 확장 (분류 규칙) · 자동 수리. 규칙 하나일 때 결과는 전과 같음.
+        /// </summary>
+        public AutomationSystem AutomationRules { get; }
         /// <summary>현재 등급까지 생긴 거주자 요구 (4-9).</summary>
         public IReadOnlyList<ResidentNeed> ActiveNeeds => _stats.ActiveNeeds;
         public EventScheduler Events { get; }
@@ -257,6 +267,8 @@ namespace SpaceStation.Simulation
         public Func<string> ProgressLabel { get; set; }
         /// <summary>12-4 연구 확장 (설정에 없으면 null).</summary>
         public ResearchExpansionSystem ResearchExpansion { get; }
+        /// <summary>연구 화면 ⑦ 대피 훈련 (다리 — 연구 확장 설정이 없으면 null, 마치지 않았으면 아무것도 안 함).</summary>
+        public EvacuationSystem Evacuation { get; }
 
         public StationSimulation(StationSimulationSettings settings)
         {
@@ -317,6 +329,7 @@ namespace SpaceStation.Simulation
             Events.UpcomingChanged += _meteors.HandleUpcomingChanged;
 
             // 이 구독들이 뷰(StationController)보다 먼저 등록되어, 뷰가 생성될 때 연결 상태가 이미 최신이다.
+            Connectivity.ActiveStateChanged += HandleConnectivityChanged; // 연구 화면 ⑧ 비상 연결 (뷰가 알림을 받을 때 IsRunning이 이미 최신)
             Grid.ModulePlaced += HandleModulePlaced;
             Grid.ModuleRemoved += HandleModuleRemoved;
             Grid.ModuleMoved += HandleModuleMoved;
@@ -352,6 +365,7 @@ namespace SpaceStation.Simulation
                 {
                     Grid = Grid,
                     Connectivity = Connectivity,
+                    Running = IsRunning, // 연구 화면 ⑧ 비상 연결 유예 중인 집 · 환경 모듈도 가동
                     Housing = _stats.EffectiveHousing,
                     Strength = _stats.Strength,
                     Effects = Effects,
@@ -359,11 +373,14 @@ namespace SpaceStation.Simulation
                     HighestGrade = () => Progression != null ? Progression.HighestGradeIndex : 0, // 직함 승진: 단계를 여는 등급
                 };
                 Population.PopulationChanged += (delta, reason) => Residents.Update(Resources.Population, reason);
+                Residents.Promoted += promoted => Experience.Mark(ExperienceKeys.Promotion, promoted != null ? promoted.Count : 0); // 연구 화면 ⑧ 해 봄 기록 (오른 주민마다 1)
                 Residents.Update(Resources.Population);
                 ApplyResidentEffects();
             }
             BuildTickSteps();
-            if (settings.Chapters != null && settings.Chapters.Count > 0)
+            AutomationRules = AddSystem(new AutomationSystem(Automation), TickStepNames.Cargo); // 연구 화면 ⑨ 옛 자동화 단계 자리 (화물 뒤 · 이름도 "automation" — 합성이 이 뒤에 붙음)
+            AddSystem(Experience, null); // 연구 화면 ⑧ 해 봄 기록 (틱 없음 · 세이브만) — 연구 확장보다 먼저 붙어야 연구 확장이 기록을 들음
+            if (settings.Chapters != null && settings.Chapters.Count > 0) // 서사판: 자동화 규칙 (⑨) 뒤에 붙임 — 장 시스템이 붙을 때 자동 수리 규칙을 고칠 수 있게
             {
                 Chapters = AddSystem(new ChapterSystem(settings.Chapters), TickStepNames.Progression); // 등급 판정 바로 뒤
                 Progression.UnlockSource = Chapters;
@@ -385,6 +402,8 @@ namespace SpaceStation.Simulation
             Immigration = AddSystem(new ImmigrationSystem(), TickStepNames.Population); // 12-5 여객 도킹 포트 (포트가 없으면 아무것도 안 함)
             if (settings.ResearchExpansion != null)
                 ResearchExpansion = AddSystem(new ResearchExpansionSystem(settings.ResearchExpansion), TickStepNames.Research); // 레벨 연구 바로 뒤
+            if (ResearchExpansion != null) // ⑦ 대피 훈련 (다리는 연구 확장에 있음): 인구 계산 전에 임시 거처 — 다리를 마치지 않았으면 아무것도 안 함
+                Evacuation = AddSystem(new EvacuationSystem(_stats.EffectiveHousing), TickStepNames.Needs);
             if (settings.Contact != null)
                 Contact = AddSystem(new ContactSystem(settings.Contact, settings.HazardRandom01), HeatSystem.SystemKey); // 지구급 전에는 아무것도 안 함
             if (Contact != null && settings.Contact.Fleet != null) // REVIEW_1115 6번 단계형 습격 (규칙 '함대 습격'이 열려야 넘겨받음)
@@ -409,7 +428,10 @@ namespace SpaceStation.Simulation
         {
             _progressionHold = Math.Max(0, _progressionHold + (hold ? 1 : -1));
             if (!hold && _progressionHold == 0)
+            {
                 EvaluateProgression();
+                FlushGraceStarted(); // 연구 화면 ⑧ 합성 교체가 끝난 뒤에도 끊긴 가지만 알림
+            }
         }
 
         /// <summary>Phase 10: 명단의 특성 효과를 각 시스템에 반영 (다음 계산부터).</summary>
@@ -504,7 +526,7 @@ namespace SpaceStation.Simulation
             Add(TickStepNames.Incidents, dt => Incidents.Tick(dt, Resources)); // 11-17 ④ 놓친 사고의 누출
             Add(TickStepNames.Research, dt => Research.Tick(dt, Resources.PowerEfficiency * Effects.ResearchSpeedMultiplier)); // 전력 효율 × 과학자 × 정책
             Add(TickStepNames.Cargo, dt => Cargo.Tick(Grid, Resources, _stats.Strength, dt)); // 8-5 화물선 (가동률만큼)
-            Add(TickStepNames.Automation, dt => Automation.Tick(dt)); // 자동화 연구: 기준값 미만 모듈 정비·재건축
+            // 자동화 단계 (TickStepNames.Automation)는 연구 화면 ⑨부터 AutomationRules 시스템이 같은 자리에 붙음 (생성자 — 화물 바로 뒤)
             Add(TickStepNames.Needs, dt => _stats.RefreshNeeds()); // 4-9: 이번 틱 전력 효율·인구 기준 요구 충족 → 만족도 상한
             Add(TickStepNames.Population, dt =>
             {
@@ -517,7 +539,7 @@ namespace SpaceStation.Simulation
             });
             Add(TickStepNames.Events, dt =>
             {
-                Events.WarningLead = Effects.EarlyWarningSeconds;
+                Events.WarningLead = Effects.EarlyWarningLead; // 방어 레벨 + 연구 화면 ⑧ 궤도 감시 (예보가 있을 때만 더함)
                 Events.Tick(dt, _eventPool);
             });
             Add(TickStepNames.Clock, dt => ElapsedSeconds += dt);
@@ -540,6 +562,7 @@ namespace SpaceStation.Simulation
 
         public void Tick(float dt)
         {
+            WatchBranchCuts(); // 연구 화면 ⑧ 해 봄 기록 (읽기만 — 결과 그대로)
             // Phase 9: 첫 밤 대비 단계가 끝나기 전 해질녘 직전이면 시간이 흐르지 않는다 (건설·안내만)
             if (Tutorial != null && dt > 0f && Tutorial.UpdateHold())
             {
@@ -549,8 +572,138 @@ namespace SpaceStation.Simulation
             }
             // 11-18: 튜토리얼 중에는 파손 확산 · 파괴 타이머와 노후화가 멈춤 (안내대로 따라가다 무너지지 않게, 정비는 정비 단계에서)
             _tutorialTick = Tutorial != null && Tutorial.Active && !Tutorial.Data.Free; // M-51 막지 않는 안내는 그대로 흐름
+            TickDisconnectGrace(dt); // 연구 화면 ⑧ 비상 연결 (유예 중인 모듈이 없으면 아무것도 안 함)
             foreach (var step in _tickSteps)
                 step.Run(dt);
+        }
+
+        // ---------------- 연구 화면 ⑧ 비상 연결 (가동 판정을 한곳에) ----------------
+
+        private readonly Dictionary<ModuleInstance, float> _graceLeft = new Dictionary<ModuleInstance, float>();
+        private readonly HashSet<ModuleInstance> _reportedActive = new HashSet<ModuleInstance>();
+        private readonly List<ModuleInstance> _graceScratch = new List<ModuleInstance>();
+        private readonly List<ModuleInstance> _graceStarted = new List<ModuleInstance>();
+
+        /// <summary>
+        /// 모듈이 가동 중인지 (끊김으로 멈추는 곳 — 생산 · 소비 · 전력 · 저장 · 수용 · 서비스 · 방어 · 연구소 · 열 · 방사선 등이 모두 이걸 읽음):
+        /// 코어에 연결됨 (<see cref="StationConnectivity.IsActive"/> 그대로 — CLAUDE.md 핵심 규칙 5) 또는 연구 화면 ⑧ 비상 연결 유예 중.
+        /// 연결 판정 자체 · 구조 판정 (옮기기 끊김 수 · 보급 상자 자리 · 탐사 거리 · 공격 대상 · 화면의 "분리됨")은 지금처럼 연결만 봄. 비상 연결이 없으면 연결과 같음.
+        /// </summary>
+        public bool IsRunning(ModuleInstance module)
+            => Connectivity.IsActive(module) || (_graceLeft.Count > 0 && module != null && _graceLeft.ContainsKey(module));
+
+        /// <summary>코어와 끊겼지만 비상 연결로 가동을 이어 가는 중인지.</summary>
+        public bool InDisconnectGrace(ModuleInstance module) => module != null && _graceLeft.ContainsKey(module);
+
+        /// <summary>비상 연결 남은 초 (유예 중이 아니면 0).</summary>
+        public float DisconnectGraceLeft(ModuleInstance module) => module != null && _graceLeft.TryGetValue(module, out float t) ? t : 0f;
+
+        /// <summary>비상 연결로 가동 중인 모듈 수.</summary>
+        public int DisconnectGraceCount => _graceLeft.Count;
+
+        /// <summary>비상 연결 남은 초 가운데 가장 긴 것 (없으면 0, 자원 창 경고 툴팁).</summary>
+        public float DisconnectGraceLongest
+        {
+            get
+            {
+                float best = 0f;
+                foreach (var t in _graceLeft.Values)
+                    best = Math.Max(best, t);
+                return best;
+            }
+        }
+
+        /// <summary>비상 연결 유예가 끝나 멈춘 모듈 (다시 이어져 끝난 것은 연결 알림 <see cref="StationConnectivity.ActiveStateChanged"/>으로 옴). 뷰가 어둡게 바꿈.</summary>
+        public event Action<ModuleInstance> DisconnectGraceEnded;
+
+        /// <summary>
+        /// 연결 상태 알림 (시뮬레이션이 뷰보다 먼저 받음): 다시 이어지면 유예 끝, 가동 중이던 모듈이 격자에 남은 채 끊기면 그때의 <see cref="ResearchEffects.DisconnectGrace"/>초 유예.
+        /// 처음부터 끊긴 채 놓인 모듈 · 철거 · 파괴된 모듈 자신은 유예 없음 (사용자 결정 2026-11-30 "철거 · 파괴는 유예 없음").
+        /// </summary>
+        private void HandleConnectivityChanged(ModuleInstance module, bool active)
+        {
+            if (active)
+            {
+                _reportedActive.Add(module);
+                _graceLeft.Remove(module); // 다시 이어짐 = 유예 끝
+                return;
+            }
+            if (!_reportedActive.Remove(module))
+                return; // 가동한 적 없이 끊긴 채 놓임
+            float grace = Effects.DisconnectGrace;
+            if (grace <= 0f || !Grid.TryGetModule(module.Origin, out var still) || still != module)
+                return; // 비상 연결 없음 = 지금 그대로 바로 멈춤
+            _graceLeft[module] = grace;
+            _graceStarted.Add(module);
+        }
+
+        /// <summary>
+        /// 철거 · 파괴 · 옮김 직후 (+ 틱 처음): 이번에 유예가 시작되어 아직 끊긴 채인 모듈을 한 줄로 알림.
+        /// 합성 교체 중 (<see cref="HoldProgression"/> — 재료를 하나씩 치우는 동안 잠깐 끊김)에는 미루고, 끝나서 다시 이어졌으면 알리지 않음.
+        /// </summary>
+        private void FlushGraceStarted()
+        {
+            if (_graceStarted.Count == 0 || _progressionHold > 0)
+                return;
+            int n = 0;
+            foreach (var m in _graceStarted)
+                if (_graceLeft.ContainsKey(m))
+                    n++;
+            _graceStarted.Clear();
+            if (n > 0)
+                Report($"비상 연결: 코어와 끊긴 모듈 {n}개가 {SpaceStation.Core.TimeText.Clock(Effects.DisconnectGrace)} 동안 가동을 이어 갑니다 · 그 안에 다시 이으세요", false);
+        }
+
+        private void TickDisconnectGrace(float dt)
+        {
+            FlushGraceStarted();
+            if (_graceLeft.Count == 0 || dt <= 0f)
+                return;
+            _graceScratch.Clear();
+            _graceScratch.AddRange(_graceLeft.Keys);
+            int ended = 0;
+            for (int i = 0; i < _graceScratch.Count; i++) // 인덱스로 (같은 목록 앞자리에 끝난 것을 모으므로 foreach면 "Collection was modified", 2026-11-30)
+            {
+                var m = _graceScratch[i];
+                float t = _graceLeft[m] - dt;
+                if (t > 0f)
+                {
+                    _graceLeft[m] = t;
+                    continue;
+                }
+                _graceLeft.Remove(m);
+                _graceScratch[ended++] = m; // 끝난 것을 앞으로 모음
+            }
+            if (ended == 0)
+                return;
+            _stats.RefreshCapacities(); // 저장 한도 · 수용 · 배터리 · 연구소 등 (끊긴 순간과 같은 처리를 지금)
+            for (int i = 0; i < ended; i++)
+                DisconnectGraceEnded?.Invoke(_graceScratch[i]);
+            Report($"비상 연결 끝: 코어와 끊긴 모듈 {ended}개가 멈췄습니다 (다시 이으면 가동)", false);
+        }
+
+        private HashSet<ModuleInstance> _connectedBefore = new HashSet<ModuleInstance>();
+        private HashSet<ModuleInstance> _connectedNow = new HashSet<ModuleInstance>();
+
+        /// <summary>
+        /// 연구 화면 ⑧ 해 봄 기록 '가지가 끊겨 봄' (<see cref="ExperienceKeys.BranchCut"/>): 지난 틱에 코어에 이어져 가동 중이던 모듈이 지금 격자에 남은 채 끊겨 있으면
+        /// (중간 모듈 철거 · 파괴 · 옮김으로 가지가 끊김) 한 번 기록. 틱 사이에서만 견줘 합성 교체 (재료를 하나씩 치우는 동안 잠깐 끊김)는 세지 않음.
+        /// 연결 상태를 읽기만 함 (다른 시스템을 고치지 않음). 불러온 직후 첫 견줌은 비교할 앞 상태가 없어 기록하지 않음.
+        /// </summary>
+        private void WatchBranchCuts()
+        {
+            bool cut = false;
+            _connectedNow.Clear();
+            foreach (var m in Grid.Modules)
+            {
+                if (Connectivity.IsActive(m))
+                    _connectedNow.Add(m);
+                else if (_connectedBefore.Contains(m))
+                    cut = true;
+            }
+            (_connectedBefore, _connectedNow) = (_connectedNow, _connectedBefore);
+            if (cut)
+                Experience.Mark(ExperienceKeys.BranchCut);
         }
 
         /// <summary>세이브 복원: 경과 시간 (낮/밤 위상·플레이 시간).</summary>
@@ -784,6 +937,8 @@ namespace SpaceStation.Simulation
 
         private void HandleModuleRemoved(ModuleInstance module)
         {
+            _reportedActive.Remove(module); // 연구 화면 ⑧ 비상 연결: 철거 · 파괴된 모듈 자신은 유예 없음
+            _graceLeft.Remove(module);
             Damage.Forget(module); // 파손 중 철거된 경우
             Durability.Forget(module);
             Cargo.Forget(module);
@@ -795,6 +950,7 @@ namespace SpaceStation.Simulation
             _meteors.OnModuleRemoved(module);
             foreach (var s in _systems)
                 s.OnModuleRemoved(module);
+            FlushGraceStarted(); // ⑧ 이 철거 · 파괴로 끊긴 가지 (비상 연결이 없으면 아무것도 안 함)
         }
 
         /// <summary>12-3b: 같은 모듈이 자리만 바뀜 → 위치에 따라 달라지는 값만 다시 계산 (모듈별 상태는 그대로).</summary>
@@ -806,6 +962,7 @@ namespace SpaceStation.Simulation
             EvaluateProgression();
             foreach (var s in _systems)
                 s.OnModuleMoved(module);
+            FlushGraceStarted(); // ⑧ 옮겨서 끊긴 가지
         }
 
         private void HandleDestroyed(ModuleInstance module)

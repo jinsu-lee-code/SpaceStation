@@ -4235,3 +4235,50 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드. tycoon만: `OreVeinSystem` 곧은 방향 · `ReachCross` 켬 · `OreVeinTests` 추가분.
+
+## M-406. 연구 화면 ⑦ — 다리 효과 넷 중 공통 셋 (부하 분산 · 대피 훈련 · 구역 계획) (2026-11-30, `main` — 외곽 설계는 tycoon 전용)
+
+사용자 결정 (2026-11-30): 대피 = 임시 거처 · 시간 제한 없음 / 부하 분산 = 규칙 없이 늘 효과 / 구역 계획 = 모든 서비스.
+
+- 부하 분산: `HeatSystem.GridRange` (= `Comfort.GridRange` + `GridRangeBonus`)를 판정 · 정보 창 · 배치 안내 · 방 칩 · 안쪽 사고 글 · 처음 알림 카드가 읽음, `BR_LoadBalancing` 규칙 Heat → None · 1차 글 "끄는 순서 자동 (준비 중)" (`BridgeResearchSetup` 같이). main은 `Comfort`가 없으면 배전 범위 0 그대로
+- 대피 훈련: 새 `Simulation/EvacuationSystem` + `PopulationSimulation.OvercrowdingAllowance` 고리 (기본 0), 글 `EarlyWarningView` · `ResourcePanel`
+- 구역 계획: `NeedsSystem` 서비스 반경 허브 중계 (`RelayedHabitats` · `RelayedServed`), 글 `HudText` · `StatusBar`
+- `StationSimulation` 대피 시스템 붙이기, `ResearchEffects` 주석
+- 시험 `ResearchBridgeEffectTests` 4
+- 다리가 없으면 결과 · 글 · 세이브 = 지금 그대로
+
+**확인 (tycoon)**: EditMode 921 통과, 3번 슬롯 플레이 (다리 넷 2차, 오류 0). main = 여덟 파일은 두 판이 같아 그대로 + 다섯 (ResearchEffects · StationSimulation · HudText · StatusBar · ResourcePanel)은 3-way 충돌 없음 + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: 외곽 설계 (`GrowthThreatSystem` · `GrowthThreatConfig._shellModules` · `TycoonSetup` · `UnlockChoicePanel` · `OreVeinSystem` 정보 줄 잇기) · `ResearchBridgeHullTests` 2.
+
+## M-407. 연구 화면 ⑧ — 해 봄 기록 · 연계 연구 틀 · 연계 효과 · 연계 가지 화면 (2026-11-30, `main` — tycoon과 같은 코드, 에셋 8개는 tycoon)
+
+사용자 결정 (2026-11-30): 해 본 뒤 그 분야가 줄 레벨에 닿을 때 켜짐 (설정 `_experienceWaitsForRow` — 코드 기본 끔, tycoon 에셋만 켬) · 도중에 해 보면 시작 비용 전액 환급 · 냉각 순환 판마다 다르게 (main `LR_CoolingLoop`은 그대로) · 궤도 감시는 예보가 있을 때만 · 비상 연결 유예 중 모두 그대로 + 3D 밝기 깜빡임 + 내부 글 · 해 본 순간 알림.
+
+- 새 파일 `Simulation/ExperienceLog` (기록 키 아홉 — 현장 수리 · 사고 · 요청 · 광맥 · 가지 끊김 · 2단계 탑승 · 승진 · 미니게임 · 드론) · `Interior/InteriorExperienceMarks` · `Simulation/ResearchLinkedBranch` · `UI/ResearchLinkedView` · `UI/PointerHoverRelay` · `Editor/ResearchLinkedDevMenu` · 시험 `ResearchExperienceTests` · `LinkedEffectsTests` · `ResearchLinkedScreenTests`
+- `LinkedResearchData` 새 칸 (종류 · 해 봄 키 · 횟수 · 조건 글 · 줄 · 준비 중 · 구간) — 옛 에셋은 모듈 가동형 그대로, `ResearchExpansionConfig` 구간 표, `ResearchExpansionSystem` 해 봄형 규칙 · 알림, `ResearchActions` · 옛 창 `ResearchView` 조건 줄
+- 연계 효과: `ResearchEffects` 새 값 (탐광 · 비상 연결 · 자재 회수 · 궤도 감시 · 상담 창구, `ResearchStat` 40 ~ 47 끝에), 비상 연결 = `StationSimulation.IsRunning` (연결 판정은 그대로) · `ModuleView` 깜빡임 · 내부 글, 자재 회수 = `BalanceConfig._demolishRefundCap` (기본 0.9), 상담 창구 = `ResidentRoster.ComplaintOf` · 주민 명단 아이콘
+- 새 연구 화면: 줄기 왼쪽 연계 가지 (방패 노드 · 해 봄 알약 · 카드 · 완료 연출), 분야 이름 Lv.2 줄 아래로 (약 20 px)
+- main에는 해 봄형 연계 에셋이 없어 **게임 결과 그대로** (기록만 쌓임), 봇 `UseBracketLinked = false`
+
+**확인 (tycoon)**: EditMode 965 통과, 새 화면 연계 가지는 3번 슬롯 녹화 화면으로. main = 67 파일 같은 판이라 그대로 + 8 파일 3-way + 둘 (ResearchEffects = M-127 값 뒤에 ⑧ 묶음 · StationSimulation = M-51 튜토리얼 줄 뒤에 `TickDisconnectGrace`) 손으로 + csc 컴파일. Unity가 다시 저장한 글꼴 · 설정 (main 창을 영상 녹화 때 열어서)도 같이.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `LR_*` 8 에셋 · `ResearchExpansionConfig` 목록 · 구간 표 · `LinkedResearchSetup` · `OreVeinSystem` 탐광 · `SupplyChainSystem` · `SymbolSystem` · `BalanceConfig.asset` 상한 칸 · `LinkedResearchTycoonTests` · `OreVeinTests`.
+
+## M-408. 연구 화면 ⑨ — AutomationSystem · 자동화 줄 · 서사판 자동 수리 (M-125) 합침 · 새 연구 화면이 기본 (2026-11-30, `main` — tycoon과 같은 코드, 자동화 연계 에셋 셋은 tycoon)
+
+사용자 결정 (2026-11-30 오후): 범위 = 자동화 센터 · 정비 공창 둘레 (tycoon 6칸) + AI 중추 가동이면 정거장 전체 · 학습 경로 = 뇌 미로 + 시냅스 둘 다 · **main의 M-125 자동 수리를 ⑨ 규칙으로 합침** · **새 연구 화면을 바로 기본으로**.
+
+- 새 파일 `Simulation/AutomationSystem` (정비 규칙 = 지금 `MaintenanceAutomation` 그대로 · 분류 규칙 칸 2·3 · 자동 수리 규칙, 세이브는 기본값이면 칸 없음) · `Simulation/ResearchAutomationRow` · `UI/AutomationRowView` · `UI/AutomationSettingsCard` (① 칸 카드 = 옛 창 자동화 설정) · 시험 `AutomationSystemTests`
+- `ResearchStat` 48 ~ 50 끝에, `ResearchExpansionConfig` `_automationReach` · `_automationHub`, `MaintenanceAutomation.ThresholdFor` 고리, 새 화면 왼쪽 아래 자동화 줄
+- **M-125 합침**: `MaintenanceAutomation`의 옛 자동 수리 고리 (`RepairDamaged` · `_toRepair`)를 지우고 `AutoRepair` · `AutoRepairCount` · `AutoRepairActive`는 ⑨ 규칙을 가리킴 (`AutomationSystem.AutoRepairGranted` = 판이 연구 없이 엶 · 정거장 전체). 서사판 `ChapterSystem`의 `AutoRepair = true` · 옛 창 단추 · 세이브 칸 · 운석 알림 글은 그대로 씀.
+  - **서사판에서 바뀌는 것**: 자동 수리가 **자원 보호선을 지킴** (예전 = 무시). 예전 그대로가 필요하면 `ChapterSystem.OnAttached`에 `Sim.AutomationRules.AutoRepairKeepsReserve = false;` 한 줄 — **서사판 세션이 정할 일**. 급한 순서는 같음 (같으면 배치 순서로 고정).
+- **새 연구 화면이 기본**: `ResearchPanel.UseNewScreen` 키 `research.screen2` · 기본 새 화면 (옛 키 안 읽음 — 옛 창을 골랐던 PC도 새 화면), 설정 "연구 화면 [새 화면 (기본) / 옛 창]", 옛 창은 설정에서 고르면 그대로.
+  - **서사판 주의**: 새 화면에는 아직 판 고리 상태 줄 (`IResearchGate.Status`, 예 "기록 조각 N")과 `ShowAutomationRow` · `ShowBridges` 고리가 없음 → 서사판 세션이 인터페이스에 칸을 더할지 정할 일 (지금은 깨지지 않게 손대지 않음).
+
+**확인 (tycoon)**: EditMode 980 통과. main = 21 파일 같은 판 + 5 파일 3-way + `MaintenanceAutomation` (주석 충돌 + M-125 합침 패치) + `ResearchTests` M-125 시험 확인 줄 + csc 컴파일. main 시험 실행은 못 함 (main 창 없음) — 서사판 세션이 돌려 볼 것.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드 (M-125 합침은 main만 — tycoon엔 M-125 없음). tycoon만: `LR_AutoRuleExpansion` · `LR_AutoRepair` · `LR_LearningPath` · `ResearchExpansionConfig` 자동화 칸 · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.

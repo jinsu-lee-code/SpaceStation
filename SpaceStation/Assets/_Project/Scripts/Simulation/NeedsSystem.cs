@@ -83,12 +83,99 @@ namespace SpaceStation.Simulation
             return i >= 0 ? _foodByKind[i] / _foodTotal : 0f;
         }
 
+        // ---------------- 연구 화면 ⑦ 구역 계획 (다리: 거주환경 × 건설) ----------------
+        // 서비스 반경 안에 가동 중인 연결 허브 (ModuleData.AdjacencyRelay = MD_ConnectorHub)가 있으면 그 허브에서 같은 반경을 다시 셈 —
+        // 1차 = 허브 1단계, 2차 = 허브 2단계까지 (반경 안 허브의 반경 안 허브). 인접 중계 (AdjacencySystem.AddRelayed, 12-5)는 면으로 맞닿은 이웃 효과만이고
+        // 서비스 반경은 건드리지 않아 겹치지 않음 — 이건 반경판 같은 방식 (맞닿음 대신 반경 안). 거주 모듈 하나는 직접 · 중계 어느 쪽이든 한 번만 맡음 (정원은 그대로).
+        // 다리가 없으면 (ServiceHubRelay = 0) 허브를 모으지 않아 예전 판정 그대로.
+        private readonly List<ModuleInstance> _hubs = new List<ModuleInstance>();
+        private readonly List<CellBox> _hubBoxes = new List<CellBox>();
+        private readonly List<int> _reach = new List<int>();
+        private readonly List<int> _frontier = new List<int>();
+        private readonly List<int> _nextFrontier = new List<int>();
+        private readonly HashSet<ModuleInstance> _relayedHabitats = new HashSet<ModuleInstance>();
+
+        /// <summary>⑦ 마지막 계산에서 허브 중계로만 (반경 밖인데) 서비스를 받은 거주 모듈 수 (측정 · 화면).</summary>
+        public int RelayedHabitats => _relayedHabitats.Count;
+        /// <summary>⑦ 마지막 계산에서 허브 중계로 맡은 주민 수 (요구마다 더함).</summary>
+        public float RelayedServed { get; private set; }
+        /// <summary>⑦ 그 거주 모듈이 마지막 계산에서 허브 중계로 서비스를 받았는지.</summary>
+        public bool IsRelayed(ModuleInstance habitat) => habitat != null && _relayedHabitats.Contains(habitat);
+
+        /// <summary>가동 중인 연결 허브를 모음 (중계 단계가 0이면 비움).</summary>
+        private void CollectHubs(StationGrid grid, int hops)
+        {
+            _hubs.Clear();
+            _hubBoxes.Clear();
+            if (hops <= 0)
+                return;
+            foreach (var m in grid.Modules)
+            {
+                if (m.Data == null || !m.Data.AdjacencyRelay || GetStrength(m) <= 0f)
+                    continue;
+                _hubs.Add(m);
+                _hubBoxes.Add(new CellBox(m.Cells));
+            }
+        }
+
+        /// <summary>서비스 칸에서 반경 안 허브 → 그 허브에서 반경 안 허브 … hops 단계까지 닿는 허브 (<see cref="_reach"/>, 허브 순번).</summary>
+        private void CollectReach(IReadOnlyList<Vector3Int> cells, CellBox box, int radius, int hops)
+        {
+            _reach.Clear();
+            if (hops <= 0 || _hubs.Count == 0)
+                return;
+            _frontier.Clear();
+            for (int i = 0; i < _hubs.Count; i++)
+            {
+                if (CellBox.InRange(cells, box, _hubs[i].Cells, _hubBoxes[i], radius))
+                {
+                    _reach.Add(i);
+                    _frontier.Add(i);
+                }
+            }
+            for (int hop = 2; hop <= hops && _frontier.Count > 0; hop++)
+            {
+                _nextFrontier.Clear();
+                for (int i = 0; i < _hubs.Count; i++)
+                {
+                    if (_reach.Contains(i))
+                        continue;
+                    foreach (int f in _frontier)
+                    {
+                        if (CellBox.InRange(_hubs[f].Cells, _hubBoxes[f], _hubs[i].Cells, _hubBoxes[i], radius))
+                        {
+                            _nextFrontier.Add(i);
+                            break;
+                        }
+                    }
+                }
+                _reach.AddRange(_nextFrontier);
+                _frontier.Clear();
+                _frontier.AddRange(_nextFrontier);
+            }
+        }
+
+        /// <summary>닿는 허브 (<see cref="CollectReach"/>) 가운데 하나에서 반경 안인지.</summary>
+        private bool ReachedByRelay(IReadOnlyList<Vector3Int> cells, CellBox box, int radius)
+        {
+            foreach (int i in _reach)
+            {
+                if (CellBox.InRange(_hubs[i].Cells, _hubBoxes[i], cells, box, radius))
+                    return true;
+            }
+            return false;
+        }
+
         public void Evaluate(StationGrid grid, int population, IReadOnlyList<ResidentNeed> activeNeeds)
         {
             _statuses.Clear();
             _serviceUsed.Clear();
             _habitatCoverage.Clear();
             _habitats.Clear();
+            _relayedHabitats.Clear();
+            RelayedServed = 0f;
+            int hops = Effects.ServiceHubRelay; // ⑦ 구역 계획 (다리 없음 = 0 → 허브를 모으지 않음)
+            CollectHubs(grid, hops);
 
             _habitatBoxes.Clear();
             float totalHousing = 0f;
@@ -135,13 +222,22 @@ namespace SpaceStation.Simulation
                     float used = 0f;
                     var serviceBox = new CellBox(s.Cells);
                     int radius = Effects.ServiceRadius(data);
+                    CollectReach(s.Cells, serviceBox, radius, hops); // ⑦ 허브가 없거나 다리 없음 = 빈 목록
                     for (int i = 0; i < _habitats.Count && capacity - used > 1e-4f; i++)
                     {
-                        if (_remaining[i] <= 0f || !CellBox.InRange(s.Cells, serviceBox, _habitats[i].Cells, _habitatBoxes[i], radius))
+                        if (_remaining[i] <= 0f)
+                            continue;
+                        bool direct = CellBox.InRange(s.Cells, serviceBox, _habitats[i].Cells, _habitatBoxes[i], radius);
+                        if (!direct && (_reach.Count == 0 || !ReachedByRelay(_habitats[i].Cells, _habitatBoxes[i], radius)))
                             continue;
                         float take = Mathf.Min(_remaining[i], capacity - used);
                         _remaining[i] -= take;
                         used += take;
+                        if (!direct && take > 0f)
+                        {
+                            _relayedHabitats.Add(_habitats[i]); // ⑦ 허브 중계로만 닿음
+                            RelayedServed += take;
+                        }
                     }
                     _serviceUsed[s] = _serviceUsed.TryGetValue(s, out var prev) ? prev + used : used;
                     status.Served += used;
@@ -201,19 +297,34 @@ namespace SpaceStation.Simulation
 
         /// <summary>배치 미리보기·봇: 이 자리에 서비스 모듈을 두면 범위에 들어올 활성 거주 모듈 수와 주민 수 (현재 배분 기준).</summary>
         public int CountHabitatsInRange(StationGrid grid, ModuleData data, IReadOnlyList<Vector3Int> cells, int population, out float residents)
+            => CountHabitatsInRange(grid, data, cells, population, out residents, out _);
+
+        /// <summary>위와 같고, relayed = 그중 ⑦ 구역 계획 허브 중계로만 닿는 거주 모듈 수 (다리 없음 = 0).</summary>
+        public int CountHabitatsInRange(StationGrid grid, ModuleData data, IReadOnlyList<Vector3Int> cells, int population, out float residents, out int relayed)
         {
             residents = 0f;
+            relayed = 0;
             if (data == null || !data.IsService)
                 return 0;
             float totalHousing = 0f;
             foreach (var m in grid.Modules)
                 totalHousing += Mathf.Max(0f, _housing(m));
+            int radius = Effects.ServiceRadius(data);
+            int hops = Effects.ServiceHubRelay;
+            CollectHubs(grid, hops);
+            CollectReach(cells, new CellBox(cells), radius, hops);
             int count = 0;
             foreach (var m in grid.Modules)
             {
                 float h = _housing(m);
-                if (h <= 0f || !DefenseSystem.InRange(cells, m.Cells, Effects.ServiceRadius(data)))
+                if (h <= 0f)
                     continue;
+                if (!DefenseSystem.InRange(cells, m.Cells, radius))
+                {
+                    if (_reach.Count == 0 || !ReachedByRelay(m.Cells, new CellBox(m.Cells), radius))
+                        continue;
+                    relayed++;
+                }
                 count++;
                 residents += totalHousing > 0f ? population * h / totalHousing : 0f;
             }

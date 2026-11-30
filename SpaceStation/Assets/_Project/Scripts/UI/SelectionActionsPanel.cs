@@ -501,6 +501,20 @@ namespace SpaceStation.UI
 
         private static string Name(ModuleInstance module) => module.Data != null ? module.Data.DisplayName : module.ToString();
 
+        /// <summary>연구 화면 ⑧ 자재 회수로 늘어난 철거 환급 (" · 회수 +10%p", 상한에 걸리면 실제로 늘어난 만큼, 없으면 빈 글). 순수 함수 (시험).</summary>
+        public static string RefundBonusNote(ResearchEffects effects)
+        {
+            float add = effects != null ? effects.DemolishRefundRate - effects.DemolishRefundBase : 0f;
+            return add > 0.0005f ? $" <color={HudTheme.GreenHex}>· 회수 +{add * 100f:0}%p</color>" : string.Empty;
+        }
+
+        /// <summary>연구 화면 ⑧ 자재 회수로 줄어든 재건축 순비용 (" · 회수 -10%p", 없으면 빈 글 — 늘어난 환급으로 줄어든 몫은 비용 숫자에 이미 들어 있음). 순수 함수 (시험).</summary>
+        public static string RebuildBonusNote(ResearchEffects effects)
+        {
+            float cut = effects != null ? effects.RebuildCostBase - effects.RebuildCostMultiplier : 0f;
+            return cut > 0.0005f ? $" <color={HudTheme.GreenHex}>· 회수 -{cut * 100f:0}%p</color>" : string.Empty;
+        }
+
         /// <summary>모듈 정보 글과 수리 · 정비 · 재건축 버튼 상태 (선택 패널 · 11-12 휴대 패드 공용).</summary>
         public struct ModuleView
         {
@@ -536,7 +550,10 @@ namespace SpaceStation.UI
             }
             else if (!_station.Connectivity.IsActive(module))
             {
-                state = $"<color={HudText.Orange}>비활성 (코어와 분리됨)</color>";
+                var station = _station.Simulation;
+                state = station.InDisconnectGrace(module) // 연구 화면 ⑧ 비상 연결: 끊겼지만 남은 시간 동안 가동
+                    ? $"<color={HudText.Yellow}>비상 연결: {SpaceStation.Core.TimeText.Clock(station.DisconnectGraceLeft(module))} 뒤 멈춤</color> <color={HudText.Muted}>(코어와 분리됨 · 다시 이으면 계속 가동)</color>"
+                    : $"<color={HudText.Orange}>비활성 (코어와 분리됨)</color>";
             }
             else if (module.Data != null && module.Data.OnDemandPower) // 8-5 연료전지
             {
@@ -631,7 +648,7 @@ namespace SpaceStation.UI
             {
                 var net = _resources.GetRebuildCost(module);
                 view.CanRebuild = sim.CanAfford(net);
-                view.RebuildLabel = $"재건축 ({K(GameAction.Rebuild)}) → 100\n<size=80%>{HudText.Cost(net)}</size>";
+                view.RebuildLabel = $"재건축 ({K(GameAction.Rebuild)}) → 100\n<size=80%>{HudText.Cost(net)}{RebuildBonusNote(_station.Simulation.Effects)}</size>";
             }
             else
             {
@@ -709,7 +726,7 @@ namespace SpaceStation.UI
             bool supporting = _station.IsSupportingOthers(module);
             _demolishButton.interactable = removable && TutorialGate.IsAllowed(TutorialAction.Demolish);
             _demolishLabel.SetText(removable
-                ? $"철거 ({K(GameAction.Demolish)})\n<size=80%>환급 {HudText.Cost(_resources.GetRefund(module))}</size>"
+                ? $"철거 ({K(GameAction.Demolish)})\n<size=80%>환급 {HudText.Cost(_resources.GetRefund(module))}{RefundBonusNote(_station.Simulation.Effects)}</size>"
                 : supporting ? "철거 불가\n<size=80%>다른 모듈의 받침</size>" : "철거 불가");
 
             // 12-3b 이동
@@ -783,7 +800,7 @@ namespace SpaceStation.UI
                     order.Add(name);
                 }
                 counts[name]++;
-                if (!_station.Connectivity.IsActive(m))
+                if (!_station.Simulation.IsRunning(m)) // 연구 화면 ⑧ 비상 연결 유예 중은 가동으로 셈
                     inactive++;
             }
             order.Sort((a, b) => counts[b].CompareTo(counts[a]));

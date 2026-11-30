@@ -123,6 +123,12 @@ namespace SpaceStation.Simulation
         /// <summary>REVIEW_1115 5번 정책(사면): 만족도 미달 · 수용 초과로 저절로 떠나는 간격 배율 (1 = 기본, 클수록 덜 떠남). 소유자가 매 틱 갱신.</summary>
         public float LossIntervalMultiplier { get; set; } = 1f;
 
+        /// <summary>
+        /// 연구 화면 ⑦ 대피 훈련 (다리): 수용 초과로 셈하지 않는 인원 = 미리 대피했다가 집이 파괴된 주민 (임시 거처, <see cref="EvacuationSystem"/>가 매 틱 갱신).
+        /// 수용 초과 이탈만 막고 증가 조건 (수용 여유)은 그대로 — 0이면 예전 그대로.
+        /// </summary>
+        public int OvercrowdingAllowance { get; set; }
+
         public void Tick(float deltaSeconds)
         {
             UpdateSatisfaction(deltaSeconds);
@@ -173,7 +179,7 @@ namespace SpaceStation.Simulation
         {
             IsLosingFromOxygen = _resources.IsDepleted(ResourceType.Oxygen);
             IsLosingFromLowSatisfaction = Satisfaction < _config.LowSatisfactionThreshold;
-            IsOvercrowded = _resources.Population > _resources.HousingCapacity;
+            IsOvercrowded = _resources.Population > _resources.HousingCapacity + Mathf.Max(0, OvercrowdingAllowance); // ⑦ 대피 훈련 임시 거처 (없으면 0)
 
             if (Advance(IsLosingFromOxygen, ref _oxygenLossTimer, _config.OxygenDepletedLossInterval, dt))
                 Change(-1, PopulationChangeReason.OxygenDepleted);

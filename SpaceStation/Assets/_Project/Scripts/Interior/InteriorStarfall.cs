@@ -247,6 +247,7 @@ namespace SpaceStation.Interior
         {
             _recorded = true;
             RoundEnded?.Invoke(_game.Hits);
+            InteriorExperienceMarks.Game("starfall"); // 연구 화면 ⑧ 해 봄 기록 (요격 교범 후보)
             bool record = _game.Hits > 0 && _game.Hits > _best;
             if (record)
                 _best = _game.Hits;

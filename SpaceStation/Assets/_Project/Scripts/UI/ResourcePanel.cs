@@ -166,7 +166,7 @@ namespace SpaceStation.UI
                 case "warn.stop":
                     return $"<b>{HudTheme.Icon("pause")} 입력 자원 부족으로 정지</b> {_sim.StoppedModuleCount}개";
                 case "warn.unlink":
-                    return $"<b>{HudTheme.Icon("unlink")} 코어와 분리된 모듈</b> {_station.Grid.ModuleCount - _station.Connectivity.ActiveCount}개 (비활성)";
+                    return $"<b>{HudTheme.Icon("unlink")} 코어와 분리된 모듈</b> {_station.Grid.ModuleCount - _station.Connectivity.ActiveCount}개 (비활성)" + GraceLine();
                 case "warn.worn":
                     return $"<b>{HudTheme.Icon("worn")} 노후 모듈 (효율 저하)</b>\n정비 ({KeyBindings.Label(GameAction.Maintain)}) 또는 재건축 ({KeyBindings.Label(GameAction.Rebuild)})";
                 case "warn.poploss":
@@ -181,6 +181,7 @@ namespace SpaceStation.UI
             if (link == "population")
             {
                 return $"<b>{HudTheme.Icon("population")} 인구</b>\n주민 {_sim.Population} / 수용 {_sim.HousingCapacity}\n" +
+                       (_population.OvercrowdingAllowance > 0 ? $"{HudTheme.Icon("house_full")} 대피 훈련: 임시 거처 {_population.OvercrowdingAllowance}명 (새 집이 생기면 들어가요)\n" : "") + // ⑦ 집이 부서졌지만 미리 대피한 주민
                        $"<color={HudText.Muted}>거주 모듈로 수용 인구를 늘리고, 만족도가 높을수록 빨리 늘어납니다</color>";
             }
             foreach (var type in StockOrder)
@@ -249,6 +250,16 @@ namespace SpaceStation.UI
         private void HandleActiveStateChanged(ModuleInstance module, bool active)
         {
             _dirty = true;
+        }
+
+        /// <summary>연구 화면 ⑧ 비상 연결: 분리된 모듈 가운데 아직 가동 중인 수 · 가장 긴 남은 시간 (없으면 빈 글).</summary>
+        private string GraceLine()
+        {
+            var sim = _station.Simulation;
+            int n = sim.DisconnectGraceCount;
+            return n > 0
+                ? $"\n<color={HudText.Yellow}>그 가운데 {n}개는 비상 연결로 가동 중 (최대 {SpaceStation.Core.TimeText.Clock(sim.DisconnectGraceLongest)} 뒤 멈춤)</color>"
+                : string.Empty;
         }
 
         // ---------------- 8번 HUD H1 (사용자 2026-11-29): 글자 라벨 → 아이콘 + 묶음별 접기 ----------------

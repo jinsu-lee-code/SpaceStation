@@ -169,7 +169,7 @@ namespace SpaceStation.Simulation
                 if (_config.Sensor == null)
                     return true;
                 foreach (var m in Sim.Grid.Modules)
-                    if (m.Data == _config.Sensor && Sim.Connectivity.IsActive(m))
+                    if (m.Data == _config.Sensor && Sim.IsRunning(m)) // 연구 화면 ⑧ 비상 연결 유예 중도 가동
                         return true;
                 return false;
             }

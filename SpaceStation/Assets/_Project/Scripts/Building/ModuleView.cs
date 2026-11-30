@@ -10,9 +10,21 @@ namespace SpaceStation.Building
         Repairing,
     }
 
+    /// <summary>연구 화면 ⑧ 가동 모습 (코어와 이어짐 · 비상 연결 유예 · 멈춤) — <see cref="ModuleView.PowerLookOf"/>.</summary>
+    public enum ModulePowerLook
+    {
+        /// <summary>가동 (코어와 이어짐) — 평소 모습.</summary>
+        On,
+        /// <summary>코어와 끊겼지만 비상 연결로 가동 중 — 밝기가 깜빡임 (색은 그대로, 사용자 색약).</summary>
+        EmergencyBlink,
+        /// <summary>멈춤 (끊김 · 유예 끝) — 어둡게 + 발광 꺼짐 (지금 그대로).</summary>
+        Off,
+    }
+
     /// <summary>
     /// 모듈 오브젝트 하나의 표시 상태를 합쳐 MaterialPropertyBlock으로 적용한다 (5-4 "불빛으로 표현").
     /// - 비활성(코어와 분리): 어둡게 + 창문·띠 발광 꺼짐
+    /// - 비상 연결 유예 (연구 화면 ⑧, 사용자 결정 2026-11-30): 가동 모습 그대로 + 몸체 · 발광 밝기가 천천히 깜빡임 (1초, 남은 10초 아래로 0.4초까지 빨라짐)
     /// - 파손: 붉은 틴트 + 발광이 불규칙하게 깜빡임
     /// - 수리 중: 하늘색 틴트가 천천히 맥동
     /// - 노후: 발광 약하게 + 설정(7-2)에 따라 갈색 틴트 또는 밝은 호박색 테두리
@@ -39,6 +51,15 @@ namespace SpaceStation.Building
         [SerializeField, Range(0f, 1f)] private float _wornTintAmount = 0.5f;
         [SerializeField, Range(0f, 1f)] private float _wornEmission = 0.35f;
 
+        /// <summary>연구 화면 ⑧ 비상 연결 깜빡임 한 주기 (초) — 남은 시간이 넉넉할 때 (사용자 결정 2026-11-30 "느리게, 예 1초").</summary>
+        public const float EmergencySlowPeriod = 1f;
+        /// <summary>남은 시간이 0에 닿을 때의 주기 (초) — 끝이 다가올수록 빨라짐.</summary>
+        public const float EmergencyFastPeriod = 0.4f;
+        /// <summary>이 남은 초부터 주기가 빨라지기 시작함.</summary>
+        public const float EmergencyHurrySeconds = 10f;
+        /// <summary>깜빡임이 가장 어두울 때의 밝기 배율 (몸체 색 · 발광 둘 다, 1 = 평소). 멈춤 (<see cref="_inactiveBrightness"/>)보다 밝게 — 가동 중임이 보이게.</summary>
+        public const float EmergencyDimBrightness = 0.45f;
+
         private Renderer[] _renderers;
         private Renderer[] _slotRenderers; // 재질 슬롯마다 한 칸 (렌더러, 재질 인덱스)
         private int[] _slotIndices;
@@ -57,17 +78,44 @@ namespace SpaceStation.Building
         private MaterialPropertyBlock _rimBlock;
         private EfficiencyBand _band = EfficiencyBand.Normal;
         private float _seed;
+        private float _emergencyLeft;  // 연구 화면 ⑧ 비상 연결 남은 초 (0 = 유예 아님)
+        private float _emergencyPhase; // 깜빡임 위상 0 ~ 1 (주기가 바뀌어도 끊기지 않게 쌓음)
 
         public ModuleInstance Module { get; private set; }
-        /// <summary>코어와 연결되어 동작 중인지 (모듈 전용 연출이 읽음).</summary>
+        /// <summary>코어와 연결되어 동작 중인지 (모듈 전용 연출이 읽음). 비상 연결 유예 중도 true.</summary>
         public bool Operational => _operational;
         public ModuleDamageVisual DamageVisual => _damage;
+        /// <summary>연구 화면 ⑧ 비상 연결 유예 중이라 밝기가 깜빡이는지.</summary>
+        public bool EmergencyBlinking => _operational && _emergencyLeft > 0f;
+        /// <summary>지금 몸체 · 발광에 곱하는 비상 연결 밝기 (유예가 아니면 1).</summary>
+        public float EmergencyBrightnessNow => EmergencyBlinking ? EmergencyBrightness(_emergencyPhase) : 1f;
         /// <summary>모듈 전용 순간 연출 (예: 실드가 운석을 빗겨냄).</summary>
         public event System.Action Impulse;
 
         public void PlayImpulse() => Impulse?.Invoke();
 
-        private bool Animating => _damage != ModuleDamageVisual.None || (_highlighted && _band == EfficiencyBand.Critical);
+        private bool Animating => _damage != ModuleDamageVisual.None || (_highlighted && _band == EfficiencyBand.Critical) || EmergencyBlinking;
+
+        // ---------------- 연구 화면 ⑧ 비상 연결 (순수 판정 — EditMode 시험이 읽음) ----------------
+
+        /// <summary>
+        /// 시뮬레이션 상태 → 가동 모습: 가동 안 함 (<see cref="SpaceStation.Simulation.StationSimulation.IsRunning"/> = false) = 멈춤,
+        /// 끊겼지만 유예 중 (<see cref="SpaceStation.Simulation.StationSimulation.InDisconnectGrace"/>) = 밝기 깜빡임, 나머지 = 평소. 비상 연결이 없으면 지금처럼 On / Off 둘뿐.
+        /// </summary>
+        public static ModulePowerLook PowerLookOf(SpaceStation.Simulation.StationSimulation sim, ModuleInstance module)
+        {
+            if (sim == null || module == null || !sim.IsRunning(module))
+                return ModulePowerLook.Off;
+            return sim.InDisconnectGrace(module) ? ModulePowerLook.EmergencyBlink : ModulePowerLook.On;
+        }
+
+        /// <summary>깜빡임 한 주기 (초): 남은 시간이 <see cref="EmergencyHurrySeconds"/> 이상이면 1초, 그 아래로 줄수록 0.4초까지 빨라짐.</summary>
+        public static float EmergencyPeriod(float secondsLeft)
+            => Mathf.Lerp(EmergencyFastPeriod, EmergencySlowPeriod, Mathf.InverseLerp(0f, EmergencyHurrySeconds, secondsLeft));
+
+        /// <summary>위상 (0 ~ 1) → 밝기 배율: 0 = 평소 밝기 1, 0.5 = 가장 어두움 (<see cref="EmergencyDimBrightness"/>), 부드럽게 오르내림.</summary>
+        public static float EmergencyBrightness(float phase)
+            => Mathf.Lerp(EmergencyDimBrightness, 1f, 0.5f + 0.5f * Mathf.Cos(Mathf.Repeat(phase, 1f) * 2f * Mathf.PI));
 
         /// <param name="wornRimMaterial">7-2 노후 테두리 재질 (모든 모듈 공용, null이면 테두리 방식 없음)</param>
         public void Initialize(ModuleInstance module, Material rimMaterial = null, Material wornRimMaterial = null, bool wornRimStyle = false)
@@ -110,6 +158,21 @@ namespace SpaceStation.Building
             if (_operational == operational)
                 return;
             _operational = operational;
+            Apply(Time.time);
+        }
+
+        /// <summary>
+        /// 연구 화면 ⑧ 비상 연결 남은 초 (0 = 유예 아님 → 깜빡임 끝). <see cref="StationController"/>가 유예 중인 모듈만 프레임마다 넘김.
+        /// 유예가 시작 · 끝날 때만 블록을 다시 칠함 (그 사이 깜빡임은 <see cref="Update"/>).
+        /// </summary>
+        public void SetEmergencyLink(float secondsLeft)
+        {
+            secondsLeft = secondsLeft > 0f ? secondsLeft : 0f;
+            bool was = _emergencyLeft > 0f;
+            _emergencyLeft = secondsLeft;
+            if (was == secondsLeft > 0f)
+                return;
+            _emergencyPhase = 0f; // 시작 = 평소 밝기에서
             Apply(Time.time);
         }
 
@@ -161,6 +224,8 @@ namespace SpaceStation.Building
 
         private void Update()
         {
+            if (EmergencyBlinking)
+                _emergencyPhase = Mathf.Repeat(_emergencyPhase + Time.deltaTime / EmergencyPeriod(_emergencyLeft), 1f);
             if (Animating)
                 Apply(Time.time);
         }
@@ -171,8 +236,9 @@ namespace SpaceStation.Building
                 return;
 
             ApplyRimColor(time);
-            bool normal = _operational && !_highlighted && _damage == ModuleDamageVisual.None && !_worn;
+            bool normal = _operational && !_highlighted && _damage == ModuleDamageVisual.None && !_worn && !EmergencyBlinking;
             float emissionScale = EmissionScale(time);
+            float emergency = EmergencyBrightnessNow; // 연구 화면 ⑧ 비상 연결: 몸체 · 발광 밝기만 (색 그대로)
             for (int i = 0; i < _slotRenderers.Length; i++)
             {
                 if (normal)
@@ -193,11 +259,13 @@ namespace SpaceStation.Building
                 color.a = _baseColors[i].a; // 반투명 재질(온실 유리)은 상태 색이 바뀌어도 투명도 유지
                 if (!_operational)
                     color = new Color(color.r * _inactiveBrightness, color.g * _inactiveBrightness, color.b * _inactiveBrightness, color.a);
+                else if (emergency < 1f)
+                    color = new Color(color.r * emergency, color.g * emergency, color.b * emergency, color.a);
 
                 _propertyBlock.Clear();
                 _propertyBlock.SetColor(BaseColorId, color);
                 if (_baseEmission[i].maxColorComponent > 0f)
-                    _propertyBlock.SetColor(EmissionColorId, _baseEmission[i] * emissionScale);
+                    _propertyBlock.SetColor(EmissionColorId, _baseEmission[i] * (emissionScale * emergency));
                 _slotRenderers[i].SetPropertyBlock(_propertyBlock, _slotIndices[i]);
             }
         }

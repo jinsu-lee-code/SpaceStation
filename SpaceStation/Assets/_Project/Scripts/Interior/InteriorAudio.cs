@@ -134,7 +134,7 @@ namespace SpaceStation.Interior
             UpdateSuit(now);
             var sim = station.Simulation;
             bool damaged = sim.Damage.TryGetInfo(module, out _);
-            float power = station.Connectivity.IsActive(module) ? sim.Resources.PowerEfficiency : 0f;
+            float power = sim.IsRunning(module) ? sim.Resources.PowerEfficiency : 0f; // 연구 화면 ⑧ 비상 연결 유예 중 = 가동 소리
             bool powerLow = power < 0.95f;
             bool oxygenLow = sim.Resources.IsDepleted(ResourceType.Oxygen);
             bool hot = sim.Heat != null && sim.Heat.IsOverheated(module);

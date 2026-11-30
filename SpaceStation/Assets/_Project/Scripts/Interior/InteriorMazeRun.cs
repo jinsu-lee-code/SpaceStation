@@ -179,6 +179,7 @@ namespace SpaceStation.Interior
 
         private void Finish()
         {
+            InteriorExperienceMarks.Game("maze-run"); // 연구 화면 ⑧ 해 봄 기록 (학습 경로 후보)
             bool record = _best <= 0f || _game.Score < _best;
             if (record)
                 _best = _game.Score;

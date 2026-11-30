@@ -189,6 +189,7 @@ namespace SpaceStation.Interior
 
         private void EndGame()
         {
+            InteriorExperienceMarks.Game("honey-sneak"); // 연구 화면 ⑧ 해 봄 기록
             _rules.Stop();
             bool record = _best < 0 || _rules.Spoons > _best;
             if (record)

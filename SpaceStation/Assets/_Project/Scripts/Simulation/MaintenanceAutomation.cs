@@ -14,7 +14,11 @@ namespace SpaceStation.Simulation
     /// - 자동 실행은 자원 보호선을 지킨다: 낸 뒤에도 각 자원이 저장 한도 × 보호 비율 이상 남아야 한다.
     ///   못 내면 건너뛰고 더 싼 작업을 먼저 하되, 내구도가 <see cref="UrgentRatio"/> 아래인 모듈이면 거기서 멈춰 그 모듈 몫을 모은다 (M-125).
     /// - 일괄 정비(<see cref="RunBatch"/>)는 보호선을 무시하고 지금 낼 수 있는 만큼 처리한다.
-    /// - 자동 수리(<see cref="AutoRepair"/>, M-125): 파손을 급한 순서로 수리 대기열에 넣는다. 보호선을 따지지 않음 (파손 모듈은 수리가 우선).
+    /// - 자동 수리(<see cref="AutoRepair"/>, M-125): 연구 화면 ⑨ (사용자 결정 2026-11-30)부터 자동 수리 규칙 (<see cref="AutomationSystem.AutoRepair"/>) 하나로 합침 —
+    ///   여기 이름 (AutoRepair · AutoRepairCount · AutoRepairActive)은 판 (서사판 장 시스템) · 옛 창 단추 · 세이브가 쓰는 옛 이름으로 그 규칙을 가리킴.
+    ///   켜면 = 판이 연구 없이 엶 (<see cref="AutomationSystem.AutoRepairGranted"/>, 정거장 전체) + 켬. 보호선은 기본 지킴 (옛 M-125 = 무시 → <see cref="AutomationSystem.AutoRepairKeepsReserve"/>).
+    /// - 연구 화면 ⑨ (2026-11-30): 자동화 규칙 시스템 (<see cref="AutomationSystem"/>)의 "정비 규칙" 하나로 감싸짐 — 틱 · 세이브 (<see cref="AutomationState"/>)는 그대로.
+    ///   정비 규칙 확장 (모듈 분류마다 다른 기준)은 <see cref="ThresholdFor"/> 고리로만 들어옴 (비어 있으면 모든 모듈 = <see cref="Threshold"/> — 지금과 같은 계산).
     /// </summary>
     public sealed class MaintenanceAutomation
     {
@@ -44,7 +48,6 @@ namespace SpaceStation.Simulation
         private readonly StationSimulation _sim;
         private readonly List<DurabilityInfo> _candidates = new List<DurabilityInfo>();
         private readonly List<Job> _jobs = new List<Job>();
-        private readonly List<(float urgent, ModuleInstance module)> _toRepair = new List<(float urgent, ModuleInstance module)>();
         private readonly float[] _required = new float[Enum.GetValues(typeof(ResourceType)).Length];
         private float _threshold = DefaultThreshold;
         private float _reserveRatio = DefaultReserveRatio;
@@ -63,8 +66,29 @@ namespace SpaceStation.Simulation
         public bool Unlocked => _sim.Effects.MaintenanceAutomation;
         public bool AutoMaintain { get; set; } = true;
         public bool AutoRebuild { get; set; } = true;
-        /// <summary>M-125 공통 고리: 파손을 자동으로 수리 대기열에. 기본 꺼짐 (창의 단추 또는 모드가 켬).</summary>
-        public bool AutoRepair { get; set; }
+        /// <summary>
+        /// M-125 공통 고리 (⑨부터 자동 수리 규칙을 가리키는 옛 이름): 판이 연 자동 수리가 켜져 있는지. 기본 꺼짐 (창의 단추 또는 모드가 켬).
+        /// 켬 = 판이 연구 없이 엶 (<see cref="AutomationSystem.AutoRepairGranted"/>) + 규칙 켬, 끔 = 판이 연 것일 때만 규칙 끔 (판이 연 것은 그대로 — 새 화면 카드에서 다시 켤 수 있음).
+        /// </summary>
+        public bool AutoRepair
+        {
+            get => Rules != null && Rules.AutoRepairGranted && Rules.AutoRepair.Enabled;
+            set
+            {
+                if (Rules == null)
+                    return;
+                if (value)
+                {
+                    Rules.AutoRepairGranted = true;
+                    Rules.AutoRepair.Enabled = true;
+                }
+                else if (Rules.AutoRepairGranted)
+                    Rules.AutoRepair.Enabled = false; // 판이 열지 않은 자동 수리 (연구 몫)는 옛 이름 · 옛 세이브 칸으로 끄지 않음
+            }
+        }
+
+        /// <summary>⑨ 자동화 규칙 (시뮬레이션이 이 객체 다음에 만듦 — 만들기 전에는 null).</summary>
+        private AutomationSystem Rules => _sim.AutomationRules;
 
         /// <summary>기준 % (30~90). 내구도가 최대 내구도의 이 % 미만이면 정비/재건축 대상.</summary>
         public float Threshold
@@ -72,6 +96,15 @@ namespace SpaceStation.Simulation
             get => _threshold;
             set => _threshold = Math.Max(MinThreshold, Math.Min(MaxThreshold, value));
         }
+
+        /// <summary>
+        /// 연구 화면 ⑨ 정비 규칙 확장 고리: 모듈마다 기준 % (null = 모든 모듈 <see cref="Threshold"/> — 지금 그대로). <see cref="AutomationSystem"/>이 분류 규칙이 돌 때만 넣음.
+        /// 정비 대상 · 재건축 판정 (<see cref="Plan"/>) 둘 다 그 모듈의 기준으로.
+        /// </summary>
+        public Func<ModuleInstance, float> ThresholdFor { get; set; }
+
+        /// <summary>그 모듈의 기준 % (고리가 없으면 <see cref="Threshold"/>).</summary>
+        public float ThresholdOf(ModuleInstance module) => ThresholdFor != null ? ThresholdFor(module) : _threshold;
 
         /// <summary>자동 실행 후에도 남겨야 할 자원 (저장 한도 대비 비율).</summary>
         public float ReserveRatio
@@ -82,9 +115,18 @@ namespace SpaceStation.Simulation
 
         public int AutoMaintainCount { get; internal set; }
         public int AutoRebuildCount { get; internal set; }
-        public int AutoRepairCount { get; internal set; }
-        /// <summary>자동 수리가 실제로 돌고 있는지 (연구 완료 + 켜짐) — 파손 알림 문구용.</summary>
-        public bool AutoRepairActive => Unlocked && AutoRepair;
+        /// <summary>자동 수리가 대기열에 넣은 수 (⑨ 규칙의 횟수 — 옛 세이브 칸도 이 이름).</summary>
+        public int AutoRepairCount
+        {
+            get => Rules != null ? Rules.AutoRepair.Count : 0;
+            internal set
+            {
+                if (Rules != null)
+                    Rules.AutoRepair.Count = Math.Max(0, value);
+            }
+        }
+        /// <summary>자동 수리가 실제로 돌고 있는지 (⑨ 규칙: 연구 또는 판이 엶 + 정비 자동화 + 켬) — 파손 알림 문구용.</summary>
+        public bool AutoRepairActive => Rules != null && Rules.AutoRepair.Running;
         /// <summary>
         /// 자동 정비 · 일괄 정비가 모듈을 처리하는 중 (M-49): 화면 쪽(소리 등)이 모듈마다 반응하지 않게.
         /// 사용자 피드백 2026-10-25: 모듈이 많아지면 자동 정비 소리가 끊이지 않아 다른 소리가 안 들림.
@@ -112,13 +154,13 @@ namespace SpaceStation.Simulation
             _candidates.Clear();
             foreach (var info in _sim.Durability.Modules)
             {
-                if (NeedsWork(info, _threshold) && !_sim.Damage.IsDamaged(info.Module) && _sim.IsRemovableKind(info.Module))
+                if (NeedsWork(info, ThresholdOf(info.Module)) && !_sim.Damage.IsDamaged(info.Module) && _sim.IsRemovableKind(info.Module))
                     _candidates.Add(info);
             }
             _candidates.Sort((a, b) => Ratio(a).CompareTo(Ratio(b)));
             foreach (var info in _candidates)
             {
-                bool rebuild = ShouldRebuild(_sim.Durability.MaxAfterMaintenance(info), _threshold);
+                bool rebuild = ShouldRebuild(_sim.Durability.MaxAfterMaintenance(info), ThresholdOf(info.Module));
                 if (rebuild && _sim.CanRebuildKind(info.Module))
                     _jobs.Add(new Job(info.Module, true));
                 else if (info.Current < info.Max - 1e-4f)
@@ -156,7 +198,7 @@ namespace SpaceStation.Simulation
 
         internal void Tick(float dt)
         {
-            if (!Unlocked || (!AutoMaintain && !AutoRebuild && !AutoRepair))
+            if (!Unlocked || (!AutoMaintain && !AutoRebuild))
             {
                 WaitingForReserve = false;
                 return;
@@ -165,14 +207,7 @@ namespace SpaceStation.Simulation
             if (_timer < CheckInterval)
                 return;
             _timer = 0f;
-
-            if (AutoRepair)
-                RepairDamaged();
-            if (!AutoMaintain && !AutoRebuild)
-            {
-                WaitingForReserve = false;
-                return;
-            }
+            // M-125 자동 수리는 ⑨ 자동 수리 규칙 (AutomationSystem — 같은 틱 단계에서 정비 규칙 바로 앞)이 맡음
 
             int maintained = 0, rebuilt = 0;
             bool wasWaiting = WaitingForReserve;
@@ -228,24 +263,6 @@ namespace SpaceStation.Simulation
 
         private bool IsUrgent(ModuleInstance module)
             => _sim.Durability.TryGetInfo(module, out var info) && info.Max > 0f && info.Current < info.Max * UrgentRatio;
-
-        /// <summary>M-125 걸리지 않은 파손을 급한 순서로 수리 대기열에 (방치해도 안 부서지는 장갑은 자연히 마지막).</summary>
-        private void RepairDamaged()
-        {
-            if (_sim.Damage.DamagedCount == 0)
-                return;
-            _toRepair.Clear();
-            foreach (var m in _sim.Grid.Modules)
-                if (_sim.Damage.TryGetInfo(m, out var info) && !info.IsRepairing && !info.IsQueued)
-                    _toRepair.Add((info.TimeUntilDestroyed, m));
-            _toRepair.Sort((a, b) => a.urgent.CompareTo(b.urgent));
-            foreach (var (_, module) in _toRepair)
-            {
-                var result = _sim.TryRepair(module);
-                if (result == RepairResult.Started || result == RepairResult.Queued)
-                    AutoRepairCount++;
-            }
-        }
 
         /// <summary>일괄 정비: 기준값 미만 모듈을 지금 처리 (보호선 무시, 못 내는 모듈은 건너뜀). 반환: (정비, 재건축).</summary>
         public (int maintained, int rebuilt) RunBatch()

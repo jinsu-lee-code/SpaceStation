@@ -894,6 +894,7 @@ namespace SpaceStation.Interior
             if (a.Loop != null)
                 a.Loop.Level = 0f; // 김 · 불이 멎음 (손 동작 소리는 끝 "툭" · "딸깍"까지 그대로)
             string reward = Sim.ResolveIncident();
+            Sim.Experience.Mark(ExperienceKeys.Incident(a.Kind)); // 연구 화면 ⑧ 해 봄 기록 (사고 대응 훈련 = 기본 넷 각 1회)
             switch (a.Kind)
             {
                 case IncidentKind.Leak:

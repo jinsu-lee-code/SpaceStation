@@ -313,13 +313,27 @@ namespace SpaceStation.UI
             string detail;
             if (meteor)
                 detail = _sim.PlannedMeteorTargets.Count > 0
-                    ? $"운석 {_sim.PlannedMeteorTargets.Count}개 · 맞을 모듈을 표시했습니다 (실드·포탑으로 대비)"
+                    ? $"운석 {_sim.PlannedMeteorTargets.Count}개 · 맞을 모듈을 표시했습니다 (실드·포탑으로 대비)" + EvacuationNote()
                     : "실드·포탑을 점검하고 파손에 대비하세요";
             else
                 detail = upcoming is SolarStormEventData storm
                     ? $"전력 생산 -{(1f - storm.PowerSupplyMultiplier) * 100f:0}% 예상 · 배터리를 채워 두세요"
                     : "";
-            _detail.SetText($"<color=#E8C8C0>{detail}</color>");
+            _detail.SetText($"<color=#E8C8C0>{detail}{OrbitWatchNote(_sim.Effects)}</color>");
+        }
+
+        /// <summary>연구 화면 ⑧ 궤도 감시: 이번 경보에 더해진 초 (" · 궤도 감시 +20초", 없으면 빈 글 — 예보가 없거나 실드 매트릭스가 멈추면 늘 빈 글). 순수 함수 (시험).</summary>
+        public static string OrbitWatchNote(ResearchEffects effects)
+        {
+            float extra = effects != null ? effects.EarlyWarningExtra : 0f;
+            return extra > 0.5f ? $" · 궤도 감시 +{extra:0}초" : string.Empty;
+        }
+
+        /// <summary>연구 화면 ⑦ 대피 훈련: 지금 대피해 있는 주민 (없으면 빈 글 — 다리를 마치지 않았으면 늘 빈 글).</summary>
+        private string EvacuationNote()
+        {
+            int n = _sim.Evacuation != null ? _sim.Evacuation.EvacuatedNow : 0;
+            return n > 0 ? $" · 대피 {n}명" : string.Empty;
         }
 
         // ---------------- 대상 표시 ----------------

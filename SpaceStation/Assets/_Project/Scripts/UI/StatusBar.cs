@@ -286,7 +286,7 @@ namespace SpaceStation.UI
 
             var build = _build.Selected;
             var selected = build == null ? _selection.Selected : null;
-            bool selectedActive = selected != null && _station.Connectivity.IsActive(selected);
+            bool selectedActive = selected != null && _station.Simulation.IsRunning(selected); // 연구 화면 ⑧ 비상 연결 유예 중은 가동 (남은 시간은 선택 정보 창)
             bool hasTarget = build != null && _build.HasTarget;
             var result = hasTarget ? _build.TargetResult : PlacementResult.Valid;
             // 0 정상, 1 파손, 2 수리 중
@@ -352,9 +352,10 @@ namespace SpaceStation.UI
                     if (build.IsService) // 4-9: 범위 안 거주 모듈·주민
                     {
                         var cells = StationGrid.ResolveCells(build.CellOffsets, targetCell, rotation);
-                        int habitats = _resources.Needs.CountHabitatsInRange(_station.Grid, build, cells, _resources.Simulation.Population, out float residents);
+                        int habitats = _resources.Needs.CountHabitatsInRange(_station.Grid, build, cells, _resources.Simulation.Population, out float residents, out int relayed);
                         string color = habitats > 0 ? "#7CFF9A" : HudText.Orange;
-                        text += $"\n<size=90%><color={color}>{build.ServiceNeedsText()} 범위 (반경 {_station.Simulation.Effects.ServiceRadius(build)}칸): 거주 모듈 {habitats}개 · 주민 약 {residents:0}명 (담당 최대 {build.ServiceCapacity}명)</color></size>";
+                        string relay = relayed > 0 ? $" · 허브 중계 {relayed}개" : ""; // 연구 화면 ⑦ 구역 계획 (다리가 없으면 늘 0)
+                        text += $"\n<size=90%><color={color}>{build.ServiceNeedsText()} 범위 (반경 {_station.Simulation.Effects.ServiceRadius(build)}칸): 거주 모듈 {habitats}개{relay} · 주민 약 {residents:0}명 (담당 최대 {build.ServiceCapacity}명)</color></size>";
                     }
                 }
                 _hintText.SetText(text);
@@ -460,7 +461,7 @@ namespace SpaceStation.UI
             string name = module.Data != null ? module.Data.DisplayName : module.ToString();
             string message = $"<color={HudText.Red}>{name} 파괴됨 (수리하지 않고 방치)</color>";
             if (_disconnectedThisFrame > 0)
-                message += $"\n<color={HudText.Orange}>모듈 {_disconnectedThisFrame}개가 코어와 분리되어 비활성화됨</color>";
+                message += DisconnectedLine();
             ShowMessage(message);
         }
 
@@ -475,7 +476,7 @@ namespace SpaceStation.UI
             string name = module.Data != null ? module.Data.DisplayName : module.ToString();
             string message = $"<color={HudText.Red}>{name} 노후로 파괴됨 (내구도 0)</color>";
             if (_disconnectedThisFrame > 0)
-                message += $"\n<color={HudText.Orange}>모듈 {_disconnectedThisFrame}개가 코어와 분리되어 비활성화됨</color>";
+                message += DisconnectedLine();
             ShowMessage(message);
         }
 
@@ -489,6 +490,17 @@ namespace SpaceStation.UI
             ShowMessage($"<color=#7FD8FF>{message}</color>");
         }
 
+        /// <summary>
+        /// 철거 · 파괴 알림의 끊김 줄. 연구 화면 ⑧ 비상 연결이 켜져 있으면 끊긴 모듈이 바로 멈추지 않으므로 "비상 연결로 0:30 동안 가동" (없으면 지금 글 그대로).
+        /// </summary>
+        private string DisconnectedLine()
+        {
+            float grace = _station.Simulation.Effects.DisconnectGrace;
+            return grace > 0f
+                ? $"\n<color={HudText.Orange}>모듈 {_disconnectedThisFrame}개가 코어와 분리됨 · 비상 연결로 {SpaceStation.Core.TimeText.Clock(grace)} 동안 가동</color>"
+                : $"\n<color={HudText.Orange}>모듈 {_disconnectedThisFrame}개가 코어와 분리되어 비활성화됨</color>";
+        }
+
         private void HandleActiveStateChanged(ModuleInstance module, bool active)
         {
             // 철거 직후 같은 프레임에 비활성이 된 모듈 수 (Removed보다 먼저 발생)
@@ -500,9 +512,9 @@ namespace SpaceStation.UI
         {
             string name = module.Data != null ? module.Data.DisplayName : module.ToString();
             string refund = HudText.Cost(_selection.LastRemovedRefund); // 내구도 반영, 철거 직전에 계산됨
-            string message = $"{name} 철거  ·  환급 {refund}";
+            string message = $"{name} 철거  ·  환급 {refund}{SelectionActionsPanel.RefundBonusNote(_station.Simulation.Effects)}"; // 연구 화면 ⑧ 자재 회수
             if (_disconnectedThisFrame > 0)
-                message += $"\n<color={HudText.Orange}>모듈 {_disconnectedThisFrame}개가 코어와 분리되어 비활성화됨</color>";
+                message += DisconnectedLine();
             ShowMessage(message);
         }
 

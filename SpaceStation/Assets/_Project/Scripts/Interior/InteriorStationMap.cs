@@ -300,14 +300,14 @@ namespace SpaceStation.Interior
                     _viewFloor = Module.Origin.y;
             }
             // 상태 모으기 (모듈 순서대로) → 지난번과 같으면 메시 그대로
-            var damage = Station.Simulation != null ? Station.Simulation.Damage : null;
-            var connectivity = Station.Connectivity;
+            var sim = Station.Simulation;
+            var damage = sim != null ? sim.Damage : null;
             _scratch.Clear();
             foreach (var m in grid.Modules)
             {
                 State s = m == Module ? State.Here
                     : damage != null && damage.TryGetInfo(m, out _) ? State.Broken
-                    : connectivity != null && !connectivity.IsActive(m) ? State.Off
+                    : sim != null && !sim.IsRunning(m) ? State.Off // 연구 화면 ⑧ 비상 연결 유예 중 = 켜짐 (끝나면 다음 읽기에 꺼짐)
                     : State.On;
                 _scratch.Add(s);
             }
