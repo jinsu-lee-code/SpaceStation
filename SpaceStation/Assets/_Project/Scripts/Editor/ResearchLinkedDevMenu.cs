@@ -180,5 +180,77 @@ namespace SpaceStation.Editor
         [MenuItem(DevSoon, true)]
         [MenuItem(DevLog, true)]
         private static bool ValidateIncidents() => PlaySim() != null && SpaceStation.Interior.InteriorIncidents.Current != null;
+
+        // ---------------- ⑩-3 수리 자동 우선순위 (2026-11-30) ----------------
+
+        private const string DevRepairOrder = "SpaceStation/Research/Dev - Repair Order: Mark Experience";
+        private const string DevBreak = "SpaceStation/Research/Dev - Damage: Break 3 Modules";
+
+        /// <summary>
+        /// ⑩-3 확인용: 효과가 수리 순서 규칙 (<see cref="SpaceStation.Data.ResearchStat.RepairPriorityRules"/>)인 해 봄형 연계 연구 (수리 순서 = 수리 사령부 드론 순서 기억하기 1회)의
+        /// 해 봄 기록을 채움 (위 메뉴와 같은 길 — 기록만 넣고 연구 확장이 듣고 켬). 해 봄 대기가 켜진 판 (tycoon)은 유지보수가 줄 레벨 (대륙 줄 = Lv.7)에 닿아야 켜짐
+        /// (⑥ 개발 메뉴로 레벨을 올리거나 바깥 비용 연구).
+        /// </summary>
+        [MenuItem(DevRepairOrder)]
+        private static void MarkRepairOrder()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.Experience == null || sim.ResearchExpansion == null)
+                return;
+            int marked = 0, found = 0;
+            foreach (var l in sim.ResearchExpansion.Linked)
+            {
+                if (l == null || !l.IsExperience || l.ComingSoon || !RepairPriorityUi.IsGiver(l))
+                    continue;
+                found++;
+                if (sim.ResearchExpansion.IsDone(l))
+                    continue;
+                foreach (var key in l.ExperienceKeyList)
+                {
+                    int missing = l.ExperienceCount - sim.Experience.Count(key);
+                    if (missing <= 0)
+                        continue;
+                    sim.Experience.Mark(key, missing);
+                    marked++;
+                }
+            }
+            UnityEngine.Debug.Log(found == 0 ? "[ResearchScreen] 개발: 이 판에 수리 순서 연구가 없음"
+                : marked > 0 ? "[ResearchScreen] 개발: 수리 순서 해 봄 기록을 채움 (켜지려면 유지보수가 그 줄 레벨에 닿아야 할 수 있음 — 연구 화면 유지보수 연계 가지)"
+                : "[ResearchScreen] 개발: 수리 순서는 이미 켜졌거나 기록이 다 있음");
+        }
+
+        /// <summary>
+        /// ⑩-3 확인용: 코어가 아닌 파손 안 된 모듈 셋을 파손시킴 (그리드를 넷으로 나눈 자리 — 코어 가까운 것 · 먼 것 · 거주가 섞이게). 파손 목록 칩 · 수리 순서 규칙을 볼 때.
+        /// HUD 파손 목록은 판 데이터 등급 (tycoon = 중형)에 닿았거나 수리 순서를 마쳤을 때만 보임.
+        /// </summary>
+        [MenuItem(DevBreak)]
+        private static void BreakThree()
+        {
+            var sim = PlaySim();
+            if (sim == null)
+                return;
+            var modules = sim.Grid.Modules;
+            int broken = 0;
+            for (int part = 1; part <= 3 && modules.Count > 0; part++)
+            {
+                int start = modules.Count * part / 4;
+                for (int k = 0; k < modules.Count; k++)
+                {
+                    var m = modules[(start + k) % modules.Count];
+                    if (m == sim.Core || sim.Damage.IsDamaged(m))
+                        continue;
+                    if (sim.Damage.Damage(m))
+                    {
+                        broken++;
+                        break;
+                    }
+                }
+            }
+            UnityEngine.Debug.Log($"[ResearchScreen] 개발: 모듈 {broken}개 파손 · 파손 목록 {(SpaceStation.Simulation.RepairPriority.ListShown(sim) ? "보임 (왼쪽 위 추적기 아래 칩)" : "안 보임 (판 데이터 등급 전 · 수리 순서 전)")}");
+        }
+
+        [MenuItem(DevRepairOrder, true)]
+        [MenuItem(DevBreak, true)]
+        private static bool ValidateRepair() => PlaySim() != null;
     }
 }

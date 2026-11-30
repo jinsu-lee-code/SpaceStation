@@ -116,6 +116,8 @@ namespace SpaceStation.UI
                 case ResearchStat.AutomationRuleSlots: label = "정비 규칙 칸"; kind = Kind.Count; return;
                 case ResearchStat.AutoRepair: label = "자동 수리"; kind = Kind.Flag; return;
                 case ResearchStat.ResearchQueueSlots: label = "연구 대기열 칸"; kind = Kind.Plain; return;
+                // ⑩-3 수리 자동 우선순위 (2026-11-30)
+                case ResearchStat.RepairPriorityRules: label = "수리 순서 규칙"; kind = Kind.Flag; return;
                 default: label = stat.ToString(); kind = Kind.Plain; return;
             }
         }
@@ -946,6 +948,8 @@ namespace SpaceStation.UI
                 AppendLinkedConditions(sb, node, field, data);
             else if (ResearchExpansionSystem.NeedsModule(l)) // 모듈 가동형 (⑨ 처리 모듈을 정해 둔 해 봄형도): 효과는 그 모듈이 가동 중일 때만
                 AppendLinkedModule(sb, node);
+            if (RepairPriorityUi.CanCycle(sim, node)) // ⑩-3 수리 순서 (끝남): 고른 규칙 · 설명 (고르기 = 셋째 단추 [순서 바꾸기])
+                sb.Append(RepairPriorityUi.CardLines(sim));
             bool free = node.State == LinkedNodeState.ExperienceWaiting;
             if (!done && !free)
                 AppendLinkedCost(sb, sim, node);
@@ -1001,6 +1005,11 @@ namespace SpaceStation.UI
             b.StartEnabled = b.Start && node.CanStartNow;
             if (sim != null && node.State != LinkedNodeState.Active && node.State != LinkedNodeState.Inactive && node.State != LinkedNodeState.ExperienceWaiting)
                 ResearchQueueUi.Apply(ref b, ResearchQueueUi.Mode(sim, ResearchQueueUi.LinkedEntry(node), node.CanStartNow));
+            if (RepairPriorityUi.CanCycle(sim, node)) // ⑩-3 수리 순서 (끝남) = 셋째 단추 자리 [순서 바꾸기] (화면 QueuePinned가 받음)
+            {
+                b.Queue = true;
+                b.QueueText = RepairPriorityUi.CycleText;
+            }
             return b;
         }
 

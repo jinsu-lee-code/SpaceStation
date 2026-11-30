@@ -19,7 +19,9 @@ MonoBehaviour:
     StartCost: []
     PowerDemand: 0
     Duration: 1
-    Description: "\uC2E4\uB4DC \uB9E4\uD2B8\uB9AD\uC2A4\uAC00 \uADA4\uB3C4\uB97C \uB298 \uC0B4\uD3B4 \uC6B4\uC11D \u00B7 \uD0DC\uC591 \uD3ED\uD48D \uC608\uBCF4 +20\uCD08"
+    Description: "\uC2E4\uB4DC \uB9E4\uD2B8\uB9AD\uC2A4\uAC00 \uADA4\uB3C4\uB97C
+      \uB298 \uC0B4\uD3B4 \uC6B4\uC11D \xB7 \uD0DC\uC591 \uD3ED\uD48D \uC608\uBCF4
+      +20\uCD08"
     Modifiers:
     - Stat: 44
       Value: 20

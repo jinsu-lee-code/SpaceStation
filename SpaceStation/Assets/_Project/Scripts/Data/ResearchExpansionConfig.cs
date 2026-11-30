@@ -48,6 +48,8 @@ namespace SpaceStation.Data
     /// - 연구 화면 ⑩ 새 기능 무료 몫이 생기는 등급 (U1 "틀 공통 · 얻는 법은 판마다"): ⑩-1 연구소가 쉬면 알림 칩 (<see cref="IdleLabNoticeGrade"/>, 기본 -1 = 없음 — 판의 Setup Linked 메뉴가 정함),
     ///   ⑩-2 방 상태 화면 "사고 잦음" 칩 (<see cref="IncidentNoticeGrade"/>, 기본 -1 = 없음) + 그 기준 무게 (<see cref="IncidentFrequentWeight"/>) · 다음 사고 예고 칩이 깜빡이는 남은 초
     ///   (<see cref="IncidentForecastBlinkSeconds"/>, 예고 = 사고 대응 훈련 연구) — 읽는 곳 = InteriorIncidentRules · InteriorStatusScreens.
+    ///   ⑩-3 HUD 파손 목록 (<see cref="RepairListGrade"/>, 기본 -1 = 없음) + 깜빡이는 남은 초 (<see cref="RepairListBlinkSeconds"/>) · 보이는 줄 수 (<see cref="RepairListRows"/>)
+    ///   — 읽는 곳 = RepairPriority · DamageListView (수리 순서 규칙 = 수리 순서 연구).
     /// 메뉴 SpaceStation/Research/Setup Expansion이 만든다 (구간 표 · 새 연계 연구는 판의 Setup Linked 메뉴).
     /// </summary>
     [CreateAssetMenu(menuName = "SpaceStation/Research Expansion Config", fileName = "ResearchExpansionConfig")]
@@ -77,12 +79,20 @@ namespace SpaceStation.Data
         [SerializeField, Min(-1)] private int _idleLabNoticeGrade = -1;
         [Tooltip("⑩-2 방 상태 화면 \"사고 잦음\" 칩이 생기는 등급 인덱스 (한 번 닿은 가장 높은 등급 기준 — 2 = 중형). -1 = 없음 (기본 — 지금 칩 그대로)")]
         [SerializeField, Min(-1)] private int _incidentNoticeGrade = -1;
+        [Tooltip("⑩-3 HUD 파손 목록 (왼쪽 위 추적기 아래 칩 → 펼치면 모듈 · 파괴까지 · 수리 중 / 대기 순번 · [우선] [수리])이 생기는 등급 인덱스 (한 번 닿은 가장 높은 등급 기준 — 2 = 중형). -1 = 없음 (기본 — 지금 그대로)")]
+        [SerializeField, Min(-1)] private int _repairListGrade = -1;
 
         [Header("연구 화면 ⑩-2 다음 위험 예고 (2026-11-30, 설계 2-6 · 2-3 사고 대응 훈련)")]
         [Tooltip("\"사고 잦음\" 기준: 그 방에서 사고 종류가 뽑힐 무게가 이 값 이상인 종류가 있으면 칩 (보통 = 1, 환기 경보가 잦은 방 · 과열 방 화재 · 배전 범위 밖 차단기 = 2)")]
         [SerializeField, Min(1f)] private float _incidentFrequentWeight = 2f;
         [Tooltip("다음 사고 예고 칩 (사고 대응 훈련)이 깜빡이기 시작하는 남은 초 (밝기 깜빡임 — 색이 아니라). 0 = 깜빡이지 않음")]
         [SerializeField, Min(0f)] private float _incidentForecastBlinkSeconds = 10f;
+
+        [Header("연구 화면 ⑩-3 수리 자동 우선순위 (2026-11-30, 설계 2-6 · 2-3 수리 순서)")]
+        [Tooltip("파손 목록에서 파괴까지 남은 초가 이 값 이하인 줄은 깜빡임 + 경고 아이콘 + 굵게 (밝기 — 색이 아니라). 0 = 깜빡이지 않음")]
+        [SerializeField, Min(0f)] private float _repairListBlinkSeconds = 30f;
+        [Tooltip("파손 목록에 보이는 줄 수 (넘치면 \"외 N곳\" 한 줄)")]
+        [SerializeField, Min(1)] private int _repairListRows = 6;
 
         public IReadOnlyList<LinkedResearchData> Linked => _linked;
         public IReadOnlyList<BridgeResearchData> Bridges => _bridges;
@@ -101,6 +111,12 @@ namespace SpaceStation.Data
         public float IncidentFrequentWeight => _incidentFrequentWeight;
         /// <summary>⑩-2 다음 사고 예고 칩이 깜빡이기 시작하는 남은 초 (0 = 깜빡이지 않음).</summary>
         public float IncidentForecastBlinkSeconds => _incidentForecastBlinkSeconds;
+        /// <summary>⑩-3 HUD 파손 목록이 생기는 등급 인덱스 (-1 = 없음).</summary>
+        public int RepairListGrade => _repairListGrade;
+        /// <summary>⑩-3 파손 목록 줄이 깜빡이기 시작하는 파괴까지 남은 초 (0 = 깜빡이지 않음).</summary>
+        public float RepairListBlinkSeconds => _repairListBlinkSeconds;
+        /// <summary>⑩-3 파손 목록에 보이는 줄 수 (1 이상).</summary>
+        public int RepairListRows => Mathf.Max(1, _repairListRows);
 
         /// <summary>그 구간 (정거장 등급 인덱스)의 표 한 줄. 없거나 0이면 null.</summary>
         public LinkedBracket BracketFor(int grade)
@@ -170,6 +186,19 @@ namespace SpaceStation.Data
         {
             _incidentFrequentWeight = Mathf.Max(1f, frequentWeight);
             _incidentForecastBlinkSeconds = Mathf.Max(0f, blinkSeconds);
+        }
+
+        /// <summary>연구 화면 ⑩-3 HUD 파손 목록 등급만 바꿈 (-1 = 없음). 깜빡임 초 · 줄 수는 그대로 (기본값 = 두 판 공통).</summary>
+        public void EditorSetRepairList(int grade)
+        {
+            _repairListGrade = Mathf.Max(-1, grade);
+        }
+
+        /// <summary>연구 화면 ⑩-3 파손 목록 깜빡임 초 · 줄 수 (시험 · 판 메뉴용).</summary>
+        public void EditorSetRepairListLook(float blinkSeconds, int rows)
+        {
+            _repairListBlinkSeconds = Mathf.Max(0f, blinkSeconds);
+            _repairListRows = Mathf.Max(1, rows);
         }
 #endif
     }

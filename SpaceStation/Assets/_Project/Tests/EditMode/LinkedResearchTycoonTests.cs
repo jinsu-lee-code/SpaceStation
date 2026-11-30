@@ -38,7 +38,8 @@ namespace SpaceStation.Tests
         {
             var config = Config();
             Assert.AreEqual(8, LinkedResearchSetup.Defs.Length, "중형 열 8개");
-            Assert.AreEqual(OldThree.Length + 8 + LinkedResearchSetup.AutomationDefs.Length, config.Linked.Count, "기존 셋 + 첫 묶음 8 + ⑨ 자동화 줄 셋");
+            Assert.AreEqual(OldThree.Length + 8 + LinkedResearchSetup.FeatureDefs.Length + LinkedResearchSetup.AutomationDefs.Length, config.Linked.Count,
+                "기존 셋 + 첫 묶음 8 + ⑩ 새 기능 연계 + ⑨ 자동화 줄 셋");
             for (int i = 0; i < OldThree.Length; i++)
                 Assert.AreEqual(OldThree[i], config.Linked[i].name, "기존 셋이 앞 (봇이 보는 순서 그대로)");
 
@@ -155,6 +156,71 @@ namespace SpaceStation.Tests
                     foreach (var m in level.Modifiers)
                         foreach (var def in defs)
                             Assert.AreNotEqual(def.Modifiers[0].Stat, m.Stat, $"{c.name}이 {def.File}의 값을 정함");
+            }
+        }
+
+        /// <summary>
+        /// ⑩-3 수리 순서 (설계 2-3 표 "수리 순서 | 유지보수 (Lv.7) | 해 봄: 드론 순서 기억하기 1회 | 수리 자동 우선순위 규칙"): 목록 자리 = 첫 묶음 다음 · 자동화 줄 셋 앞,
+        /// 값 = 메뉴 · 구간 대륙 (줄 = Lv.7, 봇 기준선이 사지 않음) · 해 봄 키 = 수리 사령부 미니게임이 남기는 키 · 효과 = 수리 순서 규칙 (레벨 표가 정하지 않음) ·
+        /// 무료 몫 등급 = 중형 (HUD 파손 목록) · 깜빡임 · 줄 수 = 설정 기본값.
+        /// </summary>
+        [Test]
+        public void FeatureRow_RepairOrder_ValuesSameAsMenu()
+        {
+            var config = Config();
+            var defs = LinkedResearchSetup.FeatureDefs;
+            Assert.AreEqual(1, defs.Length, "⑩-3 수리 순서");
+            int start = OldThree.Length + LinkedResearchSetup.Defs.Length;
+            for (int i = 0; i < defs.Length; i++)
+            {
+                var def = defs[i];
+                var l = config.Linked[start + i];
+                Assert.IsNotNull(l, def.File);
+                Assert.AreEqual(def.File, l.name, "첫 묶음 다음 · 자동화 줄 셋 앞");
+                Assert.AreEqual(def.Name, l.DisplayName, def.File);
+                Assert.AreEqual(def.Category, l.Category, def.File);
+                Assert.AreEqual(def.Kind, l.Kind, def.File);
+                Assert.AreEqual(def.Bracket, l.Bracket, def.File);
+                Assert.AreEqual(0, l.Row, def.File + " 줄 = 자동 (구간 줄)");
+                Assert.IsFalse(l.ComingSoon, def.File);
+                Assert.AreEqual(def.Description, l.Level.Description, def.File);
+                Assert.AreEqual(0, l.Level.StartCost.Count, def.File + " 비용은 구간 표");
+                Assert.AreEqual(def.Key, l.ExperienceKey, def.File);
+                Assert.AreEqual(def.Count, l.ExperienceCount, def.File);
+                Assert.AreEqual(def.Condition, l.ExperienceText, def.File);
+                Assert.IsNull(l.RequiredModule, def.File + " 해 봄형 · 처리 모듈 없음 (익히면 늘 켜짐)");
+                Assert.AreEqual(def.Modifiers.Length, l.Level.Modifiers.Count, def.File);
+                for (int m = 0; m < def.Modifiers.Length; m++)
+                {
+                    Assert.AreEqual(def.Modifiers[m].Stat, l.Level.Modifiers[m].Stat, def.File);
+                    Assert.AreEqual(def.Modifiers[m].Value, l.Level.Modifiers[m].Value, 1e-5f, def.File);
+                }
+                Assert.IsFalse(l.Level.Description.Contains("\u2014") || l.Level.Description.Contains("\u00A0"), def.File + " 글꼴에 없는 글자");
+            }
+            var order = defs[0];
+            Assert.AreEqual("LR_RepairOrder", order.File);
+            Assert.AreEqual(ResearchCategory.Maintenance, order.Category, "유지보수");
+            Assert.AreEqual(LinkedResearchKind.Experience, order.Kind, "해 봄형");
+            Assert.AreEqual(ExperienceKeys.Game("drone-memory"), order.Key, "수리 사령부 드론 순서 기억하기 (InteriorDroneMemory가 남기는 키)");
+            Assert.AreEqual(LinkedResearchSetup.Continent, order.Bracket, "구간 대륙");
+            Assert.AreEqual(7, config.BracketFor(order.Bracket).Row, "대륙 줄 = Lv.7 (설계 2-3 표)");
+            Assert.AreEqual(ResearchStat.RepairPriorityRules, order.Modifiers[0].Stat);
+            Assert.IsTrue(SpaceStation.UI.RepairPriorityUi.IsGiver(Find(config, order.File)), "카드 · HUD가 알아봄");
+
+            Assert.AreEqual(LinkedResearchSetup.RepairListGrade, config.RepairListGrade, "⑩-3 무료 몫 등급 = 메뉴 값");
+            Assert.AreEqual(LinkedResearchSetup.Mid, config.RepairListGrade, "파손 목록 = 중형부터 (설계 2-6 표)");
+            Assert.AreEqual(30f, config.RepairListBlinkSeconds, 1e-5f, "급함 깜빡임 30초 (설정 기본값)");
+            Assert.AreEqual(6, config.RepairListRows, "목록 6줄 (설정 기본값)");
+
+            // 레벨 표가 정하면 연계 값이 가려짐 (ResearchEffects.Get) — 수리 순서 값은 레벨이 정하지 않음
+            foreach (var guid in AssetDatabase.FindAssets("t:ResearchCategoryData", new[] { ResearchDir }))
+            {
+                var c = AssetDatabase.LoadAssetAtPath<ResearchCategoryData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (c == null)
+                    continue;
+                foreach (var level in c.Levels)
+                    foreach (var m in level.Modifiers)
+                        Assert.AreNotEqual(ResearchStat.RepairPriorityRules, m.Stat, $"{c.name}이 수리 순서 값을 정함");
             }
         }
 

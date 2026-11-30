@@ -24,6 +24,8 @@ namespace SpaceStation.UI
     ///   "연구소가 쉬고 있어요 · 시작 가능 N · [T]" (눌러도 연구 화면이 열림, 테두리가 천천히 숨쉼 — 색만으로 알리지 않음). 그 등급 전 · 데이터가 없는 판은 지금처럼 추적기 "시작 가능 N" 줄.
     ///   칩은 추적기 글 아래에 붙어 추적기 높이 (<see cref="TrackerHeight"/>)에 들어감 → 합성 추적기 · 튜토리얼 카드가 그만큼 비켜 섬 (겹치지 않음).
     /// - 연구 몫 = 학습 경로를 익히면 추적기에 대기열 한 줄 ("대기열 2/3 다음 생산 Lv.4 · 금속 모으는 중", <see cref="ResearchQueueUi.TrackerLine"/>).
+    /// 연구 화면 ⑩-3 (2026-11-30, 설계 2-6 "수리 자동 우선순위"): 무료 몫 = 판 데이터 등급부터 (타이쿤 = 중형) 파손이 있으면 알림 칩 아래 파손 목록 칩
+    /// (<see cref="DamageListView"/> — 펼치면 모듈 · 파괴까지 · 수리 중 / 대기 순번 · [우선] [수리], 수리 순서 연구 뒤 = 순서 규칙 [바꾸기]). 높이는 추적기 높이에 들어감.
     /// </summary>
     [DefaultExecutionOrder(-250)]
     public sealed class ResearchPanel : MonoBehaviour
@@ -98,6 +100,8 @@ namespace SpaceStation.UI
         private TMP_Text _idleLabel;
         private UnityEngine.UI.Outline _idleOutline;
         private string _idleShown;
+        // ⑩-3 무료 몫: 파손 목록 칩 (알림 칩 아래 — 추적기의 자식)
+        private DamageListView _damageList;
 
         /// <summary>옛 창 또는 새 연구 화면이 열려 있음.</summary>
         public bool IsOpen => _open || ScreenOpen;
@@ -170,6 +174,7 @@ namespace SpaceStation.UI
                 var a = HudTheme.Accent;
                 _idleOutline.effectColor = new Color(a.r, a.g, a.b, 0.55f + 0.4f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * Mathf.PI)));
             }
+            _damageList?.Blink(Time.unscaledTime); // ⑩-3 급한 파손 줄 · 칩 테두리 밝기 깜빡임 (보일 때만)
         }
 
         public void Toggle()
@@ -289,6 +294,7 @@ namespace SpaceStation.UI
             _tracker = _ui.Label(root, "", 15f, TextAlignmentOptions.TopLeft);
             HoloUi.Place(_tracker.rectTransform, new Vector2(28f, -76f), new Vector2(420f, 120f));
             BuildIdleChip();
+            _damageList = DamageListView.Create(_ui, _tracker.transform, _sim); // ⑩-3 (판 데이터 등급 전 · 파손이 없으면 숨음 = 높이 0)
         }
 
         /// <summary>⑩-1 연구소가 쉬면 알림 칩 (어두운 칩 + 강조색 테두리 + 아이콘 · 글 · 키, 누르면 연구 화면). 추적기의 자식 — 자리는 <see cref="PlaceIdleChip"/>.</summary>
@@ -342,10 +348,14 @@ namespace SpaceStation.UI
 
         private void PlaceIdleChip()
         {
-            if (_idleChip == null || _idleShown == null)
-                return;
             float text = TrackerTextHeight;
-            _idleChip.anchoredPosition = new Vector2(0f, -(text > 0f ? text + IdleChipGap : 0f));
+            float top = text > 0f ? text + IdleChipGap : 0f;
+            if (_idleChip != null && _idleShown != null)
+            {
+                _idleChip.anchoredPosition = new Vector2(0f, -top);
+                top += IdleChipHeight + IdleChipGap;
+            }
+            _damageList?.SetTop(top); // ⑩-3 파손 목록 칩 = 추적기 글 · 알림 칩 다음
         }
 
         private void BuildWindow()
@@ -411,7 +421,7 @@ namespace SpaceStation.UI
 
         /// <summary>
         /// 11-18: 왼쪽 위 진행 표시가 차지하는 높이 (안 보이면 0) — 튜토리얼 카드 · 합성 추적기가 이만큼 비켜 섬.
-        /// ⑩-1: 알림 칩이 보이면 칩까지 (<see cref="IdleChipHeight"/> + 틈).
+        /// ⑩-1: 알림 칩이 보이면 칩까지 (<see cref="IdleChipHeight"/> + 틈). ⑩-3: 파손 목록 (칩 · 펼친 목록)이 보이면 그것까지.
         /// </summary>
         public float TrackerHeight
         {
@@ -420,9 +430,9 @@ namespace SpaceStation.UI
                 if (_tracker == null || !_tracker.isActiveAndEnabled)
                     return 0f;
                 float text = TrackerTextHeight;
-                if (_idleShown == null)
-                    return text;
-                return (text > 0f ? text + IdleChipGap : 0f) + IdleChipHeight;
+                float height = _idleShown == null ? text : (text > 0f ? text + IdleChipGap : 0f) + IdleChipHeight;
+                float list = _damageList != null ? _damageList.Height : 0f; // 안 보이면 0 = 전과 같음
+                return list > 0f ? (height > 0f ? height + IdleChipGap : 0f) + list : height;
             }
         }
 
@@ -445,6 +455,7 @@ namespace SpaceStation.UI
 
         private void RefreshTracker()
         {
+            _damageList?.Refresh(); // ⑩-3 파손 목록 (자리는 아래 PlaceIdleChip)
             var research = _sim.Research;
             var ex = _sim.ResearchExpansion;
             int linked = ex != null ? ex.LinkedProjects.Count : 0;

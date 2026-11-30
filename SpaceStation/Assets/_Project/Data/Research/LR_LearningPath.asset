@@ -19,14 +19,17 @@ MonoBehaviour:
     StartCost: []
     PowerDemand: 0
     Duration: 1
-    Description: "AI \uC911\uCD94\uAC00 \uC5F0\uAD6C \uC21C\uC11C\uB97C \uC775\uD600 \uC5F0\uAD6C \uB300\uAE30\uC5F4 3\uCE78 \u00B7 AI \uC911\uCD94\uAC00 \uAC00\uB3D9 \uC911\uC77C \uB54C \uB3CE"
+    Description: "AI \uC911\uCD94\uAC00 \uC5F0\uAD6C \uC21C\uC11C\uB97C \uC775\uD600
+      \uC5F0\uAD6C \uB300\uAE30\uC5F4 3\uCE78 \xB7 AI \uC911\uCD94\uAC00 \uAC00\uB3D9
+      \uC911\uC77C \uB54C \uB3CE"
     Modifiers:
     - Stat: 50
       Value: 3
   _kind: 1
   _experienceKey: game:maze-run,game:synapse
   _experienceCount: 1
-  _experienceText: "AI \uC911\uCD94\uC5D0\uC11C \uB1CC \uBBF8\uB85C \u00B7 \uC2DC\uB0C5\uC2A4 \uAC01 1\uD68C"
+  _experienceText: "AI \uC911\uCD94\uC5D0\uC11C \uB1CC \uBBF8\uB85C \xB7 \uC2DC\uB0C5\uC2A4
+    \uAC01 1\uD68C"
   _row: 1
   _comingSoon: 0
   _bracket: 6

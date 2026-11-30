@@ -65,6 +65,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 031f53d5510c40469855a6fadd034502, type: 2}
   - {fileID: 11400000, guid: c3f1a7d25e8b4f6091a2b3c4d5e6f701, type: 2}
   - {fileID: 11400000, guid: 1e72898506db4eaaaef59dce3320c1ac, type: 2}
+  - {fileID: 11400000, guid: a31a243c5a98400f9755b155a6f406ee, type: 2}
   - {fileID: 11400000, guid: 07c3f07b356b4a04a764f6bd4923acd2, type: 2}
   - {fileID: 11400000, guid: 58cfba96d1144ec9a1b6fc358432ff46, type: 2}
   - {fileID: 11400000, guid: afbea0a7adca4b6bb070c0fca9290552, type: 2}
@@ -127,5 +128,8 @@ MonoBehaviour:
   _automationHub: {fileID: 11400000, guid: 63d9698a18f185a4d932133d1670f558, type: 2}
   _idleLabNoticeGrade: 1
   _incidentNoticeGrade: 2
+  _repairListGrade: 2
   _incidentFrequentWeight: 2
   _incidentForecastBlinkSeconds: 10
+  _repairListBlinkSeconds: 30
+  _repairListRows: 6

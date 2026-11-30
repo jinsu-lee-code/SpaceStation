@@ -1367,6 +1367,13 @@ namespace SpaceStation.UI
         {
             if (!_open || _pinned == 0)
                 return;
+            var repairOrder = LinkedNodeAt(_pinned); // ⑩-3 수리 순서 (끝남) = 셋째 단추 [순서 바꾸기]
+            if (repairOrder != null && RepairPriorityUi.CanCycle(_c.Sim, repairOrder))
+            {
+                RepairPriorityUi.Cycle(_c.Sim);
+                RefreshResearch();
+                return;
+            }
             if (AutoCellAt(_pinned) is ResearchAutomationCell cell && cell.QueueGiver)
             {
                 if (QueueToClear())

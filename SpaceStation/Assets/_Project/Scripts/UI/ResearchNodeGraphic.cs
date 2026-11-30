@@ -346,6 +346,7 @@ namespace SpaceStation.UI
                 case ResearchStat.AutomationRuleSlots: return "adj_wrench";
                 case ResearchStat.AutoRepair: return "repair";
                 case ResearchStat.ResearchQueueSlots: return "research";
+                case ResearchStat.RepairPriorityRules: return "repair"; // ⑩-3 수리 순서 (2026-11-30)
                 default: return fallback;
             }
         }

@@ -157,6 +157,11 @@ namespace SpaceStation.Simulation
         public bool AutoRepair => Get(ResearchStat.AutoRepair, 0f) > 0.5f;
         /// <summary>연구 대기열 칸 수 (학습 경로 — ⑩-1 2026-11-30 읽는 곳 = AutomationSystem.ResearchQueue, AI 중추 가동 중일 때만 들어옴).</summary>
         public int ResearchQueueSlots => Math.Max(0, (int)Math.Round(Get(ResearchStat.ResearchQueueSlots, 0f)));
+        /// <summary>
+        /// 수리 순서 규칙을 쓰는지 (수리 순서 — ⑩-3 2026-11-30, 해 봄형 연계라 익히면 늘 켜짐). 읽는 곳 = AutomationSystem (수리 대기열 다음 차례 · 자동 수리 순서).
+        /// 꺼짐 = 대기열은 들어온 순서 · 자동 수리는 파괴까지 남은 시간 순 (지금 그대로).
+        /// </summary>
+        public bool RepairPriorityRules => Get(ResearchStat.RepairPriorityRules, 0f) > 0.5f;
 
         // 연구 화면 ① 통합 연구 (다리) 층: 다리만 정하는 새 값을 따로 읽는다 (Get과 달리 레벨 · 연계 값에 가려지지 않음).
         // ⑥ 읽는 곳: 원거리 채굴 = OreVeinSystem (타이쿤) · 열 회수 = HeatSystem.WarmMax · 피해 통제 = DamageSystem.Damage · StationEventEffects.HandleSpreadDue.

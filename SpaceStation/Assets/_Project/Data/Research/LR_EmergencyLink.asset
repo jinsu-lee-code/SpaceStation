@@ -19,14 +19,16 @@ MonoBehaviour:
     StartCost: []
     PowerDemand: 0
     Duration: 1
-    Description: "\uAC00\uC9C0\uAC00 \uB04A\uACA8\uB3C4 \uB04A\uAE34 \uCABD \uBAA8\uB4C8\uC774 30\uCD08 \uB3D9\uC548 \uAC00\uB3D9\uC744 \uC774\uC5B4 \uAC10"
+    Description: "\uAC00\uC9C0\uAC00 \uB04A\uACA8\uB3C4 \uB04A\uAE34 \uCABD \uBAA8\uB4C8\uC774
+      30\uCD08 \uB3D9\uC548 \uAC00\uB3D9\uC744 \uC774\uC5B4 \uAC10"
     Modifiers:
     - Stat: 41
       Value: 30
   _kind: 1
   _experienceKey: branch-cut
   _experienceCount: 1
-  _experienceText: "\uAC00\uB3D9 \uC911\uC778 \uBAA8\uB4C8\uC774 \uB04A\uACA8 \uBA48\uCDB0 \uBCF4\uAE30"
+  _experienceText: "\uAC00\uB3D9 \uC911\uC778 \uBAA8\uB4C8\uC774 \uB04A\uACA8 \uBA48\uCDB0
+    \uBCF4\uAE30"
   _row: 0
   _comingSoon: 0
   _bracket: 2

@@ -20,7 +20,10 @@ namespace SpaceStation.Editor
     ///   정비 규칙 확장 (모듈: 자동화 센터) · 자동 수리 (모듈: 정비 공창) = 구간 중형, 학습 경로 (해 봄: 뇌 미로 · 시냅스 각 1회 · 처리 모듈 = AI 중추) = 구간 대륙 · 효과 = ⑩-1 연구 대기열 3칸.
     ///   목록 맨 뒤 (첫 묶음 다음). 연구 확장 설정의 자동화 닿는 거리 = 6칸 · 정거장 전체 모듈 = AI 중추 (사용자 결정 2026-11-30).
     /// - 연구 화면 ⑩ 새 기능 무료 몫 등급 (설계 2-6 Q11 "기본형 = 등급 무료", U1 "얻는 법은 판마다"): ⑩-1 연구소가 쉬면 알림 칩 = 소형 (<see cref="IdleLabNoticeGrade"/>, 2026-11-30),
-    ///   ⑩-2 방 상태 화면 "사고 잦음" 칩 = 중형 (<see cref="IncidentNoticeGrade"/>, 2026-11-30 — 기준 무게 · 예고 깜빡임 초는 설정 기본값 그대로).
+    ///   ⑩-2 방 상태 화면 "사고 잦음" 칩 = 중형 (<see cref="IncidentNoticeGrade"/>, 2026-11-30 — 기준 무게 · 예고 깜빡임 초는 설정 기본값 그대로),
+    ///   ⑩-3 HUD 파손 목록 = 중형 (<see cref="RepairListGrade"/>, 2026-11-30 — 깜빡임 초 · 줄 수는 설정 기본값 그대로).
+    /// - 연구 화면 ⑩ 새 기능 연계 (<see cref="FeatureDefs"/>, 2-3 표 "새 기능" 줄): ⑩-3 수리 순서 (유지보수 · 해 봄: 수리 사령부 드론 순서 기억하기 1회 · 구간 대륙 = Lv.7 줄 ·
+    ///   효과 = 수리 순서 규칙). 목록 자리 = 첫 묶음 다음 · 자동화 줄 셋 앞 (자동화 줄 셋은 늘 맨 뒤).
     /// </summary>
     public static class LinkedResearchSetup
     {
@@ -44,6 +47,9 @@ namespace SpaceStation.Editor
 
         /// <summary>⑩-2 무료 몫: 방 상태 화면 "사고 잦음" 칩이 생기는 등급 (설계 2-6 표 "중형: 방 상태 화면에 사고 잦음 칩" — 2 = 중형, 설정 SO 값).</summary>
         public const int IncidentNoticeGrade = Mid;
+
+        /// <summary>⑩-3 무료 몫: HUD 파손 목록 (한눈에 + 우선 수리)이 생기는 등급 (설계 2-6 표 "중형: 파손 목록 한눈에 + 우선 수리" — 2 = 중형, 설정 SO 값).</summary>
+        public const int RepairListGrade = Mid;
 
         /// <summary>구간 표 (2-3 "바깥 비용 가안 (구간별 고정)" + "구간 → 줄"). 산소 · 물 · 금속 · 전력 · 초.</summary>
         public static readonly (int Grade, int Row, float Oxygen, float Water, float Metal, float Power, float Duration)[] Brackets =
@@ -165,6 +171,30 @@ namespace SpaceStation.Editor
             },
         };
 
+        /// <summary>
+        /// 연구 화면 ⑩ 새 기능 연계 (2-3 표에서 "새 기능"인 것 — 기능이 생긴 차례대로 덧붙임): ⑩-3 수리 순서 = 유지보수 Lv.7 줄 (구간 대륙) · 해 봄 = 수리 사령부 미니게임
+        /// "드론 순서 기억하기" 1회 (<c>InteriorDroneMemory</c>가 남기는 키 game:drone-memory) · 효과 = 수리 대기열 · 자동 수리가 고른 순서 규칙을 따름.
+        /// </summary>
+        public static readonly Def[] FeatureDefs =
+        {
+            new Def
+            {
+                File = "LR_RepairOrder", Name = "수리 순서", Category = ResearchCategory.Maintenance, Kind = LinkedResearchKind.Experience,
+                Key = ExperienceKeys.Game("drone-memory"), Condition = "수리 사령부에서 드론 순서 기억하기 1회", Bracket = Continent,
+                Description = "수리 대기열 다음 차례 · 자동 수리가 고른 순서를 따름 (확산 임박 · 코어 가까움 · 거주 먼저 중 하나, 마친 뒤 이 카드나 파손 목록에서 고름)", // 글꼴에 U+2014 없음
+                Modifiers = new[] { M(ResearchStat.RepairPriorityRules, 1f) },
+            },
+        };
+
+        /// <summary>⑩ 새 기능 연계 에셋 이름인지 (봇 · 시험).</summary>
+        public static bool IsFeature(string assetName)
+        {
+            foreach (var def in FeatureDefs)
+                if (def.File == assetName)
+                    return true;
+            return false;
+        }
+
         /// <summary>⑨ 자동화 줄 에셋 이름인지 (봇 · 시험).</summary>
         public static bool IsAutomationRow(string assetName)
         {
@@ -187,9 +217,10 @@ namespace SpaceStation.Editor
 
             var list = new List<LinkedResearchData>();
             foreach (var l in config.Linked)
-                if (l != null && !IsFirstBatch(l.name) && !IsAutomationRow(l.name))
+                if (l != null && !IsFirstBatch(l.name) && !IsAutomationRow(l.name) && !IsFeature(l.name))
                     list.Add(l); // 기존 셋 (Setup Expansion) · 다른 것은 앞에 그대로
             var defs = new List<Def>(Defs);
+            defs.AddRange(FeatureDefs); // ⑩ 새 기능 연계 (수리 순서 …) — 첫 묶음 다음
             defs.AddRange(AutomationDefs); // ⑨ 자동화 줄 셋은 맨 뒤 (줄 칸 순서 = 이 순서)
             foreach (var def in defs)
             {
@@ -218,9 +249,10 @@ namespace SpaceStation.Editor
             config.EditorSetAutomation(AutomationReach, hub); // ⑨
             config.EditorSetFreeGrades(IdleLabNoticeGrade); // ⑩-1 무료 몫 등급
             config.EditorSetIncidentNotice(IncidentNoticeGrade); // ⑩-2 무료 몫 등급 ("사고 잦음" 칩)
+            config.EditorSetRepairList(RepairListGrade); // ⑩-3 무료 몫 등급 (HUD 파손 목록)
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[LinkedResearchSetup] 연계 연구 첫 묶음 {Defs.Length}개 + 자동화 줄 {AutomationDefs.Length}개 · 구간 표 {Brackets.Length}줄 · 목록 {list.Count}개 완료");
+            Debug.Log($"[LinkedResearchSetup] 연계 연구 첫 묶음 {Defs.Length}개 + 새 기능 {FeatureDefs.Length}개 + 자동화 줄 {AutomationDefs.Length}개 · 구간 표 {Brackets.Length}줄 · 목록 {list.Count}개 완료");
         }
 
         /// <summary>첫 묶음 에셋 이름인지 (봇 · 시험).</summary>
