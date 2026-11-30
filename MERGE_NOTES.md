@@ -4362,3 +4362,16 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드.
+
+
+## M-414. 알림 카드 위에 올 칸 등록 — 캠페인 장 카드 아래로 이어 붙임 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30): 서사판 장 카드 (`ChapterView`, 정거장 패널 바로 아래 · 폭 430)와 M-412 알림 카드가 같은 자리에 겹침 → **장 카드 아래로 이어 붙임** (오른쪽 세로 줄 = 정거장 패널 → 장 카드 → 알림 카드, 자리가 모자라면 보이는 알림 수가 줄어듦 · 최소 1장).
+
+- `HudNotices.RegisterAbove(RectTransform)` / `UnregisterAbove` — 자원 창과 같은 세로 줄 (가로로 겹침) · 자원 창 아래에 있는 칸 가운데 가장 낮은 아래 끝 밑으로 쌓음. 꺼졌거나 CanvasGroup 알파 0 (결과 창이 HUD를 투명하게 할 때)인 칸은 셈하지 않음. 등록이 없으면 지금 그대로 (타이쿤 · main).
+- 순수 계산 `HudNotices.StackTop` · 시험 `HudNoticesTests` 3.
+
+### `narrative` 합칠 때 (서사판 세션 몫 — 한 줄씩)
+- [ ] `ChapterView.BuildCard()` 끝에 `HudNotices.RegisterAbove(_card);` (장 카드 = 그 CanvasGroup가 붙은 `_card`), `OnDestroy`에 `HudNotices.UnregisterAbove(_card);` → 3장 지점 등에서 알림 (예: 저장 불러옴)이 장 카드 아래에 뜨는지 확인. 장 카드 오른쪽 아래 버튼 · 안내가 있으면 그 칸도 같은 방법으로 등록.
+
+**확인 (tycoon)**: 시험 15 통과 (HudNoticesTests · ModuleIconTests · ResearchQueueTests). main = port8 (3 복사) + csc 컴파일.

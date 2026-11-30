@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SpaceStation.UI
@@ -20,6 +21,39 @@ namespace SpaceStation.UI
         private NoticeCards _cards;
         private RectTransform _root, _resource;
         private readonly Vector3[] _corners = new Vector3[4];
+
+        /// <summary>
+        /// 알림 카드 위에 올 칸 (2026-11-30 사용자: 캠페인 장 카드가 정거장 패널 바로 아래 → "장 카드 아래로 이어 붙임"): 자원 창과 같은 세로 줄 (가로로 겹침) ·
+        /// 자원 창 아래에 있는 칸 가운데 가장 낮은 아래 끝 밑으로 카드가 쌓임. 꺼졌거나 투명 (CanvasGroup 알파 0)한 칸은 셈하지 않음. 등록이 없으면 지금 그대로 (타이쿤).
+        /// </summary>
+        private static readonly List<RectTransform> Above = new List<RectTransform>();
+
+        /// <summary>알림 카드 위에 올 칸을 등록 (예: 서사판 장 카드 — 만들 때 한 번, 없앨 때 <see cref="UnregisterAbove"/>).</summary>
+        public static void RegisterAbove(RectTransform rect)
+        {
+            if (rect != null && !Above.Contains(rect))
+                Above.Add(rect);
+        }
+
+        public static void UnregisterAbove(RectTransform rect) => Above.Remove(rect);
+
+        /// <summary>
+        /// 카드가 쌓이기 시작할 위 끝 (순수 — 시험): 자원 창 아래 끝에서, 같은 세로 줄 (가로로 겹침)이고 위 끝이 자원 창 아래 끝 + 여유보다 낮은 칸들의 아래 끝 가운데 가장 낮은 곳.
+        /// </summary>
+        public static float StackTop(Rect resource, IReadOnlyList<Rect> above, float slack = 40f)
+        {
+            float top = resource.yMin;
+            foreach (var a in above)
+            {
+                if (a.xMax < resource.xMin || a.xMin > resource.xMax)
+                    continue; // 다른 세로 줄
+                if (a.yMax <= resource.yMin + slack)
+                    top = Mathf.Min(top, a.yMin);
+            }
+            return top;
+        }
+
+        private readonly List<Rect> _aboveRects = new List<Rect>(2);
 
         public NoticeCards Cards => _cards;
 
@@ -77,13 +111,37 @@ namespace SpaceStation.UI
             float bottom = BottomOverride ?? (r.yMin + r.height * NormalBottomShare);
             if (_resource != null && _resource.gameObject.activeInHierarchy)
             {
-                _resource.GetWorldCorners(_corners); // 0 = 왼아래, 2 = 오른위
-                Vector2 a = _root.InverseTransformPoint(_corners[0]), b = _root.InverseTransformPoint(_corners[2]);
-                _cards.Place(Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y)), bottom);
+                var res = RectOf(_resource);
+                _aboveRects.Clear();
+                for (int i = Above.Count - 1; i >= 0; i--)
+                {
+                    var a = Above[i];
+                    if (a == null)
+                    {
+                        Above.RemoveAt(i);
+                        continue;
+                    }
+                    if (!a.gameObject.activeInHierarchy)
+                        continue;
+                    var group = a.GetComponent<CanvasGroup>();
+                    if (group != null && group.alpha < 0.05f)
+                        continue;
+                    _aboveRects.Add(RectOf(a));
+                }
+                float top = StackTop(res, _aboveRects);
+                _cards.Place(Rect.MinMaxRect(res.xMin, top, res.xMax, res.yMax), bottom);
             }
             else
                 _cards.Place(Rect.MinMaxRect(r.xMax - 456f, r.yMax - 16f, r.xMax - 16f, r.yMax - 16f), bottom); // 자원 창이 없으면 (1인칭 등) 오른쪽 위에서
             _cards.Tick();
+        }
+
+        /// <summary>그 칸의 자리 (알림 판 좌표 = 가운데 기준).</summary>
+        private Rect RectOf(RectTransform rt)
+        {
+            rt.GetWorldCorners(_corners); // 0 = 왼아래, 2 = 오른위
+            Vector2 a = _root.InverseTransformPoint(_corners[0]), b = _root.InverseTransformPoint(_corners[2]);
+            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
         }
     }
 }
