@@ -3611,7 +3611,8 @@ arrative ← main (2026-11-24, d02dc189) — M-330 ~ M-341. M-336 ~ M-340은 서
 - [ ] main 장면(`Main.unity`)에 메뉴 SpaceStation/Move/Setup Branch Button 한 번 (정보 창 넷째 줄 [가지 선택]) — 이 PC에선 main을 Unity로 열지 않아 csc 컴파일 검사만 함
 
 ### `narrative` 합칠 때
-- [ ] 같은 메뉴를 서사판 장면에서 한 번 · 서사판에서 `BuildZone`이 켜진 장(4장 위기)에서 묶음 옮기기가 칸 제한을 지키는지 확인
+- [x] 같은 메뉴를 서사판 장면에서 한 번 (2026-11-30 narrative 866110c8 — 정보 창 [가지 선택])
+- [ ] 서사판에서 `BuildZone`이 켜진 장(4장 위기)에서 묶음 옮기기가 칸 제한을 지키는지 확인 (서사판 14-8 전체 플레이 확인 때)
 
 ### `tycoon` 합칠 때
 - [x] 같은 코드 (tycoon에서 만들어 에디터 플레이 · EditMode로 확인), 타이쿤 장면엔 버튼 있음
@@ -3630,7 +3631,7 @@ arrative ← main (2026-11-24, d02dc189) — M-330 ~ M-341. M-336 ~ M-340은 서
 - 없음 (데이터는 tycoon에서 만든 에셋을 같은 GUID로 옮김. main에서만 다른 모듈 다섯 — 손상 통제실 · 의료실 · 휴게실 · 회전 링 · 실드 — 은 태그 줄을 파일 끝에 붙임, Unity가 다음 저장 때 순서를 맞춤)
 
 ### `narrative` 합칠 때
-- [ ] `AdjacencyRules.asset`은 서사판 쪽 규칙이 더 있으면 메뉴 Setup Tags를 한 번 (태그는 그 쪽 모듈이 가질 때만 닮)
+- [x] `AdjacencyRules.asset`은 서사판 쪽 규칙이 더 있으면 메뉴 Setup Tags를 한 번 (태그는 그 쪽 모듈이 가질 때만 닮) — 2026-11-30 narrative 866110c8 (태그 39 · 모듈 36 · 규칙 14)
 
 ### `tycoon` 합칠 때
 - [x] 같은 코드 · 데이터 (tycoon에서 만들어 봇 60분 × 3판 결과가 바꾸기 전과 같음을 확인 · EditMode)
@@ -3672,7 +3673,7 @@ arrative ← main (2026-11-24, d02dc189) — M-330 ~ M-341. M-336 ~ M-340은 서
 - 없음 (씬 연결까지 넣음 — main Unity에서 열어 분전함이 비어 있으면 위 메뉴 한 번)
 
 ### `narrative` 합칠 때
-- [ ] 서사판 씬도 같은 메뉴 (Setup Stage Incidents)로 분전함 연결
+- [x] 서사판 씬도 같은 메뉴 (Setup Stage Incidents)로 분전함 연결 — 2026-11-30 narrative 866110c8 (단계 상황 소품 12)
 
 ## M-368. 단계별 내부 상황 U2 ① 놀이기구 · 쇼 멈춤 (CONNECT_1121 A6, 2026-11-27, `main` — tycoon과 같은 코드)
 
@@ -3688,7 +3689,7 @@ arrative ← main (2026-11-24, d02dc189) — M-330 ~ M-341. M-336 ~ M-340은 서
 - 없음
 
 ### `narrative` 합칠 때
-- [ ] 서사판 씬도 같은 메뉴 (Setup Stage Incidents)로 조작반 연결
+- [x] 서사판 씬도 같은 메뉴 (Setup Stage Incidents)로 조작반 연결 — 2026-11-30 narrative 866110c8
 
 ## M-369. 단계별 내부 상황 U2 ③ 놀이 소품 흩어짐 (CONNECT_1121 A6, 2026-11-27, `main` — tycoon과 같은 코드)
 
@@ -3704,7 +3705,7 @@ arrative ← main (2026-11-24, d02dc189) — M-330 ~ M-341. M-336 ~ M-340은 서
 - 없음
 
 ### `narrative` 합칠 때
-- [ ] 서사판 씬도 같은 메뉴 (Setup Stage Incidents)로 바구니 · 소품 연결
+- [x] 서사판 씬도 같은 메뉴 (Setup Stage Incidents)로 바구니 · 소품 연결 — 2026-11-30 narrative 866110c8
 
 ## M-370. 단계별 내부 상황 U3 3 · 4단계 (CONNECT_1121 A6, 2026-11-27, `main` — tycoon과 같은 코드)
 
@@ -3722,7 +3723,7 @@ arrative ← main (2026-11-24, d02dc189) — M-330 ~ M-341. M-336 ~ M-340은 서
 - 없음
 
 ### `narrative` 합칠 때
-- [ ] 서사판 씬도 같은 메뉴로 다섯 소품 연결
+- [x] 서사판 씬도 같은 메뉴로 다섯 소품 연결 — 2026-11-30 narrative 866110c8
 
 ## M-371. 단계별 내부 상황 U4 1단계 (CONNECT_1121 A6, 2026-11-28, `main` — tycoon과 같은 코드)
 
@@ -3741,7 +3742,7 @@ arrative ← main (2026-11-24, d02dc189) — M-330 ~ M-341. M-336 ~ M-340은 서
 - 없음 (tycoon에서 1단계 방 23곳 × 셋 = 69번 놓임 · 모두 바라보고 F로 해결 · EditMode 726, main은 csc 컴파일 검사)
 
 ### `narrative` 합칠 때
-- [ ] 서사판 씬도 같은 메뉴로 세 소품 · 발광 재질 연결 (로봇 팔 FBX의 `bakeAxisConversion`은 메타 파일에 들어 있음)
+- [x] 서사판 씬도 같은 메뉴로 세 소품 · 발광 재질 연결 (로봇 팔 FBX의 `bakeAxisConversion`은 메타 파일에 들어 있음) — 2026-11-30 narrative 866110c8
 
 ## M-372. 위치 표시 ③ (CONNECT_1121 3번, 2026-11-28, `main` — tycoon과 같은 코드)
 
@@ -4483,3 +4484,132 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 연계 연구 화면 글 "해 봄" → "체험": 체험 완료 · 체험 n/m · 체험형 · "직접 체험하면 무료로 켜짐" · 알림 "체험 완료: ○○ 켜짐" / "체험 완료: ○○ · 분야 Lv.N에 닿으면 켜짐" (`ResearchExpansionSystem` · `ResearchActions` · `ResearchNodeCard` · `ResearchNodeGraphic` 범례 · 옛 창 `ResearchView`). 코드 이름 · 주석 · 개발 메뉴 로그는 그대로. 시험 3개 파일 기대 글 함께 (`LinkedEffectsTests` — 켜짐 알림과 대기 알림이 둘 다 "체험 완료:"로 시작해 "닿으면"으로 가름). **서사판이 "해 봄" 글을 따로 쓰는 곳이 있으면 맞출 것.**
 
 **확인 (tycoon b17c0550)**: EditMode 1052 통과. 3번 슬롯 화면 확인 (정거장 행사 카드 "조건" 줄 깨끗 · 조준 테 작은 조준점 · 기함 실드 앞 건설 바 · 탭 안 비침). main = port8 (복사 10 · 3-way 2 · 충돌 0) + csc 컴파일 (main_rt · Editor · Tests 오류 0).
+
+### `narrative` 합칠 때 (M-415 ~ M-422)
+- [x] 2026-12-01 서사판에 합침 (충돌 0). 서사판 몫 확인:
+  - M-417 이민선 예보: 서사판은 `_immigrationForecastGrade`가 없음 (= −1) · 정시 운행 연계 에셋 없음 → 예보 · 도착 전 알림이 꺼진 채 (3장 방주선 `IArrivalSchedule`과 맞출 화면 없음). 서사판에서 켜려면 그때 3장 방주선 일정과 맞는지 확인.
+  - M-422 "해 봄" → "체험": 서사판 전용 코드 · 데이터에 "해 봄" 화면 글 없음 (남은 "해 봄"은 공통 코드의 주석 · 툴팁 · 개발 메뉴 로그 · 시험 메시지).
+  - M-415 · M-416 · M-418 ~ M-421 무료 몫 등급 = 서사판도 없음 (−1) · 다리는 판 고리가 숨김 (M-430) → 서사판 화면 · 결과 그대로. M-421 정보 글 줄바꿈 · M-422 건설 바 진한 판은 서사판 화면에도 같이.
+  - 서사판 EditMode 1089 통과.
+
+
+## M-423. 레시피 공개 레벨 시험 — 같은 분야 자료가 여럿이면 가장 높은 레벨 (2026-12-01, `main` — narrative 1f4d1976 '공통 대기'에서 옮김)
+
+**main에 넣은 것**
+
+- `SynthesisTests.RecipeAssets_RevealLevelIsReachable` (M-390 시험) 한 줄: 분야별 최대 레벨을 에셋마다 덮어쓰던 것을 가장 높은 값으로. 서사판 기록 연구 (4갈래 · 4레벨)가 기본 분야 번호를 같이 써서, 에셋 읽는 순서에 따라 최대 Lv4로 보여 실패했음.
+- main은 기록 연구가 없어 결과 같음.
+
+### `tycoon` 합칠 때
+- [ ] 없음 (EditMode에서 같은 시험 통과만)
+
+### `narrative` 합칠 때
+- [x] 같은 내용이 이미 있음 (1f4d1976) — 2026-12-01 main 합침
+
+## M-424. 종족 기술 통로 '요격 눈' — `ResidentTrait.Spotter` · 포탑 격추 배율 (2026-12-01, `main` — narrative 8c84aa96 '공통 대기'에서 옮김)
+
+**main에 넣은 것**
+
+- `ResidentTrait` 끝에 `Spotter` (개인 특성 정의 없음 — 손재주 · 방열 · 달램과 같은 종족 기술 통로)
+- `ResearchEffects.TraitInterceptMultiplier` (기본 1) → `TurretInterceptMultiplier`에 곱함 (상한 `TurretMaxIntercept` 그대로) · `StationSimulation.ApplyResidentEffects` 한 줄
+- 시험 `DefenseTests.Turret_SpotterMultiplier_RaisesIntercept_CapStays`
+- narrative 커밋의 `Data/SpeciesData.cs` 한 줄 (기술 이름 '격추 확률')은 main에 그 파일이 없어 (서사판 종족) 빼고 옮김
+
+### `tycoon` 합칠 때
+- [ ] 쓰는 판이 없으면 배율 1 = 결과 그대로 (봇 기준선 같음)
+- [ ] `ResidentTrait`에 값을 더할 때는 `Spotter` 뒤에 (에셋은 번호로 저장)
+
+### `narrative` 합칠 때
+- [x] 같은 내용이 이미 있음 (8c84aa96, 서사판 고양이 종족 기술) — 2026-12-01 main 합침
+
+## M-425. 판이 정하는 '빈 정거장' 고리 — `GameSession.EmptyStationAllowed` (2026-12-01, `main` — narrative 6e502716 '공통 대기'에서 옮김)
+
+**main에 넣은 것**
+
+- `GameSession.EmptyStationAllowed` (`Func<bool>`, null = 예전 그대로) · `AllowsEmptyStation`: 허락하는 동안 인구 0은 게임 오버가 아님
+- `StationSimulation.EvaluateFailure` 앞 두 줄: 허락된 빈 정거장 (인구 0)이면 실패 시계 (산소 · 만족도 · 코어 붕괴)를 멈춤
+- 시험 `ProgressionTests.GameSession_EmptyStationAllowed_NoPopulationGameOver`
+
+### `tycoon` 합칠 때
+- [ ] 없음 (붙이지 않으면 예전 그대로 — 인구 0 = 게임 오버)
+
+### `narrative` 합칠 때
+- [x] 같은 내용이 이미 있음 (6e502716, 7장 위기 '홀로 남은 AI') — 2026-12-01 main 합침
+
+## M-426. 새 시스템 안내 카드 — 시간을 잠근 창이 떠 있는 동안 기다림 (2026-12-01, `main` — narrative f29f7de5 '공통 대기'에서 옮김, M-393 후속)
+
+**main에 넣은 것**
+
+- `SystemIntroCards.Blocked`: 연구 화면 · 내부 말고도 `SimulationClock.InputLocked` (일시정지 메뉴 · 게임 결과 · 장 결과 창 · 연출)인 동안 숨기고 기다림 — 서사판 7장 플레이 확인에서 '열 관리' 카드가 장 결과 창 · 마지막 화면 위에 겹쳤음
+
+### `tycoon` 합칠 때
+- [ ] 일시정지 메뉴 · 게임 결과 창이 떠 있는 동안 안내 카드가 기다렸다가 닫힌 뒤 뜨는지 (화면 확인 한 번)
+
+### `narrative` 합칠 때
+- [x] 같은 내용이 이미 있음 (f29f7de5) — 2026-12-01 main 합침
+
+## M-427. 내부 둘러보기 연출 고리 · 불러오는 동안 게임 오버 판정 안 함 (2026-12-01, `main` — narrative 3e2181b7 '공통 대기'에서 옮김)
+
+**main에 넣은 것**
+
+- `InteriorMode.Tour(방 목록, 방마다 초, 멈춤)` · `Touring`: 조작 없이 정한 방들을 1인칭으로 지나감 (들어가기 화면 · 안내 · 방 제목 · 지도 · Esc 나가기 없음, 끝나면 잠금 · 시점을 부르기 전 그대로). 도전 과제 '들어감'에 세지 않고, 나온 뒤 마지막 방을 선택하지 않음 (서사판 14-7 '홀로 남은 코어' 엔딩 컷이 씀)
+- `StationStateSerializer.Restore`: 복원하는 동안 `Session.NoGameOver`를 켜고 다 복원한 뒤 마지막 `Tick(0)`에서 판정 — 주민 0명으로 끝난 판을 불러오면 빈 정거장을 허락하는 장 기록이 복원되기 전에 '인구 0' 게임 오버가 났음. 빈 정거장을 허락하지 않는 판은 예전처럼 게임 오버 (시험은 서사판 `ChapterSevenTests` — 장 데이터가 있어야 해서 main에는 옮기지 않음)
+
+### `tycoon` 합칠 때
+- [ ] `Tour`는 부르지 않으면 예전 그대로 (엔드리스는 안 써도 됨)
+- [ ] 불러오기 시험 (`SaveTests` 등) 통과 확인 — 게임 오버 판정이 복원 중간이 아니라 `Restore` 끝 `Tick(0)`에서
+
+### `narrative` 합칠 때
+- [x] 같은 내용이 이미 있음 (3e2181b7) — 2026-12-01 main 합침
+
+## M-428. 내부 '정전' 조명 모드 (2026-12-01, `main` — narrative 673b7960 '공통 대기'에서 옮김)
+
+**main에 넣은 것**
+
+- `RoomLightMode.Blackout` · `InteriorMoodTuning.BlackoutBelow` (씬 값, 기본 0 = 쓰지 않음): 전력 효율이 이 값보다 낮으면 방 조명 꺼짐 · 붉은 비상등 맥박 · 경보음 (`InteriorAtmosphere.IsAlarm` · `SetEmergency` 색 · `PulseBlackout`)
+- 파손 방은 파손 연출이 먼저, 비활성 방은 호박색 비상등 그대로
+- 시험 `InteriorMoodTests` 2
+
+### `tycoon` 합칠 때
+- [ ] 기본 0이라 엔드리스 씬은 예전 그대로 — 쓰려면 씬 `InteriorMoodTuning.BlackoutBelow`에 값 (서사판 = 0.4)
+
+### `narrative` 합칠 때
+- [x] 같은 내용이 이미 있음 (673b7960, 14-7b '정전의 밤' — 서사판 씬 0.4) — 2026-12-01 main 합침
+
+## M-429. 내부 템플릿 조립을 다른 편집기 코드에서 부르게 (2026-12-01, `main` — narrative 040bd4a2 '공통 대기'에서 옮김)
+
+**main에 넣은 것**
+
+- `InteriorTemplateBuilder`: `Build` · `OneCellSockets` · `LightSpec` · `OrbitSpec` · `F` · `Socket`을 internal로 (같은 편집기 어셈블리에서만)
+- `Build(…, modulePath)`: 모듈 데이터가 `Data/Modules` 밖에 있을 때 그 경로 (서사판 추모관 = `Data/Chapters`), 없으면 예전과 같음 — 동작 변화 없음
+
+### `tycoon` 합칠 때
+- [ ] 없음
+
+### `narrative` 합칠 때
+- [x] 같은 내용이 이미 있음 (040bd4a2, 14-7c 추모관 내부) — 2026-12-01 main 합침
+
+## M-430. 새 연구 화면에 판 고리 상태 칩 · 판 고리가 통합 연구 (다리)를 숨김 (2026-12-01, `main` — narrative b36355da '공통 대기'에서 옮김, M-408 메모 채움)
+
+**main에 넣은 것**
+
+- 연구 칩 줄 (`ResearchChipRow`, `MaxChips` 4): 판 고리 상태 (`IResearchGate.Status`, 서사판 "기록 조각 N")가 있으면 포인트 앞에 칩 하나 (이름 없는 칩 = 값만)
+- `IResearchGate.ShowBridges` · `ResearchSystem.ShowBridges`: false면 `ResearchExpansionSystem.Bridges` = 빈 목록 · `CanStart` = Unknown (화면 · 셈 · 봇이 모두 목록을 봄). 고리가 없으면 늘 보임 = 타이쿤 · 봇 그대로
+- 시험 `ResearchTests.Gate_HidesBridges` · `ResearchBridgeTests.Gate_HidesBridges_EmptyList_CannotStart` (FakeGate에 칸 더함)
+- 빈 다리 자리 (점선 마름모 · 지나는 레시피 그림)는 화면 틀이라 남음 (서사판 사용자 결정 2026-11-30 "그대로 둠")
+
+### `tycoon` 합칠 때
+- [ ] `IResearchGate`를 구현한 다른 클래스가 있으면 `ShowBridges` 한 줄 (main에는 시험 FakeGate뿐)
+- [ ] 연구 칩 줄이 넷까지 — 타이쿤은 판 고리가 없어 칩 수 그대로
+
+### `narrative` 합칠 때
+- [x] 같은 내용이 이미 있음 (b36355da · 서사판 몫 f9396f6e `RecordArchiveSystem.ShowBridges` = false) — 2026-12-01 main 합침
+
+## M-431. 서사판 공통 대기 옮김 기록 (2026-12-01, `main`)
+
+- MERGE_PENDING 6 ~ 13번 → M-423 ~ M-430 (cherry-pick 8, 충돌 1 = `SpeciesData.cs` (서사판 전용 파일)를 뺌)
+- MERGE_NOTES M-364 · M-365 · M-367 ~ M-371의 `narrative 합칠 때` 칸 체크 (2026-11-30 서사판 씬에 Setup Branch Button · Setup Tags · Setup Stage Incidents — M-364의 4장 칸 제한 확인만 남음)
+- SPLIT 6번 고리 줄 다섯 (요격 눈 · 빈 정거장 · 둘러보기 · 정전 · 판 고리 다리 숨김)
+- BALANCE: 새 공통 값 없음 (요격 눈 배율 값 = 서사판 종족 데이터, 정전 기준 = 씬 값 기본 0)
+
+**확인**: main 워크트리 스크립트를 이 PC Unity의 컴파일 명령 (rsp)으로 — 게임 467 · 편집기 71 · 시험 128 파일, 세 어셈블리 오류 0. 같은 코드의 시험은 서사판에서 EditMode 1089 통과. main에서 Unity 시험 · 봇은 못 돌림 (이 PC Unity = narrative) → 엔드리스 PC가 받을 때 EditMode · 봇 기준선 확인 (위 각 항목 `tycoon` 합칠 때).

@@ -151,6 +151,11 @@
 | `StationRule.Exile` · `ExileSystem.Exiled` · `PreviewSuffix` · `Returned` · `Departed` · `ResidentRoster.ArrivalTemplate` · `TraitWeightScale` (M-336) | 서사판 = 6장이 규칙을 엶 · 추방 대가에 긴장도 · 코어 축을 더함 (사면 · 이주 지원은 처음 발효될 때 코어 축), 타이쿤판 = 해금 선택 규칙이 모르면 닫힘 (늘 열기로 — MERGE_NOTES M-336) | 그대로 — 모드마다 대가 고리만 |
 | `ExplorationSystem.Signals` (`IExploreSignals`) · `ReachRule` · `Revealed` · `Reached` · `ExploreSite.Reserve` (M-337) | 서사판 = `ChapterExploration` (장 신호 · 장 이름 · 기록 조각 · 난파선 로그), 타이쿤판 = 아직 안 붙임 (광맥 예정 — 신호 · 매장량 · 채굴 태그 닿음) | 모드마다 신호를 정하는 쪽 하나 |
 | `StationRule.FleetRaid` · `ContactConfig._fleet` · `ContactSystem.RaidOverride` · `RaidFleetSystem.Start` · `DamageShip` · `DamageFlagship` · `SizeScale` · 비장의 카드 `ChooseTrump` (M-338 · M-339) | 서사판 = 7장이 규칙을 엶 (예정) · 위기에서 `Start`를 바로 부름, 타이쿤판 = 지구급에서 열지 정함 · 성장 비례 위협이 `SizeScale`을 바꿀 수 있음 | 그대로 — 모드마다 여는 때만 |
+| `ResidentTrait.Spotter` · `ResearchEffects.TraitInterceptMultiplier` (M-424) | 서사판 = 고양이 종족 기술 '요격 눈' (포탑 격추 배율), 타이쿤판 = 안 씀 (배율 1) | 그대로 — 엔드리스에 그 종족 · 특성을 쓸 때만 |
+| `GameSession.EmptyStationAllowed` (M-425) | 서사판 = 7장 위기 (주민이 모두 떠나도 게임 오버가 아니라 결과 '잃음' → 엔딩 '홀로 남은 AI'), 타이쿤판 = 비움 (인구 0 = 게임 오버) | 엔드리스 = 비움 |
+| `InteriorMode.Tour` (M-427) | 서사판 = 엔딩 컷 '홀로 남은 코어'가 부름, 타이쿤판 = 안 씀 | 그대로 — 모드의 연출이 부를 때만 |
+| `InteriorMoodTuning.BlackoutBelow` (씬 값, M-428) | 서사판 씬 = 0.4 (14-7b '정전의 밤'), 타이쿤판 씬 = 0 (정전 연출 없음) | **모드별로 나눔** (게임 씬 값 — 위 "합본 주의사항"과 같은 종류) |
+| `IResearchGate.ShowBridges` · `IResearchGate.Status` 칩 (M-430) | 서사판 = 기록 보관소 고리가 통합 연구 (다리)를 숨김 · 칩 "기록 조각 N", 타이쿤판 = 고리 없음 (다리 보임 · 칩 없음) | 그대로 — 캠페인 시스템을 붙일 때만 고리가 생김 |
 
 - **합본 주의사항** (사용자 확인 2026-11-01: 합본 캠페인 모드에서 튜토리얼 카드와 장 목표 패널이 겹침)
   - 원인: 합본은 게임 씬을 타이쿤판으로 받으므로 `TutorialView._dockUnderResources` = 켬으로 남고, 캠페인에서는 튜토리얼 카드와 장 목표 카드(`ChapterView`)가 둘 다 자원 패널 바로 아래에 붙는다
