@@ -4282,3 +4282,16 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드 (M-125 합침은 main만 — tycoon엔 M-125 없음). tycoon만: `LR_AutoRuleExpansion` · `LR_AutoRepair` · `LR_LearningPath` · `ResearchExpansionConfig` 자동화 칸 · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.
+
+## M-409. 연구 화면 ⑩-1 — 연구 대기열 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30): 무료 몫 알림 칩은 "시작 가능 N" 줄 대신 · 앞 칸이 자원을 모으면 뒤 칸도 기다림 · 조건 미달은 넣게 두고 돌 때 건너뜀 · 표시 = 노드 배지 + 학습 경로 칸 n/3 + 추적기 줄.
+
+- 새 파일 `Simulation/ResearchQueueRule` (`AutomationSystem` 규칙 끝 — 레벨 · 연계 · 다리, 슬롯이 비면 앞에서부터 시작, 보호선 지킴, 학습 경로 + AI 중추일 때만 돎) · `UI/ResearchQueueUi` · 시험 `ResearchQueueTests` 11
+- 무료 몫 = 연구소가 쉬면 알림 칩 (`ResearchExpansionConfig._idleLabNoticeGrade`, **main 기본 −1 = 없음** — 서사판이 쓰려면 값만), 모델 넷 `Queued` 차례 · 카드 [대기열에 넣기 / 빼기]
+- 끈 상태 = 결과 · 세이브 그대로 (`Off_SameTimeseries_NoSaveState`)
+
+**확인 (tycoon)**: EditMode 991 통과. main = 굳혀 둔 패치 (`port10.py apply`, 17 파일 같은 판 + `ResearchEffects` 주석 3-way) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `_idleLabNoticeGrade` = 1 (소형) · `LR_LearningPath` "(준비 중)" 뗌 · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.

@@ -65,5 +65,41 @@ namespace SpaceStation.Editor
         [MenuItem(DevOne, true)]
         [MenuItem(DevAll, true)]
         private static bool Validate() => PlaySim() != null && ResearchScreen.IsOpenNow;
+
+        // ---------------- ⑩-1 (2026-11-30) ----------------
+
+        private const string DevAutomation = "SpaceStation/Research/Dev - Automation: Mark Experience (Learning Path)";
+
+        /// <summary>
+        /// ⑩-1 연구 대기열 확인용: 자동화 줄 해 봄형 연계 연구 (학습 경로 = 뇌 미로 · 시냅스)의 해 봄 기록을 채움 (위 메뉴와 같은 길 — 기록만 넣고 연구 확장이 듣고 켬).
+        /// 자동화 분야는 연구 화면 가운데 분야가 아니라 위 메뉴로는 못 채움. 대기열이 돌려면 처리 모듈 (AI 중추)이 가동 중이어야 함 (없으면 ④ 칸 카드에 "멈춤").
+        /// </summary>
+        [MenuItem(DevAutomation)]
+        private static void MarkAutomation()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.Experience == null || sim.ResearchExpansion == null)
+                return;
+            int marked = 0;
+            foreach (var l in sim.ResearchExpansion.Linked)
+            {
+                if (l == null || !l.IsExperience || l.ComingSoon || l.Category != SpaceStation.Data.ResearchCategory.Automation || sim.ResearchExpansion.IsDone(l))
+                    continue;
+                foreach (var key in l.ExperienceKeyList)
+                {
+                    int missing = l.ExperienceCount - sim.Experience.Count(key);
+                    if (missing <= 0)
+                        continue;
+                    sim.Experience.Mark(key, missing);
+                    marked++;
+                }
+            }
+            UnityEngine.Debug.Log(marked > 0
+                ? $"[ResearchScreen] 개발: 자동화 줄 해 봄 기록 {marked}개를 채움 (켜지려면 정비 자동화 완료 · 줄 레벨, 대기열이 돌려면 AI 중추 가동)"
+                : "[ResearchScreen] 개발: 자동화 줄에 채울 해 봄 기록이 없음 (해 봄형이 없거나 이미 켜짐)");
+        }
+
+        [MenuItem(DevAutomation, true)]
+        private static bool ValidateAutomation() => PlaySim() != null;
     }
 }

@@ -50,6 +50,8 @@ namespace SpaceStation.Simulation
         public ResourceAmount KeyCost;
         /// <summary>대표 비용이 모자란 자원인지.</summary>
         public bool KeyCostShort;
+        /// <summary>⑩-1 연구 대기열 차례 (1부터, 0 = 대기열에 없음) — 노드 배지.</summary>
+        public int Queued;
 
         public float Duration => Data != null ? Data.Duration : 0f;
         public float PowerDemand => Data != null ? Data.PowerDemand : 0f;
@@ -148,6 +150,7 @@ namespace SpaceStation.Simulation
             node.HasKeyCost = false;
             node.KeyCostShort = false;
             node.PreviousDone = level <= Level + 1;
+            node.Queued = Data != null ? ResearchQueueRule.OrderOf(sim, ResearchQueueEntry.ForLevel(Data, level)) : 0; // ⑩-1
             if (node.Data == null)
             {
                 node.State = ResearchNodeState.Empty;

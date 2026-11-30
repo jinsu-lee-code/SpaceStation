@@ -67,6 +67,8 @@ namespace SpaceStation.Simulation
         public float PowerDemand, Duration;
         /// <summary>막힌 까닭 (옛 창과 같은 글 <c>ResearchActions.LinkedReason</c>, 없으면 null).</summary>
         public string Reason;
+        /// <summary>⑩-1 연구 대기열 차례 (1부터, 0 = 대기열에 없음) — 방패 배지.</summary>
+        public int Queued;
 
         // 글 · 비용을 같은 연구 · 같은 판정이면 다시 만들지 않음 (0.25초마다 할당 없게)
         internal LinkedResearchData CostFor, ReasonFor;
@@ -204,6 +206,7 @@ namespace SpaceStation.Simulation
             node.RemainingSeconds = float.PositiveInfinity;
             node.Rate = 0f;
             node.Reason = null;
+            node.Queued = ResearchQueueRule.OrderOf(sim, ResearchQueueEntry.ForLinked(l)); // ⑩-1
             node.Source = ex.StateOf(l);
             switch (node.Source)
             {

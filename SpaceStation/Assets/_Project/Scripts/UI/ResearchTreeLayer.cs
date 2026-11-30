@@ -475,6 +475,7 @@ namespace SpaceStation.UI
                 var node = Model.Node(i + 1);
                 ApplyNode(i + 1);
                 _levels[i].SetIcon(node.Data != null ? ResearchStatIcons.FirstEffect(node.Data, fieldIcon) : null);
+                _levels[i].SetTag(ResearchQueueUi.Tag(node.Queued)); // ⑩-1 연구 대기열 차례
                 if (_lvShown[i] != node.State)
                 {
                     _lvShown[i] = node.State;

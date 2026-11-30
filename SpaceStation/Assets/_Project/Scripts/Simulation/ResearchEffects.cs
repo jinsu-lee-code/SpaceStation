@@ -158,7 +158,7 @@ namespace SpaceStation.Simulation
         public int AutomationRuleSlots => Math.Max(0, (int)Math.Round(Get(ResearchStat.AutomationRuleSlots, 0f)));
         /// <summary>파손을 수리 대기열에 저절로 등록하는지 (자동 수리).</summary>
         public bool AutoRepair => Get(ResearchStat.AutoRepair, 0f) > 0.5f;
-        /// <summary>연구 대기열 칸 수 (학습 경로 — 새 기능 ⑩, 지금은 읽는 곳 없음).</summary>
+        /// <summary>연구 대기열 칸 수 (학습 경로 — ⑩-1 2026-11-30 읽는 곳 = AutomationSystem.ResearchQueue, AI 중추 가동 중일 때만 들어옴).</summary>
         public int ResearchQueueSlots => Math.Max(0, (int)Math.Round(Get(ResearchStat.ResearchQueueSlots, 0f)));
 
         // 연구 화면 ① 통합 연구 (다리) 층: 다리만 정하는 새 값을 따로 읽는다 (Get과 달리 레벨 · 연계 값에 가려지지 않음).

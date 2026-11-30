@@ -112,8 +112,9 @@ namespace SpaceStation.Tests
             Assert.IsNotNull(rules, "늘 있음");
             Assert.AreSame(sim.Automation, rules.Maintenance, "정비 규칙 = 지금 정비 자동화 그대로");
             Assert.AreSame(rules, sim.GetSystem(TickStepNames.Automation), "키 = 옛 자동화 단계 이름");
-            Assert.AreEqual(4, rules.Rules.Count, "정비 규칙 · 분류 규칙 둘 · 자동 수리");
+            Assert.AreEqual(5, rules.Rules.Count, "정비 규칙 · 분류 규칙 둘 · 자동 수리 · ⑩-1 연구 대기열");
             Assert.AreSame(rules.MaintenanceRule, rules.Rules[0]);
+            Assert.AreSame(rules.ResearchQueue, rules.Rules[4], "연구 대기열 = 목록 끝");
             Assert.AreEqual(AutomationSystem.CheckSeconds, 1f, "처리 속도 = 1초 (정비 규칙과 같음)");
             var names = new List<string>();
             foreach (var s in sim.TickSteps)

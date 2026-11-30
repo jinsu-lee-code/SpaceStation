@@ -89,6 +89,8 @@ namespace SpaceStation.UI
     ///   (HUD 캔버스 안에서 이 화면을 그것들 바로 앞 순서에 끼움 — 따로 캔버스 · sortingOrder를 쓰지 않아 일시정지 메뉴 · 결과 화면 · 경고 상자도 그대로 위).
     ///   조기 경보 배너는 열린 동안 탭 머리 왼쪽 빈 칸 (<see cref="NoticeColumn"/>)으로 비키고 정거장 위 "운석 예상" 표시는 숨음 (<see cref="EarlyWarningView"/>)
     /// - 열린 동안 시간: 설정 "연구 화면이 열린 동안" (<see cref="GameSettings.ResearchPause"/>, 기본 = 그대로 흐름), 우리가 멈춘 경우에만 닫을 때 되돌림
+    /// - ⑩-1 연구 대기열 (2026-11-30, 학습 경로를 익힌 뒤): 고정 카드 셋째 단추 자리 = [대기열에 넣기] · [대기열에서 빼기] (지금 시작할 수 없을 때 Enter도), 노드 배지 = 차례,
+    ///   ④ 학습 경로 칸 = 담은 수 / 칸 수 배지 · 카드 = 목록 + [대기열 비우기] (<see cref="ResearchQueueUi"/>). 새 칸 · 새 자리는 없음 (노드 · 카드 안).
     /// 씬에 놓지 않음: <see cref="ResearchPanel"/>이 처음 열 때 만든다 (⑨부터 기본 = 이 화면 — 설정 "연구 화면"에서 옛 창을 고르면 옛 창, PlayerPrefs research.screen2).
     /// 공통 코드 (main): 판 전용 시스템을 부르지 않음.
     /// </summary>
@@ -702,7 +704,7 @@ namespace SpaceStation.UI
             _hint.fontSizeMin = 11f;
             _hint.fontSizeMax = 16f;
 
-            _pinnedCard = ResearchNodeCard.Create(_c.Ui, _researchPage, pinned: true, StartPinned, CancelPinned, TogglePoint);
+            _pinnedCard = ResearchNodeCard.Create(_c.Ui, _researchPage, pinned: true, StartPinned, CancelPinned, TogglePoint, QueuePinned); // ⑩-1 대기열 단추
             _autoCard = AutomationSettingsCard.Create(_c.Ui, _researchPage, _c.Sim); // ⑨ 고정 카드와 같은 자리 (둘 중 하나만)
             _hoverCard = ResearchNodeCard.Create(_c.Ui, _researchPage, pinned: false);
         }
@@ -1084,6 +1086,9 @@ namespace SpaceStation.UI
                 return;
             }
             var node = model.Node(_pinned);
+            bool running = node != null && _pinned == model.NextLevel && (node.State == ResearchNodeState.Researching || node.State == ResearchNodeState.Paused);
+            if (!running && TryEnterQueue())
+                return; // ⑩-1 지금 시작할 수 없으면 Enter = 대기열 단추 (뒤 레벨도)
             if (node == null || _pinned != model.NextLevel)
             {
                 AudioService.TryPlay(l => l.UiError);
@@ -1147,6 +1152,8 @@ namespace SpaceStation.UI
                 }
                 return;
             }
+            if (TryEnterQueue())
+                return; // ⑩-1
             if (node.Next == null)
             {
                 AudioService.TryPlay(l => l.UiError);
@@ -1178,6 +1185,8 @@ namespace SpaceStation.UI
                 }
                 return;
             }
+            if (TryEnterQueue())
+                return; // ⑩-1
             if (!ResearchNodeCard.LinkedCanAsk(node.State))
             {
                 AudioService.TryPlay(l => l.UiError);
@@ -1220,6 +1229,8 @@ namespace SpaceStation.UI
                 }
                 return;
             }
+            if (TryEnterQueue())
+                return; // ⑩-1
             StartPinned();
         }
 
@@ -1333,6 +1344,95 @@ namespace SpaceStation.UI
             RefreshResearch();
         }
 
+        // ---------------- ⑩-1 연구 대기열 ----------------
+
+        /// <summary>
+        /// 고정 카드 대기열 단추 (셋째 단추 자리): 고른 노드를 대기열에 넣기 · 빼기, ④ 학습 경로 칸 = 대기열 비우기.
+        /// 넣을 수 있는지는 카드 단추와 같은 판정 (<see cref="ResearchQueueUi.Mode"/>) — 단추가 없는 노드에서는 아무것도 안 함.
+        /// </summary>
+        private void QueuePinned()
+        {
+            if (!_open || _pinned == 0)
+                return;
+            if (AutoCellAt(_pinned) is ResearchAutomationCell cell && cell.QueueGiver)
+            {
+                if (QueueToClear())
+                    ResearchQueueUi.Clear(_c.Sim);
+                RefreshAutomation();
+                return;
+            }
+            if (!QueueTarget(_pinned, out var entry, out bool now) || ResearchQueueUi.Mode(_c.Sim, entry, now) == QueueButtonMode.None)
+                return;
+            ResearchQueueUi.Toggle(_c.Sim, entry);
+            _autoRow.Refresh(_c.Sim, _usePoint); // 배지 (④ 담은 수 · 칸 차례)를 바로
+            RefreshResearch();
+        }
+
+        /// <summary>④ 카드 [대기열 비우기]를 보일지 (담긴 칸이 있음).</summary>
+        private bool QueueToClear()
+        {
+            var q = ResearchQueueUi.Of(_c.Sim);
+            return q != null && q.Count > 0;
+        }
+
+        /// <summary>그 노드 번호의 대기열 대상 · 지금 바로 시작할 수 있는지 (레시피 · 빈자리 · 이웃 = false).</summary>
+        private bool QueueTarget(int key, out ResearchQueueEntry entry, out bool canStartNow)
+        {
+            entry = default;
+            canStartNow = false;
+            var auto = AutoCellAt(key);
+            if (auto != null)
+            {
+                if (auto.Kind == AutomationCellKind.Research && auto.Level != null)
+                {
+                    entry = ResearchQueueUi.LevelEntry(_autoRow.Model.Model, 1);
+                    canStartNow = auto.Level.CanStartNow;
+                }
+                else if (auto.Kind == AutomationCellKind.Linked && !auto.QueueGiver)
+                {
+                    entry = ResearchQueueUi.LinkedEntry(auto.Linked);
+                    canStartNow = auto.Linked.CanStartNow;
+                }
+                return entry.IsValid;
+            }
+            if (ResearchTreeLayer.IsRecipe(key))
+                return false;
+            var bridge = BridgeNodeAt(key);
+            if (bridge != null)
+            {
+                entry = ResearchQueueUi.BridgeEntry(_c.Sim, bridge);
+                canStartNow = ResearchQueueUi.BridgeCanStartNow(bridge, entry);
+                return entry.IsValid;
+            }
+            var linked = LinkedNodeAt(key);
+            if (linked != null)
+            {
+                if (linked.State == LinkedNodeState.ExperienceWaiting)
+                    return false; // 해 봐서 무료로 켜질 것은 넣지 않음 (카드 단추와 같음)
+                entry = ResearchQueueUi.LinkedEntry(linked);
+                canStartNow = linked.CanStartNow;
+                return entry.IsValid;
+            }
+            var model = _front.Model;
+            var node = model.Node(key);
+            if (node == null || node.Data == null || node.State == ResearchNodeState.Lit)
+                return false;
+            entry = ResearchQueueUi.LevelEntry(model, key);
+            canStartNow = key == model.NextLevel && node.CanStartNow;
+            return entry.IsValid;
+        }
+
+        /// <summary>Enter: 지금 시작할 수 없고 대기열 단추가 있으면 그 단추 (넣기 · 빼기) — 카드 키 줄과 같은 판정 (<see cref="ResearchQueueUi.EnterQueues"/>). 눌렀으면 true.</summary>
+        private bool TryEnterQueue()
+        {
+            if (!QueueTarget(_pinned, out var entry, out bool now))
+                return false;
+            if (!ResearchQueueUi.EnterQueues(ResearchQueueUi.Mode(_c.Sim, entry, now), now))
+                return false;
+            QueuePinned();
+            return true;
+        }
+
         /// <summary>카드 내용 (글은 바뀔 때만 다시 씀).</summary>
         private void RefreshCards()
         {
@@ -1383,7 +1483,7 @@ namespace SpaceStation.UI
                 if (linked != null) // ⑧ 연계 방패
                 {
                     _pinnedCard.SetContent(ResearchNodeCard.LinkedContent(_c.Sim, model, linked, true, _cancelArmed),
-                        ResearchNodeCard.LinkedNote(linked, _cancelArmed), ResearchNodeCard.LinkedButtons(linked, _cancelArmed));
+                        ResearchNodeCard.LinkedNote(linked, _cancelArmed), ResearchNodeCard.LinkedButtons(linked, _cancelArmed, _c.Sim));
                     _pinnedCard.SetPictures(null);
                 }
                 else if (recipe != null)
@@ -1395,7 +1495,7 @@ namespace SpaceStation.UI
                 else if (bridge != null) // ⑥ 다리 (빈자리 = 안내만, 단추 없음)
                 {
                     _pinnedCard.SetContent(ResearchNodeCard.BridgeContent(_c.Sim, bridge, true, _cancelArmed),
-                        ResearchNodeCard.BridgeNote(bridge, _cancelArmed), ResearchNodeCard.BridgeButtons(bridge, _cancelArmed));
+                        ResearchNodeCard.BridgeNote(bridge, _cancelArmed), ResearchNodeCard.BridgeButtons(bridge, _cancelArmed, _c.Sim));
                     _pinnedCard.SetPictures(BridgePictures(bridge));
                 }
                 else
@@ -1467,9 +1567,17 @@ namespace SpaceStation.UI
                     card.SetPictures(null);
                     break;
                 case AutomationCellKind.Linked:
-                    card.SetContent(ResearchNodeCard.LinkedContent(_c.Sim, model, cell.Linked, pinned, armed),
-                        pinned ? ResearchNodeCard.LinkedNote(cell.Linked, armed) : null,
-                        pinned ? ResearchNodeCard.LinkedButtons(cell.Linked, armed) : default);
+                    // ⑩-1 ④ 학습 경로 칸 (익힌 뒤) = 연구 대기열 목록 + [대기열 비우기]
+                    var buttons = pinned ? ResearchNodeCard.LinkedButtons(cell.Linked, armed, _c.Sim) : default;
+                    if (pinned && cell.QueueGiver && QueueToClear())
+                    {
+                        buttons.Queue = true;
+                        buttons.QueueText = ResearchQueueUi.ClearText;
+                    }
+                    var queue = ResearchQueueUi.Of(_c.Sim);
+                    bool list = cell.QueueGiver && queue != null && queue.Learned; // 익히기 전 = 연계 방패 카드 그대로
+                    card.SetContent(list ? ResearchNodeCard.QueueGiverContent(_c.Sim, cell.Linked, pinned) : ResearchNodeCard.LinkedContent(_c.Sim, model, cell.Linked, pinned, armed),
+                        pinned && !list ? ResearchNodeCard.LinkedNote(cell.Linked, armed) : null, buttons);
                     card.SetPictures(_autoPictures);
                     break;
                 default:

@@ -128,6 +128,9 @@ namespace SpaceStation.UI
         public string PointText;
         /// <summary>시작 단추 글 (null = "연구 시작", ④ 레시피 = "해금 연구 시작").</summary>
         public string StartText;
+        /// <summary>⑩-1 대기열 단추 (셋째 단추 자리 — 연구 포인트 단추와 함께 나오지 않음, <see cref="ResearchQueueUi.Apply"/>) · 글.</summary>
+        public bool Queue;
+        public string QueueText;
     }
 
     /// <summary>
@@ -150,6 +153,9 @@ namespace SpaceStation.UI
         private readonly TMP_Text _text, _note;
         private readonly Button _start, _cancel, _point;
         private readonly TMP_Text _startLabel, _cancelLabel, _pointLabel;
+        // ⑩-1 대기열 단추 (셋째 단추 자리)
+        private Button _queue;
+        private TMP_Text _queueLabel;
         private readonly bool _pinned;
         private readonly HoloUi _ui;
         private string _shownText, _shownNote;
@@ -181,7 +187,8 @@ namespace SpaceStation.UI
             _pointLabel = point != null ? point.GetComponentInChildren<TMP_Text>() : null;
         }
 
-        public static ResearchNodeCard Create(HoloUi ui, RectTransform parent, bool pinned, Action start = null, Action cancel = null, Action point = null)
+        /// <param name="queue">⑩-1 대기열 단추 (넣기 · 빼기 · ④ 카드 = 비우기)</param>
+        public static ResearchNodeCard Create(HoloUi ui, RectTransform parent, bool pinned, Action start = null, Action cancel = null, Action point = null, Action queue = null)
         {
             var rect = HoloUi.Rect(pinned ? "PinnedCard" : "HoverCard", parent);
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
@@ -200,14 +207,15 @@ namespace SpaceStation.UI
             HoloUi.Place(text.rectTransform, new Vector2(Pad, -Pad), new Vector2(Width - 2f * Pad, 100f));
 
             TMP_Text note = null;
-            Button s = null, c = null, p = null;
+            Button s = null, c = null, p = null, q = null;
             if (pinned)
             {
                 note = ui.Label(rect, "", 13f, TextAlignmentOptions.MidlineLeft, wrap: true);
                 s = ui.TechButton(rect, "연구 시작", 16f, () => start?.Invoke());
                 c = ui.TechButton(rect, "취소", 16f, () => cancel?.Invoke());
                 p = ui.TechButton(rect, "", 13f, () => point?.Invoke());
-                foreach (var b in new[] { s, c, p })
+                q = ui.TechButton(rect, ResearchQueueUi.AddText, 16f, () => queue?.Invoke()); // ⑩-1 셋째 단추 자리 (연구 포인트 단추와 함께 나오지 않음)
+                foreach (var b in new[] { s, c, p, q })
                 {
                     var rt = (RectTransform)b.transform;
                     rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 0f);
@@ -215,13 +223,18 @@ namespace SpaceStation.UI
                 Place(s, new Vector2(-Pad, Pad), new Vector2(150f, ButtonHeight));
                 Place(c, new Vector2(-Pad, Pad), new Vector2(150f, ButtonHeight));
                 Place(p, new Vector2(-Pad - 158f, Pad), new Vector2(170f, ButtonHeight));
+                Place(q, new Vector2(-Pad - 158f, Pad), new Vector2(170f, ButtonHeight));
+                q.gameObject.SetActive(false);
                 var nrt = note.rectTransform;
                 nrt.anchorMin = nrt.anchorMax = nrt.pivot = new Vector2(0f, 0f);
                 nrt.anchoredPosition = new Vector2(Pad, Pad + ButtonHeight + 6f);
                 nrt.sizeDelta = new Vector2(Width - 2f * Pad, NoteHeight);
             }
             rect.gameObject.SetActive(false);
-            return new ResearchNodeCard(ui, rect, text, note, s, c, p, pinned);
+            var card = new ResearchNodeCard(ui, rect, text, note, s, c, p, pinned);
+            card._queue = q;
+            card._queueLabel = q != null ? q.GetComponentInChildren<TMP_Text>() : null;
+            return card;
         }
 
         private static void Place(Button b, Vector2 position, Vector2 size)
@@ -265,9 +278,15 @@ namespace SpaceStation.UI
                     _startLabel.SetText(buttons.StartText ?? "연구 시작");
                     SetActive(_cancel, buttons.Cancel);
                     _cancelLabel.SetText(buttons.CancelArmed ? "<b>취소 확인</b> (Enter)" : "취소");
-                    SetActive(_point, buttons.Point);
+                    SetActive(_point, buttons.Point && !buttons.Queue);
                     if (buttons.Point)
                         _pointLabel.SetText(buttons.PointText ?? "");
+                    if (_queue != null) // ⑩-1
+                    {
+                        SetActive(_queue, buttons.Queue);
+                        if (buttons.Queue)
+                            _queueLabel.SetText(buttons.QueueText ?? ResearchQueueUi.AddText);
+                    }
                     changed = true;
                 }
             }
@@ -278,7 +297,8 @@ namespace SpaceStation.UI
 
         private static bool Same(ResearchCardButtons a, ResearchCardButtons b)
             => a.Start == b.Start && a.StartEnabled == b.StartEnabled && a.Cancel == b.Cancel && a.CancelArmed == b.CancelArmed
-               && a.Point == b.Point && a.PointOn == b.PointOn && a.PointText == b.PointText && a.StartText == b.StartText;
+               && a.Point == b.Point && a.PointOn == b.PointOn && a.PointText == b.PointText && a.StartText == b.StartText
+               && a.Queue == b.Queue && a.QueueText == b.QueueText;
 
         private static void SetActive(Button b, bool on)
         {
@@ -367,7 +387,7 @@ namespace SpaceStation.UI
             float foot = 0f;
             if (_pinned)
             {
-                bool buttons = _shownButtons.Start || _shownButtons.Cancel || _shownButtons.Point;
+                bool buttons = _shownButtons.Start || _shownButtons.Cancel || _shownButtons.Point || _shownButtons.Queue;
                 bool note = !string.IsNullOrEmpty(_shownNote);
                 if (buttons)
                     foot += ButtonHeight + 8f;
@@ -423,32 +443,47 @@ namespace SpaceStation.UI
             if (!string.IsNullOrEmpty(gateNote))
                 sb.Append($"\n<size=84%>{gateNote}</size>");
 
+            string enterQueue = null;
             if (node.State != ResearchNodeState.Lit)
             {
                 AppendConditions(sb, sim, node, level);
                 AppendCost(sb, sim, node, level == model.NextLevel && ResearchActions.PointUsable(sim, usePoint));
                 if (!string.IsNullOrEmpty(node.Reason) && node.State != ResearchNodeState.Researching && node.State != ResearchNodeState.Paused) // 멈춤 까닭은 첫 줄에
                     sb.Append($"\n{HudTheme.Icon("warning")} <color={HudText.Orange}>{node.Reason}</color>");
+                // ⑩-1 연구 대기열 (담긴 차례 · 넣으면 · 가득 참)
+                var entry = ResearchQueueUi.LevelEntry(model, level);
+                bool now = level == model.NextLevel && node.CanStartNow;
+                var mode = ResearchQueueUi.Mode(sim, entry, now);
+                sb.Append(ResearchQueueUi.CardLine(sim, entry, mode, now));
+                enterQueue = ResearchQueueUi.EnterText(mode, now);
             }
-            sb.Append($"\n<size=78%><color={HudText.Muted}>{KeyLine(node, pinned, cancelArmed)}</color></size>");
+            sb.Append($"\n<size=78%><color={HudText.Muted}>{KeyLine(node, pinned, cancelArmed, enterQueue)}</color></size>");
             return sb.ToString();
         }
 
-        /// <summary>고정 카드 단추 상태 (다음 레벨만 시작 · 취소, 포인트는 보유하고 시작 전일 때만 — 옛 창과 같음).</summary>
+        /// <summary>
+        /// 고정 카드 단추 상태 (다음 레벨만 시작 · 취소, 포인트는 보유하고 시작 전일 때만 — 옛 창과 같음).
+        /// ⑩-1: 지금 시작할 수 없는 레벨 (다음 레벨 · 앞 레벨이 연구 중이거나 대기열에 담긴 그다음 레벨)에 [대기열에 넣기] · 담긴 레벨에 [대기열에서 빼기] (셋째 단추 자리).
+        /// </summary>
         public static ResearchCardButtons Buttons(StationSimulation sim, ResearchTreeModel model, int level, bool usePoint, bool cancelArmed)
         {
             var node = model.Node(level);
             var b = new ResearchCardButtons();
-            if (node == null || node.Data == null || level != model.NextLevel)
+            if (node == null || node.Data == null)
                 return b;
-            bool researching = node.State == ResearchNodeState.Researching || node.State == ResearchNodeState.Paused;
-            b.Cancel = researching;
-            b.CancelArmed = researching && cancelArmed;
-            b.Start = !researching;
-            b.StartEnabled = node.Check == ResearchStartResult.Ok;
-            b.Point = !researching && sim.Supply.ResearchPoints > 0;
-            b.PointOn = ResearchActions.PointUsable(sim, usePoint);
-            b.PointText = b.Point ? ResearchActions.PointButtonText(sim, usePoint) : null;
+            if (level == model.NextLevel)
+            {
+                bool researching = node.State == ResearchNodeState.Researching || node.State == ResearchNodeState.Paused;
+                b.Cancel = researching;
+                b.CancelArmed = researching && cancelArmed;
+                b.Start = !researching;
+                b.StartEnabled = node.Check == ResearchStartResult.Ok;
+                b.Point = !researching && sim.Supply.ResearchPoints > 0;
+                b.PointOn = ResearchActions.PointUsable(sim, usePoint);
+                b.PointText = b.Point ? ResearchActions.PointButtonText(sim, usePoint) : null;
+            }
+            if (node.State != ResearchNodeState.Lit)
+                ResearchQueueUi.Apply(ref b, ResearchQueueUi.Mode(sim, ResearchQueueUi.LevelEntry(model, level), level == model.NextLevel && node.CanStartNow));
             return b;
         }
 
@@ -691,12 +726,21 @@ namespace SpaceStation.UI
             if (next != null && running == null && !string.IsNullOrEmpty(next.Reason))
                 sb.Append($"\n{HudTheme.Icon("warning")} <color={HudText.Orange}>{next.Reason}</color>");
             AppendCross(sb, node, "지나는 레시피", false);
-            sb.Append($"\n<size=78%><color={HudText.Muted}>{BridgeKeyLine(node, pinned, cancelArmed)}</color></size>");
+            // ⑩-1 연구 대기열 (담긴 단계 · 다음에 넣을 단계 — 1차 연구 중에 2차를 넣을 수 있음)
+            var entry = ResearchQueueUi.BridgeEntry(sim, node);
+            bool now = ResearchQueueUi.BridgeCanStartNow(node, entry);
+            var mode = ResearchQueueUi.Mode(sim, entry, now);
+            sb.Append(ResearchQueueUi.CardLine(sim, entry, mode, now));
+            string enterQueue = running == null ? ResearchQueueUi.EnterText(mode, now) : null; // 연구 중 = Enter는 취소 확인
+            sb.Append($"\n<size=78%><color={HudText.Muted}>{BridgeKeyLine(node, pinned, cancelArmed, enterQueue)}</color></size>");
             return sb.ToString();
         }
 
-        /// <summary>다리 고정 카드 단추: 다음 단계 = [N차 연구 시작] (지금 못 하면 흐림), 진행 중 · 멈춤 = [취소], 연구 포인트 단추 없음 (포인트를 받지 않음). 빈자리 = 없음.</summary>
-        public static ResearchCardButtons BridgeButtons(ResearchBridgeNode node, bool cancelArmed)
+        /// <summary>
+        /// 다리 고정 카드 단추: 다음 단계 = [N차 연구 시작] (지금 못 하면 흐림), 진행 중 · 멈춤 = [취소], 연구 포인트 단추 없음 (포인트를 받지 않음). 빈자리 = 없음.
+        /// ⑩-1 (sim이 있으면): [N차 대기열에 넣기] · [대기열에서 빼기] (셋째 단추 자리 — 1차 연구 중에도 2차를 넣을 수 있음).
+        /// </summary>
+        public static ResearchCardButtons BridgeButtons(ResearchBridgeNode node, bool cancelArmed, StationSimulation sim = null)
         {
             var b = new ResearchCardButtons();
             if (node == null || node.IsEmpty)
@@ -708,6 +752,11 @@ namespace SpaceStation.UI
             b.Start = running == null && next != null;
             b.StartEnabled = b.Start && next.CanStartNow;
             b.StartText = next != null ? $"{next.Tier}차 연구 시작" : null;
+            if (sim != null)
+            {
+                var entry = ResearchQueueUi.BridgeEntry(sim, node);
+                ResearchQueueUi.Apply(ref b, ResearchQueueUi.Mode(sim, entry, ResearchQueueUi.BridgeCanStartNow(node, entry)), entry.IsValid ? $"{entry.Step}차 {ResearchQueueUi.AddText}" : null);
+            }
             return b;
         }
 
@@ -832,12 +881,14 @@ namespace SpaceStation.UI
             sb.Append(HudText.ChipGap).Append($"<nobr><color={HudText.Muted}>시간</color> {TimeText.Clock(tier.Duration)}</nobr>"); // 비용 = 분야 A의 Lv.4 / Lv.7 연구 값 (Q7), 연구 포인트 없음 = 작은 줄
         }
 
-        private static string BridgeKeyLine(ResearchBridgeNode node, bool pinned, bool cancelArmed)
+        private static string BridgeKeyLine(ResearchBridgeNode node, bool pinned, bool cancelArmed, string enterQueue = null)
         {
             if (!pinned)
                 return $"{ControlHints.Cap("클릭")} 고르기";
             if (node.Running != null)
                 return cancelArmed ? $"{ControlHints.Cap("Enter")} 취소   {ControlHints.Cap("Esc")} 닫기" : $"{ControlHints.Cap("Enter")} 취소 확인   {ControlHints.Cap("Esc")} 닫기";
+            if (enterQueue != null) // ⑩-1
+                return $"{ControlHints.Cap("Enter")} {enterQueue}   {ControlHints.Cap("Esc")} 닫기";
             if (node.Next != null)
                 return $"{ControlHints.Cap("Enter")} {node.Next.Tier}차 시작   {ControlHints.Cap("Esc")} 닫기";
             return $"{ControlHints.Cap("Esc")} 닫기";
@@ -904,12 +955,41 @@ namespace SpaceStation.UI
                 sb.Append($"\n{HudTheme.Icon("warning")} <color={HudText.Orange}>{node.Reason}</color>");
             else if (!done && !free && node.State != LinkedNodeState.Researching && node.State != LinkedNodeState.Paused && !string.IsNullOrEmpty(node.Reason))
                 sb.Append($"\n{HudTheme.Icon("warning")} <color={HudText.Orange}>{node.Reason}</color>"); // 멈춤 까닭은 첫 줄에
-            sb.Append($"\n<size=78%><color={HudText.Muted}>{LinkedKeyLine(node, pinned, cancelArmed)}</color></size>");
+            string enterQueue = null;
+            if (!done && !free) // ⑩-1 연구 대기열 (담긴 차례 · 넣으면 · 가득 참) — 해 봐서 무료로 켜질 것은 넣지 않음
+            {
+                var entry = ResearchQueueUi.LinkedEntry(node);
+                var mode = ResearchQueueUi.Mode(sim, entry, node.CanStartNow);
+                sb.Append(ResearchQueueUi.CardLine(sim, entry, mode, node.CanStartNow));
+                enterQueue = ResearchQueueUi.EnterText(mode, node.CanStartNow);
+            }
+            sb.Append($"\n<size=78%><color={HudText.Muted}>{LinkedKeyLine(node, pinned, cancelArmed, enterQueue)}</color></size>");
             return sb.ToString();
         }
 
-        /// <summary>연계 고정 카드 단추: 시작 전 = [연구 시작] (지금 못 하면 흐림), 연구 중 · 멈춤 = [취소], 셋째 단추 없음 (연구 포인트를 받지 않음). 준비 중 · 끝남 · 해 봐서 무료로 켜질 것 = 없음.</summary>
-        public static ResearchCardButtons LinkedButtons(ResearchLinkedNode node, bool cancelArmed)
+        /// <summary>
+        /// ⑩-1 ④ 학습 경로 칸 카드 (대기열을 익힌 뒤, 안내 · 고정): 첫 줄 (아이콘 + 이름 + 상태) · 둘째 줄 (자동화 줄 · 연구 대기열) + 대기열 목록 (<see cref="ResearchQueueUi.ListText"/>) + 키 줄.
+        /// 효과 칩 · 설명 · 효과 조건 줄은 뺌 — 목록이 들어가도 자동화 칸 카드 자리 시험 크기 (420 × 327) 안에 들게 (멈춤은 목록 첫 줄 · 칸 아래 모듈 그림이 말함).
+        /// </summary>
+        public static string QueueGiverContent(StationSimulation sim, ResearchLinkedNode node, bool pinned)
+        {
+            if (node == null || node.Linked == null)
+                return "";
+            var l = node.Linked;
+            var sb = new StringBuilder(512);
+            sb.Append(HudTheme.Icon(ResearchStatIcons.FirstEffect(l.Level, "research"))).Append(" <b>").Append(l.DisplayName).Append("</b>  <size=82%>")
+              .Append(LinkedStateText(node)).Append("</size>");
+            sb.Append($"\n<size=84%><color={HudText.Muted}>자동화 줄 · 연구 대기열</color></size>");
+            sb.Append(ResearchQueueUi.ListText(sim));
+            sb.Append($"\n<size=78%><color={HudText.Muted}>{(pinned ? $"{ControlHints.Cap("Esc")} 닫기" : $"{ControlHints.Cap("클릭")} 고르기")}</color></size>");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// 연계 고정 카드 단추: 시작 전 = [연구 시작] (지금 못 하면 흐림), 연구 중 · 멈춤 = [취소], 셋째 단추 없음 (연구 포인트를 받지 않음). 준비 중 · 끝남 · 해 봐서 무료로 켜질 것 = 없음.
+        /// ⑩-1 (sim이 있으면): 지금 시작할 수 없으면 [대기열에 넣기] · 담겼으면 [대기열에서 빼기] (셋째 단추 자리).
+        /// </summary>
+        public static ResearchCardButtons LinkedButtons(ResearchLinkedNode node, bool cancelArmed, StationSimulation sim = null)
         {
             var b = new ResearchCardButtons();
             if (node == null || node.Linked == null)
@@ -919,6 +999,8 @@ namespace SpaceStation.UI
             b.CancelArmed = researching && cancelArmed;
             b.Start = LinkedCanAsk(node.State);
             b.StartEnabled = b.Start && node.CanStartNow;
+            if (sim != null && node.State != LinkedNodeState.Active && node.State != LinkedNodeState.Inactive && node.State != LinkedNodeState.ExperienceWaiting)
+                ResearchQueueUi.Apply(ref b, ResearchQueueUi.Mode(sim, ResearchQueueUi.LinkedEntry(node), node.CanStartNow));
             return b;
         }
 
@@ -1033,13 +1115,15 @@ namespace SpaceStation.UI
             sb.Append(HudText.ChipGap).Append($"<nobr><color={HudText.Muted}>시간</color> {TimeText.Clock(node.Duration)}</nobr>");
         }
 
-        private static string LinkedKeyLine(ResearchLinkedNode node, bool pinned, bool cancelArmed)
+        private static string LinkedKeyLine(ResearchLinkedNode node, bool pinned, bool cancelArmed, string enterQueue = null)
         {
             bool researching = node.State == LinkedNodeState.Researching || node.State == LinkedNodeState.Paused;
             if (!pinned)
                 return $"{ControlHints.Cap("클릭")} 고르기" + (node.State == LinkedNodeState.Startable ? $"   {ControlHints.Cap("Enter")} 시작" : "");
             if (researching)
                 return cancelArmed ? $"{ControlHints.Cap("Enter")} 취소   {ControlHints.Cap("Esc")} 닫기" : $"{ControlHints.Cap("Enter")} 취소 확인   {ControlHints.Cap("Esc")} 닫기";
+            if (enterQueue != null) // ⑩-1
+                return $"{ControlHints.Cap("Enter")} {enterQueue}   {ControlHints.Cap("Esc")} 닫기";
             if (LinkedCanAsk(node.State))
                 return $"{ControlHints.Cap("Enter")} 시작   {ControlHints.Cap("Esc")} 닫기";
             return $"{ControlHints.Cap("Esc")} 닫기";
@@ -1106,13 +1190,16 @@ namespace SpaceStation.UI
                 sb.Append($"\n<size=82%><color={HudText.Yellow}>연구 포인트 -{sim.Balance.ResearchPointDiscount * 100f:0}% 적용</color></size>");
         }
 
-        private static string KeyLine(ResearchLevelNode node, bool pinned, bool cancelArmed)
+        /// <param name="enterQueue">⑩-1 Enter가 대기열 단추를 누를 때 그 글 (<see cref="ResearchQueueUi.EnterText"/>), 아니면 null</param>
+        private static string KeyLine(ResearchLevelNode node, bool pinned, bool cancelArmed, string enterQueue = null)
         {
             bool researching = node.State == ResearchNodeState.Researching || node.State == ResearchNodeState.Paused;
             if (!pinned)
                 return $"{ControlHints.Cap("클릭")} 고르기" + (node.State == ResearchNodeState.Startable ? $"   {ControlHints.Cap("Enter")} 시작" : "");
             if (researching)
                 return cancelArmed ? $"{ControlHints.Cap("Enter")} 취소   {ControlHints.Cap("Esc")} 닫기" : $"{ControlHints.Cap("Enter")} 취소 확인   {ControlHints.Cap("Esc")} 닫기";
+            if (enterQueue != null)
+                return $"{ControlHints.Cap("Enter")} {enterQueue}   {ControlHints.Cap("Esc")} 닫기";
             if (node.State == ResearchNodeState.Startable)
                 return $"{ControlHints.Cap("Enter")} 시작   {ControlHints.Cap("Esc")} 닫기";
             return $"{ControlHints.Cap("Esc")} 닫기";
