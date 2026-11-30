@@ -15,7 +15,7 @@ namespace SpaceStation.Interior
     /// 템플릿 빌더가 모델의 화면 재질(M_InteriorScreen*) 면(앞면 = 뒤판이 붙지 않은 쪽)을 찾아 칸마다 붙인다. 칸마다: 어두운 판(가장자리는 빛나는 화면이
     /// 테처럼 남음) 위에 모듈 이름 · 상태 (가동 중 / 멈춤 · 파손은 깜빡임 — 색이 아니라 글자 · 깜빡임 · 밝기, 색약) · 모듈 정보창 효과를 아이콘 + 짧은 값 칩으로
     /// (생산 · 소비 · 모듈 특성, 연구 반영 값 — 모듈 칩 한 줄 + 이웃 · 열 칩 한 줄, 칩이 많을 때만 5초마다 넘김) · 아래 막대 파형 (가동 중 = 실제 시간으로 오르내림, 멈춤 = 낮게 깔려 어둡게).
-    /// 값은 <see cref="InteriorRoomDisplay.Poll"/> (0.25초마다)로 갱신.
+    /// 값은 <see cref="InteriorRoomDisplay.Poll"/> (0.25초마다)로 갱신. 연구 화면 ⑩-2 (2026-11-30): 이웃 칩 앞에 다음 사고 예고 · 사고 잦음 칩 (<see cref="AppendIncidentLines"/>).
     /// </summary>
     public sealed class InteriorStatusScreens : InteriorRoomDisplay
     {
@@ -263,7 +263,10 @@ namespace SpaceStation.Interior
             if (data != null)
                 AppendLines(_lines, data, sim != null ? sim.Effects : null);
             if (sim != null && Module != null)
-                AppendNeighborLines(_near, sim, Module); // CONNECT A5 이웃 효과 · 위험 요인 상시 표시 (3번 ④ V4)
+            {
+                var hide = AppendIncidentLines(_near, sim, Module); // 연구 화면 ⑩-2 다음 사고 예고 · 사고 잦음 (이웃 칩 앞)
+                AppendNeighborLines(_near, sim, Module, hide); // CONNECT A5 이웃 효과 · 위험 요인 상시 표시 (3번 ④ V4)
+            }
             Paginate();
             string title = data != null ? $"<b>{data.DisplayName}</b>" : "";
             foreach (var v in _views)
@@ -328,9 +331,10 @@ namespace SpaceStation.Interior
         /// <summary>
         /// CONNECT A5 (3번 ④ V4): 방 안 상태 화면에 열 (<see cref="SpaceStation.Simulation.HeatSystem.AppendRoomLines"/>) · 이웃 효과(바깥 수치) · 안쪽 얼굴을 칩으로 —
         /// "{물} -25%" · "{수리} 빨리" · "{경고}{화재} 불길 2" (2026-11-29 문장 → 아이콘 + 짧은 값). 나쁜 효과 · 나쁜 이웃은 warning 아이콘 (색이 아니라 모양).
-        /// 안쪽 얼굴은 이웃 방마다가 아니라 얼굴마다 한 번 (같은 칩이 겹치지 않게).
+        /// 안쪽 얼굴은 이웃 방마다가 아니라 얼굴마다 한 번 (같은 칩이 겹치지 않게). hide = 다른 칩이 이미 말한 얼굴 (⑩-2 "사고 잦음" 칩이 환기를 넣으면 "{환기} 잦음"을 뺌).
         /// </summary>
-        public static void AppendNeighborLines(List<string> lines, SpaceStation.Simulation.StationSimulation sim, SpaceStation.Core.ModuleInstance module)
+        public static void AppendNeighborLines(List<string> lines, SpaceStation.Simulation.StationSimulation sim, SpaceStation.Core.ModuleInstance module,
+            InnerFace hide = InnerFace.None)
         {
             if (sim.Adjacency == null)
                 return;
@@ -349,6 +353,7 @@ namespace SpaceStation.Interior
                 if (h.Neighbor?.Data != null)
                     faces |= h.Face;
             }
+            faces &= ~hide;
             InnerScratch.Clear();
             SpaceStation.Simulation.AdjacencySystem.InnerChips(faces, InnerScratch);
             foreach (var chip in InnerScratch)
@@ -358,6 +363,64 @@ namespace SpaceStation.Interior
                 lines.Add(chip);
             }
         }
+
+        private static readonly List<IncidentKind> FrequentScratch = new List<IncidentKind>();
+
+        /// <summary>
+        /// 연구 화면 ⑩-2 다음 위험 예고 (2026-11-30, docs/DESIGN_research_screen.md 2-6) — 이웃 칩 앞에:
+        /// - 연구 몫 (사고 대응 훈련, <see cref="InteriorIncidentRules.ForecastOn"/>): 다음 사고가 날 방의 화면 + 지금 있는 방의 화면 (옆방이면 "옆 ○○")에
+        ///   "다음 사고 {종류} 1:20" (<see cref="ForecastChip"/>) — 남은 시간이 판 데이터 초 이하면 밝기 깜빡임 (색이 아니라).
+        /// - 무료 몫 (판 데이터 등급부터, <see cref="InteriorIncidentRules.NoticeUnlocked"/>): 뽑힐 무게가 기준 이상인 종류가 있으면 "{경고} 사고 잦음 {종류}" (<see cref="FrequentChip"/>)
+        ///   — 환기가 들면 이웃 칩 "{환기} 잦음"은 뺌 (같은 말을 두 번 하지 않게).
+        /// 밖 · 연구 전 · 등급 전 = 칩 없음 (지금 화면 그대로). 돌려주는 값 = 이웃 칩에서 뺄 안쪽 얼굴.
+        /// </summary>
+        private static InnerFace AppendIncidentLines(List<string> lines, StationSimulation sim, SpaceStation.Core.ModuleInstance module)
+        {
+            var incidents = InteriorIncidents.Current;
+            if (incidents == null)
+                return InnerFace.None;
+            if (InteriorIncidentRules.ForecastOn(sim) && incidents.TryGetForecast(out var room, out var kind, out float left))
+            {
+                bool here = room == module;
+                if (here || module == incidents.CurrentRoom)
+                {
+                    float blink = InteriorIncidentRules.ForecastBlinkSeconds(sim);
+                    bool dim = blink > 0f && left <= blink && Mathf.Repeat(Time.unscaledTime, 1f) >= 0.5f;
+                    lines.Add(ForecastChip(kind, left, here ? null : RoomLabel(room), dim));
+                }
+            }
+            var hide = InnerFace.None;
+            if (InteriorIncidentRules.NoticeUnlocked(sim) && incidents.FrequentKinds(module, InteriorIncidentRules.FrequentThreshold(sim), FrequentScratch))
+            {
+                lines.Add(FrequentChip(FrequentScratch));
+                if (FrequentScratch.Contains(IncidentKind.Filter))
+                    hide |= InnerFace.FilterFrequent;
+            }
+            return hide;
+        }
+
+        /// <summary>⑩-2 무료 몫 칩: "{경고} 사고 잦음 {종류 아이콘…}" — 경고 모양 + 글 + 굵게 (색만으로 구분하지 않음, 사용자 색약).</summary>
+        public static string FrequentChip(IReadOnlyList<IncidentKind> kinds)
+        {
+            var sb = new StringBuilder("<b>").Append(Icon("warning")).Append(" 사고 잦음 ");
+            if (kinds != null)
+            {
+                foreach (var k in kinds)
+                    sb.Append(Icon(InteriorIncidentRules.IconName(k)));
+            }
+            return sb.Append("</b>").ToString();
+        }
+
+        /// <summary>
+        /// ⑩-2 연구 몫 칩: "다음 사고 {종류} 1:20" (굵게) + 옆방이면 " · 옆 ○○". dimmed = 깜빡임의 꺼진 순간 — 같은 글을 흐린 밝기로 (꺼진 · 없는 항목과 같은 밝기, 색은 그대로).
+        /// </summary>
+        public static string ForecastChip(IncidentKind kind, float secondsLeft, string elsewhere, bool dimmed)
+        {
+            string chip = $"<b>다음 사고 {Icon(InteriorIncidentRules.IconName(kind))} {Clock(secondsLeft)}</b>" + (elsewhere != null ? " · 옆 " + elsewhere : "");
+            return dimmed ? $"<color=#{ColorUtility.ToHtmlStringRGBA(ScreenDim)}>{chip}</color>" : chip;
+        }
+
+        private static string RoomLabel(SpaceStation.Core.ModuleInstance m) => m != null && m.Data != null ? m.Data.DisplayName : "방";
 
         /// <summary>
         /// 모듈 정보창 (<c>HudText.ModuleEffects</c>) 효과를 화면용 칩으로 — 리스트 한 칸 = 칩 하나 ("{식량} +20/s"), 같은 순서 · 같은 값 (연구 반영).

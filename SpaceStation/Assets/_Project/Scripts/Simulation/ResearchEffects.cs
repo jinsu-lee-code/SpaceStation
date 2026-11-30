@@ -146,6 +146,8 @@ namespace SpaceStation.Simulation
         public float RebuildCostExtra => Get(ResearchStat.RebuildCostExtra, 0f);
         /// <summary>주민 명단에 불만 원인 아이콘을 보이는지 (상담 창구).</summary>
         public bool ResidentComplaintCause => Get(ResearchStat.ResidentComplaintCause, 0f) > 0.5f;
+        /// <summary>방 상태 화면에 다음 사고 종류 + 남은 시간을 보이는지 (사고 대응 훈련 — ⑩-2 2026-11-30 읽는 곳 = InteriorStatusScreens · InteriorIncidentRules.ForecastOn, 보이기만).</summary>
+        public bool IncidentForecast => Get(ResearchStat.IncidentForecast, 0f) > 0.5f;
 
         // 연구 화면 ⑨ 자동화 줄 (2026-11-30, 설계 2-5) — 자동화 줄 연계 연구만 정하는 새 값 (모듈 가동형이라 그 모듈이 가동 중일 때만 들어옴).
         // 읽는 곳 = AutomationSystem (규칙 칸 · 자동 수리). 켜지지 않으면 모두 0 = 지금 그대로 (정비 규칙 하나 · 자동 수리 없음).

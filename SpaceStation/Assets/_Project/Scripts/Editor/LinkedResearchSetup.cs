@@ -13,13 +13,14 @@ namespace SpaceStation.Editor
     ///   + 구간 표 (2-3 바깥 비용 가안: 중형 · 도시 · 대륙 · 지구 — 국가는 설계에 값이 없어 뺌, 첫 묶음은 중형만 씀).
     /// - 해 봄형 다섯 (현장 교범 · 사고 대응 훈련 · 상담 창구 · 탐광 · 비상 연결) · 모듈 가동형 셋 (자재 회수 · 냉각 순환 · 궤도 감시), 모두 구간 = 중형.
     /// - 효과 값 (2-7 "연계 (더하기 전용)" · 새 기능 켜기)은 에셋 값 — 읽는 곳은 ResearchEffects의 ⑧ 묶음 (2026-11-30 효과 단계, 시험 LinkedEffectsTests · OreVeinTests).
-    ///   현장 교범 · 사고 대응 훈련은 새 기능 ⑩이라 설명에 "(준비 중)" (값만, 읽는 곳 없음).
+    ///   현장 교범은 새 기능 ⑩이라 설명에 "(준비 중)" (값만, 읽는 곳 없음). 사고 대응 훈련 = ⑩-2 다음 사고 예고 (2026-11-30 "(준비 중)"을 뗌 — 읽는 곳 = 방 상태 화면).
     /// - 해 봄 대기 (<see cref="ExperienceWaitsForRow"/>) = 켬 (사용자 결정 2026-11-30).
     /// - 냉각 순환 = 서사판 (main M-127)의 LR_CoolingLoop와 같은 이름 · guid (세이브 이름이 같게), 분야는 이 표대로 에너지 (main은 생산) · 비용은 구간 표.
     /// - 연구 화면 ⑨ 자동화 줄 셋 (<see cref="AutomationDefs"/>, 설계 2-5 · 2-3 표 "자동화 줄", 2026-11-30): 분야 = 자동화, 줄 = 1 (① 정비 자동화를 마친 뒤),
     ///   정비 규칙 확장 (모듈: 자동화 센터) · 자동 수리 (모듈: 정비 공창) = 구간 중형, 학습 경로 (해 봄: 뇌 미로 · 시냅스 각 1회 · 처리 모듈 = AI 중추) = 구간 대륙 · 효과 = ⑩-1 연구 대기열 3칸.
     ///   목록 맨 뒤 (첫 묶음 다음). 연구 확장 설정의 자동화 닿는 거리 = 6칸 · 정거장 전체 모듈 = AI 중추 (사용자 결정 2026-11-30).
-    /// - 연구 화면 ⑩ 새 기능 무료 몫 등급 (설계 2-6 Q11 "기본형 = 등급 무료", U1 "얻는 법은 판마다"): ⑩-1 연구소가 쉬면 알림 칩 = 소형 (<see cref="IdleLabNoticeGrade"/>, 2026-11-30).
+    /// - 연구 화면 ⑩ 새 기능 무료 몫 등급 (설계 2-6 Q11 "기본형 = 등급 무료", U1 "얻는 법은 판마다"): ⑩-1 연구소가 쉬면 알림 칩 = 소형 (<see cref="IdleLabNoticeGrade"/>, 2026-11-30),
+    ///   ⑩-2 방 상태 화면 "사고 잦음" 칩 = 중형 (<see cref="IncidentNoticeGrade"/>, 2026-11-30 — 기준 무게 · 예고 깜빡임 초는 설정 기본값 그대로).
     /// </summary>
     public static class LinkedResearchSetup
     {
@@ -40,6 +41,9 @@ namespace SpaceStation.Editor
 
         /// <summary>⑩-1 무료 몫: 연구소가 쉬면 알림 칩이 생기는 등급 (설계 2-6 표 "소형: 연구소가 놀면 알림 칩" — 1 = 소형, 설정 SO 값).</summary>
         public const int IdleLabNoticeGrade = 1;
+
+        /// <summary>⑩-2 무료 몫: 방 상태 화면 "사고 잦음" 칩이 생기는 등급 (설계 2-6 표 "중형: 방 상태 화면에 사고 잦음 칩" — 2 = 중형, 설정 SO 값).</summary>
+        public const int IncidentNoticeGrade = Mid;
 
         /// <summary>구간 표 (2-3 "바깥 비용 가안 (구간별 고정)" + "구간 → 줄"). 산소 · 물 · 금속 · 전력 · 초.</summary>
         public static readonly (int Grade, int Row, float Oxygen, float Water, float Metal, float Power, float Duration)[] Brackets =
@@ -84,7 +88,7 @@ namespace SpaceStation.Editor
                 Key = string.Join(",", ExperienceKeys.Incident(IncidentKind.Leak), ExperienceKeys.Incident(IncidentKind.Breaker),
                     ExperienceKeys.Incident(IncidentKind.Fire), ExperienceKeys.Incident(IncidentKind.Filter)),
                 Condition = "내부 기본 사고 네 종류 (누출 · 차단기 · 화재 · 환기) 각 1회 처리",
-                Description = "방 상태 화면에 다음 사고 종류 아이콘 + 남은 시간 (준비 중)",
+                Description = "방 상태 화면에 다음 사고 종류 아이콘 + 남은 시간", // ⑩-2 (2026-11-30) "(준비 중)"을 뗌
                 Modifiers = new[] { M(ResearchStat.IncidentForecast, 1f) },
             },
             new Def
@@ -213,6 +217,7 @@ namespace SpaceStation.Editor
                 Debug.LogWarning($"[LinkedResearchSetup] 자동화 정거장 전체 모듈 {AutomationHub} 없음");
             config.EditorSetAutomation(AutomationReach, hub); // ⑨
             config.EditorSetFreeGrades(IdleLabNoticeGrade); // ⑩-1 무료 몫 등급
+            config.EditorSetIncidentNotice(IncidentNoticeGrade); // ⑩-2 무료 몫 등급 ("사고 잦음" 칩)
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
             Debug.Log($"[LinkedResearchSetup] 연계 연구 첫 묶음 {Defs.Length}개 + 자동화 줄 {AutomationDefs.Length}개 · 구간 표 {Brackets.Length}줄 · 목록 {list.Count}개 완료");

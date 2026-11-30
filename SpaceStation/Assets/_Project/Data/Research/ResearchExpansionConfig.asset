@@ -126,3 +126,6 @@ MonoBehaviour:
   _automationReach: 6
   _automationHub: {fileID: 11400000, guid: 63d9698a18f185a4d932133d1670f558, type: 2}
   _idleLabNoticeGrade: 1
+  _incidentNoticeGrade: 2
+  _incidentFrequentWeight: 2
+  _incidentForecastBlinkSeconds: 10

@@ -80,7 +80,13 @@ namespace SpaceStation.Tests
             }
             Assert.AreEqual(5, experience, "해 봄형 다섯 · 모듈 가동형 셋");
             StringAssert.Contains("(준비 중)", Find(config, "LR_FieldManual").Level.Description, "현장 교범 = 새 기능 ⑩");
-            StringAssert.Contains("(준비 중)", Find(config, "LR_IncidentDrill").Level.Description, "사고 대응 훈련 = 새 기능 ⑩");
+            StringAssert.DoesNotContain("(준비 중)", Find(config, "LR_IncidentDrill").Level.Description, "⑩-2 (2026-11-30) 다음 사고 예고가 생겨 준비 중을 뗌");
+            StringAssert.Contains("다음 사고 종류", Find(config, "LR_IncidentDrill").Level.Description);
+            Assert.IsFalse(Find(config, "LR_IncidentDrill").ComingSoon, "사고 대응 훈련 = 준비 중 아님 (연구 · 효과 있음)");
+            Assert.AreEqual(LinkedResearchSetup.IncidentNoticeGrade, config.IncidentNoticeGrade, "⑩-2 무료 몫 등급 = 메뉴 값");
+            Assert.AreEqual(LinkedResearchSetup.Mid, config.IncidentNoticeGrade, "사고 잦음 칩 = 중형부터 (설계 2-6 표)");
+            Assert.AreEqual(2f, config.IncidentFrequentWeight, 1e-5f, "사고 잦음 기준 = 무게 2 (설정 기본값 — 환기 잦음 · 과열 화재 · 배전 범위 밖 차단기)");
+            Assert.Greater(config.IncidentForecastBlinkSeconds, 0f, "예고 칩 깜빡임 (색만으로 구분하지 않음)");
         }
 
         /// <summary>
