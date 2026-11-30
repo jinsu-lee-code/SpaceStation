@@ -29,6 +29,13 @@ namespace SpaceStation.UI
         [Tooltip("5-8: 시작 후 이 시간(실시간 초) 동안만 조작 안내를 보여주고, 이후에는 H로 켜고 끈다")]
         [SerializeField] private float _idleHintSeconds = 60f;
 
+        /// <summary>
+        /// 알림 한 줄이 나올 때 (아이콘까지 붙인 글) — 연구 화면이 열린 동안 오른쪽 자원 창 아래 알림 카드 (<see cref="NoticeCards"/>)가 받음 (2026-11-30 사용자).
+        /// </summary>
+        public static event System.Action<string> MessageShown;
+        /// <summary>참이면 아래 가운데 알림 줄을 띄우지 않음 (알림 카드가 대신 보임 — 연구 화면이 열고 닫을 때 켜고 끔).</summary>
+        public static bool CardsTakeOver { get; set; }
+
         private float _messageUntil;
         private bool _helpPinned;      // H로 켠 상태
         private bool _helpDismissed;   // 시간이 지났거나 첫 건설을 함
@@ -53,6 +60,14 @@ namespace SpaceStation.UI
 
         private void Start()
         {
+            CardsTakeOver = false; // 연구 화면이 열린 채 장면이 바뀌었어도 (정적 값) 새 판은 아래 알림 줄부터
+            // 2026-11-30 사용자 "조작 안내가 잘 안 보인다는 평": 안내 줄 글자를 키우고 밝게 + 글 뒤 어두운 판
+            if (_hintText != null)
+            {
+                _hintText.fontSize = Mathf.Max(_hintText.fontSize, 17f);
+                _hintText.color = new Color(0.86f, 0.92f, 0.98f, 1f);
+                TextBacking.Attach(_hintText);
+            }
             _selection.Removed += HandleRemoved;
             _selection.RemoveRejected += HandleRemoveRejected;
             _station.Connectivity.ActiveStateChanged += HandleActiveStateChanged;
@@ -254,6 +269,11 @@ namespace SpaceStation.UI
                 _hintInitialized = false;
             }
             UpdateHint();
+            if (CardsTakeOver && _messageUntil > 0f) // 카드가 맡은 동안 떠 있던 줄도 거둠
+            {
+                _messageUntil = 0f;
+                _messageTween?.Hide();
+            }
             _messageTween?.Update();
             if (_messageUntil > 0f && Time.unscaledTime >= _messageUntil)
             {
@@ -417,7 +437,11 @@ namespace SpaceStation.UI
             // 5-8: 색으로 중요도를 판단해 아이콘을 붙이고, 짧게 나타났다 사라짐
             string icon = message.Contains(HudText.Red) || message.Contains(HudText.Orange) ? "warning"
                 : message.Contains(HudTheme.GreenHex) ? "event" : "info";
-            _messageText.SetText($"{HudTheme.Icon(icon)} {message}");
+            string shown = $"{HudTheme.Icon(icon)} {message}";
+            MessageShown?.Invoke(shown);
+            if (CardsTakeOver)
+                return;
+            _messageText.SetText(shown);
             _messageUntil = Time.unscaledTime + _messageSeconds;
             _messageTween?.Play(restart: !_messageTween.Visible);
         }

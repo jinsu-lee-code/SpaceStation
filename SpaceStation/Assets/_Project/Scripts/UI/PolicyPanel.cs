@@ -361,7 +361,8 @@ namespace SpaceStation.UI
                 string line = PolicyStats.Describe(m.Stat, _policies.ValueOf(policy, m), out bool good);
                 if (sb.Length > 0)
                     sb.Append("  ");
-                sb.Append($"<color={(good ? HudTheme.GreenHex : Bad)}>{line}</color>");
+                // 효과 하나 = 한 덩어리 (2026-11-30 한글 낱말 줄바꿈을 켠 뒤 "만족도 상한 / -8"처럼 수치만 넘어가던 것)
+                sb.Append($"<nobr><color={(good ? HudTheme.GreenHex : Bad)}>{line}</color></nobr>");
             }
             return sb.ToString();
         }

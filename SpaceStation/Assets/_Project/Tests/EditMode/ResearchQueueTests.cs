@@ -420,9 +420,10 @@ namespace SpaceStation.Tests
             string tracker = ResearchQueueUi.TrackerLine(sim);
             StringAssert.Contains("2/3", tracker);
             StringAssert.Contains("생산 Lv.1", tracker);
-            Assert.AreEqual("①", ResearchQueueUi.Tag(1));
-            Assert.AreEqual("③", ResearchQueueUi.Tag(3));
+            Assert.AreEqual("1", ResearchQueueUi.Tag(1));
+            Assert.AreEqual("3", ResearchQueueUi.Tag(3));
             Assert.IsNull(ResearchQueueUi.Tag(0));
+            Assert.AreEqual("②", ResearchQueueUi.Order(2), "카드 · 목록 글은 동그라미 숫자");
             string chip = ResearchQueueUi.IdleChipText(3, "T");
             StringAssert.Contains("연구소가 쉬고 있어요", chip);
             StringAssert.Contains("시작 가능", chip);
@@ -491,7 +492,8 @@ namespace SpaceStation.Tests
             {
                 Assert.IsTrue(ResearchNodeGraphic.HasTag(c.Shape), c.What);
                 var at = ResearchNodeGraphic.TagAt(c.Shape, c.Size);
-                var tag = new Rect(at.x - c.Width * 0.5f, at.y - ResearchNodeGraphic.TagHeight * 0.5f, c.Width, ResearchNodeGraphic.TagHeight);
+                float h = ResearchNodeGraphic.TagHeightOf(c.Shape);
+                var tag = new Rect(at.x - c.Width * 0.5f, at.y - h * 0.5f, c.Width, h);
                 // 방패 칸 = 가운데가 아니라 위 LinkedUp · 아래 LinkedDown (가로 LinkedSide)
                 var box = c.Shape == ResearchNodeGraphic.Shape.Shield
                     ? Rect.MinMaxRect(-ResearchTreeLayout.LinkedSide, -ResearchTreeLayout.LinkedDown, ResearchTreeLayout.LinkedSide, ResearchTreeLayout.LinkedUp)

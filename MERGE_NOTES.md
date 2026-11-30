@@ -4295,3 +4295,19 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드. tycoon만: `_idleLabNoticeGrade` = 1 (소형) · `LR_LearningPath` "(준비 중)" 뗌 · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.
+
+
+## M-410. 연구 화면 ⑨ · ⑩-1 화면 확인 손질 — 설정 카드 · 대기열 배지 · 알림 카드 · 조작 안내 · 한글 줄바꿈 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 답 (2026-11-30 화면 확인 뒤): 자동화 설정 카드 "지저분해 보임 → 간략하고 가시성 좋게" · 대기열 = 배지 + 노드 점선 테 · 알림 = 오른쪽 자원 패널 아래 카드 + 조작 안내가 잘 안 보인다는 평 → 같이 개선 · 한글 낱말 단위 줄바꿈 켜고 전체 점검.
+
+- `AutomationSettingsCard` 다시 짬 (표 꼴, 글자 최소 13 px, 닫힌 규칙 2 · 3 = 한 줄, 높이 327 그대로) · 글 함수 `RuleName` · `ClosedLine` · `FooterText` · `ReserveSub` · `WaitShort` (옛 창이 부르는 `ReserveText` · `WaitText` 그대로)
+- 대기열 배지 = 밝은 칩 + 굵은 숫자 (`ResearchQueueUi.Tag` = "1", 글 속 차례는 `Order` = "①") + 담긴 노드 모양 점선 테 (`ResearchNodeGraphic` QueueRing)
+- 새 `UI/NoticeCards` · `UI/TextBacking`. `StatusBar.MessageShown` (정적 이벤트) · `CardsTakeOver` — 연구 화면이 열린 동안 아래 알림 줄 대신 자원 창 아래 카드
+- `ControlHints.Cap` 흰 글 · 밝은 상자, HUD 안내 줄 17 px + 글 뒤 판
+- **`Assets/TextMesh Pro/Resources/TMP Settings.asset` `m_UseModernHangulLineBreakingRules: 1`** — 게임 전체 한글이 낱말 단위로 줄바뀜. 서사판 대사 · 장 소개 글도 줄바꿈 자리가 바뀜 (낱말 가운데서 끊기던 것이 없어짐 — 칸이 좁은 곳은 한 줄이 늘 수 있음, 서사판 화면 확인 몫). 점검으로 고친 곳: 주민 명단 요약 한 줄 다섯 · 정책 효과 `<nobr>`.
+
+**확인 (tycoon)**: EditMode 998 통과, 3번 슬롯 플레이 (설정 카드 · 배지 · 점선 테 · 알림 카드 ×2 · HUD 안내 판 · 주민 명단 · 정책 · 외부 접촉). main = port8 (12 복사 + `PolicyPanel` · `StatusBar` 3-way) + TMP 설정 한 줄 + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드.

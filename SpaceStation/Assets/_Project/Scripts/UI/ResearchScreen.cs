@@ -216,6 +216,8 @@ namespace SpaceStation.UI
         private bool _statusMoved;
         private RectTransform _resourcePanel;
         private readonly Vector3[] _corners = new Vector3[4];
+        /// <summary>열린 동안 알림 = 오른쪽 자원 창 아래 카드 (2026-11-30 사용자 — 아래 띠는 줄기 · 아래 이웃 이름을 덮었음). 아래 띠 (<see cref="NoticeBottomY"/>)는 자리 계산에만 남음.</summary>
+        private NoticeCards _notices;
 
         /// <summary>지금 열린 연구 화면 (없으면 null).</summary>
         public static ResearchScreen Instance { get; private set; }
@@ -356,6 +358,10 @@ namespace SpaceStation.UI
             _group.blocksRaycasts = true;
             _group.interactable = true;
             HideHud();
+            StatusBar.CardsTakeOver = true; // 아래 알림 줄 대신 자원 창 아래 카드
+            StatusBar.MessageShown -= HandleMessage;
+            StatusBar.MessageShown += HandleMessage;
+            _notices?.Root.SetAsLastSibling();
             _turn.Reset(ResearchScreenRotation.ParseView(PlayerPrefs.GetString(ResearchScreenRotation.ViewKey, ""), _turn.Octahedron));
             ResetCards();
             _row?.Reset(); // ⑤ 접힌 채로 열림
@@ -398,6 +404,9 @@ namespace SpaceStation.UI
                 _octa.SetShown(false);
             ResetCards();
             _row?.Reset();
+            StatusBar.CardsTakeOver = false;
+            StatusBar.MessageShown -= HandleMessage;
+            _notices?.Clear();
             RestoreHud();
             _tween.Hide();
             _pause.Close(resume: _c.Clock == null || !_c.Clock.InputLocked);
@@ -558,6 +567,7 @@ namespace SpaceStation.UI
             _synthesisPage.gameObject.SetActive(false);
             _tab = ResearchScreenTab.Research;
 
+            _notices = NoticeCards.Create(_c.Ui, _root); // 맨 앞 (카드 · 탭 · Esc 위)
             Instance = this;
             HudWindows.Opened += HandleWindowOpened;
             _c.Sim.Research.Completed += HandleCompleted;
@@ -695,14 +705,15 @@ namespace SpaceStation.UI
                 index => ClickNode(AutomationRowView.Key + index));
 
             // 왼쪽 아래 키 안내 한 줄 (키 모양 칸 + 한 단어, H8)
-            _hint = _c.Ui.Label(_researchPage, "", 16f, TextAlignmentOptions.MidlineLeft);
+            _hint = _c.Ui.Label(_researchPage, "", 17f, TextAlignmentOptions.MidlineLeft);
             var hrt = _hint.rectTransform;
             hrt.anchorMin = hrt.anchorMax = hrt.pivot = Vector2.zero;
             hrt.anchoredPosition = ResearchTreeLayout.HintInset;
             hrt.sizeDelta = ResearchTreeLayout.HintSize;
             _hint.enableAutoSizing = true; // 좁은 화면 (4:3)에서도 한 줄
-            _hint.fontSizeMin = 11f;
-            _hint.fontSizeMax = 16f;
+            _hint.fontSizeMin = 13f;
+            _hint.fontSizeMax = 17f;
+            TextBacking.Attach(_hint, sprite: _c.Ui.ButtonSprite); // 2026-11-30 "조작 안내가 잘 안 보임" → 글 뒤 어두운 판
 
             _pinnedCard = ResearchNodeCard.Create(_c.Ui, _researchPage, pinned: true, StartPinned, CancelPinned, TogglePoint, QueuePinned); // ⑩-1 대기열 단추
             _autoCard = AutomationSettingsCard.Create(_c.Ui, _researchPage, _c.Sim); // ⑨ 고정 카드와 같은 자리 (둘 중 하나만)
@@ -885,6 +896,27 @@ namespace SpaceStation.UI
             EnsureLayout();
             AvoidResourcePanel();
             PlaceCards();
+            PlaceNotices();
+        }
+
+        private void HandleMessage(string message) => _notices?.Push(message);
+
+        /// <summary>알림 카드 자리: 자원 창 바로 아래 (오른쪽 끝 · 폭 = 자원 창), 오른쪽 이웃 노드 위 끝 + 12보다 내려가지 않음 (넘치면 보이는 카드 수를 줄임).</summary>
+        private void PlaceNotices()
+        {
+            if (_notices == null)
+                return;
+            if (TryResourceRect(out var resource))
+            {
+                float bottom = _hasLayout ? _layout.RightNeighborY(resource.yMin) + ResearchTreeLayout.NeighborRadius + 12f : _root.rect.yMin + 200f;
+                _notices.Place(resource, bottom);
+            }
+            else
+            {
+                var r = _root.rect; // 자원 창이 없으면 오른쪽 위 모서리에서
+                _notices.Place(Rect.MinMaxRect(r.xMax - 456f, r.yMax - 16f, r.xMax - 16f, r.yMax - 16f), r.yMin + 200f);
+            }
+            _notices.Tick();
         }
 
         /// <summary>화면 크기 (해상도 · UI 크기)가 바뀌면 자리를 다시 계산해 두 층에 줌.</summary>
@@ -1901,7 +1933,7 @@ namespace SpaceStation.UI
                 return;
             EnsureLayout();
             _front.Show(_c.Sim, _turn.Layout, _usePoint, TutorialGate.IsAllowed(TutorialAction.Research));
-            Show(_hint, $"<color={HudText.Muted}>{ControlHints.Cap("1~8")} 레벨   {ControlHints.Cap("Enter")} 시작   " +
+            Show(_hint, $"<color={ControlHints.WordHex}>{ControlHints.Cap("1~8")} 레벨   {ControlHints.Cap("Enter")} 시작   " +
                         $"{ControlHints.Cap("↑")} {ControlHints.Cap("↓")} {ControlHints.Cap("←")} {ControlHints.Cap("→")} " +
                         $"{ControlHints.Cap(KeyBindings.Label(GameAction.CameraForward))} {ControlHints.Cap(KeyBindings.Label(GameAction.CameraLeft))} " +
                         $"{ControlHints.Cap(KeyBindings.Label(GameAction.CameraBack))} {ControlHints.Cap(KeyBindings.Label(GameAction.CameraRight))}  이웃 분야</color>");
@@ -1982,6 +2014,9 @@ namespace SpaceStation.UI
         private void OnDestroy()
         {
             HudWindows.Opened -= HandleWindowOpened;
+            StatusBar.MessageShown -= HandleMessage;
+            if (_open)
+                StatusBar.CardsTakeOver = false;
             if (_c?.Sim != null)
             {
                 _c.Sim.Research.Completed -= HandleCompleted;

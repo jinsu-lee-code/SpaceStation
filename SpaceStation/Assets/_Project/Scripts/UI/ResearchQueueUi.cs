@@ -29,7 +29,6 @@ namespace SpaceStation.UI
         public const string AddText = "대기열에 넣기", RemoveText = "대기열에서 빼기", ClearText = "대기열 비우기";
 
         /// <summary>노드 배지 차례 글 (글꼴에 있는 동그라미 숫자 — 다섯을 넘으면 숫자).</summary>
-        private static readonly string[] Circled = { "①", "②", "③", "④", "⑤" };
 
         public static ResearchQueueRule Of(StationSimulation sim) => sim?.AutomationRules?.ResearchQueue;
 
@@ -123,7 +122,13 @@ namespace SpaceStation.UI
         // ---------------- 배지 ----------------
 
         /// <summary>노드 배지 글 (차례 1부터, 0 = 없음 → null).</summary>
-        public static string Tag(int order) => order <= 0 ? null : order <= Circled.Length ? Circled[order - 1] : order.ToString();
+        /// <remarks>2026-11-30 화면 확인: 동그라미 숫자 (①) 글자는 칩 안에서 너무 작음 → 밝은 칩 + 굵은 숫자 (<see cref="ResearchNodeGraphic.TagHeight"/>).</remarks>
+        public static string Tag(int order) => order <= 0 ? null : order.ToString();
+
+        private static readonly string[] Circled = { "①", "②", "③", "④", "⑤" };
+
+        /// <summary>카드 · 목록 글의 차례 (동그라미 숫자 — 글 속에서는 Lv 숫자와 섞이지 않게).</summary>
+        public static string Order(int order) => order <= 0 ? "" : order <= Circled.Length ? Circled[order - 1] : order.ToString();
 
         /// <summary>④ 학습 경로 칸 배지 = 담은 수 / 익힌 칸 수 (익히기 전 = null).</summary>
         public static string CountTag(StationSimulation sim)
@@ -157,7 +162,7 @@ namespace SpaceStation.UI
                 return null;
             int index = q.IndexOf(entry);
             if (index >= 0)
-                return $"\n<size=82%>{HudTheme.Icon("research")} <b>대기열 {Tag(index + 1)}</b> · {StatusOf(sim, q, index, true)}</size>";
+                return $"\n<size=82%>{HudTheme.Icon("research")} <b>대기열 {Order(index + 1)}</b> · {StatusOf(sim, q, index, true)}</size>";
             int slots = q.LearnedSlots;
             if (mode == QueueButtonMode.Add)
                 return $"\n<size=82%><color={HudText.Muted}>대기열 {q.Count}/{slots} · 넣으면 연구소가 빌 때 저절로 시작 (자원 보호선 지킴 · 연구 포인트 없이)</color></size>";
@@ -250,7 +255,7 @@ namespace SpaceStation.UI
             if (!q.Active)
                 sb.Append($"\n<size=84%>{HudTheme.Icon("pause")} <color={HudText.Orange}>{GiverModuleName(sim)} 가동 중일 때만 돎 · 지금 멈춤</color></size>");
             for (int i = 0; i < q.Count; i++)
-                sb.Append($"\n{Tag(i + 1)} <b>{q.Entries[i].DisplayName}</b>  <size=82%>{StatusOf(sim, q, i, false)}</size>");
+                sb.Append($"\n{Order(i + 1)} <b>{q.Entries[i].DisplayName}</b>  <size=82%>{StatusOf(sim, q, i, false)}</size>");
             var tail = new StringBuilder(96);
             if (q.Count < slots)
                 tail.Append($"빈칸 {slots - q.Count}");
