@@ -312,7 +312,8 @@ namespace SpaceStation.UI
                 if (count == 0)
                     continue;
                 sb.Append($"{ResidentText.TraitName(config, def.Trait)} {count} <color={HudText.Muted}>{EffectText(_roster, def)}</color>");
-                sb.Append(++column % 4 == 0 ? "\n" : "   ");
+                // 한 줄에 다섯 (2026-11-30 화면 확인: 특성 13종을 넷씩 놓으면 넷째 줄이 아래 목록 틀에 가려짐 — 글 칸 높이 40 = 세 줄)
+                sb.Append(++column % 5 == 0 ? "\n" : "   ");
             }
             _summary.SetText(sb.Length > 0 ? sb.ToString() : $"<color={HudText.Muted}>주민 없음</color>");
         }

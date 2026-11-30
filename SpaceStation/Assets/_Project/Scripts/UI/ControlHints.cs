@@ -45,8 +45,14 @@ namespace SpaceStation.UI
                 Version++;
         }
 
-        /// <summary>키 모양 칸 (밝은 테두리 상자 안 굵은 글자 — 색이 아니라 모양 · 밝기로 구분).</summary>
-        public static string Cap(string key) => $"<mark=#9FD8FF30 padding=\"7,7,3,3\"><b>{key}</b></mark>";
+        /// <summary>
+        /// 키 모양 칸 (밝은 상자 안 흰 굵은 글자 — 색이 아니라 모양 · 밝기로 구분). 2026-11-30 사용자 "조작 안내가 잘 안 보인다는 평" → 상자를 더 밝게 (19 → 35 %) + 글자 흰색
+        /// (안내 줄 전체가 흐린 색으로 감싸여도 키는 밝게).
+        /// </summary>
+        public static string Cap(string key) => $"<mark=#9FD8FF5A padding=\"7,7,3,3\"><b><color=#FFFFFF>{key}</color></b></mark>";
+
+        /// <summary>안내 줄 낱말 색 (흐린 회색보다 밝게 — 우주 · 정거장 위에서도 읽히게).</summary>
+        public const string WordHex = "#D6E6F5";
 
         /// <summary>안내 줄: (조작 id, 키 글자, 한 단어). 익숙해진 조작은 뺌 (고정이면 모두).</summary>
         public static string Line(bool pinned, params (string id, string key, string word)[] items)
