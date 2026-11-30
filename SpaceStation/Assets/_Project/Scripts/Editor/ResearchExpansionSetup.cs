@@ -100,6 +100,10 @@ namespace SpaceStation.Editor
                 config = ScriptableObject.CreateInstance<ResearchExpansionConfig>();
                 AssetDatabase.CreateAsset(config, configPath);
             }
+            // 연구 화면 ⑧: 이 메뉴가 만들지 않는 연계 연구 (판의 Setup Linked가 붙인 것)는 뒤에 그대로 둠 (다시 실행해도 빠지지 않게)
+            foreach (var other in config.Linked)
+                if (other != null && !linked.Contains(other))
+                    linked.Add(other);
             config.EditorSet(new List<RecipeResearchCost>
             {
                 Stage(60, 60, 150, 1, 10f, 120f),

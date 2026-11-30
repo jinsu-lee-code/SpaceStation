@@ -171,6 +171,7 @@ namespace SpaceStation.Interior
 
         private void EndGame()
         {
+            InteriorExperienceMarks.Game("fountain-toss"); // 연구 화면 ⑧ 해 봄 기록
             _record = _game.Score > 0 && (_best < 0 || _game.Score > _best);
             if (_best < 0 || _game.Score > _best)
                 _best = _game.Score;

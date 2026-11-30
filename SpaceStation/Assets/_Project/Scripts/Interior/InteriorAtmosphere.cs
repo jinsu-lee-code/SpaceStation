@@ -213,7 +213,7 @@ namespace SpaceStation.Interior
             var m = room.Module;
             var c = new RoomCondition
             {
-                Active = _station.Connectivity.IsActive(m),
+                Active = sim.IsRunning(m), // 연구 화면 ⑧ 비상 연결 유예 중 = 가동 (조명 · 방 안 표시 그대로, 끝나면 0.25초 안에 비상등)
                 Damaged = sim.Damage.TryGetInfo(m, out _),
                 Power = power,
                 Wear = sim.Durability.TryGetInfo(m, out var d) ? sim.Durability.EfficiencyFor(d.Current) : 1f,

@@ -226,6 +226,7 @@ namespace SpaceStation.Interior
 
         private void EndGame()
         {
+            InteriorExperienceMarks.Game("firefly"); // 연구 화면 ⑧ 해 봄 기록
             _record = _best < 0 || _caught > _best;
             if (_record)
                 _best = _caught;

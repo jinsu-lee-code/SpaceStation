@@ -166,7 +166,7 @@ namespace SpaceStation.Interior
                     WorkTraits = template.WorkTraits,
                     Leisure = template.Leisure,
                     OpenWork = template.OpenWork,
-                    Usable = _station.Connectivity.IsActive(room.Module) && !sim.Damage.TryGetInfo(room.Module, out _),
+                    Usable = sim.IsRunning(room.Module) && !sim.Damage.TryGetInfo(room.Module, out _), // 연구 화면 ⑧ 비상 연결 유예 중도 씀 (시뮬레이션 주민도 그대로 그 방에)
                 });
                 _roomModules.Add(room.Module);
             }

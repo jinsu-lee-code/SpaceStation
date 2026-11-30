@@ -30,7 +30,7 @@ namespace SpaceStation.Simulation
         /// <summary>활성 모듈의 실제 수용 인구 (인접 가감 포함, 비활성 0). 4-9 주민 배분용.</summary>
         public float EffectiveHousing(ModuleInstance module)
         {
-            if (module.Data == null || module.Data.HousingCapacity <= 0 || !_sim.Connectivity.IsActive(module))
+            if (module.Data == null || module.Data.HousingCapacity <= 0 || !_sim.IsRunning(module))
                 return 0f;
             int housing = _sim.Effects.Housing(module.Data); // 거주 연구 +N
             return housing + Math.Max(-housing, _sim.Adjacency.GetHousingBonus(module));
@@ -84,7 +84,7 @@ namespace SpaceStation.Simulation
         /// </summary>
         public float Strength(ModuleInstance defender)
         {
-            if (defender.Data == null || !_sim.Connectivity.IsActive(defender) || _sim.Damage.IsDamaged(defender) || _sim.IsHalted(defender))
+            if (defender.Data == null || !_sim.IsRunning(defender) || _sim.Damage.IsDamaged(defender) || _sim.IsHalted(defender))
                 return 0f; // 12-3: 합성 중 재료도 가동 정지
             float power = 1f;
             foreach (var c in defender.Data.Consumption)
@@ -103,7 +103,7 @@ namespace SpaceStation.Simulation
         /// </summary>
         public float Efficiency(ModuleInstance module)
         {
-            if (module == null || module.Data == null || !_sim.Connectivity.IsActive(module))
+            if (module == null || module.Data == null || !_sim.IsRunning(module))
                 return 0f;
             if (module.Data.IsDefense || module.Data.IsService)
                 return Strength(module);
@@ -157,7 +157,7 @@ namespace SpaceStation.Simulation
             _portBonus.Clear();
             foreach (var module in _sim.Grid.Modules)
             {
-                if (module.Data == null || !_sim.Connectivity.IsActive(module))
+                if (module.Data == null || !_sim.IsRunning(module))
                     continue;
                 _activeModules.Add(module.Data);
                 bool halted = _sim.IsHalted(module); // 12-3 합성 중: 수리 중처럼 생산 0 (소비 · 수용 · 저장은 유지)
@@ -213,7 +213,7 @@ namespace SpaceStation.Simulation
             {
                 if (module.Data == null || module.Data.RepairSlots <= 0)
                     continue;
-                if (_sim.Connectivity.IsActive(module) && !_sim.Damage.IsDamaged(module) && !_sim.IsHalted(module))
+                if (_sim.IsRunning(module) && !_sim.Damage.IsDamaged(module) && !_sim.IsHalted(module))
                     slots += (int)Math.Floor(module.Data.RepairSlots * _sim.StrengthScaleOf(module) + 1e-4f); // 7번 ③ 공급 사슬 가동률 (판이 안 정하면 1)
             }
             return slots;

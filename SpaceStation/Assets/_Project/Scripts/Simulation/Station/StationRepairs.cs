@@ -58,6 +58,7 @@ namespace SpaceStation.Simulation
                 return RepairResult.InsufficientResources;
             _sim.Damage.CompleteNow(module);
             _stats.RefreshRepairCapacity();
+            _sim.Experience.Mark(ExperienceKeys.FieldRepair); // 연구 화면 ⑧ 해 봄 기록 (현장 교범)
             return RepairResult.Completed;
         }
 

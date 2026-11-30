@@ -211,6 +211,8 @@ namespace SpaceStation.Data
         [Header("Cost")]
         [Tooltip("철거 환급 비율 (건설 비용 대비)")]
         [SerializeField, Range(0f, 1f)] private float _demolishRefundRate;
+        [Tooltip("연구 화면 ⑧ 자재 회수처럼 환급률에 더하는 몫의 상한 (사용자 결정 2026-11-30 최대 90%). 레벨 값이 이보다 높으면 레벨 값 그대로")]
+        [SerializeField, Range(0f, 1f)] private float _demolishRefundCap = 0.9f;
         [Tooltip("수리 비용 비율 (건설 비용 대비, 3-3)")]
         [SerializeField, Range(0f, 1f)] private float _repairCostRate;
         [Tooltip("12-3b 모듈 이동 비용 비율 (건설 비용 대비, 건설 연구 할인 반영). 즉시 이동")]
@@ -360,6 +362,8 @@ namespace SpaceStation.Data
         public float MaxDurabilityFloor => _maxDurabilityFloor;
         public float MeteorDurabilityDamage => _meteorDurabilityDamage;
         public float DemolishRefundRate => _demolishRefundRate;
+        /// <summary>연구 화면 ⑧ 더하기 환급 (자재 회수)의 상한.</summary>
+        public float DemolishRefundCap => _demolishRefundCap;
         public float RepairCostRate => _repairCostRate;
         public float MoveCostRate => _moveCostRate;
         public int ShowerMinGrade => _showerMinGrade;

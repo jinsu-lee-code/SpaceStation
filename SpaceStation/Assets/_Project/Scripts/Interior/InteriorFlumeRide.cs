@@ -440,6 +440,7 @@ namespace SpaceStation.Interior
             PlaceAnchor(0f);
             _player.RideAt(_anchor, _anchor.position, SeatedEye, _boats[b].eulerAngles.y, 0f, followPitch: true);
             UpdateColliders();
+            InteriorExperienceMarks.Ride2(); // 연구 화면 ⑧ 해 봄 기록 (2단계 탑승 체험)
             AudioService.TryPlay(l => l.RideBoard);
         }
 

@@ -23,8 +23,16 @@ namespace SpaceStation.UI
             Count,        // +N
             Cells,        // +N칸
             Seconds,      // N초
+            SecondsAdd,   // +N초 (⑧ 레벨 값에 더하는 초)
             Flag,         // 켜짐
             Plain,        // N
+        }
+
+        /// <summary>그 값의 짧은 이름이 표에 있는지 (없으면 칩에 enum 이름이 그대로 나옴 — 시험이 모든 값을 봄).</summary>
+        public static bool HasLabel(ResearchStat stat)
+        {
+            Describe(stat, out string label, out _);
+            return label != stat.ToString();
         }
 
         public static string Chip(ResearchModifier m, string fallbackIcon)
@@ -41,10 +49,11 @@ namespace SpaceStation.UI
                 case Kind.Multiplier:
                     float p = (v - 1f) * 100f;
                     return Mathf.Abs(p) < 0.05f ? "0%" : p > 0f ? $"+{p:0.#}%" : $"-{-p:0.#}%";
-                case Kind.PercentPoint: return $"+{v * 100f:0.#}%p";
+                case Kind.PercentPoint: return v >= 0f ? $"+{v * 100f:0.#}%p" : $"-{-v * 100f:0.#}%p"; // ⑧ 재건축비 -10%p
                 case Kind.Count: return v >= 0f ? $"+{v:0.#}" : $"-{-v:0.#}";
                 case Kind.Cells: return $"+{v:0.#}칸";
                 case Kind.Seconds: return $"{v:0.#}초";
+                case Kind.SecondsAdd: return v >= 0f ? $"+{v:0.#}초" : $"-{-v:0.#}초";
                 case Kind.Flag: return v > 0.5f ? "켜짐" : "꺼짐";
                 default: return $"{v:0.#}";
             }
@@ -94,6 +103,15 @@ namespace SpaceStation.UI
                 case ResearchStat.ServiceHubRelay: label = "허브 중계"; kind = Kind.Count; return;
                 case ResearchStat.FrameExposureScale: label = "노출 무게"; kind = Kind.Multiplier; return;
                 case ResearchStat.PowerPriorityAuto: label = "전력 배분 자동"; kind = Kind.Flag; return;
+                // ⑧ 연계 연구 첫 묶음 (2026-11-30) — enum 이름이 카드에 그대로 나오지 않게
+                case ResearchStat.VeinRespawnDelay: label = "새 광맥 신호까지"; kind = Kind.Seconds; return;
+                case ResearchStat.DisconnectGrace: label = "끊겨도 가동"; kind = Kind.Seconds; return;
+                case ResearchStat.DemolishRefundExtra: label = "철거 환급"; kind = Kind.PercentPoint; return;
+                case ResearchStat.RebuildCostExtra: label = "재건축비"; kind = Kind.PercentPoint; return;
+                case ResearchStat.EarlyWarningExtra: label = "조기 경보"; kind = Kind.SecondsAdd; return;
+                case ResearchStat.RemoteFieldRepair: label = "원격 현장 수리"; kind = Kind.Flag; return;
+                case ResearchStat.IncidentForecast: label = "다음 사고 예고"; kind = Kind.Flag; return;
+                case ResearchStat.ResidentComplaintCause: label = "불만 원인 표시"; kind = Kind.Flag; return;
                 default: label = stat.ToString(); kind = Kind.Plain; return;
             }
         }
@@ -109,7 +127,7 @@ namespace SpaceStation.UI
     }
 
     /// <summary>
-    /// 연구 화면 ③ 안내 카드 (마우스 올림) · 고정 카드 (클릭) (docs/DESIGN_research_screen.md 1-6): 테크 틀 (<see cref="HoloUi.TechPanel"/>, 처음 안내 카드와 같은 꼴),
+    /// 연구 화면 ③ 안내 카드 (마우스 올림) · 고정 카드 (클릭) — ④ 레시피 · ⑥ 다리 · ⑧ 연계 방패도 같은 틀 (내용 글만 따로) (docs/DESIGN_research_screen.md 1-6): 테크 틀 (<see cref="HoloUi.TechPanel"/>, 처음 안내 카드와 같은 꼴),
     /// 아이콘 + 이름 / 효과 칩 / 조건 칩 (등급 · 인구 · 필요 레벨) / 비용 칩 (자원 · 전력 · 시간 · 포인트) / 막힌 까닭 한 줄 (경고 아이콘 + 글 — 색만 X) / 키 줄.
     /// 고정 카드 = 같은 내용 + [시작] · [취소] · [연구 포인트] 단추 (Q4: 고르기 + [시작]) + "시작 비용은 취소해도 돌려받지 않습니다" 작은 줄.
     /// 안내 카드는 마우스를 받지 않음 (카드가 노드 마우스를 가로채 깜빡이지 않게). 글은 바뀔 때만 다시 쓰고 크기를 맞춤.
@@ -141,7 +159,7 @@ namespace SpaceStation.UI
         public RectTransform Rect => _rect;
         public bool Visible => _rect.gameObject.activeSelf;
         public Vector2 Size => _rect.sizeDelta;
-        /// <summary>카드가 보고 있는 노드 (0 = 없음, 레벨 1 ~ 8 또는 ④ <see cref="ResearchTreeLayer.RecipeKey"/> + 번호).</summary>
+        /// <summary>카드가 보고 있는 노드 (0 = 없음, 레벨 1 ~ 8 · ④ <see cref="ResearchTreeLayer.RecipeKey"/> + 번호 · ⑥ <see cref="ResearchTreeLayer.BridgeKey"/> + 쪽 · ⑧ <see cref="ResearchTreeLayer.LinkedKey"/> + 번호).</summary>
         public int Level { get; set; }
 
         private ResearchNodeCard(HoloUi ui, RectTransform rect, TMP_Text text, TMP_Text note, Button start, Button cancel, Button point, bool pinned)
@@ -818,6 +836,189 @@ namespace SpaceStation.UI
                 return cancelArmed ? $"{ControlHints.Cap("Enter")} 취소   {ControlHints.Cap("Esc")} 닫기" : $"{ControlHints.Cap("Enter")} 취소 확인   {ControlHints.Cap("Esc")} 닫기";
             if (node.Next != null)
                 return $"{ControlHints.Cap("Enter")} {node.Next.Tier}차 시작   {ControlHints.Cap("Esc")} 닫기";
+            return $"{ControlHints.Cap("Esc")} 닫기";
+        }
+
+        // ---------------- ⑧ 연계 방패 카드 ----------------
+
+        /// <summary>해 봄형 카드 한 줄 (설계 2-3 · 사용자 결정 Q12 — 노드의 손 배지와 같은 말).</summary>
+        public const string ExperienceFreeLine = "직접 해 보면 무료로 켜짐";
+
+        /// <summary>
+        /// 연계 방패 카드 글 (⑧, 안내 · 고정): 첫 줄 = 효과 아이콘 + 이름 + 상태 (해 봄 대기 = "해 봄 완료 · Lv.N에 닿으면 켜짐"), 둘째 줄 = 연계 연구 · 분야 Lv.N 줄 · 종류,
+        /// 효과 칩 (<see cref="ResearchStatText"/>) + 효과 글 (데이터 <see cref="ResearchLevel.Description"/>), 조건 칩 (해 봄 n/m + 조건 글 · 분야 Lv.N, 또는 필요 모듈 + 가동 여부),
+        /// 비용 칩 (구간 비용 · 전력 · 시간 — 끝났거나 해 봐서 무료로 켜질 것은 뺌), 해 봄형 = "직접 해 보면 무료로 켜짐" 한 줄, 효과 꺼짐 · 막힌 까닭, 키 줄.
+        /// 준비 중 = 이름 + "준비 중" + 효과 글만.
+        /// </summary>
+        public static string LinkedContent(StationSimulation sim, ResearchTreeModel model, ResearchLinkedNode node, bool pinned, bool cancelArmed)
+        {
+            if (node == null || node.Linked == null)
+                return "";
+            var l = node.Linked;
+            var data = model != null ? model.Data : null;
+            var category = model != null ? model.Category : l.Category;
+            string field = ResearchStatIcons.FieldName(data, category);
+            string fieldIcon = ResearchStatIcons.Field(data, category);
+            var level = l.Level;
+            var sb = new StringBuilder(640);
+            sb.Append(HudTheme.Icon(ResearchStatIcons.FirstEffect(level, fieldIcon))).Append(" <b>").Append(l.DisplayName).Append("</b>  <size=82%>")
+              .Append(LinkedStateText(node)).Append("</size>");
+            sb.Append($"\n<size=84%><color={HudText.Muted}>연계 연구 · {field} Lv.{node.RowLevel} 줄 · {(node.IsExperience ? "해 봄형" : "모듈 가동형")}</color></size>");
+            var mods = level != null ? level.Modifiers : null;
+            if (node.State != LinkedNodeState.ComingSoon && mods != null && mods.Count > 0)
+            {
+                sb.Append('\n');
+                for (int i = 0; i < mods.Count; i++)
+                {
+                    if (i > 0)
+                        sb.Append(HudText.ChipGap);
+                    sb.Append(ResearchStatText.Chip(mods[i], fieldIcon));
+                }
+            }
+            if (level != null && !string.IsNullOrEmpty(level.Description))
+                sb.Append($"\n<size=84%><color={HudText.Muted}>{level.Description}</color></size>");
+            if (node.State == LinkedNodeState.ComingSoon)
+            {
+                sb.Append($"\n<size=84%><color={HudText.Muted}>이 연구는 아직 준비 중입니다</color></size>");
+                return sb.ToString();
+            }
+
+            bool done = node.State == LinkedNodeState.Active || node.State == LinkedNodeState.Inactive;
+            if (!done)
+                AppendLinkedConditions(sb, node, field);
+            else if (!node.IsExperience) // 모듈 가동형: 효과는 그 모듈이 가동 중일 때만
+                AppendLinkedModule(sb, node);
+            bool free = node.State == LinkedNodeState.ExperienceWaiting;
+            if (!done && !free)
+                AppendLinkedCost(sb, sim, node);
+            if (node.IsExperience && !done && !free)
+                sb.Append($"\n<size=82%><color={HudText.Yellow}>{ExperienceFreeLine}</color> <color={HudText.Muted}>(연구 중에 해 보면 시작 비용을 돌려받음)</color></size>");
+            if (node.State == LinkedNodeState.Inactive && !string.IsNullOrEmpty(node.Reason))
+                sb.Append($"\n{HudTheme.Icon("warning")} <color={HudText.Orange}>{node.Reason}</color>");
+            else if (!done && !free && node.State != LinkedNodeState.Researching && node.State != LinkedNodeState.Paused && !string.IsNullOrEmpty(node.Reason))
+                sb.Append($"\n{HudTheme.Icon("warning")} <color={HudText.Orange}>{node.Reason}</color>"); // 멈춤 까닭은 첫 줄에
+            sb.Append($"\n<size=78%><color={HudText.Muted}>{LinkedKeyLine(node, pinned, cancelArmed)}</color></size>");
+            return sb.ToString();
+        }
+
+        /// <summary>연계 고정 카드 단추: 시작 전 = [연구 시작] (지금 못 하면 흐림), 연구 중 · 멈춤 = [취소], 셋째 단추 없음 (연구 포인트를 받지 않음). 준비 중 · 끝남 · 해 봐서 무료로 켜질 것 = 없음.</summary>
+        public static ResearchCardButtons LinkedButtons(ResearchLinkedNode node, bool cancelArmed)
+        {
+            var b = new ResearchCardButtons();
+            if (node == null || node.Linked == null)
+                return b;
+            bool researching = node.State == LinkedNodeState.Researching || node.State == LinkedNodeState.Paused;
+            b.Cancel = researching;
+            b.CancelArmed = researching && cancelArmed;
+            b.Start = LinkedCanAsk(node.State);
+            b.StartEnabled = b.Start && node.CanStartNow;
+            return b;
+        }
+
+        /// <summary>연계 고정 카드 작은 줄 (시작 전 = 돌려받지 않음, 연구 중 = 취소하면 잃음 · 취소 확인).</summary>
+        public static string LinkedNote(ResearchLinkedNode node, bool cancelArmed)
+        {
+            if (node == null)
+                return null;
+            if (node.State == LinkedNodeState.Researching || node.State == LinkedNodeState.Paused)
+                return cancelArmed
+                    ? $"{HudTheme.Icon("warning")} <color={HudText.Orange}>한 번 더 Enter = 취소 · 진행률과 시작 비용을 잃습니다</color>"
+                    : $"<color={HudText.Muted}>취소하면 진행률과 시작 비용을 잃습니다</color>";
+            return LinkedCanAsk(node.State) ? $"<color={HudText.Muted}>{ResearchActions.NoRefundLine}</color>" : null;
+        }
+
+        /// <summary>그 상태에서 [연구 시작]을 보일지 (시작 가능 · 지금은 못 함 · 모듈 필요 · 줄 레벨 전 — 못 하면 흐림, 까닭은 카드 글).</summary>
+        public static bool LinkedCanAsk(LinkedNodeState state)
+            => state == LinkedNodeState.Startable || state == LinkedNodeState.Blocked || state == LinkedNodeState.NeedsModule || state == LinkedNodeState.LevelTooLow;
+
+        private static string LinkedStateText(ResearchLinkedNode node)
+        {
+            switch (node.State)
+            {
+                case LinkedNodeState.ComingSoon: return $"<color={HudText.Muted}>준비 중</color>";
+                case LinkedNodeState.Active: return $"<color={HudTheme.GreenHex}>켜짐</color>";
+                case LinkedNodeState.Inactive: return $"<color={HudText.Orange}>완료 · 효과 꺼짐</color>";
+                case LinkedNodeState.ExperienceWaiting:
+                    return node.RowReached
+                        ? $"<color={HudTheme.GreenHex}>해 봄 완료 · 곧 켜짐</color>"
+                        : $"<color={HudTheme.GreenHex}>해 봄 완료 · Lv.{node.RowLevel}에 닿으면 켜짐</color>";
+                case LinkedNodeState.Startable: return $"<color={HudTheme.GreenHex}>시작 가능</color>";
+                case LinkedNodeState.Blocked: return $"<color={HudText.Orange}>시작 가능 · 지금은 못 함</color>";
+                case LinkedNodeState.Researching:
+                    return $"<color={HudTheme.AccentHex}>연구 중 {node.Progress * 100f:0}% · 남은 {ResearchActions.FormatTime(node.RemainingSeconds)}</color>"
+                           + (node.Rate < 0.999f ? $" <color={HudText.Yellow}>(전력 {node.Rate * 100f:0}%)</color>" : "");
+                case LinkedNodeState.Paused:
+                    return $"{HudTheme.Icon("pause")} <color={HudText.Orange}>멈춤 {node.Progress * 100f:0}% ({node.Reason})</color>";
+                default: return $"<color={HudText.Muted}>아직</color>";
+            }
+        }
+
+        /// <summary>조건 칩: 해 봄형 = 해 봄 n/m + 조건 글 (해 보면 무료라 막힘이 아님 — 다 해 봤으면 "해 봄 완료") · 분야 Lv.N (지금 M), 모듈 가동형 = 모듈 이름 가동 중 (채운 것 = 흐림, 아닌 것 = 경고 아이콘 + 주황).</summary>
+        private static void AppendLinkedConditions(StringBuilder sb, ResearchLinkedNode node, string field)
+        {
+            sb.Append($"\n<size=82%><color={HudText.Muted}>조건</color></size>  ");
+            if (node.IsExperience)
+            {
+                var l = node.Linked;
+                string what = string.IsNullOrEmpty(l.ExperienceText) ? "" : $" · {l.ExperienceText}";
+                sb.Append(node.HasExperience
+                    ? $"<nobr><color={HudTheme.GreenHex}>해 봄 완료</color>{what}</nobr>"
+                    : $"<nobr>해 봄 {node.ExperienceHave}/{node.ExperienceNeed}{what}</nobr>");
+                sb.Append(HudText.ChipGap);
+                string lv = $"{field} Lv.{node.RowLevel}";
+                sb.Append(node.RowReached
+                    ? $"<nobr><color={HudText.Muted}>{lv}</color></nobr>"
+                    : $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{lv} (지금 {node.FieldLevel})</color></nobr>");
+                return;
+            }
+            AppendModuleChip(sb, node);
+        }
+
+        /// <summary>끝난 모듈 가동형: 효과 조건 줄 (모듈 가동 중 = 흐림 · 아니면 경고).</summary>
+        private static void AppendLinkedModule(StringBuilder sb, ResearchLinkedNode node)
+        {
+            sb.Append($"\n<size=82%><color={HudText.Muted}>효과 조건</color></size>  ");
+            AppendModuleChip(sb, node);
+        }
+
+        private static void AppendModuleChip(StringBuilder sb, ResearchLinkedNode node)
+        {
+            var module = node.Linked.RequiredModule;
+            string name = module != null ? module.DisplayName : "?";
+            sb.Append(node.ModuleActive
+                ? $"<nobr><color={HudText.Muted}>{HudTheme.Icon("module")} {name} 가동 중</color></nobr>"
+                : $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{HudTheme.Icon("module")} {name} 가동 필요</color></nobr>");
+        }
+
+        /// <summary>비용 칩: 구간 비용 (모자라면 경고 아이콘) · 전력 · 시간 (옛 창 · 시스템과 같은 값 — <see cref="ResearchExpansionSystem.StartCost(LinkedResearchData)"/>).</summary>
+        private static void AppendLinkedCost(StringBuilder sb, StationSimulation sim, ResearchLinkedNode node)
+        {
+            sb.Append($"\n<size=82%><color={HudText.Muted}>비용</color></size>  ");
+            var res = sim.Resources;
+            if (node.Cost.Count == 0)
+                sb.Append("무료");
+            for (int i = 0; i < node.Cost.Count; i++)
+            {
+                var a = node.Cost[i];
+                if (i > 0)
+                    sb.Append(HudText.ChipGap);
+                bool lacking = !res.Unlimited && ResourceSimulation.IsStock(a.Type) && res.GetStock(a.Type) < a.Amount;
+                string chip = $"{HudTheme.Icon(a.Type)} {a.Amount:0.#}";
+                sb.Append(lacking ? $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{chip}</color></nobr>" : $"<nobr>{chip}</nobr>");
+            }
+            sb.Append(HudText.ChipGap).Append($"<nobr>{HudTheme.Icon(ResourceType.Power)} +{node.PowerDemand:0}</nobr>");
+            sb.Append(HudText.ChipGap).Append($"<nobr><color={HudText.Muted}>시간</color> {TimeText.Clock(node.Duration)}</nobr>");
+        }
+
+        private static string LinkedKeyLine(ResearchLinkedNode node, bool pinned, bool cancelArmed)
+        {
+            bool researching = node.State == LinkedNodeState.Researching || node.State == LinkedNodeState.Paused;
+            if (!pinned)
+                return $"{ControlHints.Cap("클릭")} 고르기" + (node.State == LinkedNodeState.Startable ? $"   {ControlHints.Cap("Enter")} 시작" : "");
+            if (researching)
+                return cancelArmed ? $"{ControlHints.Cap("Enter")} 취소   {ControlHints.Cap("Esc")} 닫기" : $"{ControlHints.Cap("Enter")} 취소 확인   {ControlHints.Cap("Esc")} 닫기";
+            if (LinkedCanAsk(node.State))
+                return $"{ControlHints.Cap("Enter")} 시작   {ControlHints.Cap("Esc")} 닫기";
             return $"{ControlHints.Cap("Esc")} 닫기";
         }
 

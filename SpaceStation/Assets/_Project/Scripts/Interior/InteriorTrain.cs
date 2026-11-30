@@ -358,6 +358,7 @@ namespace SpaceStation.Interior
             _riding = true;
             _seated = true;
             SetSeatColliders(false);
+            InteriorExperienceMarks.Ride2(); // 연구 화면 ⑧ 해 봄 기록 (2단계 탑승 체험)
             AudioService.TryPlay(l => l.RideBoard);
         }
 

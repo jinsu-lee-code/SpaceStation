@@ -19,12 +19,32 @@ namespace SpaceStation.Data
     }
 
     /// <summary>
+    /// 연구 화면 ⑧ 연계 연구 구간 하나 (docs/DESIGN_research_screen.md 2-3 "구간 → 줄" · "바깥 비용 가안 (구간별 고정)", 사용자 결정 2026-11-29 Q12):
+    /// 해 봄형을 해 보기 전에 시작할 때의 바깥 비용 (모듈 가동형도 구간이 있으면 같은 표) + 해 봄형이 서는 줄.
+    /// </summary>
+    [Serializable]
+    public sealed class LinkedBracket
+    {
+        [Tooltip("구간 = 정거장 등급 인덱스 (2 = 중형 · 4 = 도시급 · 5 = 국가급 · 6 = 대륙급 · 7 = 지구급)")]
+        [Min(0)] public int Grade;
+        [Tooltip("해 봄형이 서는 기둥 줄 (Lv) = 레벨 상한 표에서 그 등급이 처음 필요한 레벨 (중형 3 · 도시 5 · 국가 6 · 대륙 7 · 지구 8)")]
+        [Min(1)] public int Row = 3;
+        [Tooltip("연구 시작 때 1회 (환급 없음 — 해 봄으로 켜지면 돌려받음)")]
+        public List<ResourceAmount> StartCost = new List<ResourceAmount>();
+        [Tooltip("연구 중 전력 수요 추가")]
+        [Min(0f)] public float PowerDemand = 10f;
+        [Tooltip("전력 100% 기준 소요 시간(초)")]
+        [Min(1f)] public float Duration = 150f;
+    }
+
+    /// <summary>
     /// 12-4 연구 확장 (사용자 결정 2026-10-14, PHASESET E2, RESEARCH.md 10번, BALANCE 38번):
     /// - 카테고리 Lv.5~8(<see cref="ResearchCategoryData"/>에 레벨 추가)을 연구하면 그 분야 진화 레시피가 그림자로 공개 (Lv.(4 + 단계)).
     /// - 그림자 레시피는 레시피 연구 슬롯(연구소 계통 진화 모듈 <see cref="ModuleData.RecipeSlots"/>)에서 자원 + 연구 포인트로 해금.
     /// - 연계 연구(<see cref="LinkedResearchData"/>): 특정 상위 모듈이 가동 중일 때만 연구 · 효과 (일반 연구 슬롯을 씀).
     /// - 통합 연구(<see cref="BridgeResearchData"/>, 연구 화면 ①): 이웃 두 분야가 Lv.3 · Lv.6이면 1차 · 2차 (일반 연구 슬롯을 씀).
-    /// 메뉴 SpaceStation/Research/Setup Expansion이 만든다.
+    /// - 연구 화면 ⑧ 연계 연구 구간 표 (<see cref="LinkedBracket"/>): 구간이 있는 연계 연구의 바깥 비용 · 해 봄형 줄. 비면 구간 없음 (지금과 같음).
+    /// 메뉴 SpaceStation/Research/Setup Expansion이 만든다 (구간 표 · 새 연계 연구는 판의 Setup Linked 메뉴).
     /// </summary>
     [CreateAssetMenu(menuName = "SpaceStation/Research Expansion Config", fileName = "ResearchExpansionConfig")]
     public sealed class ResearchExpansionConfig : ScriptableObject
@@ -37,10 +57,27 @@ namespace SpaceStation.Data
         [SerializeField] private List<BridgeResearchData> _bridges = new List<BridgeResearchData>();
         [Tooltip("카테고리 레벨이 (이 값 + 단계) 이상이면 그 분야 레시피가 그림자로 공개 (4 → 1단계 = Lv.5)")]
         [SerializeField, Min(0)] private int _shadowLevelOffset = 4;
+        [Tooltip("연구 화면 ⑧ 연계 연구 구간 표 (등급마다 바깥 비용 · 해 봄형 줄, 설계 2-3). 판의 Setup Linked 메뉴가 채움")]
+        [SerializeField] private List<LinkedBracket> _linkedBrackets = new List<LinkedBracket>();
+        [Tooltip("연구 화면 ⑧ 해 봄으로 무료로 켜지는 것도 그 분야가 줄 레벨에 닿을 때까지 기다림 (끔 = 해 보면 레벨과 상관없이 바로 켜짐 — 기본, 숙제가 되지 않게 R12 조건 2)")]
+        [SerializeField] private bool _experienceWaitsForRow;
 
         public IReadOnlyList<LinkedResearchData> Linked => _linked;
         public IReadOnlyList<BridgeResearchData> Bridges => _bridges;
         public int ShadowLevelOffset => _shadowLevelOffset;
+        public IReadOnlyList<LinkedBracket> LinkedBrackets => _linkedBrackets;
+        public bool ExperienceWaitsForRow => _experienceWaitsForRow;
+
+        /// <summary>그 구간 (정거장 등급 인덱스)의 표 한 줄. 없거나 0이면 null.</summary>
+        public LinkedBracket BracketFor(int grade)
+        {
+            if (grade <= 0)
+                return null;
+            foreach (var b in _linkedBrackets)
+                if (b != null && b.Grade == grade)
+                    return b;
+            return null;
+        }
 
         public RecipeResearchCost CostFor(int stage)
         {
@@ -60,6 +97,19 @@ namespace SpaceStation.Data
         public void EditorSetBridges(List<BridgeResearchData> bridges)
         {
             _bridges = bridges;
+        }
+
+        /// <summary>연구 화면 ⑧ 연계 연구 목록만 바꿈 (Setup Linked가 기존 셋 뒤에 새 연계 연구를 붙일 때).</summary>
+        public void EditorSetLinked(List<LinkedResearchData> linked)
+        {
+            _linked = linked;
+        }
+
+        /// <summary>연구 화면 ⑧ 연계 연구 구간 표 · 해 봄 대기 여부만 바꿈.</summary>
+        public void EditorSetLinkedBrackets(List<LinkedBracket> brackets, bool experienceWaitsForRow)
+        {
+            _linkedBrackets = brackets;
+            _experienceWaitsForRow = experienceWaitsForRow;
         }
 #endif
     }

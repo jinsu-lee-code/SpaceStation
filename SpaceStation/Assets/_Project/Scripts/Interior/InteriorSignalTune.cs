@@ -258,6 +258,7 @@ namespace SpaceStation.Interior
         private void Record()
         {
             _recorded = true;
+            InteriorExperienceMarks.Game("signal-tune"); // 연구 화면 ⑧ 해 봄 기록
             bool record = _game.Total > 0 && _game.Total > _best;
             if (record)
                 _best = _game.Total;

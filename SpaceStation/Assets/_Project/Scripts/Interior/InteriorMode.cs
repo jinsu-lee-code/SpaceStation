@@ -260,10 +260,21 @@ namespace SpaceStation.Interior
             _station.Connectivity.ActiveStateChanged += HandleActiveChanged;
             _station.Simulation.Damage.Damaged += HandleDamage;
             _station.Simulation.Damage.Repaired += HandleRepaired;
+            _station.Simulation.DisconnectGraceEnded += HandleGraceEnded; // 연구 화면 ⑧ 비상 연결이 끝나 멈춤 → 방이 어두워짐
+            InteriorExperienceMarks.Happened += HandleExperience; // 연구 화면 ⑧ 해 봄 기록 (탑승 체험 · 미니게임)
+        }
+
+        /// <summary>연구 화면 ⑧: 방 안 체험이 알린 해 봄 키를 지금 정거장의 기록에 (불러오기로 시뮬레이션이 바뀌어도 그때의 것).</summary>
+        private void HandleExperience(string key)
+        {
+            var sim = _station != null ? _station.Simulation : null;
+            if (sim != null)
+                sim.Experience.Mark(key);
         }
 
         private void OnDestroy()
         {
+            InteriorExperienceMarks.Happened -= HandleExperience;
             KeyBindings.Changed -= RefreshHint;
             if (_inside)
             {
@@ -280,6 +291,7 @@ namespace SpaceStation.Interior
                 _station.Connectivity.ActiveStateChanged -= HandleActiveChanged;
                 _station.Simulation.Damage.Damaged -= HandleDamage;
                 _station.Simulation.Damage.Repaired -= HandleRepaired;
+                _station.Simulation.DisconnectGraceEnded -= HandleGraceEnded;
             }
         }
 
@@ -740,13 +752,33 @@ namespace SpaceStation.Interior
         private string _titleFloorLine;
         private object _floorSpanLayout;
         private bool _multiFloor;
+        private int _titleGraceSecond = -1; // 연구 화면 ⑧ 제목에 적은 비상 연결 남은 초 (-1 = 유예 아님) — 초가 바뀌면 제목을 다시
 
-        /// <summary>방 제목 = 이름 (+ 비활성 · 파손) + 둘째 줄 지금 층 ('방 N개 연결' 대신, 사용자 2026-11-29). 정거장이 한 층뿐이면 한 줄.</summary>
+        /// <summary>
+        /// 방 제목 옆 상태 글 (색만이 아니라 글자로 — 사용자 색약): 멈춤 = "비활성", 연구 화면 ⑧ 비상 연결 유예 중 = "비상 연결: 0:25 뒤 멈춤" (사용자 결정 2026-11-30),
+        /// 파손 = "파손", 정상 = 빈 글. 비상 연결이 없으면 지금과 같음 (끊김 = 비활성).
+        /// </summary>
+        public static string RoomStateTag(StationSimulation sim, ModuleInstance module)
+        {
+            if (sim == null || module == null)
+                return "";
+            if (sim.InDisconnectGrace(module))
+                return $"  <color={HudText.Yellow}>비상 연결: {TimeText.Clock(sim.DisconnectGraceLeft(module))} 뒤 멈춤</color>";
+            if (!sim.IsRunning(module))
+                return $"  <color={HudText.Orange}>비활성</color>";
+            return sim.Damage.TryGetInfo(module, out _) ? $"  <color={HudText.Red}>파손</color>" : "";
+        }
+
+        /// <summary>제목에 적을 비상 연결 남은 초 (올림, 유예가 아니면 -1) — <see cref="TimeText.Clock"/>과 같은 올림.</summary>
+        private static int GraceSecond(StationSimulation sim, ModuleInstance module)
+            => sim != null && sim.InDisconnectGrace(module) ? Mathf.CeilToInt(sim.DisconnectGraceLeft(module)) : -1;
+
+        /// <summary>방 제목 = 이름 (+ 비활성 · 비상 연결 · 파손) + 둘째 줄 지금 층 ('방 N개 연결' 대신, 사용자 2026-11-29). 정거장이 한 층뿐이면 한 줄.</summary>
         private void SetRoomTitle(ModuleInstance module, Vector3Int cell)
         {
             string name = module.Data != null ? module.Data.DisplayName : module.ToString();
-            string state = !_station.Connectivity.IsActive(module) ? $"  <color={HudText.Orange}>비활성</color>"
-                : _station.Simulation.Damage.TryGetInfo(module, out _) ? $"  <color={HudText.Red}>파손</color>" : "";
+            string state = RoomStateTag(_station.Simulation, module);
+            _titleGraceSecond = GraceSecond(_station.Simulation, module);
             _titleFloorLine = FloorLine(cell);
             _title.SetText(string.IsNullOrEmpty(_titleFloorLine) ? $"<b>{name}</b>{state}"
                 : $"<b>{name}</b>{state}\n<size=75%><color={HudText.Muted}>{_titleFloorLine}</color></size>");
@@ -778,7 +810,8 @@ namespace SpaceStation.Interior
                 return;
             if (room.Module == _currentModule)
             {
-                if (FloorLine(cell) != _titleFloorLine) // 사용자 2026-11-29: 둘째 줄 = 지금 층 — 층을 오르내리면 바로
+                if (FloorLine(cell) != _titleFloorLine // 사용자 2026-11-29: 둘째 줄 = 지금 층 — 층을 오르내리면 바로
+                    || GraceSecond(_station.Simulation, room.Module) != _titleGraceSecond) // 연구 화면 ⑧ 비상 연결 남은 초 · 시작 · 끝
                     SetRoomTitle(room.Module, cell);
                 return;
             }
@@ -790,9 +823,7 @@ namespace SpaceStation.Interior
                 _builder.StageFor(room.Module), RoomAnchors(room.Module)); // ⑥ 1단계 판 바탕 · 가끔 소리 자리 (2026-11-25)
             _audio.SetMusicStage(_builder.StageFor(room.Module));
             string name =room.Module.Data != null ? room.Module.Data.DisplayName : room.Module.ToString();
-            string state = !_station.Connectivity.IsActive(room.Module) ? $"  <color={HudText.Orange}>비활성</color>"
-                : _station.Simulation.Damage.TryGetInfo(room.Module, out _) ? $"  <color={HudText.Red}>파손</color>" : "";
-            SetRoomTitle(room.Module, cell);
+            SetRoomTitle(room.Module, cell); // 상태 글은 SetRoomTitle (RoomStateTag) — 여기서 따로 만들던 쓰이지 않는 글은 뺌 (연구 화면 ⑧, 2026-11-30)
             if (room.Module != _bannerRoom)
             {
                 _bannerRoom = room.Module;
@@ -1654,6 +1685,7 @@ namespace SpaceStation.Interior
 
         private void HandleDamage(Simulation.DamageInfo info) => RefreshDim(info.Module);
         private void HandleRepaired(ModuleInstance module) => RefreshDim(module);
+        private void HandleGraceEnded(ModuleInstance module) => RefreshDim(module); // 연구 화면 ⑧ 유예 끝 = 지금 끊김처럼 어둡게 + 제목 "비활성"
 
         private void RefreshAllDim()
         {
@@ -1665,7 +1697,7 @@ namespace SpaceStation.Interior
         {
             if (!_inside || _layout == null || !_layout.Contains(module))
                 return;
-            bool dim = !_station.Connectivity.IsActive(module) || _station.Simulation.Damage.TryGetInfo(module, out _);
+            bool dim = !_station.Simulation.IsRunning(module) || _station.Simulation.Damage.TryGetInfo(module, out _); // 연구 화면 ⑧ 비상 연결 유예 중 = 가동 (밝게)
             _builder.SetRoomDim(module, dim);
             if (module == _currentModule)
                 _currentModule = null; // 제목의 상태 갱신
@@ -1897,11 +1929,21 @@ namespace SpaceStation.Interior
         }
 
         /// <summary>들어갈 방 상태 글 (색만이 아니라 글자로 — 사용자 색약).</summary>
-        private string EnterState(ModuleInstance module)
+        private string EnterState(ModuleInstance module) => EnterStateText(_station.Simulation, module);
+
+        /// <summary>
+        /// 들어가기 화면 상태 글: 멈춤 = 비활성, 연구 화면 ⑧ 비상 연결 유예 중 = "비상 연결: 0:25 뒤 멈춤 · 코어와 다시 이으면 계속 가동" (사용자 결정 2026-11-30),
+        /// 파손 · 정상은 지금 그대로. 비상 연결이 없으면 지금과 같음.
+        /// </summary>
+        public static string EnterStateText(StationSimulation sim, ModuleInstance module)
         {
-            if (!_station.Connectivity.IsActive(module))
+            if (sim == null || module == null)
+                return "";
+            if (sim.InDisconnectGrace(module))
+                return $"비상 연결: {TimeText.Clock(sim.DisconnectGraceLeft(module))} 뒤 멈춤 · 코어와 다시 이으면 계속 가동";
+            if (!sim.IsRunning(module))
                 return "비활성 · 비상 조명만 켜져 있어요";
-            if (_station.Simulation.Damage.TryGetInfo(module, out _))
+            if (sim.Damage.TryGetInfo(module, out _))
                 return "파손 · 안에서 직접 고칠 수 있어요";
             return "정상 가동 중";
         }

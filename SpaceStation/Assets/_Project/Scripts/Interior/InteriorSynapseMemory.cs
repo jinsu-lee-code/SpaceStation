@@ -340,6 +340,7 @@ namespace SpaceStation.Interior
         private void Record()
         {
             _recorded = true;
+            InteriorExperienceMarks.Game("synapse"); // 연구 화면 ⑧ 해 봄 기록 (학습 경로 후보)
             bool record = _game.Score > 0 && _game.Score > _best;
             if (record)
                 _best = _game.Score;

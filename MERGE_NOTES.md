@@ -4251,3 +4251,18 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드. tycoon만: 외곽 설계 (`GrowthThreatSystem` · `GrowthThreatConfig._shellModules` · `TycoonSetup` · `UnlockChoicePanel` · `OreVeinSystem` 정보 줄 잇기) · `ResearchBridgeHullTests` 2.
+
+## M-407. 연구 화면 ⑧ — 해 봄 기록 · 연계 연구 틀 · 연계 효과 · 연계 가지 화면 (2026-11-30, `main` — tycoon과 같은 코드, 에셋 8개는 tycoon)
+
+사용자 결정 (2026-11-30): 해 본 뒤 그 분야가 줄 레벨에 닿을 때 켜짐 (설정 `_experienceWaitsForRow` — 코드 기본 끔, tycoon 에셋만 켬) · 도중에 해 보면 시작 비용 전액 환급 · 냉각 순환 판마다 다르게 (main `LR_CoolingLoop`은 그대로) · 궤도 감시는 예보가 있을 때만 · 비상 연결 유예 중 모두 그대로 + 3D 밝기 깜빡임 + 내부 글 · 해 본 순간 알림.
+
+- 새 파일 `Simulation/ExperienceLog` (기록 키 아홉 — 현장 수리 · 사고 · 요청 · 광맥 · 가지 끊김 · 2단계 탑승 · 승진 · 미니게임 · 드론) · `Interior/InteriorExperienceMarks` · `Simulation/ResearchLinkedBranch` · `UI/ResearchLinkedView` · `UI/PointerHoverRelay` · `Editor/ResearchLinkedDevMenu` · 시험 `ResearchExperienceTests` · `LinkedEffectsTests` · `ResearchLinkedScreenTests`
+- `LinkedResearchData` 새 칸 (종류 · 해 봄 키 · 횟수 · 조건 글 · 줄 · 준비 중 · 구간) — 옛 에셋은 모듈 가동형 그대로, `ResearchExpansionConfig` 구간 표, `ResearchExpansionSystem` 해 봄형 규칙 · 알림, `ResearchActions` · 옛 창 `ResearchView` 조건 줄
+- 연계 효과: `ResearchEffects` 새 값 (탐광 · 비상 연결 · 자재 회수 · 궤도 감시 · 상담 창구, `ResearchStat` 40 ~ 47 끝에), 비상 연결 = `StationSimulation.IsRunning` (연결 판정은 그대로) · `ModuleView` 깜빡임 · 내부 글, 자재 회수 = `BalanceConfig._demolishRefundCap` (기본 0.9), 상담 창구 = `ResidentRoster.ComplaintOf` · 주민 명단 아이콘
+- 새 연구 화면: 줄기 왼쪽 연계 가지 (방패 노드 · 해 봄 알약 · 카드 · 완료 연출), 분야 이름 Lv.2 줄 아래로 (약 20 px)
+- main에는 해 봄형 연계 에셋이 없어 **게임 결과 그대로** (기록만 쌓임), 봇 `UseBracketLinked = false`
+
+**확인 (tycoon)**: EditMode 965 통과, 새 화면 연계 가지는 3번 슬롯 녹화 화면으로. main = 67 파일 같은 판이라 그대로 + 8 파일 3-way + 둘 (ResearchEffects = M-127 값 뒤에 ⑧ 묶음 · StationSimulation = M-51 튜토리얼 줄 뒤에 `TickDisconnectGrace`) 손으로 + csc 컴파일. Unity가 다시 저장한 글꼴 · 설정 (main 창을 영상 녹화 때 열어서)도 같이.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `LR_*` 8 에셋 · `ResearchExpansionConfig` 목록 · 구간 표 · `LinkedResearchSetup` · `OreVeinSystem` 탐광 · `SupplyChainSystem` · `SymbolSystem` · `BalanceConfig.asset` 상한 칸 · `LinkedResearchTycoonTests` · `OreVeinTests`.

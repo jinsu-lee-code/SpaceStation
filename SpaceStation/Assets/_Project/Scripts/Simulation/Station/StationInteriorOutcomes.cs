@@ -77,6 +77,7 @@ namespace SpaceStation.Simulation
                 supply.SetCounts(supply.ResearchPoints + 1, supply.FreeRepairs);
                 text += $"  ·  연구 포인트 +1 (보유 {supply.ResearchPoints})";
             }
+            _sim.Experience.Mark(ExperienceKeys.Request); // 연구 화면 ⑧ 해 봄 기록 (상담 창구)
             return true;
         }
 

@@ -468,7 +468,7 @@ namespace SpaceStation.Tests
 
         // ---------------- ResearchStat 번호 ----------------
 
-        /// <summary>에셋에 정수로 저장되므로 끝에만 덧붙임 (2-7). 28 ~ 30 = main M-127 자리 (main과 번호를 맞춤), 31 ~ 39 = 다리.</summary>
+        /// <summary>에셋에 정수로 저장되므로 끝에만 덧붙임 (2-7). 28 ~ 30 = main M-127 자리 (main과 번호를 맞춤), 31 ~ 39 = 다리, 40 ~ 47 = 연계 연구 첫 묶음 (⑧).</summary>
         [Test]
         public void ResearchStat_AppendOnly()
         {
@@ -485,6 +485,9 @@ namespace SpaceStation.Tests
                 "HeatOutputMultiplier", "SecurityRadiusExtra", "TensionCalmBonus",
                 "OreVeinReach", "WarmRangeMax", "GridRangeBonus", "SpreadDelaySeconds", "SpreadDamage",
                 "EvacuationShare", "ServiceHubRelay", "FrameExposureScale", "PowerPriorityAuto",
+                // 연구 화면 ⑧ 연계 연구 첫 묶음 (40 ~ 47)
+                "VeinRespawnDelay", "DisconnectGrace", "DemolishRefundExtra", "RebuildCostExtra", "EarlyWarningExtra",
+                "RemoteFieldRepair", "IncidentForecast", "ResidentComplaintCause",
             };
             var values = (ResearchStat[])Enum.GetValues(typeof(ResearchStat));
             Assert.GreaterOrEqual(values.Length, expected.Length, "값을 지우지 않음");

@@ -176,6 +176,78 @@ namespace SpaceStation.UI
             }
         }
 
+        // ---------------- 연계 연구 (연구 화면 ⑧ — 옛 창 ResearchView와 새 화면 연계 가지가 같이 씀) ----------------
+
+        /// <summary>연계 연구 시작 (<see cref="ResearchExpansionSystem.TryStart(LinkedResearchData)"/> — 시작 비용 1회 · 환급 없음, 해 봄형이 해 봐서 켜지면 돌려받음, 소리 포함).</summary>
+        public static ExpansionStartResult StartLinked(StationSimulation sim, LinkedResearchData linked)
+        {
+            var ex = sim?.ResearchExpansion;
+            if (ex == null || linked == null)
+                return ExpansionStartResult.Unknown;
+            var result = ex.TryStart(linked);
+            AudioService.TryPlay(l => result == ExpansionStartResult.Ok ? l.BuildSelect : l.UiError);
+            return result;
+        }
+
+        /// <summary>진행 중인 연계 연구 취소 (진행률 · 시작 비용 잃음). 반환 = 취소했는지.</summary>
+        public static bool CancelLinked(StationSimulation sim, LinkedResearchData linked)
+        {
+            var ex = sim?.ResearchExpansion;
+            if (ex == null || linked == null || !ex.Cancel(linked))
+                return false;
+            AudioService.TryPlay(l => l.UiClose);
+            return true;
+        }
+
+        private static readonly string[] LinkedLevelText = new string[10];
+
+        /// <summary>연계 연구를 시작할 수 없는 사유 (없으면 null).</summary>
+        public static string LinkedReason(StationSimulation sim, ExpansionStartResult result, LinkedResearchData linked)
+        {
+            switch (result)
+            {
+                case ExpansionStartResult.ModuleMissing:
+                    return $"{ModuleName(linked)} 가동 중일 때 연구 가능";
+                case ExpansionStartResult.LevelTooLow:
+                    int row = sim?.ResearchExpansion != null ? sim.ResearchExpansion.RowOf(linked) : 1;
+                    return Cached(LinkedLevelText, row, n => $"이 분야 Lv.{n} 필요");
+                case ExpansionStartResult.ComingSoon:
+                    return "준비 중";
+                case ExpansionStartResult.NoFreeSlot:
+                    return sim != null && sim.Research.LabSlots == 0 ? "연구소 필요" : "빈 연구소 없음";
+                case ExpansionStartResult.InsufficientResources:
+                    return "자원 부족";
+                case ExpansionStartResult.Unknown:
+                    return "이 판에 없는 분야";
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// 연계 연구 조건 한 줄 (짧게 — 옛 창 한 줄): 모듈 가동형 = "필요: ○○" (옛 창 글 그대로), 해 봄형 = "해 봄 n/m: (조건 글)" (해 보면 무료로 켜짐).
+        /// </summary>
+        public static string LinkedConditionText(StationSimulation sim, LinkedResearchData linked)
+        {
+            if (linked == null)
+                return "";
+            if (!linked.IsExperience)
+                return $"필요: {ModuleName(linked)}";
+            var ex = sim?.ResearchExpansion;
+            int have = 0, need = 0;
+            if (ex != null)
+                ex.ExperienceProgress(linked, out have, out need);
+            // ⑧ 설정 "해 봄 대기" (사용자 결정 2026-11-30): 해 봤지만 그 분야가 줄 레벨 전 = 레벨에 닿으면 무료로 켜짐
+            if (ex != null && need > 0 && have >= need && !ex.IsDone(linked) && ex.Config.ExperienceWaitsForRow && !ex.RowReached(linked))
+                return Cached(LinkedWaitText, ex.RowOf(linked), n => $"해 봄 완료 · Lv.{n}에 닿으면 켜짐");
+            return $"해 봄 {have}/{need}: {linked.ExperienceText}";
+        }
+
+        private static readonly string[] LinkedWaitText = new string[10];
+
+        private static string ModuleName(LinkedResearchData linked)
+            => linked != null && linked.RequiredModule != null ? linked.RequiredModule.DisplayName : "?";
+
         /// <summary>효과 규칙이 닫힌 다리 한 줄 ("'칸 단위 열' 시스템이 열리면 효과가 켜집니다").</summary>
         public static string BridgeRuleText(StationRule rule)
             => $"'{StationRules.DisplayName(rule)}' 시스템이 열리면 효과가 켜집니다";

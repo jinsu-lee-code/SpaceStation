@@ -187,6 +187,7 @@ namespace SpaceStation.Interior
 
         private void Judge(float error)
         {
+            InteriorExperienceMarks.Game("orbit-train"); // 연구 화면 ⑧ 해 봄 기록 (정시 운행 후보)
             float d = Mathf.Abs(error);
             bool record = _best < 0f || d < _best;
             if (record)

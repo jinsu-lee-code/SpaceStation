@@ -115,13 +115,21 @@ namespace SpaceStation.Editor.Balance
             }
         }
 
+        /// <summary>
+        /// 연구 화면 ⑧ (2026-11-30): 구간 표 비용을 쓰는 새 연계 연구 (해 봄형 · 첫 묶음 모듈 가동형)도 살지 (기본 false = 사지 않음 → 기준선 timeseries 그대로).
+        /// 효과를 읽는 코드 (다음 단계)와 봇 연구 순서를 정하는 봇 측정 날 (2026-12-01~)에 켬. 해 봄형은 봇이 해 보면 (현장 수리 · 광맥 · 가지 끊김) 무료로 켜짐 — 결과는 효과 코드 전까지 그대로.
+        /// </summary>
+        public static bool UseBracketLinked = false;
+
         private void TryLinkedResearch(ResearchExpansionSystem ex)
         {
             foreach (var l in ex.Linked)
             {
                 if (l == null || ex.CanStart(l) != ExpansionStartResult.Ok)
                     continue;
-                if (PowerSurplus() < l.Level.PowerDemand || !SafeToSpend(l.Level.StartCost))
+                if (!UseBracketLinked && (l.IsExperience || l.Bracket > 0))
+                    continue;
+                if (PowerSurplus() < ex.PowerDemandOf(l) || !SafeToSpend(ex.StartCost(l)))
                     continue;
                 if (ex.TryStart(l) == ExpansionStartResult.Ok)
                 {
