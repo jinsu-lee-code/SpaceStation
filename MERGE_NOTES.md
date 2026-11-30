@@ -4311,3 +4311,18 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드.
+
+
+## M-411. 연구 화면 ⑩-2 — 다음 위험 예고 (2026-11-30, `main` — tycoon과 같은 코드)
+
+- 새 파일 `Core/CopyableRandom` (System.Random 참조 구현 그대로 — 같은 씨앗 = 같은 수열, 복사본을 굴려도 원래 수열 그대로) · `Interior/InteriorIncidents.Forecast` · 시험 `IncidentForecastTests` 7
+- 내부 사고 난수를 `CopyableRandom`으로, 방 순서 · 종류 뽑기를 `InteriorIncidentRules`의 순수 함수로 (`OrderRooms` · `Predict` · `KindWeight` · `FrequentKinds`) — 뽑는 수 · 순서 그대로 (시험 `OrderRooms_SameDrawsAsOldCode` · `Forecast_OnOff_SameIncidentTimeline_PredictsNextSpawn`)
+- 무료 몫 "사고 잦음" 칩 (방 상태 화면 `InteriorStatusScreens`) = `ResearchExpansionConfig._incidentNoticeGrade` (**main 기본 −1 = 없음**, 서사판이 쓰려면 값만) · 기준 무게 `_incidentFrequentWeight`
+- 연구 몫 = `ResearchStat.IncidentForecast` (사고 대응 훈련) → "다음 사고 {종류} m:ss" 칩. main에는 이 효과를 주는 연계 연구 에셋이 없음 (tycoon `LR_IncidentDrill`) → 화면 그대로
+- 개발 메뉴 (`ResearchLinkedDevMenu`): Incident Drill 해 봄 · 다음 사고 10초 뒤 · 예고 로그
+- 끈 상태 = 결과 · 세이브 그대로 (`Off_SameTimeseries_NoSaveState`)
+
+**확인 (tycoon)**: EditMode 998 통과. main = port8 (12 복사 + `ResearchCategoryData` · `ResearchEffects` 3-way) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `LR_IncidentDrill` "(준비 중)" 뗌 · `_incidentNoticeGrade` = 2 (중형) · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.

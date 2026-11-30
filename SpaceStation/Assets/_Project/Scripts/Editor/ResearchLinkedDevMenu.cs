@@ -101,5 +101,84 @@ namespace SpaceStation.Editor
 
         [MenuItem(DevAutomation, true)]
         private static bool ValidateAutomation() => PlaySim() != null;
+
+        // ---------------- ⑩-2 다음 위험 예고 (2026-11-30) ----------------
+
+        private const string DevDrill = "SpaceStation/Research/Dev - Incident Drill: Mark Experience";
+        private const string DevSoon = "SpaceStation/Research/Dev - Incidents: Next In 10 Seconds";
+        private const string DevLog = "SpaceStation/Research/Dev - Incidents: Log Forecast";
+
+        /// <summary>
+        /// ⑩-2 확인용: 효과가 다음 사고 예고 (<see cref="SpaceStation.Data.ResearchStat.IncidentForecast"/>)인 해 봄형 연계 연구 (사고 대응 훈련 = 기본 사고 넷 각 1회)의
+        /// 해 봄 기록을 채움 (위 메뉴와 같은 길 — 기록만 넣고 연구 확장이 듣고 켬). 연구 화면을 열지 않아도 됨 (1인칭 내부 안에서도).
+        /// 해 봄 대기가 켜진 판 (tycoon)은 그 분야 (유지보수)가 줄 레벨 (중형 줄 = Lv.3)에 닿아야 켜짐.
+        /// </summary>
+        [MenuItem(DevDrill)]
+        private static void MarkDrill()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.Experience == null || sim.ResearchExpansion == null)
+                return;
+            int marked = 0, found = 0;
+            foreach (var l in sim.ResearchExpansion.Linked)
+            {
+                if (l == null || !l.IsExperience || l.ComingSoon || !GivesForecast(l))
+                    continue;
+                found++;
+                if (sim.ResearchExpansion.IsDone(l))
+                    continue;
+                foreach (var key in l.ExperienceKeyList)
+                {
+                    int missing = l.ExperienceCount - sim.Experience.Count(key);
+                    if (missing <= 0)
+                        continue;
+                    sim.Experience.Mark(key, missing);
+                    marked++;
+                }
+            }
+            UnityEngine.Debug.Log(found == 0 ? "[ResearchScreen] 개발: 이 판에 다음 사고 예고 연구가 없음"
+                : marked > 0 ? $"[ResearchScreen] 개발: 사고 대응 훈련 해 봄 기록 {marked}개를 채움 (켜지려면 그 분야가 줄 레벨에 닿아야 할 수 있음 — 연구 화면 유지보수 연계 가지)"
+                : "[ResearchScreen] 개발: 사고 대응 훈련은 이미 켜졌거나 기록이 다 있음");
+        }
+
+        private static bool GivesForecast(SpaceStation.Data.LinkedResearchData l)
+        {
+            if (l.Level == null || l.Level.Modifiers == null)
+                return false;
+            foreach (var m in l.Level.Modifiers)
+            {
+                if (m.Stat == SpaceStation.Data.ResearchStat.IncidentForecast && m.Value > 0.5f)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>⑩-2 확인용: 1인칭 내부에서 다음 사고까지 남은 시간을 10초로 줄임 (예고 칩이 깜빡이다 그 종류가 실제로 생기는지 — 사고 중 · 튜토리얼 중이면 안 함).</summary>
+        [MenuItem(DevSoon)]
+        private static void NextSoon()
+        {
+            var incidents = SpaceStation.Interior.InteriorIncidents.Current;
+            UnityEngine.Debug.Log(incidents != null && incidents.DevSetTimer(10f)
+                ? "[ResearchScreen] 개발: 다음 사고까지 10초 (방을 옮기면 예고도 다시 계산됨)"
+                : "[ResearchScreen] 개발: 1인칭 내부에서 · 처리 중인 사고가 없을 때 누르세요");
+        }
+
+        /// <summary>⑩-2 확인용: 지금 예고 (방 · 종류 · 남은 초)를 콘솔에 — 연구와 상관없이 계산 (실제로 생긴 사고 알림과 견줘 보기).</summary>
+        [MenuItem(DevLog)]
+        private static void LogForecast()
+        {
+            var incidents = SpaceStation.Interior.InteriorIncidents.Current;
+            if (incidents != null && incidents.TryGetForecast(out var room, out var kind, out float left))
+                UnityEngine.Debug.Log($"[ResearchScreen] 개발: 다음 사고 = {(room.Data != null ? room.Data.DisplayName : "?")} · {SpaceStation.Interior.InteriorIncidentRules.Title(kind)} · {left:0.0}초 뒤 (지금 방 그대로면)");
+            else
+                UnityEngine.Debug.Log("[ResearchScreen] 개발: 예고 없음 (밖 · 사고 중 · 튜토리얼 중 · 사고가 날 방 없음)");
+        }
+
+        [MenuItem(DevDrill, true)]
+        private static bool ValidateDrill() => PlaySim() != null;
+
+        [MenuItem(DevSoon, true)]
+        [MenuItem(DevLog, true)]
+        private static bool ValidateIncidents() => PlaySim() != null && SpaceStation.Interior.InteriorIncidents.Current != null;
     }
 }
