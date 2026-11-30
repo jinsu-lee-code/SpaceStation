@@ -68,6 +68,7 @@ namespace SpaceStation.UI
             _chapters.ChapterStarted += HandleChapterStarted;
             _chapters.ClimaxEnded += HandleClimaxEnded;
             _chapters.WarningStarted += HandleWarning;
+            _chapters.CampaignFinished += HandleCampaignFinished;
             if (_ark != null)
                 _ark.Resolved += HandleShip;
             var host = FindFirstObjectByType<SimulationHost>();
@@ -82,6 +83,7 @@ namespace SpaceStation.UI
                 _chapters.ChapterStarted -= HandleChapterStarted;
                 _chapters.ClimaxEnded -= HandleClimaxEnded;
                 _chapters.WarningStarted -= HandleWarning;
+                _chapters.CampaignFinished -= HandleCampaignFinished;
             }
             if (_ark != null)
                 _ark.Resolved -= HandleShip;
@@ -97,6 +99,9 @@ namespace SpaceStation.UI
         private void HandleClimaxEnded(ChapterRecord record) => _lastOutcome = record?.Outcome; // 결과는 다음 장 시작 한마디에 담김
 
         private void HandleWarning() => _queue.Enqueue((ResidentRemarks.WarningKeys(_chapters.Index + 1), null));
+
+        /// <summary>14-7 (2026-11-30): 캠페인 끝 — 연대기 창을 닫고 시간이 다시 흐르면 엔딩 갈래에 맞는 한마디 (<c>ending.Prosperous</c> · <c>ending.Scarred</c>, 홀로 남은 코어는 주민이 없음).</summary>
+        private void HandleCampaignFinished() => _queue.Enqueue((new[] { "ending." + CampaignEnding.Branch(_chapters) }, null));
 
         private void HandleShip(ArkShip ship, ShipAnswer answer, int boarded)
         {

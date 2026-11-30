@@ -440,6 +440,9 @@ namespace SpaceStation.Editor
                 // 14-5d 7장 (대함대 예고 · 고양이 맞이)
                 ("climax.warning.7", "큰 함대가 온대요. 무서워도 코어 곁에 있을게요."),
                 ("ship.new.cat", "고양이들이에요! 말없이 창가에만 앉아 있어요."),
+                // 14-7 엔딩 뒤 (계속 플레이) — 번영 · 상처 (홀로 남은 코어는 주민이 없음)
+                ("ending.Prosperous", "여기가 우리 새 집이에요. 이제 무섭지 않아요."),
+                ("ending.Scarred", "많이 다쳤지만, 그래도 우리 집이에요."),
                 ("ship.new.dog", "강아지들이에요! 인사를 정말 씩씩하게 해요."),
                 ("ship.new.bear", "곰이라니, 덩치가 커서 조금 무서워요. 그래도 잘 지내 볼게요."),
                 ("ship.new.fox", "여우들이에요! 손재주가 좋다던데, 고장 난 것도 고쳐 줄까요?"),
@@ -464,6 +467,8 @@ namespace SpaceStation.Editor
                 ("chapter.start.7.Lost", "많이 떠났다. 우리는 일단 남았다."),
                 ("climax.warning.7", "함대가 온다. 포대 옆은 우리가 맡는다."),
                 ("ship.new.cat", "고양이군. 제멋대로겠지. 우리랑 비슷하다."),
+                ("ending.Prosperous", "다 지켰다. 이제 좀 쉬어도 된다."),
+                ("ending.Scarred", "상처는 많다. 그래도 서 있다."),
                 ("ship.new.dog", "강아지군. 말은 잘 듣겠지. 그게 걱정이다."),
                 ("ship.accept", "또 왔군. 좁으면 붙어 자면 된다."),
                 ("ship.partial", "다 못 태웠다고. 그래, 할 수 있는 만큼 한 거다."),
@@ -498,6 +503,8 @@ namespace SpaceStation.Editor
                 ("chapter.start.7.Lost", "다들 짐 싸서 나갔네. 말 한마디가 그렇게 비싸다니까."),
                 ("climax.warning.7", "기함이 온다네? 떨어진 조각은 내가 다 주워 쓸 거야!"),
                 ("ship.new.cat", "고양이네? 눈만 좋고 손은 까딱 안 하겠는걸!"),
+                ("ending.Prosperous", "봐, 결국 해냈잖아! 이 정도면 지구보다 낫지?"),
+                ("ending.Scarred", "여기저기 덧댔지만, 우리 솜씨가 어디 가겠어?"),
                 ("ship.new.dog", "강아지네? 코어 말이라면 뭐든 믿겠는걸!"),
                 ("ship.accept", "또 손님이네? 자리야 뭐, 합치고 쌓으면 나오지!"),
                 ("ship.partial", "다 못 들였네. 칸만 넉넉했어도 말이야."),
@@ -526,6 +533,8 @@ namespace SpaceStation.Editor
                 ("chapter.start.7.Lost", "우리 곁이 많이 비었지요. 떠난 이들의 자리는 비워 두겠습니다."),
                 ("climax.warning.7", "큰 배들이 온다지요. 우리는 아픈 이들 곁을 지키겠습니다."),
                 ("ship.new.cat", "고양이들이군요. 우리와는 조금 떨어져 앉겠다지요."),
+                ("ending.Prosperous", "우리는 끝까지 함께 왔지요. 이곳이 우리 자리입니다."),
+                ("ending.Scarred", "우리 곁이 많이 비었지요. 그래도 우리는 여기 있습니다."),
                 ("ship.new.dog", "강아지들이군요. 우리 곁에도 자리를 내주지요."),
                 ("ship.accept", "우리를 받아 주셨군요. 우리도 손을 보태지요."),
                 ("ship.partial", "일부만 오른다지요. 우리는 남은 이들을 기억합니다."),
@@ -548,6 +557,8 @@ namespace SpaceStation.Editor
                 ("chapter.start.7.Lost", "많이들 떠났습니다! 저희는 남겠습니다!"),
                 ("climax.warning.7", "함대가 옵니다! 저희가 복도를 지키겠습니다!"),
                 ("ship.new.cat", "고양이들입니다! 인사를 안 받아 줍니다! 그래도 반갑습니다!"),
+                ("ending.Prosperous", "끝까지 지켰습니다! 코어를 믿길 잘했습니다!"),
+                ("ending.Scarred", "다 지키진 못했습니다! 남은 자리는 저희가 지키겠습니다!"),
                 ("ship.accept", "새로 오신 분들 자리, 저희가 안내하겠습니다!"),
                 ("ship.partial", "전부 못 모신 건 아쉽습니다! 다음엔 더 모시겠습니다!"),
                 ("ship.refuse", "코어 판단을 믿습니다! 그래도 저 배가 무사하면 좋겠습니다!"));
@@ -566,7 +577,9 @@ namespace SpaceStation.Editor
                 ("climax.warning.7", "저 배들, 아까부터 보였거든. 이제야 다들 알았으려나."),
                 ("ship.accept", "또 손님이네. 저쪽 창가는 내 자리거든."),
                 ("ship.partial", "다 못 들였구나. 뭐, 다 들일 수는 없으려나."),
-                ("ship.refuse", "돌려보냈네. 우리도 그렇게 떠돌았거든."));
+                ("ship.refuse", "돌려보냈네. 우리도 그렇게 떠돌았거든."),
+                ("ending.Prosperous", "나쁘지 않은 곳이거든. 여기서 오래 머물러 보려나."),
+                ("ending.Scarred", "흠집투성이지만, 이 창가는 아직 따뜻하거든."));
             EditorUtility.SetDirty(cat);
 
             var ark = LoadOrCreate<ArkShipConfig>(ArkPath);

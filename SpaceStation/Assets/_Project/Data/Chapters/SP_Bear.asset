@@ -74,6 +74,10 @@ MonoBehaviour:
   - Key: ship.new.cat
     Text: "\uACE0\uC591\uC774\uAD70. \uC81C\uBA4B\uB300\uB85C\uACA0\uC9C0. \uC6B0\uB9AC\uB791
       \uBE44\uC2B7\uD558\uB2E4."
+  - Key: ending.Prosperous
+    Text: "\uB2E4 \uC9C0\uCF30\uB2E4. \uC774\uC81C \uC880 \uC26C\uC5B4\uB3C4 \uB41C\uB2E4."
+  - Key: ending.Scarred
+    Text: "\uC0C1\uCC98\uB294 \uB9CE\uB2E4. \uADF8\uB798\uB3C4 \uC11C \uC788\uB2E4."
   - Key: ship.new.dog
     Text: "\uAC15\uC544\uC9C0\uAD70. \uB9D0\uC740 \uC798 \uB4E3\uACA0\uC9C0. \uADF8\uAC8C
       \uAC71\uC815\uC774\uB2E4."
