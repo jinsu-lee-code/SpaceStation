@@ -21,6 +21,7 @@ namespace SpaceStation.Data
     /// - 해 봄형: 해 봄 기록 (<c>ExperienceLog</c>)의 키가 필요 횟수에 닿으면 무료 · 바로 켜짐 + 알림, 그 전엔 바깥 비용 (구간 표) + 시간 + 일반 연구소 슬롯, 분야가 줄 레벨에 닿아야 시작.
     /// - 구간 (<see cref="Bracket"/>)이 있으면 비용 · 전력 · 시간은 <see cref="ResearchExpansionConfig"/>의 구간 표 (모듈 가동형도 같은 표), 없으면 <see cref="Level"/> 그대로.
     /// - 준비 중 (<see cref="ComingSoon"/>) = 연구 · 효과 없음 (화면은 빈자리로 그림, 시작 불가).
+    /// - 연구 화면 ⑩-8: 계통 모듈 (<see cref="LineModules"/> — 필요 모듈 대신 가동 중이어도 됨) · 선행 연계 연구 (<see cref="AfterLinked"/> — 마친 뒤 시작). 옛 에셋 = 비어 있음 (지금과 같음).
     /// </summary>
     [CreateAssetMenu(menuName = "SpaceStation/Linked Research", fileName = "LR_New")]
     public sealed class LinkedResearchData : ScriptableObject
@@ -49,6 +50,12 @@ namespace SpaceStation.Data
         [Tooltip("구간 = 정거장 등급 인덱스 (2 = 중형 · 4 = 도시급 · 5 = 국가급 · 6 = 대륙급 · 7 = 지구급). 0 = 없음 → 비용 · 전력 · 시간은 Level 그대로 (옛 연계 연구 셋)")]
         [SerializeField, Min(0)] private int _bracket;
 
+        [Header("연구 화면 ⑩-8 (2026-11-30, 설계 2-3 \"정거장 행사 | 모듈: 문화 센터 계통 + 명소 등록\")")]
+        [Tooltip("계통: 필요 모듈 대신 이 모듈 가운데 하나가 가동 중이어도 됨 (예 문화 센터 → 시민 회관 — 합성해도 효과가 이어짐). 비면 필요 모듈만 (옛 에셋 = 지금 그대로)")]
+        [SerializeField] private List<ModuleData> _lineModules = new List<ModuleData>();
+        [Tooltip("선행: 이 연계 연구를 마친 뒤에 시작할 수 있음 (예 정거장 행사 = 명소 등록 뒤). 비면 없음 (옛 에셋 = 지금 그대로)")]
+        [SerializeField] private LinkedResearchData _afterLinked;
+
         [NonSerialized] private string _parsedFrom;
         [NonSerialized] private readonly List<string> _parsedKeys = new List<string>();
 
@@ -67,6 +74,24 @@ namespace SpaceStation.Data
         public bool ComingSoon => _comingSoon;
         /// <summary>구간 (정거장 등급 인덱스, 0 = 없음).</summary>
         public int Bracket => _bracket;
+        /// <summary>⑩-8 계통: 필요 모듈 대신 가동 중이어도 되는 모듈 (비면 필요 모듈만).</summary>
+        public IReadOnlyList<ModuleData> LineModules => _lineModules;
+        /// <summary>⑩-8 선행 연계 연구 (마친 뒤에 시작, null = 없음).</summary>
+        public LinkedResearchData AfterLinked => _afterLinked;
+
+        /// <summary>그 모듈 종류가 필요 모듈 (또는 계통)인지.</summary>
+        public bool AcceptsModule(ModuleData data)
+        {
+            if (data == null)
+                return false;
+            if (data == _requiredModule)
+                return true;
+            if (_lineModules != null)
+                foreach (var m in _lineModules)
+                    if (m == data)
+                        return true;
+            return false;
+        }
 
         /// <summary>해 봄 기록 키 목록 (원문을 쉼표로 나눔, 빈 칸 · 앞뒤 공백 뺌). 해 봄형이 아니어도 원문대로.</summary>
         public IReadOnlyList<string> ExperienceKeyList
@@ -109,6 +134,13 @@ namespace SpaceStation.Data
             _comingSoon = comingSoon;
             _bracket = Math.Max(0, bracket);
             _parsedFrom = null;
+        }
+
+        /// <summary>연구 화면 ⑩-8 칸 (계통 모듈 · 선행 연계 연구, 없으면 빈 목록 · null).</summary>
+        public void EditorSetLine(List<ModuleData> lineModules, LinkedResearchData afterLinked)
+        {
+            _lineModules = lineModules ?? new List<ModuleData>();
+            _afterLinked = afterLinked;
         }
 #endif
     }

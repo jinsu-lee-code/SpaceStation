@@ -56,6 +56,8 @@ namespace SpaceStation.Data
     ///   — 읽는 곳 = ImmigrationForecast · ImmigrationSystem (승객 수 · 특성 = 정시 운행 연구).
     ///   ⑩-6 원격 현장 수리 (무료 몫 없음 — 1인칭 현장 수리가 기본, 연구 = 현장 교범): 다시 쓰기까지 초 (<see cref="RemoteRepairCooldown"/>, 기본 90 = 두 판 공통) — 읽는 곳 = RemoteRepairSystem.
     ///   ⑩-7 포탑 · 방어망이 지금 노리는 대상 표시 (<see cref="DefenseTargetGrade"/>, 기본 -1 = 없음) — 읽는 곳 = DefensePriority (규칙 = 요격 교범 연구).
+    ///   ⑩-8 정거장 행사 (무료 몫 없음 — 연구 = 명소 등록 → 정거장 행사): 명소 모듈 목록 (<see cref="EventVenues"/>, 기본 비어 있음 = 행사 없음 — 판의 Setup Linked 메뉴가 채움) ·
+    ///   비용 · 길이 · 만족도 · 상한 · 다시 열기까지 · 파업 경고 늘림 · 축제 정책 배율 · 명소 등록 탈것 승객 최대 (<see cref="RidePassengerMax"/>) (기본값 = 두 판 공통) — 읽는 곳 = LandmarkEventSystem.
     /// 메뉴 SpaceStation/Research/Setup Expansion이 만든다 (구간 표 · 새 연계 연구는 판의 Setup Linked 메뉴).
     /// </summary>
     [CreateAssetMenu(menuName = "SpaceStation/Research Expansion Config", fileName = "ResearchExpansionConfig")]
@@ -128,6 +130,28 @@ namespace SpaceStation.Data
         [Tooltip("현장 교범 연구: 원격 현장 수리를 한 번 쓴 뒤 다시 쓰기까지 (초, 게임 시간 — 일시 정지 · 배속을 따름). 0 = 기다림 없음")]
         [SerializeField, Min(0f)] private float _remoteRepairCooldown = 90f;
 
+        [Header("연구 화면 ⑩-8 정거장 행사 (2026-11-30, 설계 2-6 · 2-3 명소 등록 · CONNECT R14)")]
+        [Tooltip("행사를 열 수 있는 명소 모듈 (바깥 연출이 이미 있는 체험 모듈 — 드론 쇼 · 불꽃놀이, R14 \"새 연출은 만들지 않음\"). 비면 행사 없음 (기본 — 판의 Setup Linked 메뉴가 채움)")]
+        [SerializeField] private List<ModuleData> _eventVenues = new List<ModuleData>();
+        [Tooltip("행사를 열 때 1회 (환급 없음)")]
+        [SerializeField] private List<ResourceAmount> _eventCost = new List<ResourceAmount> { new ResourceAmount(ResourceType.Metal, 60f), new ResourceAmount(ResourceType.Food, 30f) };
+        [Tooltip("행사 길이 (초, 게임 시간): 그동안 만족도 상한 + · 그 모듈은 본래 일을 쉼 (수리 슬롯 · 방어 · 서비스 · 생산 = 가동률 0, 전력 · 소비는 그대로)")]
+        [SerializeField, Min(1f)] private float _eventSeconds = 120f;
+        [Tooltip("열 때 만족도를 바로 더하는 값 (0 ~ 100 눈금, 상한을 넘으면 그쪽으로 내려감)")]
+        [SerializeField, Min(0f)] private float _eventSatisfaction = 4f;
+        [Tooltip("행사 동안 만족도 상한에 더하는 값")]
+        [SerializeField, Min(0f)] private float _eventCapBonus = 8f;
+        [Tooltip("연 때부터 다시 열기까지 (초, 게임 시간 · 정거장 전체에 하나). 파업 경고 시간 (90초) + 늘리는 초보다 길어야 연달아 열어 파업을 미루지 못함 (R14)")]
+        [SerializeField, Min(0f)] private float _eventCooldown = 360f;
+        [Tooltip("파업 경고 중에 열면 경고 시간을 이만큼 늘림 (초 — 해소는 아님, R14). 0 = 늘리지 않음")]
+        [SerializeField, Min(0f)] private float _eventStrikeExtend = 30f;
+        [Tooltip("이 정책이 시행 중이면 다시 열기까지에 아래 배율을 곱함 (R14 \"축제 문화와는 대기 시간만 잇는다\" — 효과는 겹쳐 쌓지 않음). 비면 없음")]
+        [SerializeField] private PolicyData _eventFestivalPolicy;
+        [Tooltip("위 정책 시행 중 다시 열기까지 배율 (0.75 = 25% 짧게)")]
+        [SerializeField, Range(0.1f, 1f)] private float _eventFestivalCooldownScale = 0.75f;
+        [Tooltip("명소 등록: 탄 탈것 종류마다 더하는 이민선 승객의 합 최대 (설계 2-3 \"최대 +4\" — 탈것 넷). 0 = 더하지 않음")]
+        [SerializeField, Min(0)] private int _ridePassengerMax = 4;
+
         public IReadOnlyList<LinkedResearchData> Linked => _linked;
         public IReadOnlyList<BridgeResearchData> Bridges => _bridges;
         public int ShadowLevelOffset => _shadowLevelOffset;
@@ -173,6 +197,37 @@ namespace SpaceStation.Data
         public float ImmigrationNoticeSeconds => Mathf.Max(0f, _immigrationNoticeSeconds);
         /// <summary>⑩-6 현장 교범: 원격 현장 수리를 다시 쓰기까지 (초, 0 = 기다림 없음).</summary>
         public float RemoteRepairCooldown => Mathf.Max(0f, _remoteRepairCooldown);
+        /// <summary>⑩-8 명소 등록: 정거장 행사를 열 수 있는 명소 모듈 (비면 행사 없음).</summary>
+        public IReadOnlyList<ModuleData> EventVenues => _eventVenues;
+        /// <summary>⑩-8 행사를 열 때 1회 비용.</summary>
+        public IReadOnlyList<ResourceAmount> EventCost => _eventCost;
+        /// <summary>⑩-8 행사 길이 (초, 1 이상).</summary>
+        public float EventSeconds => Mathf.Max(1f, _eventSeconds);
+        /// <summary>⑩-8 열 때 만족도 바로 + (0 이상).</summary>
+        public float EventSatisfaction => Mathf.Max(0f, _eventSatisfaction);
+        /// <summary>⑩-8 행사 동안 만족도 상한 + (0 이상).</summary>
+        public float EventCapBonus => Mathf.Max(0f, _eventCapBonus);
+        /// <summary>⑩-8 연 때부터 다시 열기까지 (초, 0 = 기다림 없음 — 행사 중에는 늘 못 엶).</summary>
+        public float EventCooldown => Mathf.Max(0f, _eventCooldown);
+        /// <summary>⑩-8 파업 경고 중에 열면 늘리는 초 (0 = 늘리지 않음).</summary>
+        public float EventStrikeExtend => Mathf.Max(0f, _eventStrikeExtend);
+        /// <summary>⑩-8 시행 중이면 다시 열기까지가 짧아지는 정책 (축제 문화, null = 없음).</summary>
+        public PolicyData EventFestivalPolicy => _eventFestivalPolicy;
+        /// <summary>⑩-8 축제 정책 시행 중 다시 열기까지 배율 (0.1 ~ 1).</summary>
+        public float EventFestivalCooldownScale => Mathf.Clamp(_eventFestivalCooldownScale, 0.1f, 1f);
+        /// <summary>⑩-8 명소 등록: 탈것 승객 합 최대 (0 = 더하지 않음).</summary>
+        public int RidePassengerMax => Mathf.Max(0, _ridePassengerMax);
+
+        /// <summary>⑩-8 그 모듈 종류가 명소 (행사를 열 수 있는 곳)인지.</summary>
+        public bool IsEventVenue(ModuleData data)
+        {
+            if (data == null)
+                return false;
+            foreach (var v in _eventVenues)
+                if (v == data)
+                    return true;
+            return false;
+        }
 
         /// <summary>그 구간 (정거장 등급 인덱스)의 표 한 줄. 없거나 0이면 null.</summary>
         public LinkedBracket BracketFor(int grade)
@@ -296,6 +351,31 @@ namespace SpaceStation.Data
         public void EditorSetRemoteRepairCooldown(float seconds)
         {
             _remoteRepairCooldown = Mathf.Max(0f, seconds);
+        }
+
+        /// <summary>연구 화면 ⑩-8 정거장 행사 명소 모듈 · 축제 정책만 바꿈 (판 메뉴용). 수치는 그대로 (기본값 = 두 판 공통).</summary>
+        public void EditorSetLandmarkEvents(List<ModuleData> venues, PolicyData festivalPolicy)
+        {
+            _eventVenues = venues ?? new List<ModuleData>();
+            _eventFestivalPolicy = festivalPolicy;
+        }
+
+        /// <summary>연구 화면 ⑩-8 정거장 행사 수치 (시험 · 판 메뉴용).</summary>
+        public void EditorSetLandmarkEventTuning(List<ResourceAmount> cost, float seconds, float satisfaction, float capBonus, float cooldown, float strikeExtend, float festivalScale)
+        {
+            _eventCost = cost ?? new List<ResourceAmount>();
+            _eventSeconds = Mathf.Max(1f, seconds);
+            _eventSatisfaction = Mathf.Max(0f, satisfaction);
+            _eventCapBonus = Mathf.Max(0f, capBonus);
+            _eventCooldown = Mathf.Max(0f, cooldown);
+            _eventStrikeExtend = Mathf.Max(0f, strikeExtend);
+            _eventFestivalCooldownScale = Mathf.Clamp(festivalScale, 0.1f, 1f);
+        }
+
+        /// <summary>연구 화면 ⑩-8 명소 등록 탈것 승객 합 최대 (시험용, 0 = 더하지 않음).</summary>
+        public void EditorSetRidePassengerMax(int max)
+        {
+            _ridePassengerMax = Mathf.Max(0, max);
         }
 #endif
     }

@@ -268,8 +268,14 @@ namespace SpaceStation.Interior
         private void HandleExperience(string key)
         {
             var sim = _station != null ? _station.Simulation : null;
-            if (sim != null)
-                sim.Experience.Mark(key);
+            if (sim == null)
+                return;
+            sim.Experience.Mark(key);
+            if (key == SpaceStation.Simulation.ExperienceKeys.Ride2 && sim.LandmarkEvents != null) // 연구 화면 ⑩-8 명소 등록: 어느 탈것 모듈을 탔는지 (탈것 승객 연구가 있는 판만 남김)
+            {
+                var room = RoomAtPlayer() ?? _currentModule;
+                sim.LandmarkEvents.MarkRide(room != null ? room.Data : null);
+            }
         }
 
         private void OnDestroy()

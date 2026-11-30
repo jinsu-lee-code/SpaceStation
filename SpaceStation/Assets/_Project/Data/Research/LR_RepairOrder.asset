@@ -35,3 +35,5 @@ MonoBehaviour:
   _row: 0
   _comingSoon: 0
   _bracket: 6
+  _lineModules: []
+  _afterLinked: {fileID: 0}

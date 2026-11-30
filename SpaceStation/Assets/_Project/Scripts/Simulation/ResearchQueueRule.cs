@@ -533,6 +533,7 @@ namespace SpaceStation.Simulation
                             return CheckResult.NoSlot;
                         case ExpansionStartResult.LevelTooLow:
                         case ExpansionStartResult.ModuleMissing:
+                        case ExpansionStartResult.PreviousTierMissing: // ⑩-8 선행 연계 연구 전 (조건 기다림)
                             return CheckResult.Blocked;
                         default: // 마침 · 연구 중 · 준비 중 · 이 판에 없는 분야
                             return CheckResult.Gone;

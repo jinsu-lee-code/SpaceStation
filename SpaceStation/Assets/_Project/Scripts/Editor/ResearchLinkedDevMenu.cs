@@ -589,5 +589,110 @@ namespace SpaceStation.Editor
         [MenuItem(DevMeteorNow, true)]
         [MenuItem(DevDefenseLog, true)]
         private static bool ValidateDefense() => PlaySim() != null;
+
+        // ---------------- ⑩-8 정거장 행사 (2026-11-30) ----------------
+
+        private const string DevLandmark = "SpaceStation/Research/Dev - Landmark Registry: Mark Experience";
+        private const string DevRides = "SpaceStation/Research/Dev - Landmark Registry: Mark Rides (Ride Modules On Station)";
+        private const string DevEventReady = "SpaceStation/Research/Dev - Station Event: Ready Now (Log)";
+
+        /// <summary>2단계 탑승 체험이 있는 모듈 (관람차 · 회전목마 · 후룸 · 은하철도 — 내부 모드가 탑승을 탈것 종류로 남기는 모듈, 개발 메뉴만 씀).</summary>
+        private static readonly string[] RideModules = { "MD_Evo_FoodFactory", "MD_Evo_StorageComplex", "MD_Evo_CargoTransfer", "MD_Evo_GrandTorus" };
+
+        /// <summary>
+        /// ⑩-8 확인용: 효과가 탈것 승객 (<see cref="SpaceStation.Data.ResearchStat.ImmigrantPerRide"/>)인 해 봄형 연계 연구 (명소 등록 = 2단계 탑승 체험 1회)의
+        /// 해 봄 기록을 채움 (위 메뉴와 같은 길 — 기록만 넣고 연구 확장이 듣고 켬). 해 봄 대기가 켜진 판 (tycoon)은 거주환경이 줄 레벨 (도시 줄 = Lv.5)에 닿아야 켜짐.
+        /// 그 뒤 정거장 행사 (모듈 가동형 · 문화 센터 계통 가동)는 연구 화면 거주환경 연계 가지에서 보통 연구로 시작.
+        /// </summary>
+        [MenuItem(DevLandmark)]
+        private static void MarkLandmark()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.Experience == null || sim.ResearchExpansion == null)
+                return;
+            int marked = 0, found = 0;
+            foreach (var l in sim.ResearchExpansion.Linked)
+            {
+                if (l == null || !l.IsExperience || !LandmarkEventUi.IsRideGiver(l))
+                    continue;
+                found++;
+                if (sim.ResearchExpansion.IsDone(l))
+                    continue;
+                foreach (var key in l.ExperienceKeyList)
+                {
+                    int missing = l.ExperienceCount - sim.Experience.Count(key);
+                    if (missing <= 0)
+                        continue;
+                    sim.Experience.Mark(key, missing);
+                    marked++;
+                }
+            }
+            UnityEngine.Debug.Log(found == 0 ? "[ResearchScreen] 개발: 이 판에 명소 등록 연구가 없음 (tycoon = 메뉴 Setup Linked를 돌려 연계 목록에 넣을 것)"
+                : marked > 0 ? "[ResearchScreen] 개발: 명소 등록 해 봄 기록을 채움 (켜지려면 거주환경이 그 줄 레벨에 닿아야 할 수 있음 — 연구 화면 거주환경 연계 가지)"
+                : "[ResearchScreen] 개발: 명소 등록은 이미 켜졌거나 기록이 다 있음");
+        }
+
+        /// <summary>
+        /// ⑩-8 확인용: 정거장에 있는 탈것 모듈 (관람차 · 회전목마 · 후룸 · 은하철도) 종류마다 "타 봄" 기록 (내부에서 앉는 것과 같은 길 — LandmarkEventSystem.MarkRide) +
+        /// 지금 명소 등록 승객 (다음 이민선 승객 수 · 마우스 설명 "(명소 +N)")을 콘솔에.
+        /// </summary>
+        [MenuItem(DevRides)]
+        private static void MarkRides()
+        {
+            var sim = PlaySim();
+            var events = sim != null ? sim.LandmarkEvents : null;
+            if (events == null)
+                return;
+            var done = new System.Collections.Generic.HashSet<SpaceStation.Data.ModuleData>();
+            foreach (var m in sim.Grid.Modules)
+                if (m.Data != null && System.Array.IndexOf(RideModules, m.Data.name) >= 0 && done.Add(m.Data))
+                    events.MarkRide(m.Data);
+            UnityEngine.Debug.Log(!events.RecordsRides ? "[StationEvent] 개발: 이 판에 명소 등록 (탈것 승객) 연구가 없어 기록하지 않음"
+                : $"[StationEvent] 개발: 탈것 {done.Count}종 타 봄 기록 · 가동 중인 탄 탈것 {events.RiddenKindsRunning()}종 · 승객 +{events.RidePassengers} (다음 이민선 {sim.Immigration.NextPassengers}명)");
+        }
+
+        /// <summary>
+        /// ⑩-8 확인용: 정거장 행사 다시 열기까지를 0으로 + 지금 형편 (명소 등록 · 행사 중 · 예보 · 축제 정책 · 정거장의 명소마다 열 수 있는지)을 콘솔에.
+        /// 명소 (드론 정비창 · 요새 포대)를 고르면 정보 창 수리 줄 아래 [정거장 행사 열기].
+        /// </summary>
+        [MenuItem(DevEventReady)]
+        private static void EventReady()
+        {
+            var sim = PlaySim();
+            if (sim == null)
+                return;
+            var events = sim.LandmarkEvents;
+            if (events == null)
+            {
+                UnityEngine.Debug.Log("[StationEvent] 개발: 이 판에 정거장 행사 없음 (연구 확장 설정 없음)");
+                return;
+            }
+            float left = events.CooldownLeft;
+            events.DevClearCooldown();
+            var sb = new System.Text.StringBuilder();
+            sb.Append($"[StationEvent] 개발: 정거장 행사 연구 {(events.Unlocked ? "켜짐" : events.Learned ? "마침 · 효과 꺼짐 (문화 센터 계통 가동 아님)" : "전 (단추 없음)")} · 명소 등록 승객 +{events.RidePassengers} · 다시 열기까지 {left:0.#}초 → 0 (지금 열면 {events.CooldownSeconds:0.#}초")
+              .Append(events.FestivalActive ? " · 축제 정책 시행 중)" : ")");
+            sb.Append(events.Active ? $" · 행사 중 {events.Venue.Data.DisplayName} 남은 {events.TimeLeft:0.#}초 · 상한 +{events.CapBonus:0}" : " · 행사 없음");
+            string threat = SpaceStation.Simulation.LandmarkEventSystem.ThreatName(sim);
+            sb.Append(threat != null ? $" · 예보 {threat}" : " · 예보 없음");
+            sb.Append($" · 명소 종류 {LandmarkEventUi.VenueNames(events.Config)}");
+            int venues = 0;
+            foreach (var m in sim.Grid.Modules)
+            {
+                if (!events.IsVenue(m))
+                    continue;
+                venues++;
+                if (venues <= 8)
+                    sb.Append("\n  ").Append(m.Data.DisplayName).Append(' ').Append(m.Origin).Append(": ").Append(events.Check(m))
+                      .Append(" · ").Append(LandmarkEventUi.ButtonText(sim, m).Replace("\n", " / "));
+            }
+            sb.Append($"\n  정거장의 명소 {venues}곳");
+            UnityEngine.Debug.Log(sb.ToString());
+        }
+
+        [MenuItem(DevLandmark, true)]
+        [MenuItem(DevRides, true)]
+        [MenuItem(DevEventReady, true)]
+        private static bool ValidateStationEvent() => PlaySim() != null;
     }
 }

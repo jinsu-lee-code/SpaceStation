@@ -175,7 +175,7 @@ namespace SpaceStation.Tests
         {
             var config = Config();
             var defs = LinkedResearchSetup.FeatureDefs;
-            Assert.AreEqual(3, defs.Length, "⑩-3 수리 순서 · ⑩-5 정시 운행 · ⑩-7 요격 교범");
+            Assert.AreEqual(5, defs.Length, "⑩-3 수리 순서 · ⑩-5 정시 운행 · ⑩-7 요격 교범 · ⑩-8 명소 등록 · 정거장 행사");
             int start = OldThree.Length + LinkedResearchSetup.Defs.Length;
             for (int i = 0; i < defs.Length; i++)
             {
@@ -187,14 +187,21 @@ namespace SpaceStation.Tests
                 Assert.AreEqual(def.Category, l.Category, def.File);
                 Assert.AreEqual(def.Kind, l.Kind, def.File);
                 Assert.AreEqual(def.Bracket, l.Bracket, def.File);
-                Assert.AreEqual(0, l.Row, def.File + " 줄 = 자동 (구간 줄)");
+                Assert.AreEqual(def.Row, l.Row, def.File + " 줄 = 메뉴 값 (해 봄형 = 0 자동 구간 줄 · 정거장 행사 = 5 선행과 같은 줄)");
+                Assert.AreEqual(def.Kind == LinkedResearchKind.Experience ? 0 : 5, def.Row, def.File + " 줄 값");
                 Assert.IsFalse(l.ComingSoon, def.File);
                 Assert.AreEqual(def.Description, l.Level.Description, def.File);
                 Assert.AreEqual(0, l.Level.StartCost.Count, def.File + " 비용은 구간 표");
-                Assert.AreEqual(def.Key, l.ExperienceKey, def.File);
+                bool experience = def.Kind == LinkedResearchKind.Experience;
+                Assert.AreEqual(experience ? def.Key : "", l.ExperienceKey, def.File);
                 Assert.AreEqual(def.Count, l.ExperienceCount, def.File);
-                Assert.AreEqual(def.Condition, l.ExperienceText, def.File);
-                Assert.IsNull(l.RequiredModule, def.File + " 해 봄형 · 처리 모듈 없음 (익히면 늘 켜짐)");
+                Assert.AreEqual(experience ? def.Condition : "", l.ExperienceText, def.File);
+                if (experience)
+                    Assert.IsNull(l.RequiredModule, def.File + " 해 봄형 · 처리 모듈 없음 (익히면 늘 켜짐)");
+                else
+                    Assert.AreEqual(def.Module, l.RequiredModule != null ? l.RequiredModule.name : null, def.File + " 모듈 가동형 = 필요 모듈");
+                Assert.AreEqual(def.Line != null ? def.Line.Length : 0, l.LineModules.Count, def.File + " 계통 모듈 (⑩-8)");
+                Assert.AreEqual(def.After, l.AfterLinked != null ? l.AfterLinked.name : null, def.File + " 선행 (⑩-8)");
                 Assert.AreEqual(def.Modifiers.Length, l.Level.Modifiers.Count, def.File);
                 for (int m = 0; m < def.Modifiers.Length; m++)
                 {
@@ -264,7 +271,141 @@ namespace SpaceStation.Tests
                         Assert.AreNotEqual(ResearchStat.RepairPriorityRules, m.Stat, $"{c.name}이 수리 순서 값을 정함");
                         Assert.AreNotEqual(ResearchStat.ImmigrationForecast, m.Stat, $"{c.name}이 이민선 예보 값을 정함");
                         Assert.AreNotEqual(ResearchStat.DefensePriorityRules, m.Stat, $"{c.name}이 방어 목표 규칙 값을 정함");
+                        Assert.AreNotEqual(ResearchStat.StationEvents, m.Stat, $"{c.name}이 정거장 행사 값을 정함");
                     }
+            }
+        }
+
+        /// <summary>
+        /// ⑩-8 명소 등록 · 정거장 행사 (사용자 결정 2026-11-30 = 설계 2-3 표대로 둘: "명소 등록 | 거주환경 (Lv.5) | 해 봄: 2단계 탑승 체험 1회 | 타 본 체험 모듈마다 이민선 승객 +1 (최대 +4)" ·
+        /// "정거장 행사 | 거주환경 (Lv.5) | 모듈: 문화 센터 계통 + 명소 등록 | R14"): 에셋 값 = 메뉴 (목록 자리는 위 시험 — 메뉴를 다시 돌려야 맞음) ·
+        /// 정거장 행사 = 모듈 가동형 · 문화 센터 (계통 = 시민 회관 — 문화 센터를 재료로 만드는 2단계) · 선행 = 명소 등록 · 줄 = 문화 센터 레시피 공개 Lv.5 ·
+        /// 명소 = 메뉴 값 (본래 일이 있는 모듈 — 쉬는 것이 대가) · 축제 정책 = 축제 문화 · 수치 = 설정 기본값 = 설명 글 ·
+        /// R14 "대기 시간 &gt; 파업 경고 시간" (축제 정책 중에도 · 감시 강화로 경고가 길어져도 · 늘린 만큼 더해도).
+        /// </summary>
+        [Test]
+        public void LandmarkRegistry_ValuesSameAsMenu_VenuesFestivalAndStrikeGap()
+        {
+            var config = Config();
+            var reg = System.Array.Find(LinkedResearchSetup.FeatureDefs, d => d.File == "LR_LandmarkRegistry");
+            var ev = System.Array.Find(LinkedResearchSetup.FeatureDefs, d => d.File == "LR_StationEvents");
+            Assert.IsNotNull(reg, "⑩-8 명소 등록 = 새 기능 연계");
+            Assert.IsNotNull(ev, "⑩-8 정거장 행사 = 새 기능 연계");
+            Assert.Less(System.Array.IndexOf(LinkedResearchSetup.FeatureDefs, reg), System.Array.IndexOf(LinkedResearchSetup.FeatureDefs, ev), "선행이 먼저 (메뉴가 앞에 만든 에셋을 찾음)");
+
+            // 명소 등록 = 해 봄형 · 탄 탈것 종류마다 이민선 승객 +1
+            Assert.AreEqual("명소 등록", reg.Name);
+            Assert.AreEqual(ResearchCategory.Habitation, reg.Category, "거주환경");
+            Assert.AreEqual(LinkedResearchKind.Experience, reg.Kind, "해 봄형");
+            Assert.AreEqual(ExperienceKeys.Ride2, reg.Key, "2단계 탑승 체험 (관람차 · 회전목마 · 후룸 · 은하철도가 앉는 순간 남기는 키)");
+            Assert.AreEqual(LinkedResearchSetup.City, reg.Bracket, "구간 도시");
+            Assert.AreEqual(5, config.BracketFor(reg.Bracket).Row, "도시 줄 = Lv.5 (설계 2-3 표)");
+            Assert.AreEqual(ResearchStat.ImmigrantPerRide, reg.Modifiers[0].Stat);
+            Assert.AreEqual(1f, reg.Modifiers[0].Value, 1e-5f, "탈것 종류마다 +1");
+            Assert.AreEqual(4, config.RidePassengerMax, "최대 +4 (설정 기본값 · 탈것 넷)");
+            StringAssert.Contains($"최대 +{config.RidePassengerMax}", reg.Description, "설명 글 = 설정 값");
+
+            // 정거장 행사 = 모듈 가동형 (문화 센터 계통) · 명소 등록 뒤
+            Assert.AreEqual("정거장 행사", ev.Name);
+            Assert.AreEqual(ResearchCategory.Habitation, ev.Category, "거주환경");
+            Assert.AreEqual(LinkedResearchKind.Module, ev.Kind, "모듈 가동형");
+            Assert.AreEqual("MD_Evo_CultureCenter", ev.Module, "문화 센터");
+            CollectionAssert.AreEqual(new[] { "MD_Evo_CivicHall" }, ev.Line, "계통 = 시민 회관");
+            Assert.AreEqual("LR_LandmarkRegistry", ev.After, "명소 등록 뒤");
+            Assert.AreEqual(LinkedResearchSetup.City, ev.Bracket, "구간 도시 (바깥 비용)");
+            Assert.AreEqual(5, ev.Row, "줄 = Lv.5 (설계 2-3 표 \"거주환경 (Lv.5)\" · 선행 명소 등록과 같은 줄)");
+            Assert.AreEqual(config.BracketFor(reg.Bracket).Row, ev.Row, "선행 명소 등록과 같은 줄 (선행보다 아래 줄에 놓이지 않음)");
+            Assert.AreEqual(ResearchStat.StationEvents, ev.Modifiers[0].Stat);
+            var culture = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/Evolved/MD_Evo_CultureCenter.asset");
+            var civic = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/Evolved/MD_Evo_CivicHall.asset");
+            Assert.IsNotNull(culture);
+            Assert.IsNotNull(civic);
+            RecipeData cultureRecipe = null, civicRecipe = null;
+            foreach (var guid in AssetDatabase.FindAssets("t:RecipeData", new[] { "Assets/_Project/Data/Recipes" }))
+            {
+                var r = AssetDatabase.LoadAssetAtPath<RecipeData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (r != null && r.Result == culture)
+                    cultureRecipe = r;
+                if (r != null && r.Result == civic)
+                    civicRecipe = r;
+            }
+            Assert.IsNotNull(cultureRecipe, "문화 센터 레시피 (줄이 정해짐)");
+            Assert.LessOrEqual(config.ShadowLevelOffset + cultureRecipe.Stage, ev.Row, "문화 센터 레시피는 그 줄 전에 공개 (줄에 닿으면 계통 모듈을 지을 수 있음)");
+            Assert.AreEqual(ResearchCategory.Habitation, cultureRecipe.ResearchCategory, "문화 센터 레시피 = 거주환경 분야");
+            Assert.IsNotNull(civicRecipe, "시민 회관 레시피");
+            bool fromCulture = false;
+            foreach (var ing in civicRecipe.Ingredients)
+                if (ing.Module == culture)
+                    fromCulture = true;
+            Assert.IsTrue(fromCulture, "시민 회관 = 문화 센터를 재료로 만드는 계통 (합성해도 효과가 이어짐)");
+
+            foreach (var def in new[] { reg, ev })
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<LinkedResearchData>(ResearchDir + "/" + def.File + ".asset");
+                Assert.IsNotNull(asset, def.File + " 에셋");
+                Assert.AreEqual(def.Name, asset.DisplayName, def.File);
+                Assert.AreEqual(def.Category, asset.Category, def.File);
+                Assert.AreEqual(def.Kind, asset.Kind, def.File);
+                Assert.AreEqual(def.Bracket, asset.Bracket, def.File);
+                Assert.AreEqual(def.Kind == LinkedResearchKind.Experience ? def.Key : "", asset.ExperienceKey, def.File);
+                Assert.AreEqual(def.Count, asset.ExperienceCount, def.File);
+                Assert.AreEqual(def.Kind == LinkedResearchKind.Experience ? def.Condition : "", asset.ExperienceText, def.File);
+                Assert.AreEqual(def.Description, asset.Level.Description, def.File + " 에셋 설명 = 메뉴 글");
+                Assert.AreEqual(1, asset.Level.Modifiers.Count, def.File);
+                Assert.AreEqual(def.Modifiers[0].Stat, asset.Level.Modifiers[0].Stat, def.File + " 정수 (54 · 55)");
+                Assert.IsFalse(def.Description.Contains("\u2014") || def.Description.Contains("\u00A0")
+                               || (def.Condition != null && def.Condition.Contains("\u2014")), def.File + " 글꼴에 없는 글자");
+            }
+            var regAsset = AssetDatabase.LoadAssetAtPath<LinkedResearchData>(ResearchDir + "/LR_LandmarkRegistry.asset");
+            var evAsset = AssetDatabase.LoadAssetAtPath<LinkedResearchData>(ResearchDir + "/LR_StationEvents.asset");
+            Assert.IsNull(regAsset.RequiredModule, "명소 등록 = 해 봄형 · 처리 모듈 없음 (익히면 늘 켜짐)");
+            Assert.AreSame(culture, evAsset.RequiredModule, "정거장 행사 필요 모듈 = 문화 센터");
+            Assert.AreEqual(1, evAsset.LineModules.Count);
+            Assert.AreSame(civic, evAsset.LineModules[0], "계통 = 시민 회관");
+            Assert.AreSame(regAsset, evAsset.AfterLinked, "선행 = 명소 등록 에셋");
+            Assert.IsTrue(SpaceStation.UI.LandmarkEventUi.IsRideGiver(regAsset), "명소 등록 카드 · 개발 메뉴가 알아봄");
+            Assert.IsTrue(SpaceStation.UI.LandmarkEventUi.IsGiver(evAsset), "정보 창 · 연구 카드 · 개발 메뉴가 알아봄");
+            Assert.IsFalse(SpaceStation.UI.LandmarkEventUi.IsGiver(regAsset), "명소 등록은 행사를 열지 않음 (결정 B)");
+            Assert.AreEqual("문화 센터 계통", SpaceStation.UI.ResearchActions.ModuleName(evAsset), "필요 모듈 글 = 계통");
+
+            Assert.AreEqual(LinkedResearchSetup.EventVenues.Length, config.EventVenues.Count, "명소 = 메뉴 값");
+            for (int i = 0; i < LinkedResearchSetup.EventVenues.Length; i++)
+            {
+                var venue = config.EventVenues[i];
+                Assert.IsNotNull(venue, LinkedResearchSetup.EventVenues[i]);
+                Assert.AreEqual(LinkedResearchSetup.EventVenues[i], venue.name, "명소 차례 = 메뉴");
+                Assert.IsTrue(venue.RepairSlots > 0 || venue.IsDefense, venue.name + ": 쉬는 일이 있음 (수리 슬롯 · 방어 — 쉬는 것이 대가, R14)");
+                StringAssert.Contains(venue.DisplayName, ev.Description, "설명 글에 명소 이름");
+            }
+            Assert.IsNotNull(config.EventFestivalPolicy, "축제 정책");
+            Assert.AreEqual(AssetDatabase.LoadAssetAtPath<PolicyData>(LinkedResearchSetup.EventFestivalPolicy), config.EventFestivalPolicy, "축제 정책 = 메뉴 값 (축제 문화)");
+
+            StringAssert.Contains($"만족도 +{config.EventSatisfaction:0}", ev.Description, "설명 글 = 설정 값");
+            StringAssert.Contains($"{config.EventSeconds / 60f:0}분 동안 상한 +{config.EventCapBonus:0}", ev.Description, "설명 글 = 설정 값");
+            StringAssert.Contains($"다시 열기까지 {config.EventCooldown / 60f:0}분", ev.Description, "설명 글 = 설정 값");
+            Assert.AreEqual(2, config.EventCost.Count, "비용 = 금속 · 식량 (설정 기본값)");
+
+            var policies = AssetDatabase.LoadAssetAtPath<PolicyConfig>("Assets/_Project/Data/Policies/PolicyConfig.asset");
+            Assert.IsNotNull(policies, "PolicyConfig");
+            float warn = 1f; // 감시 강화처럼 경고를 길게 하는 정책 중 가장 센 것
+            foreach (var p in policies.Policies)
+                if (p != null)
+                    foreach (var m in p.Modifiers)
+                        if (m.Stat == PolicyStat.CrisisWarning)
+                            warn = System.Math.Max(warn, m.Value);
+            float longestWarning = policies.StrikeWarningSeconds * warn + config.EventStrikeExtend;
+            Assert.Greater(config.EventCooldown * config.EventFestivalCooldownScale, longestWarning,
+                "R14 다시 열기까지 > 파업 경고 시간 (+ 늘린 초): 연달아 열어 파업을 끝없이 미루지 못함 (축제 정책 중에도)");
+            Assert.Greater(config.EventCooldown, config.EventSeconds, "다시 열기까지 = 연 때부터라 행사 길이보다 김");
+
+            // 레벨 표가 정하면 연계 값이 가려짐 (ResearchEffects.Get) — 탈것 승객 값은 레벨이 정하지 않음
+            foreach (var guid in AssetDatabase.FindAssets("t:ResearchCategoryData", new[] { ResearchDir }))
+            {
+                var c = AssetDatabase.LoadAssetAtPath<ResearchCategoryData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (c != null)
+                    foreach (var level in c.Levels)
+                        foreach (var m in level.Modifiers)
+                            Assert.AreNotEqual(ResearchStat.ImmigrantPerRide, m.Stat, $"{c.name}이 탈것 승객 값을 정함");
             }
         }
 

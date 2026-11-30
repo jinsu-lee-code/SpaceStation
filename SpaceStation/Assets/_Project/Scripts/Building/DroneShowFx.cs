@@ -24,6 +24,13 @@ namespace SpaceStation.Building
         [SerializeField] private float _move = 2.4f;
         [Tooltip("빛 점 크기 — 게임 카메라 거리(약 12m)에서도 대형이 읽히게")]
         [SerializeField] private float _lightSize = 0.075f;
+        [Header("연구 화면 ⑩-8 정거장 행사 (행사 중인 명소 — 있는 연출을 세게, 새 연출 X)")]
+        [Tooltip("행사 중 대형 크기 배율")]
+        [SerializeField] private float _festivalScale = 1.4f;
+        [Tooltip("행사 중 빛 점 크기 배율")]
+        [SerializeField] private float _festivalLightScale = 1.35f;
+        [Tooltip("행사 중 대형이 바뀌는 빠르기 배율")]
+        [SerializeField] private float _festivalSpeed = 1.6f;
 
         // 별(금빛 흰색) · 왕관(얼음 파랑) · 하트(분홍) · 소용돌이(보라, 어둡게) · 물결(살구 — 모듈 색) — 밝기도 서로 다름
         // (입자 색은 0~1로 잘리므로 더 밝게는 재질(M_FireworkSpark HDR)이 맡음)
@@ -59,6 +66,16 @@ namespace SpaceStation.Building
 
         /// <summary>큰 쇼 중 (내부 관람석에서 봄).</summary>
         public bool Grand { get; set; }
+
+        /// <summary>
+        /// 연구 화면 ⑩-8 정거장 행사 중 (StationController가 행사 중인 명소에만 켬 · 끝나면 끔): 대형 · 빛 점이 커지고 대형이 빨리 바뀜 (1초쯤에 부드럽게 오가고, 꺼지면 원래대로).
+        /// </summary>
+        public bool Festival { get; set; }
+
+        private float _festivalLevel;
+
+        /// <summary>⑩-8 행사 정도 (0 ~ 1)에 따른 배율: 1 → scale로 곧게 (순수 — 시험 LandmarkEventTests).</summary>
+        public static float FestivalFactor(float level, float scale) => Mathf.Lerp(1f, scale, Mathf.Clamp01(level));
 
         /// <summary>지금 대형 이름 (옮겨 가는 중이면 다음 대형).</summary>
         public string CurrentFormationName
@@ -131,8 +148,9 @@ namespace SpaceStation.Building
                 return;
             float dt = FireworkFx.ViewCamera != null ? Time.unscaledDeltaTime : Time.deltaTime;   // 내부 방문 중엔 게임 시간이 멈춰 있어도 날아다님
             bool on = !_live || _view.Operational;
+            _festivalLevel = Mathf.MoveTowards(_festivalLevel, Festival ? 1f : 0f, dt); // ⑩-8 정거장 행사 (1초쯤에 오감)
             if (on)
-                _clock += dt;
+                _clock += dt * FestivalFactor(_festivalLevel, _festivalSpeed);
             _level = Mathf.MoveTowards(_level, on ? 1f : 0.2f, dt * 1.5f);
             _grandLevel = Mathf.MoveTowards(_grandLevel, Grand ? 1f : 0f, dt / GrandEase);
             Refresh();
@@ -145,7 +163,8 @@ namespace SpaceStation.Building
             bool inside = FireworkFx.ViewCamera != null;
             float grand = Mathf.SmoothStep(0f, 1f, _grandLevel);
             var shift = Vector3.Lerp(Vector3.up * (inside ? InsideLift : 0f), GrandShift, grand);
-            float size = Mathf.Lerp(1f, GrandScale, grand);
+            float size = Mathf.Lerp(1f, GrandScale, grand) * FestivalFactor(_festivalLevel, _festivalScale); // ⑩-8 행사 중이면 크게
+            float light = _lightSize * FestivalFactor(_festivalLevel, _festivalLightScale);
             var rot = Quaternion.identity;
             var cam = inside ? FireworkFx.ViewCamera : Camera.main;
             if (cam != null)
@@ -170,7 +189,7 @@ namespace SpaceStation.Building
                 var c = color * (twinkle * _level);
                 c.a = 1f;
                 _parts[i].position = rot * (_pose[i] * (_radius * size)) + shift;
-                _parts[i].startSize = _lightSize * (0.85f + 0.15f * twinkle);
+                _parts[i].startSize = light * (0.85f + 0.15f * twinkle);
                 _parts[i].startColor = c;
                 _parts[i].startLifetime = 1000f;
                 _parts[i].remainingLifetime = 1000f;

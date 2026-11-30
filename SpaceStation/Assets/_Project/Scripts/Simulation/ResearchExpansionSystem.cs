@@ -50,7 +50,7 @@ namespace SpaceStation.Simulation
         InsufficientResources,
         /// <summary>통합 연구: 두 분야 중 하나라도 단계 조건 레벨 (1차 3 · 2차 6) 미달.</summary>
         LevelTooLow,
-        /// <summary>통합 연구: 앞 단계 (1차)를 아직 마치지 않음.</summary>
+        /// <summary>통합 연구: 앞 단계 (1차)를 아직 마치지 않음. 연계 연구 (연구 화면 ⑩-8): 선행 연계 연구 (<see cref="LinkedResearchData.AfterLinked"/>)를 아직 마치지 않음.</summary>
         PreviousTierMissing,
         /// <summary>연계 연구 (연구 화면 ⑧): 아직 기능이 없는 자리 (<see cref="LinkedResearchData.ComingSoon"/>) — 연구 · 효과 없음.</summary>
         ComingSoon,
@@ -261,13 +261,29 @@ namespace SpaceStation.Simulation
 
         public bool IsDone(LinkedResearchData linked) => linked != null && _linkedDone.Contains(linked);
 
-        /// <summary>필요한 상위 모듈이 하나라도 가동 중인지.</summary>
+        /// <summary>필요한 상위 모듈 (⑩-8 계통 모듈 포함)이 하나라도 가동 중인지.</summary>
         public bool HasModule(LinkedResearchData linked)
         {
             if (linked == null || linked.RequiredModule == null)
                 return false;
             RefreshActiveData();
-            return _activeData.Contains(linked.RequiredModule);
+            return ModuleActiveNow(linked);
+        }
+
+        /// <summary>
+        /// 지금 가동 중 모듈 종류 (<see cref="RefreshActiveData"/>가 채운 것)에 필요 모듈이 있는지 — 연구 화면 ⑩-8 계통 모듈 (<see cref="LinkedResearchData.LineModules"/>)도 셈.
+        /// 계통이 빈 옛 에셋 = 필요 모듈만 (지금 그대로).
+        /// </summary>
+        private bool ModuleActiveNow(LinkedResearchData linked)
+        {
+            if (linked.RequiredModule != null && _activeData.Contains(linked.RequiredModule))
+                return true;
+            var line = linked.LineModules;
+            if (line != null)
+                for (int i = 0; i < line.Count; i++)
+                    if (line[i] != null && _activeData.Contains(line[i]))
+                        return true;
+            return false;
         }
 
         /// <summary>효과가 켜져 있는지 (연구 완료 + 모듈 가동 중 — 해 봄형은 켜지면 늘 (⑨ 처리 모듈이 있으면 그 모듈이 가동 중일 때만), 준비 중은 늘 꺼짐).</summary>
@@ -452,6 +468,7 @@ namespace SpaceStation.Simulation
                 case ExpansionStartResult.Ok: return LinkedState.Startable;
                 case ExpansionStartResult.ModuleMissing: return LinkedState.NeedsModule;
                 case ExpansionStartResult.LevelTooLow:
+                case ExpansionStartResult.PreviousTierMissing: // ⑩-8 선행 연계 연구 전 = 아직 (레벨 전과 같은 모습)
                 case ExpansionStartResult.Unknown: return LinkedState.LevelTooLow;
                 default: return LinkedState.Blocked;
             }
@@ -480,6 +497,8 @@ namespace SpaceStation.Simulation
                 if (!RowReached(linked))
                     return ExpansionStartResult.LevelTooLow;
             }
+            if (linked.AfterLinked != null && !IsDone(linked.AfterLinked))
+                return ExpansionStartResult.PreviousTierMissing; // ⑩-8 선행 연계 연구를 아직 마치지 않음 (정거장 행사 = 명소 등록 뒤 — 옛 에셋은 선행이 없어 그대로)
             if (NeedsModule(linked) && !HasModule(linked))
                 return ExpansionStartResult.ModuleMissing; // ⑨ 해 봄형도 처리 모듈을 정해 두었으면 (학습 경로 = AI 중추)
             if (Sim.Research.Projects.Count + GeneralProjectCount >= Sim.Research.LabSlots)
@@ -709,7 +728,7 @@ namespace SpaceStation.Simulation
             {
                 var p = _linkedProjects[i];
                 // 필요한 모듈을 잃으면 멈춤 (진행률 유지) — 해 봄형은 모듈이 없음 (슬롯만, ⑨ 처리 모듈을 정해 둔 것은 그 모듈)
-                Advance(p, i >= free || (NeedsModule(p.Linked) && !_activeData.Contains(p.Linked.RequiredModule)), rate, dt);
+                Advance(p, i >= free || (NeedsModule(p.Linked) && !ModuleActiveNow(p.Linked)), rate, dt); // ⑩-8 계통 모듈도 셈
             }
             // 통합 연구: 레벨 연구 · 연계 연구가 쓰고 남은 일반 슬롯에서 (모자라면 멈춤, 진행률 유지)
             for (int i = 0; i < _bridgeProjects.Count; i++)
@@ -794,8 +813,8 @@ namespace SpaceStation.Simulation
             {
                 if (l == null || !_linkedDone.Contains(l) || l.ComingSoon)
                     continue;
-                if (NeedsModule(l) && (l.RequiredModule == null || !_activeData.Contains(l.RequiredModule)))
-                    continue; // ⑨ 처리 모듈을 정해 둔 해 봄형도 그 모듈이 가동 중일 때만
+                if (NeedsModule(l) && (l.RequiredModule == null || !ModuleActiveNow(l)))
+                    continue; // ⑨ 처리 모듈을 정해 둔 해 봄형도 그 모듈이 가동 중일 때만 (⑩-8 계통 모듈도 셈)
                 key.Append(l.name).Append('|');
                 _linkedModifiers.AddRange(l.Level.Modifiers);
             }

@@ -68,6 +68,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a31a243c5a98400f9755b155a6f406ee, type: 2}
   - {fileID: 11400000, guid: d15bea8eaf9b4d7eadbc8a7c3105e3b2, type: 2}
   - {fileID: 11400000, guid: 85aac64f2c16454080a1dde50e976b34, type: 2}
+  - {fileID: 11400000, guid: a30c8d3264ca43fe844def792abd9ff9, type: 2}
+  - {fileID: 11400000, guid: 33d13c87233245329fda97e505aa9acc, type: 2}
   - {fileID: 11400000, guid: 07c3f07b356b4a04a764f6bd4923acd2, type: 2}
   - {fileID: 11400000, guid: 58cfba96d1144ec9a1b6fc358432ff46, type: 2}
   - {fileID: 11400000, guid: afbea0a7adca4b6bb070c0fca9290552, type: 2}
@@ -146,3 +148,19 @@ MonoBehaviour:
   _powerNoticeSeconds: 60
   _immigrationNoticeSeconds: 30
   _remoteRepairCooldown: 90
+  _eventVenues:
+  - {fileID: 11400000, guid: 2366cc1a458ced047af4c58229c1882a, type: 2}
+  - {fileID: 11400000, guid: 420b5a178897e274ea7e85f45a4614d4, type: 2}
+  _eventCost:
+  - Type: 4
+    Amount: 60
+  - Type: 3
+    Amount: 30
+  _eventSeconds: 120
+  _eventSatisfaction: 4
+  _eventCapBonus: 8
+  _eventCooldown: 360
+  _eventStrikeExtend: 30
+  _eventFestivalPolicy: {fileID: 11400000, guid: a4241dc2e7299c141a0ce99b12c215f9, type: 2}
+  _eventFestivalCooldownScale: 0.75
+  _ridePassengerMax: 4

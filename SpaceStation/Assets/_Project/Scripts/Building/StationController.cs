@@ -121,8 +121,38 @@ namespace SpaceStation.Building
                 SetDamageVisual(module, info.IsRepairing ? ModuleDamageVisual.Repairing : ModuleDamageVisual.Damaged);
         }
 
+        // 연구 화면 ⑩-8 정거장 행사: 행사 중인 명소의 바깥 연출 (박격포대 불꽃 · 드론 쇼)을 세게 — 명소가 바뀔 때만 컴포넌트를 찾음 (매 프레임은 참조 비교만)
+        private ModuleInstance _festivalVenue;
+        private ModuleView _festivalView;
+
+        private void UpdateFestival()
+        {
+            var venue = _sim != null && _sim.LandmarkEvents != null ? _sim.LandmarkEvents.Venue : null;
+            if (venue == _festivalVenue && (venue == null || _festivalView != null))
+                return; // 그대로 (뷰가 다시 만들어지면 _festivalView가 null이 되어 다시 붙임)
+            SetFestival(_festivalView, false);
+            _festivalVenue = venue;
+            _festivalView = null;
+            if (venue != null && TryGetView(venue, out var view) && view != null)
+            {
+                _festivalView = view;
+                SetFestival(view, true);
+            }
+        }
+
+        private static void SetFestival(ModuleView view, bool on)
+        {
+            if (view == null)
+                return;
+            foreach (var fw in view.GetComponentsInChildren<FireworkFx>(true))
+                fw.Festival = on;
+            foreach (var ds in view.GetComponentsInChildren<DroneShowFx>(true))
+                ds.Festival = on;
+        }
+
         private void Update()
         {
+            UpdateFestival(); // 연구 화면 ⑩-8 정거장 행사 (행사가 없으면 참조 비교만)
             UpdateBlinking(); // 연구 화면 ⑧ 비상 연결 (유예 중인 모듈이 없으면 바로 돌아옴)
             if (_damageHold.Count == 0)
                 return;

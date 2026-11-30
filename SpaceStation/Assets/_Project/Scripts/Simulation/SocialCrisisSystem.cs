@@ -115,6 +115,20 @@ namespace SpaceStation.Simulation
             Changed?.Invoke();
         }
 
+        /// <summary>
+        /// 연구 화면 ⑩-8 정거장 행사 (CONNECT R14 "파업 경고 중에 열면 경고 시간이 늘어남 — 해소는 아님"): 경고 중이면 남은 시간 · 전체 길이를 함께 늘림 (막대 비율 그대로).
+        /// 경고가 아니거나 0초면 아무것도 안 함 (false). 무마 · 강경 대응 · 임금 인상을 대신하지 않음 (단계 · 선택지 그대로).
+        /// </summary>
+        public bool ExtendWarning(float seconds)
+        {
+            if (Phase != CrisisPhase.Warning || seconds <= 0f)
+                return false;
+            _timer += seconds;
+            WarningLength += seconds;
+            Changed?.Invoke();
+            return true;
+        }
+
         public bool CanChoose(Choice choice)
         {
             if (Phase != CrisisPhase.Warning)

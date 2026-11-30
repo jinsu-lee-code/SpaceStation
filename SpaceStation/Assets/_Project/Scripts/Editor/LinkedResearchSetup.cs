@@ -28,7 +28,10 @@ namespace SpaceStation.Editor
     ///   ⑩-7 포탑 · 방어망이 지금 노리는 대상 = 대륙 (<see cref="DefenseTargetGrade"/>, 2026-11-30).
     /// - 연구 화면 ⑩ 새 기능 연계 (<see cref="FeatureDefs"/>, 2-3 표 "새 기능" 줄): ⑩-3 수리 순서 (유지보수 · 해 봄: 수리 사령부 드론 순서 기억하기 1회 · 구간 대륙 = Lv.7 줄 ·
     ///   효과 = 수리 순서 규칙), ⑩-5 정시 운행 (건설 · 해 봄: 궤도 도시 궤도열차 멈추기 1회 · 구간 대륙 = Lv.7 줄 · 효과 = 이민선 예보에 승객 수 · 특성 + 도착 전 알림),
-    ///   ⑩-7 요격 교범 (방어 · 해 봄: 궤도 방어망 별똥별 막기 1회 · 구간 대륙 = Lv.7 줄 · 효과 = 방어 목표 규칙).
+    ///   ⑩-7 요격 교범 (방어 · 해 봄: 궤도 방어망 별똥별 막기 1회 · 구간 대륙 = Lv.7 줄 · 효과 = 방어 목표 규칙),
+    ///   ⑩-8 명소 등록 (거주환경 · 해 봄: 2단계 탑승 체험 1회 · 구간 도시 = Lv.5 줄 · 효과 = 탄 탈것 종류마다 이민선 승객 +1, 최대 +4) →
+    ///   정거장 행사 (거주환경 · 모듈 가동형: 문화 센터 계통 (문화 센터 · 시민 회관) 가동 + 명소 등록 뒤 · 구간 도시 · 줄 = 문화 센터 레시피 공개 Lv.5 ·
+    ///   효과 = 명소 (<see cref="EventVenues"/>)에서 정거장 행사 — 축제 정책 = <see cref="EventFestivalPolicy"/>, 사용자 결정 2026-11-30 = 설계 2-3 표대로 둘).
     ///   목록 자리 = 첫 묶음 다음 · 자동화 줄 셋 앞 (자동화 줄 셋은 늘 맨 뒤). 새 연계를 더하면 이 메뉴를 다시 돌려 목록 순서를 맞춤 (에셋 목록을 손으로 고치지 않음).
     /// </summary>
     public static class LinkedResearchSetup
@@ -74,6 +77,16 @@ namespace SpaceStation.Editor
         /// </summary>
         public const int DefenseTargetGrade = Continent;
 
+        /// <summary>
+        /// ⑩-8 정거장 행사를 열 수 있는 명소 (CONNECT R14 "바깥 연출이 이미 있는 체험 모듈만 (드론 라이트 쇼 · 폭죽)" · 대가 예 "드론 정비창 = 수리 슬롯 ↓, 요새 포대 = 방어 빔"):
+        /// 2단계 드론 정비창 (옥상 드론 쇼 DroneShowFx · 내부 = 드론 쇼 관람) · 2단계 요새 포대 (박격포대 불꽃 FireworkFx · 내부 = 폭죽놀이 직관). 설정 SO 목록 (Data/Modules/Evolved의 에셋 이름).
+        /// 비용 · 길이 · 만족도 · 상한 · 다시 열기까지 · 파업 경고 늘림 · 축제 배율은 설정 기본값 그대로 (두 판 공통).
+        /// </summary>
+        public static readonly string[] EventVenues = { "MD_Evo_DroneDepot", "MD_Evo_Fortress" };
+
+        /// <summary>⑩-8 시행 중이면 행사를 다시 열기까지가 짧아지는 정책 (R14 "축제 문화와는 대기 시간만 잇는다" — 효과는 겹쳐 쌓지 않음, 설정 SO 값).</summary>
+        public const string EventFestivalPolicy = "Assets/_Project/Data/Policies/PO_FestivalCulture.asset";
+
         /// <summary>구간 표 (2-3 "바깥 비용 가안 (구간별 고정)" + "구간 → 줄"). 산소 · 물 · 금속 · 전력 · 초.</summary>
         public static readonly (int Grade, int Row, float Oxygen, float Water, float Metal, float Power, float Duration)[] Brackets =
         {
@@ -99,6 +112,10 @@ namespace SpaceStation.Editor
             public int Row;
             public string Description;
             public ResearchModifier[] Modifiers;
+            /// <summary>⑩-8 계통 모듈 (Data/Modules/Evolved의 에셋 이름 — 필요 모듈 대신 가동 중이어도 됨). 없으면 null.</summary>
+            public string[] Line;
+            /// <summary>⑩-8 선행 연계 연구 (에셋 이름 — 마친 뒤 시작). 없으면 null.</summary>
+            public string After;
         }
 
         /// <summary>첫 묶음 8개 (2-3 표의 중형 열).</summary>
@@ -201,6 +218,10 @@ namespace SpaceStation.Editor
         /// 효과 = 이민선 예보에 승객 수 · 특성까지 + 도착 전 알림 카드 (무료 몫 = 도시부터 남은 시간만).
         /// ⑩-7 요격 교범 = 방어 Lv.7 줄 (구간 대륙) · 해 봄 = 궤도 방어망 미니게임 "별똥별 막기" 1회 (<c>InteriorStarfall</c>이 남기는 키 game:starfall) ·
         /// 효과 = 방어 목표 규칙 (큰 것 먼저 · 거주 쪽 먼저 · 기함 파츠 먼저 — 습격 반격 대상 · 튕김 · 장갑 격벽 끌어오기 차례, 무료 몫 = 대륙부터 지금 노리는 대상 표시).
+        /// ⑩-8 명소 등록 = 거주환경 Lv.5 줄 (구간 도시) · 해 봄 = 2단계 탑승 체험 (관람차 · 회전목마 · 후룸 · 은하철도에 앉는 순간 남는 키 ride:2) 1회 ·
+        /// 효과 = 탄 탈것 모듈 종류마다 이민선 승객 +1 (그 모듈이 가동 중일 때 · 최대 = 설정 4, 설계 2-3 "타 본 체험 모듈마다 이민선 승객 +1 (최대 +4)").
+        /// ⑩-8 정거장 행사 = 거주환경 · 모듈 가동형 (문화 센터 · 계통 = 시민 회관) · 선행 = 명소 등록 · 구간 도시 · 줄 자동 (문화 센터 레시피 공개 = Lv.5) ·
+        /// 효과 = 명소 (드론 정비창 · 요새 포대)에서 정거장 행사 (무료 몫 없음 — 설계 2-6 "명소 등록 → 정거장 행사", 2-3 "모듈: 문화 센터 계통 + 명소 등록").
         /// </summary>
         public static readonly Def[] FeatureDefs =
         {
@@ -226,6 +247,22 @@ namespace SpaceStation.Editor
                 Key = ExperienceKeys.Game("starfall"), Condition = "궤도 방어망에서 별똥별 막기 1회", Bracket = Continent,
                 Description = "포탑 · 방어망이 노리는 차례를 규칙으로 (큰 것 먼저 · 거주 쪽 먼저 · 기함 파츠 먼저 중 하나, 마친 뒤 이 카드에서 고름)", // 글꼴에 U+2014 없음
                 Modifiers = new[] { M(ResearchStat.DefensePriorityRules, 1f) },
+            },
+            // ⑩-8 명소 등록 (2-3 표 "명소 등록 | 거주환경 (Lv.5) | 해 봄: 2단계 탑승 체험 1회" · 2-6 표 "정거장 행사 | 없음 | 명소 등록 → 정거장 행사") — 탑승 체험 넷이 앉는 순간 남기는 키
+            new Def
+            {
+                File = "LR_LandmarkRegistry", Name = "명소 등록", Category = ResearchCategory.Habitation, Kind = LinkedResearchKind.Experience,
+                Key = ExperienceKeys.Ride2, Condition = "2단계 탑승 체험 (관람차 · 회전목마 · 후룸 · 은하철도) 1회", Bracket = City,
+                Description = "타 본 탈것 모듈 종류마다 이민선 승객 +1 (그 모듈이 가동 중일 때 · 최대 +4)", // 글꼴에 U+2014 없음 · 최대 = 설정 기본값 (RidePassengerMax)
+                Modifiers = new[] { M(ResearchStat.ImmigrantPerRide, 1f) },
+            },
+            // ⑩-8 정거장 행사 (2-3 표 "정거장 행사 | 거주환경 (Lv.5) | 모듈: 문화 센터 계통 + 명소 등록 | R14") — 모듈 가동형 (문화 센터 · 시민 회관 중 하나 가동) · 명소 등록 뒤
+            new Def
+            {
+                File = "LR_StationEvents", Name = "정거장 행사", Category = ResearchCategory.Habitation, Kind = LinkedResearchKind.Module,
+                Module = "MD_Evo_CultureCenter", Line = new[] { "MD_Evo_CivicHall" }, After = "LR_LandmarkRegistry", Bracket = City, Row = 5, // 줄 = Lv.5 (설계 표 · 선행 명소 등록과 같은 줄 — 자동이면 문화 센터 레시피 공개 Lv.2라 선행보다 아래에 놓였음)
+                Description = "명소 (드론 정비창 · 요새 포대) 정보 창에서 정거장 행사: 만족도 +4 · 2분 동안 상한 +8 · 그동안 그 모듈은 쉼 (예보 중에는 못 엶 · 다시 열기까지 6분)", // 글꼴에 U+2014 없음 · 수치 = 설정 기본값
+                Modifiers = new[] { M(ResearchStat.StationEvents, 1f) },
             },
         };
 
@@ -282,6 +319,7 @@ namespace SpaceStation.Editor
                         Debug.LogWarning($"[LinkedResearchSetup] {def.File}: 필요 모듈 {def.Module} 없음");
                 }
                 Apply(asset, def, module);
+                asset.EditorSetLine(LoadLine(def), LoadAfter(def)); // ⑩-8 계통 · 선행 (없으면 빈 목록 · null — 앞에 만든 에셋을 찾으므로 선행이 먼저 오게)
                 EditorUtility.SetDirty(asset);
                 list.Add(asset);
             }
@@ -296,9 +334,62 @@ namespace SpaceStation.Editor
             config.EditorSetPowerOrder(PowerOrderGrade); // ⑩-4 무료 몫 등급 (전력이 모자랄 때 끄는 차례 카드)
             config.EditorSetImmigrationForecast(ImmigrationForecastGrade); // ⑩-5 무료 몫 등급 (자원 창 인구 줄 끝 다음 이민선)
             config.EditorSetDefenseTarget(DefenseTargetGrade); // ⑩-7 무료 몫 등급 (포탑 · 방어망이 지금 노리는 대상)
+            config.EditorSetLandmarkEvents(LoadVenues(), LoadFestivalPolicy()); // ⑩-8 명소 · 축제 정책 (수치는 설정 기본값)
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
             Debug.Log($"[LinkedResearchSetup] 연계 연구 첫 묶음 {Defs.Length}개 + 새 기능 {FeatureDefs.Length}개 + 자동화 줄 {AutomationDefs.Length}개 · 구간 표 {Brackets.Length}줄 · 목록 {list.Count}개 완료");
+        }
+
+        /// <summary>⑩-8 계통 모듈 에셋 (정의 차례, 없는 것은 경고하고 뺌).</summary>
+        public static List<ModuleData> LoadLine(Def def)
+        {
+            var list = new List<ModuleData>();
+            if (def.Line == null)
+                return list;
+            foreach (var name in def.Line)
+            {
+                var module = AssetDatabase.LoadAssetAtPath<ModuleData>($"{EvolvedDir}/{name}.asset");
+                if (module != null)
+                    list.Add(module);
+                else
+                    Debug.LogWarning($"[LinkedResearchSetup] {def.File}: 계통 모듈 {name} 없음");
+            }
+            return list;
+        }
+
+        /// <summary>⑩-8 선행 연계 연구 에셋 (없으면 null + 경고).</summary>
+        public static LinkedResearchData LoadAfter(Def def)
+        {
+            if (string.IsNullOrEmpty(def.After))
+                return null;
+            var after = AssetDatabase.LoadAssetAtPath<LinkedResearchData>($"{ResearchDir}/{def.After}.asset");
+            if (after == null)
+                Debug.LogWarning($"[LinkedResearchSetup] {def.File}: 선행 연계 연구 {def.After} 없음");
+            return after;
+        }
+
+        /// <summary>⑩-8 명소 모듈 에셋 (<see cref="EventVenues"/> 차례, 없는 것은 경고하고 뺌).</summary>
+        public static List<ModuleData> LoadVenues()
+        {
+            var list = new List<ModuleData>();
+            foreach (var name in EventVenues)
+            {
+                var module = AssetDatabase.LoadAssetAtPath<ModuleData>($"{EvolvedDir}/{name}.asset");
+                if (module != null)
+                    list.Add(module);
+                else
+                    Debug.LogWarning($"[LinkedResearchSetup] 정거장 행사 명소 {name} 없음");
+            }
+            return list;
+        }
+
+        /// <summary>⑩-8 축제 정책 에셋 (없으면 경고 · null = 배율 없음).</summary>
+        public static PolicyData LoadFestivalPolicy()
+        {
+            var policy = AssetDatabase.LoadAssetAtPath<PolicyData>(EventFestivalPolicy);
+            if (policy == null)
+                Debug.LogWarning($"[LinkedResearchSetup] 축제 정책 {EventFestivalPolicy} 없음");
+            return policy;
         }
 
         /// <summary>첫 묶음 에셋 이름인지 (봇 · 시험).</summary>
@@ -355,6 +446,13 @@ namespace SpaceStation.Editor
                 var l = ScriptableObject.CreateInstance<LinkedResearchData>();
                 l.name = def.File;
                 Apply(l, def, !string.IsNullOrEmpty(def.Module) && modules != null ? modules(def.Module) : null);
+                var line = new List<ModuleData>();
+                if (def.Line != null && modules != null)
+                    foreach (var name in def.Line)
+                        if (modules(name) is ModuleData m)
+                            line.Add(m);
+                var after = string.IsNullOrEmpty(def.After) ? null : list.Find(x => x.name == def.After); // ⑩-8 선행 = 이 목록 안 앞 정의
+                l.EditorSetLine(line, after);
                 list.Add(l);
             }
             return list;

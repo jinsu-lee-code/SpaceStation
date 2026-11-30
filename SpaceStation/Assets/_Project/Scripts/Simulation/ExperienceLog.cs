@@ -23,6 +23,11 @@ namespace SpaceStation.Simulation
         public const string BranchCut = "branch-cut";
         /// <summary>2단계 탑승 체험 (관람차 · 회전목마 · 후룸 · 은하철도에 탐).</summary>
         public const string Ride2 = "ride:2";
+        /// <summary>
+        /// 연구 화면 ⑩-8 명소 등록: 탄 탈것 모듈 종류 앞머리 — 뒤에 모듈 에셋 이름 (<see cref="RideAt"/>, 예 ride:2:MD_Evo_FoodFactory).
+        /// <see cref="Ride2"/>와 함께 남음 (탈것 승객 연구가 있는 판만 — <c>LandmarkEventSystem.MarkRide</c>).
+        /// </summary>
+        public const string RidePrefix = "ride:2:";
         /// <summary>직함 승진 (오른 주민 한 명마다 1).</summary>
         public const string Promotion = "promotion";
         /// <summary>미니게임 한 판 완료 앞머리 — 뒤에 체험 id (<see cref="Game"/>).</summary>
@@ -35,6 +40,9 @@ namespace SpaceStation.Simulation
 
         /// <summary>미니게임 완료 키 (예 game:starfall).</summary>
         public static string Game(string id) => GamePrefix + id;
+
+        /// <summary>⑩-8 그 탈것 모듈 종류를 탄 기록 키 (모듈 에셋 이름, 예 ride:2:MD_Evo_FoodFactory).</summary>
+        public static string RideAt(string moduleAssetName) => RidePrefix + moduleAssetName;
     }
 
     /// <summary>

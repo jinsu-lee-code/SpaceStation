@@ -165,7 +165,8 @@ namespace SpaceStation.UI
                 case "repair":
                     return $"<b>{HudTheme.Icon("repair")} 수리 슬롯</b>\n수리 중 {damage.RepairingCount} / {damage.RepairCapacity} · 대기 {damage.Queue.Count}\n<color={HudText.Muted}>정비 베이로 슬롯을 늘릴 수 있습니다</color>";
                 case "satisfaction":
-                    return $"<b>{HudTheme.Icon("satisfaction")} 만족도</b> {pop.Satisfaction:0} · 상한 {pop.SatisfactionCap:0}\n<color={HudText.Muted}>상한 = 요구 충족 · 특성 · 정책 · 집 환경. 상한을 넘으면 그쪽으로 내려갑니다</color>";
+                    return $"<b>{HudTheme.Icon("satisfaction")} 만족도</b> {pop.Satisfaction:0} · 상한 {pop.SatisfactionCap:0}\n<color={HudText.Muted}>상한 = 요구 충족 · 특성 · 정책 · 집 환경. 상한을 넘으면 그쪽으로 내려갑니다</color>"
+                           + LandmarkEventUi.CapLine(_station != null ? _station.Simulation : null); // 연구 화면 ⑩-8 정거장 행사 중이면 한 줄 (아니면 "")
                 case "req.next":
                 case "req.pop":
                 case "req.mod":

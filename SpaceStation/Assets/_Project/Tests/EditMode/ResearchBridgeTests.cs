@@ -496,6 +496,8 @@ namespace SpaceStation.Tests
                 "ImmigrationForecast",
                 // 연구 화면 ⑩-7 요격 교범 (53)
                 "DefensePriorityRules",
+                // 연구 화면 ⑩-8 정거장 행사 (54) · 명소 등록 (55)
+                "StationEvents", "ImmigrantPerRide",
             };
             var values = (ResearchStat[])Enum.GetValues(typeof(ResearchStat));
             Assert.GreaterOrEqual(values.Length, expected.Length, "값을 지우지 않음");
@@ -512,6 +514,8 @@ namespace SpaceStation.Tests
             Assert.AreEqual(51, (int)ResearchStat.RepairPriorityRules, "LR_RepairOrder 에셋 값 (⑩-3)");
             Assert.AreEqual(52, (int)ResearchStat.ImmigrationForecast, "LR_OnTimeService 에셋 값 (⑩-5)");
             Assert.AreEqual(53, (int)ResearchStat.DefensePriorityRules, "LR_InterceptManual 에셋 값 (⑩-7)");
+            Assert.AreEqual(54, (int)ResearchStat.StationEvents, "LR_StationEvents 에셋 값 (⑩-8)");
+            Assert.AreEqual(55, (int)ResearchStat.ImmigrantPerRide, "LR_LandmarkRegistry 에셋 값 (⑩-8)");
         }
 
         // ---------------- 도우미 ----------------
