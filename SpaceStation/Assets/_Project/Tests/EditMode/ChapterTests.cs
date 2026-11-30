@@ -407,6 +407,19 @@ namespace SpaceStation.Tests
             Assert.IsFalse(ChapterSystem.TryReadRun("{\"Index\":1}", out _, out _, out _), "판 번호가 없는 이전 저장");
         }
 
+        /// <summary>
+        /// main M-408 합친 뒤 (사용자 결정 2026-11-30): 캠페인 자동 수리 = 판이 엶 + 켬 + 예전처럼 보호선 무시.
+        /// 자동화 규칙 (⑨)이 장 시스템보다 먼저 붙어야 켜짐 — 순서가 바뀌면 옛 이름 (<c>Automation.AutoRepair</c>)이 조용히 무시됨.
+        /// </summary>
+        [Test]
+        public void Campaign_AutoRepair_GrantedOn_IgnoresReserve()
+        {
+            var sim = Sim();
+            Assert.IsTrue(sim.AutomationRules.AutoRepairGranted, "장 시스템이 연구 없이 엶");
+            Assert.IsTrue(sim.AutomationRules.AutoRepair.Enabled && sim.Automation.AutoRepair, "켬");
+            Assert.IsFalse(sim.AutomationRules.AutoRepairKeepsReserve, "예전처럼 보호선을 따지지 않음 (파손 수리 우선)");
+        }
+
         /// <summary>13-8 ③ 보완 (사용자 결정 2026-10-25): 불빛이 줄어드는 시간을 3으로 나눈 지점마다 한 번 코어 혼잣말("코어 · ") · 불러온 뒤 지난 단계를 다시 알리지 않음.</summary>
         [Test]
         public void EarthDimmed_NoticesPerStep_NotRepeatedAfterLoad()

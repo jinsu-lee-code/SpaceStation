@@ -108,6 +108,8 @@ namespace SpaceStation.Simulation
             RunId = Guid.NewGuid().ToString("N");
             Sim.ProgressLabel = ProgressText; // main M-44: 이어하기 · 저장 목록 · 로딩 화면 "3장 · 무리 합류"
             Sim.Automation.AutoRepair = true; // 14-3 보완 (main M-125 고리): 정비 자동화 연구 뒤 파손 등록은 코어가 맡음 (창에서 끌 수 있음)
+            if (Sim.AutomationRules != null) // main M-408 (⑨ 자동 수리 규칙으로 합침): 캠페인은 예전처럼 보호선을 따지지 않음 — 파손 수리가 우선 (사용자 결정 2026-11-30)
+                Sim.AutomationRules.AutoRepairKeepsReserve = false;
             Sim.Events.MinGapAfterEnd = _config.TimedEventGap;
             HookRecipes();
         }

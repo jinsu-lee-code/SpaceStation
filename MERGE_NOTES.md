@@ -4282,3 +4282,9 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드 (M-125 합침은 main만 — tycoon엔 M-125 없음). tycoon만: `LR_AutoRuleExpansion` · `LR_AutoRepair` · `LR_LearningPath` · `ResearchExpansionConfig` 자동화 칸 · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.
+
+### `narrative` 합칠 때
+- [x] 2026-11-30 M-406 ~ M-408 함께 합침 (`ecbc74e7`) · 서사판 Unity EditMode 전체 1016 통과 (main에서 못 돌린 시험)
+- [x] `StationSimulation` 충돌: **자동화 규칙 (⑨)을 장 시스템보다 먼저** 붙임 — 옛 이름 `Automation.AutoRepair`는 규칙이 없으면 조용히 무시돼, 장 시스템이 먼저면 캠페인 자동 수리가 꺼진 채였음 (시험 `ChapterTests.Campaign_AutoRepair_GrantedOn_IgnoresReserve`)
+- [x] 자동 수리 보호선: 사용자 결정 2026-11-30 = **예전처럼 무시** (`ChapterSystem.OnAttached` 한 줄)
+- [x] 새 화면 판 고리: 상태 칩 ("기록 조각 N") · `ShowBridges` 고리 = 공통 대기 13번 `b36355da`, 서사판 = 다리 숨김 (사용자 결정 — 캠페인 연구는 기록 조각 중심). `ShowAutomationRow`는 만들지 않음 (자동화 줄은 서사판에도 그대로 — 옛 창 자동화 단추 자리)
