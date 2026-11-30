@@ -52,6 +52,8 @@ namespace SpaceStation.Data
     ///   — 읽는 곳 = RepairPriority · DamageListView (수리 순서 규칙 = 수리 순서 연구).
     ///   ⑩-4 전력이 모자랄 때 끄는 차례 카드 (<see cref="PowerOrderGrade"/>, 기본 -1 = 없음) + 끄기 판단 값 (미리 보는 초 · 다시 켜는 기준 · 배터리 남김 · 추세 · 알림 간격)
     ///   — 읽는 곳 = PowerPrioritySystem (미리 끄기 = 부하 분산 다리).
+    ///   ⑩-5 자원 창 인구 줄 끝 "다음 이민선 m:ss" (<see cref="ImmigrationForecastGrade"/>, 기본 -1 = 없음) + 정시 운행 연구의 도착 전 알림 카드 초 (<see cref="ImmigrationNoticeSeconds"/>)
+    ///   — 읽는 곳 = ImmigrationForecast · ImmigrationSystem (승객 수 · 특성 = 정시 운행 연구).
     /// 메뉴 SpaceStation/Research/Setup Expansion이 만든다 (구간 표 · 새 연계 연구는 판의 Setup Linked 메뉴).
     /// </summary>
     [CreateAssetMenu(menuName = "SpaceStation/Research Expansion Config", fileName = "ResearchExpansionConfig")]
@@ -85,6 +87,8 @@ namespace SpaceStation.Data
         [SerializeField, Min(-1)] private int _repairListGrade = -1;
         [Tooltip("⑩-4 전력 배분: 자원 창 전력 줄을 눌러 \"전력이 모자랄 때 끄는 차례\"를 고르는 작은 카드가 생기는 등급 인덱스 (한 번 닿은 가장 높은 등급 기준 — 2 = 중형). -1 = 없음 (기본 — 지금처럼 모두 함께 효율 저하, 부하 분산 다리를 익히면 열림)")]
         [SerializeField, Min(-1)] private int _powerOrderGrade = -1;
+        [Tooltip("⑩-5 이민선 예보: 자원 창 인구 줄 끝에 다음 이민선까지 남은 시간 (마우스 = 포트 · 내릴 조건)이 생기는 등급 인덱스 (한 번 닿은 가장 높은 등급 기준 — 4 = 도시). -1 = 없음 (기본 — 지금처럼 1인칭 도착 안내판만, 정시 운행 연구를 익히면 열림)")]
+        [SerializeField, Min(-1)] private int _immigrationForecastGrade = -1;
 
         [Header("연구 화면 ⑩-2 다음 위험 예고 (2026-11-30, 설계 2-6 · 2-3 사고 대응 훈련)")]
         [Tooltip("\"사고 잦음\" 기준: 그 방에서 사고 종류가 뽑힐 무게가 이 값 이상인 종류가 있으면 칩 (보통 = 1, 환기 경보가 잦은 방 · 과열 방 화재 · 배전 범위 밖 차단기 = 2)")]
@@ -111,6 +115,10 @@ namespace SpaceStation.Data
         [SerializeField, Min(0.1f)] private float _powerTrendSeconds = 5f;
         [Tooltip("\"전력 부족: 차례대로 껐어요\" 알림 최소 간격 (초)")]
         [SerializeField, Min(0f)] private float _powerNoticeSeconds = 60f;
+
+        [Header("연구 화면 ⑩-5 이민선 예보 (2026-11-30, 설계 2-6 · 2-3 정시 운행)")]
+        [Tooltip("정시 운행 연구 (\"더 일찍\"): 이민선이 이 초 안으로 다가오면 알림 카드 한 번 (승객 수 · 특성 · 내릴 수 있는지). 0 = 알림 없음")]
+        [SerializeField, Min(0f)] private float _immigrationNoticeSeconds = 30f;
 
         public IReadOnlyList<LinkedResearchData> Linked => _linked;
         public IReadOnlyList<BridgeResearchData> Bridges => _bridges;
@@ -149,6 +157,10 @@ namespace SpaceStation.Data
         public float PowerTrendSeconds => Mathf.Max(0.1f, _powerTrendSeconds);
         /// <summary>⑩-4 "차례대로 껐어요" 알림 최소 간격 (초).</summary>
         public float PowerNoticeSeconds => Mathf.Max(0f, _powerNoticeSeconds);
+        /// <summary>⑩-5 무료 몫: 자원 창 인구 줄 끝 "다음 이민선 m:ss"가 생기는 등급 인덱스 (-1 = 없음).</summary>
+        public int ImmigrationForecastGrade => _immigrationForecastGrade;
+        /// <summary>⑩-5 정시 운행: 도착 이 초 전에 알림 카드 한 번 (0 = 알림 없음).</summary>
+        public float ImmigrationNoticeSeconds => Mathf.Max(0f, _immigrationNoticeSeconds);
 
         /// <summary>그 구간 (정거장 등급 인덱스)의 표 한 줄. 없거나 0이면 null.</summary>
         public LinkedBracket BracketFor(int grade)
@@ -248,6 +260,18 @@ namespace SpaceStation.Data
             _powerBatteryReserve = Mathf.Clamp01(reserve);
             _powerTrendSeconds = Mathf.Max(0.1f, trendSeconds);
             _powerNoticeSeconds = Mathf.Max(0f, noticeSeconds);
+        }
+
+        /// <summary>연구 화면 ⑩-5 이민선 예보 등급만 바꿈 (-1 = 없음). 알림 초는 그대로 (기본값 = 두 판 공통).</summary>
+        public void EditorSetImmigrationForecast(int grade)
+        {
+            _immigrationForecastGrade = Mathf.Max(-1, grade);
+        }
+
+        /// <summary>연구 화면 ⑩-5 정시 운행 도착 전 알림 초 (시험 · 판 메뉴용, 0 = 알림 없음).</summary>
+        public void EditorSetImmigrationNotice(float seconds)
+        {
+            _immigrationNoticeSeconds = Mathf.Max(0f, seconds);
         }
 #endif
     }

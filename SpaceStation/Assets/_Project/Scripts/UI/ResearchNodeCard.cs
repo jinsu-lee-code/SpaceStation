@@ -118,6 +118,8 @@ namespace SpaceStation.UI
                 case ResearchStat.ResearchQueueSlots: label = "연구 대기열 칸"; kind = Kind.Plain; return;
                 // ⑩-3 수리 자동 우선순위 (2026-11-30)
                 case ResearchStat.RepairPriorityRules: label = "수리 순서 규칙"; kind = Kind.Flag; return;
+                // ⑩-5 이민선 예보 (2026-11-30)
+                case ResearchStat.ImmigrationForecast: label = "이민선 예보"; kind = Kind.Flag; return;
                 default: label = stat.ToString(); kind = Kind.Plain; return;
             }
         }

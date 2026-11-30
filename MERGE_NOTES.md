@@ -4401,3 +4401,18 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드. tycoon만: `_powerOrderGrade` = 2 (중형) · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.
+
+
+## M-417. 연구 화면 ⑩-5 — 이민선 예보 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30, 모두 추천안): 자리 = 자원 창 인구 줄 끝 · 더 일찍 = 도착 30초 전 알림 카드 · 어긋나면 "지금 그대로면" 예보 (결과 그대로) · 못 내리면 "▲ 2/4명" + 경고 카드.
+
+- 새 파일 `Simulation/ImmigrationForecast` · `UI/ImmigrationForecastUi` · 시험 `ImmigrationForecastTests` 5
+- `ResearchStat.ImmigrationForecast` = **52** (끝에 덧붙임 — main 열거도 52), `ImmigrationSystem` (main의 `IArrivalSchedule` 그대로 3-way) · `ResidentRoster` 명단 난수 = `CopyableRandom` (씨앗 없음 = System.Random()과 같은 수열, 봇은 `ResidentRandom01` 그대로) → 복사본으로 새 주민 특성을 미리 굴림 (결과 · 세이브 그대로)
+- 무료 몫 등급 = `ResearchExpansionConfig._immigrationForecastGrade` (**main 기본 −1 = 없음**), 알림 초 `_immigrationNoticeSeconds`. 연구 몫 = tycoon `LR_OnTimeService` (main에 없음 → 화면 그대로). 서사판 도착 일정 (`IArrivalSchedule`)을 쓰는 판에서 예보가 맞는지는 서사판 확인 몫.
+- 개발 메뉴: On-Time Service: Mark Experience · Immigration: Next Ship In 35 Seconds · Immigration: Log Forecast
+
+**확인 (tycoon)**: EditMode 1029 통과, 3번 슬롯 플레이 (인구 줄 끝 "0:35 · ▲ 0/4명"). main = port8 (12 복사 + 5 3-way, 충돌 0) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `LR_OnTimeService` · `_immigrationForecastGrade` = 4 (도시) · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.

@@ -24,6 +24,11 @@ namespace SpaceStation.Simulation
         public ResidentConfig Residents;
         /// <summary>주민 이름·특성 난수 [0, 1). null이면 시스템 난수 (이벤트 난수 순서와 분리).</summary>
         public Func<float> ResidentRandom01;
+        /// <summary>
+        /// 연구 화면 ⑩-5: 주민 이름·특성 난수를 복사할 수 있는 난수로 (시험이 씨앗을 줄 때 — 있으면 <see cref="ResidentRandom01"/>보다 먼저, 명단에만).
+        /// 둘 다 null이면 시뮬레이션이 씨앗 없는 <see cref="CopyableRandom"/>을 만듦 (System.Random과 같은 수열) → 이민선 예보가 복사본으로 승객 특성을 미리 굴림.
+        /// </summary>
+        public CopyableRandom ResidentRng;
         /// <summary>12-3 합성 레시피 (null이면 합성 시스템 없음 = 이전과 같은 결과).</summary>
         public IReadOnlyList<RecipeData> Recipes;
         /// <summary>12-3c 등급 위기(유성우 등) 전용 난수 [0, 1). null이면 시스템 난수 (이벤트 난수 순서와 분리, 봇은 시드 고정).</summary>
@@ -353,13 +358,17 @@ namespace SpaceStation.Simulation
             if (settings.Residents != null)
             {
                 Func<float> residentRandom = settings.ResidentRandom01;
-                if (residentRandom == null)
+                CopyableRandom residentRng = settings.ResidentRng;
+                if (residentRng == null && residentRandom == null)
+                    residentRng = new CopyableRandom(); // ⑩-5: System.Random()과 같은 수열 (씨앗 = 시각) + 복사 가능 — 이민선 예보가 복사본으로 미리 굴림
+                if (residentRng != null)
                 {
-                    var rng = new Random();
+                    var rng = residentRng;
                     residentRandom = () => (float)rng.NextDouble();
                 }
                 Residents = new ResidentRoster(settings.Residents, residentRandom)
                 {
+                    RandomSource = residentRng, // ⑩-5 이민선 예보 (설정이 난수 함수만 주면 null = 승객 수까지만)
                     Grid = Grid,
                     Connectivity = Connectivity,
                     Running = IsRunning, // 연구 화면 ⑧ 비상 연결 유예 중인 집 · 환경 모듈도 가동

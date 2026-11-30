@@ -335,5 +335,98 @@ namespace SpaceStation.Editor
         [MenuItem(DevBalancing, true)]
         [MenuItem(DevPowerLog, true)]
         private static bool ValidatePower() => PlaySim() != null;
+
+        // ---------------- ⑩-5 이민선 예보 (2026-11-30) ----------------
+
+        private const string DevOnTime = "SpaceStation/Research/Dev - On-Time Service: Mark Experience";
+        private const string DevShipSoon = "SpaceStation/Research/Dev - Immigration: Next Ship In 35 Seconds";
+        private const string DevShipLog = "SpaceStation/Research/Dev - Immigration: Log Forecast";
+
+        /// <summary>
+        /// ⑩-5 확인용: 효과가 이민선 예보 (<see cref="SpaceStation.Data.ResearchStat.ImmigrationForecast"/>)인 해 봄형 연계 연구 (정시 운행 = 궤도 도시 궤도열차 멈추기 1회)의
+        /// 해 봄 기록을 채움 (위 메뉴와 같은 길 — 기록만 넣고 연구 확장이 듣고 켬). 해 봄 대기가 켜진 판 (tycoon)은 건설이 줄 레벨 (대륙 줄 = Lv.7)에 닿아야 켜짐.
+        /// </summary>
+        [MenuItem(DevOnTime)]
+        private static void MarkOnTime()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.Experience == null || sim.ResearchExpansion == null)
+                return;
+            int marked = 0, found = 0;
+            foreach (var l in sim.ResearchExpansion.Linked)
+            {
+                if (l == null || !l.IsExperience || !ImmigrationForecastUi.IsGiver(l))
+                    continue;
+                found++;
+                if (sim.ResearchExpansion.IsDone(l))
+                    continue;
+                foreach (var key in l.ExperienceKeyList)
+                {
+                    int missing = l.ExperienceCount - sim.Experience.Count(key);
+                    if (missing <= 0)
+                        continue;
+                    sim.Experience.Mark(key, missing);
+                    marked++;
+                }
+            }
+            UnityEngine.Debug.Log(found == 0 ? "[ResearchScreen] 개발: 이 판에 정시 운행 연구가 없음"
+                : marked > 0 ? "[ResearchScreen] 개발: 정시 운행 해 봄 기록을 채움 (켜지려면 건설이 그 줄 레벨에 닿아야 할 수 있음 — 연구 화면 건설 연계 가지)"
+                : "[ResearchScreen] 개발: 정시 운행은 이미 켜졌거나 기록이 다 있음");
+        }
+
+        /// <summary>
+        /// ⑩-5 확인용: 다음 이민선까지 35초로 (여객 도킹 포트가 가동 중일 때만). 정시 운행을 익혔으면 5초 뒤 (30초 전) 알림 카드, 35초 뒤 실제 도착 → 예보와 견줌.
+        /// </summary>
+        [MenuItem(DevShipSoon)]
+        private static void ShipSoon()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.Immigration == null)
+                return;
+            sim.Immigration.DevSetTimeLeft(35f);
+            UnityEngine.Debug.Log(sim.Immigration.TimeLeft < 0f
+                ? "[Immigration] 개발: 포트 시계가 안 돎 (가동 중인 여객 도킹 포트 없음 · 서사판 시계)"
+                : $"[Immigration] 개발: 다음 이민선 {sim.Immigration.TimeLeft:0.#}초 · 예보 {(SpaceStation.Simulation.ImmigrationForecast.Shown(sim) ? "보임 (자원 창 인구 줄 끝)" : "안 보임 (판 데이터 등급 전 · 정시 운행 전)")}");
+        }
+
+        /// <summary>⑩-5 확인용: 지금 예보 (남은 시간 · 승객 · 내림 · 승객마다 특성)를 콘솔에 — 보이는지와 상관없이 (정시 운행 전이면 남은 시간까지).</summary>
+        [MenuItem(DevShipLog)]
+        private static void LogShip()
+        {
+            var sim = PlaySim();
+            if (sim == null)
+                return;
+            var o = new SpaceStation.Simulation.ImmigrationOutlook();
+            if (!SpaceStation.Simulation.ImmigrationForecast.TryGet(sim, o))
+            {
+                UnityEngine.Debug.Log("[Immigration] 개발: 예보 없음 (포트 시계가 안 돎)");
+                return;
+            }
+            var config = sim.Residents != null ? sim.Residents.Config : null;
+            var sb = new System.Text.StringBuilder();
+            sb.Append($"[Immigration] 개발: 보임 {SpaceStation.Simulation.ImmigrationForecast.Shown(sim)} (등급 {SpaceStation.Simulation.ImmigrationForecast.FreeUnlocked(sim)} · 정시 운행 {o.Detailed}) · ")
+              .Append($"다음 {o.TimeLeft:0.#}초 · 포트 {o.Ports} · 간격 {o.Interval:0.#}초 · 빈 집 {o.Room} · 만족도 {o.Satisfaction:0.#}/{o.MinSatisfaction:0}");
+            if (o.Detailed)
+            {
+                sb.Append($" · 승객 {o.Passengers} · 내림 {o.Landing} · 특성 미리 {o.TraitsKnown} · 귀환 가능 {o.ReturnPossible}");
+                if (o.TraitsKnown)
+                    for (int i = 0; i < o.Passengers; i++)
+                    {
+                        sb.Append("\n  ").Append(i + 1).Append(". ");
+                        var traits = o.TraitsOf(i);
+                        for (int k = 0; k < traits.Count; k++)
+                            sb.Append(k > 0 ? " · " : "").Append(SpaceStation.Simulation.ImmigrationForecast.TraitName(config, traits[k]));
+                        if (traits.Count == 0)
+                            sb.Append("특성 없음");
+                    }
+                sb.Append("\n  알림 글: ").Append(SpaceStation.Simulation.ImmigrationForecast.NoticeText(o, config));
+            }
+            UnityEngine.Debug.Log(sb.ToString());
+        }
+
+        [MenuItem(DevOnTime, true)]
+        [MenuItem(DevShipSoon, true)]
+        [MenuItem(DevShipLog, true)]
+        private static bool ValidateImmigration() => PlaySim() != null;
     }
 }

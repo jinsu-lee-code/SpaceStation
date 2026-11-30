@@ -347,6 +347,7 @@ namespace SpaceStation.UI
                 case ResearchStat.AutoRepair: return "repair";
                 case ResearchStat.ResearchQueueSlots: return "research";
                 case ResearchStat.RepairPriorityRules: return "repair"; // ⑩-3 수리 순서 (2026-11-30)
+                case ResearchStat.ImmigrationForecast: return "adj_ship"; // ⑩-5 정시 운행 (방 상태 화면 "이민선" 칩과 같은 그림)
                 default: return fallback;
             }
         }
