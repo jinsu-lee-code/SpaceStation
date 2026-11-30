@@ -210,6 +210,9 @@ namespace SpaceStation.UI
                     return $"{ModuleName(linked)} 가동 중일 때 연구 가능";
                 case ExpansionStartResult.LevelTooLow:
                     int row = sim?.ResearchExpansion != null ? sim.ResearchExpansion.RowOf(linked) : 1;
+                    var field = linked != null && sim != null ? sim.Research.Find(linked.Category) : null;
+                    if (field != null && field.MaxLevel <= 1 && row <= 1) // ⑨ 자동화 줄: 줄 = 한 단계짜리 정비 자동화
+                        return $"{field.DisplayName} 연구 뒤에 시작 가능";
                     return Cached(LinkedLevelText, row, n => $"이 분야 Lv.{n} 필요");
                 case ExpansionStartResult.ComingSoon:
                     return "준비 중";

@@ -44,6 +44,7 @@ namespace SpaceStation.Data
     /// - 연계 연구(<see cref="LinkedResearchData"/>): 특정 상위 모듈이 가동 중일 때만 연구 · 효과 (일반 연구 슬롯을 씀).
     /// - 통합 연구(<see cref="BridgeResearchData"/>, 연구 화면 ①): 이웃 두 분야가 Lv.3 · Lv.6이면 1차 · 2차 (일반 연구 슬롯을 씀).
     /// - 연구 화면 ⑧ 연계 연구 구간 표 (<see cref="LinkedBracket"/>): 구간이 있는 연계 연구의 바깥 비용 · 해 봄형 줄. 비면 구간 없음 (지금과 같음).
+    /// - 연구 화면 ⑨ 자동화 줄 닿는 거리 (<see cref="AutomationReach"/>, 0 = 정거장 전체) · 정거장 전체 모듈 (<see cref="AutomationHub"/>, AI 중추) — 읽는 곳 = AutomationSystem.
     /// 메뉴 SpaceStation/Research/Setup Expansion이 만든다 (구간 표 · 새 연계 연구는 판의 Setup Linked 메뉴).
     /// </summary>
     [CreateAssetMenu(menuName = "SpaceStation/Research Expansion Config", fileName = "ResearchExpansionConfig")]
@@ -62,11 +63,21 @@ namespace SpaceStation.Data
         [Tooltip("연구 화면 ⑧ 해 봄으로 무료로 켜지는 것도 그 분야가 줄 레벨에 닿을 때까지 기다림 (끔 = 해 보면 레벨과 상관없이 바로 켜짐 — 기본, 숙제가 되지 않게 R12 조건 2)")]
         [SerializeField] private bool _experienceWaitsForRow;
 
+        [Header("연구 화면 ⑨ 자동화 줄 (2026-11-30, 설계 2-5 · SPLIT 3-1 U3 \"범위 = 반경 / 정거장 전체\")")]
+        [Tooltip("정비 규칙 확장 (분류 규칙) · 자동 수리가 닿는 거리 (칸, 그 연구의 필요 모듈 둘레 — 가로 · 세로 · 높이 각각). 0 = 정거장 전체 (기본, 정비 규칙 1과 같음)")]
+        [SerializeField, Min(0)] private int _automationReach;
+        [Tooltip("이 모듈이 가동 중이면 닿는 거리와 상관없이 정거장 전체 (AI 중추). 비면 없음")]
+        [SerializeField] private ModuleData _automationHub;
+
         public IReadOnlyList<LinkedResearchData> Linked => _linked;
         public IReadOnlyList<BridgeResearchData> Bridges => _bridges;
         public int ShadowLevelOffset => _shadowLevelOffset;
         public IReadOnlyList<LinkedBracket> LinkedBrackets => _linkedBrackets;
         public bool ExperienceWaitsForRow => _experienceWaitsForRow;
+        /// <summary>⑨ 분류 규칙 · 자동 수리가 닿는 거리 (칸, 0 = 정거장 전체).</summary>
+        public int AutomationReach => _automationReach;
+        /// <summary>⑨ 가동 중이면 정거장 전체로 닿게 하는 모듈 (AI 중추, null = 없음).</summary>
+        public ModuleData AutomationHub => _automationHub;
 
         /// <summary>그 구간 (정거장 등급 인덱스)의 표 한 줄. 없거나 0이면 null.</summary>
         public LinkedBracket BracketFor(int grade)
@@ -110,6 +121,13 @@ namespace SpaceStation.Data
         {
             _linkedBrackets = brackets;
             _experienceWaitsForRow = experienceWaitsForRow;
+        }
+
+        /// <summary>연구 화면 ⑨ 자동화 줄 닿는 거리 · 정거장 전체 모듈만 바꿈.</summary>
+        public void EditorSetAutomation(int reach, ModuleData hub)
+        {
+            _automationReach = Mathf.Max(0, reach);
+            _automationHub = hub;
         }
 #endif
     }

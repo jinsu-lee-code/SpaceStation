@@ -56,7 +56,7 @@ namespace SpaceStation.Simulation
         /// <summary>그 분야 지금 레벨 · 줄 레벨에 닿았는지.</summary>
         public int FieldLevel;
         public bool RowReached;
-        /// <summary>모듈 가동형: 필요한 모듈이 가동 중 (해 봄형 = false).</summary>
+        /// <summary>모듈 가동형: 필요한 모듈이 가동 중 (해 봄형 = false, ⑨ 처리 모듈을 정해 둔 해 봄형 = 그 모듈 — <see cref="ResearchExpansionSystem.NeedsModule"/>).</summary>
         public bool ModuleActive;
         /// <summary>진행률 (0 ~ 1), 켜짐 · 효과 꺼짐 = 1.</summary>
         public float Progress;
@@ -189,7 +189,7 @@ namespace SpaceStation.Simulation
             node.FieldLevel = fieldLevel;
             node.RowReached = fieldLevel >= node.RowLevel;
             ex.ExperienceProgress(l, out node.ExperienceHave, out node.ExperienceNeed);
-            node.ModuleActive = !l.IsExperience && ex.HasModule(l);
+            node.ModuleActive = ResearchExpansionSystem.NeedsModule(l) && ex.HasModule(l);
             if (node.CostFor != l)
             {
                 node.CostFor = l;
@@ -230,7 +230,7 @@ namespace SpaceStation.Simulation
                         node.Rate = project.Rate;
                     }
                     if (node.State == LinkedNodeState.Paused) // 모듈 가동형이 모듈을 잃음 · 아니면 연구소 슬롯 부족 (시스템 틱과 같은 판정)
-                        node.Reason = !l.IsExperience && !node.ModuleActive ? "필요 모듈이 가동 중이 아님" : "연구소 부족";
+                        node.Reason = ResearchExpansionSystem.NeedsModule(l) && !node.ModuleActive ? "필요 모듈이 가동 중이 아님" : "연구소 부족";
                     return;
             }
             node.Check = ex.CanStart(l);

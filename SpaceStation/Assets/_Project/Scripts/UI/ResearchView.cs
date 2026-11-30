@@ -389,7 +389,7 @@ namespace SpaceStation.UI
             _autoRebuild.GetComponentInChildren<TMP_Text>().SetText($"자동 재건축  {OnOff(auto.AutoRebuild)}");
             _threshold.SetText($"정비 기준 최대치 <b>{auto.Threshold:0}%</b>"); // 12-0: 최대 내구도 대비 %
             var jobs = auto.Plan();
-            _reserve.SetText(ReserveText(auto, jobs));
+            _reserve.SetText(AutomationSettingsCard.ReserveText(_sim, auto, jobs)); // ⑨ 새 화면 자동화 카드와 같은 글 (한곳)
             int rebuilds = 0;
             foreach (var job in jobs)
                 if (job.Rebuild)
@@ -404,39 +404,8 @@ namespace SpaceStation.UI
             _batch.interactable = jobs.Count > 0;
         }
 
-        /// <summary>
-        /// 자원 보호선을 개수로 (사용자 피드백 2026-10-15: "%"만으로는 정비가 왜 안 되는지 알기 어려움).
-        /// 예: "자원 보호선 40% · 금속 80개 이상은 남김 (지금 45)" — 금속과 지금 정비 비용에 드는 자원.
-        /// </summary>
-        private string ReserveText(MaintenanceAutomation auto, IReadOnlyList<MaintenanceAutomation.Job> jobs)
-        {
-            var sb = new StringBuilder($"자원 보호선 <b>{auto.ReserveRatio * 100f:0}%</b>");
-            if (auto.ReserveRatio <= 0f)
-                return sb.Append($"  <color={HudText.Muted}>· 남기지 않고 바로 정비</color>").ToString();
-            var types = new List<ResourceType> { ResourceType.Metal };
-            foreach (var a in auto.TotalCost(jobs))
-                if (ResourceSimulation.IsStock(a.Type) && !types.Contains(a.Type))
-                    types.Add(a.Type);
-            var res = _sim.Resources;
-            for (int i = 0; i < types.Count; i++)
-            {
-                var t = types[i];
-                float line = auto.ReserveLine(t), stock = res.GetStock(t);
-                string color = stock < line ? HudText.Orange : HudText.Muted;
-                sb.Append(i == 0 ? "  · " : " · ").Append($"<color={color}>{HudText.ResourceName(t)} {line:0}개 이상 남김 (지금 {stock:0})</color>");
-            }
-            return sb.ToString();
-        }
-
-        /// <summary>대기 사유: "금속을 80개 남겨 두느라 멈춤 · 35 더 모이면 정비 (보호선을 낮추면 바로)".</summary>
-        public static string WaitText(MaintenanceAutomation auto)
-        {
-            var t = auto.WaitingResource;
-            string name = HudText.ResourceName(t);
-            if (!ResourceSimulation.IsStock(t))
-                return $"{name}{SpaceStation.Interior.ResidentRequestRules.Particle(name, "이", "가")} 모자라 멈춤";
-            return $"{name}{SpaceStation.Interior.ResidentRequestRules.Particle(name, "을", "를")} {auto.ReserveLine(t):0}개 남겨 두느라 멈춤 · {Mathf.Ceil(auto.WaitingShortfall):0} 더 모이면 정비 (보호선을 낮추면 바로)";
-        }
+        /// <summary>대기 사유: "금속을 80개 남겨 두느라 멈춤 · 35 더 모이면 정비 (보호선을 낮추면 바로)" — ⑨ 새 화면 자동화 카드와 같은 글 (<see cref="AutomationSettingsCard.WaitText"/>, 상태 줄 알림도 이 이름으로 부름).</summary>
+        public static string WaitText(MaintenanceAutomation auto) => AutomationSettingsCard.WaitText(auto);
 
         private static string OnOff(bool on) => ResearchActions.OnOff(on);
 

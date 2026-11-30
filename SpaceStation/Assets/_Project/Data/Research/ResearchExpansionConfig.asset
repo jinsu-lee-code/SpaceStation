@@ -65,6 +65,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 031f53d5510c40469855a6fadd034502, type: 2}
   - {fileID: 11400000, guid: c3f1a7d25e8b4f6091a2b3c4d5e6f701, type: 2}
   - {fileID: 11400000, guid: 1e72898506db4eaaaef59dce3320c1ac, type: 2}
+  - {fileID: 11400000, guid: 07c3f07b356b4a04a764f6bd4923acd2, type: 2}
+  - {fileID: 11400000, guid: 58cfba96d1144ec9a1b6fc358432ff46, type: 2}
+  - {fileID: 11400000, guid: afbea0a7adca4b6bb070c0fca9290552, type: 2}
   _bridges:
   - {fileID: 11400000, guid: a3c71387a6724ff4f9c8430d9c00bb94, type: 2}
   - {fileID: 11400000, guid: 73fbbe1a2b0a3094386abb444edc7328, type: 2}
@@ -120,3 +123,5 @@ MonoBehaviour:
     PowerDemand: 26
     Duration: 300
   _experienceWaitsForRow: 1
+  _automationReach: 6
+  _automationHub: {fileID: 11400000, guid: 63d9698a18f185a4d932133d1670f558, type: 2}

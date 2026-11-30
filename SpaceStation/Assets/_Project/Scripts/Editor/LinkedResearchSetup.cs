@@ -16,6 +16,9 @@ namespace SpaceStation.Editor
     ///   현장 교범 · 사고 대응 훈련은 새 기능 ⑩이라 설명에 "(준비 중)" (값만, 읽는 곳 없음).
     /// - 해 봄 대기 (<see cref="ExperienceWaitsForRow"/>) = 켬 (사용자 결정 2026-11-30).
     /// - 냉각 순환 = 서사판 (main M-127)의 LR_CoolingLoop와 같은 이름 · guid (세이브 이름이 같게), 분야는 이 표대로 에너지 (main은 생산) · 비용은 구간 표.
+    /// - 연구 화면 ⑨ 자동화 줄 셋 (<see cref="AutomationDefs"/>, 설계 2-5 · 2-3 표 "자동화 줄", 2026-11-30): 분야 = 자동화, 줄 = 1 (① 정비 자동화를 마친 뒤),
+    ///   정비 규칙 확장 (모듈: 자동화 센터) · 자동 수리 (모듈: 정비 공창) = 구간 중형, 학습 경로 (해 봄: 뇌 미로 · 시냅스 각 1회 · 처리 모듈 = AI 중추) = 구간 대륙 · 효과는 새 기능 ⑩ (준비 중).
+    ///   목록 맨 뒤 (첫 묶음 다음). 연구 확장 설정의 자동화 닿는 거리 = 6칸 · 정거장 전체 모듈 = AI 중추 (사용자 결정 2026-11-30).
     /// </summary>
     public static class LinkedResearchSetup
     {
@@ -25,6 +28,11 @@ namespace SpaceStation.Editor
 
         /// <summary>구간 = 정거장 등급 인덱스 (StationGrades).</summary>
         public const int Mid = 2, City = 4, Continent = 6, Planet = 7;
+
+        /// <summary>⑨ 자동화 줄: 분류 규칙 · 자동 수리가 닿는 거리 (칸, 자동화 센터 · 정비 공창 둘레 — 사용자 결정 2026-11-30 "둘레 6칸 + AI 중추 가동 = 정거장 전체").</summary>
+        public const int AutomationReach = 6;
+        /// <summary>⑨ 가동 중이면 정거장 전체로 닿게 하는 모듈 (설계 2-5 "AI 중추 = 범위 정거장 전체").</summary>
+        public const string AutomationHub = "MD_Evo_AICore";
 
         /// <summary>해 봄으로 켜지는 것도 줄 레벨을 기다리는지 (사용자 결정 2026-11-30 "해 봤지만 그 분야 레벨이 줄 전이면 레벨에 닿을 때 켜짐" = 켬, 설정 SO 값).</summary>
         public const bool ExperienceWaitsForRow = true;
@@ -50,6 +58,8 @@ namespace SpaceStation.Editor
             public string Key, Condition;
             public int Count = 1;
             public int Bracket = Mid;
+            /// <summary>⑨ 줄 (0 = 자동, 자동화 줄 = 1 = 정비 자동화를 마친 뒤).</summary>
+            public int Row;
             public string Description;
             public ResearchModifier[] Modifiers;
         }
@@ -117,6 +127,45 @@ namespace SpaceStation.Editor
             },
         };
 
+        /// <summary>
+        /// ⑨ 자동화 줄 연계 연구 셋 (설계 2-5: ① 정비 자동화 → ② 정비 규칙 확장 → ③ 자동 수리 → ④ 학습 경로, 이 순서 = 줄 칸 순서).
+        /// 학습 경로 = 해 봄형 + 처리 모듈 (AI 중추 — 설계 2-3 "효과가 자동 처리면 그 처리를 하는 모듈이 가동 중일 때만"), 기록 = 뇌 미로 · 시냅스 둘 다 각 1회 (사용자 결정 2026-11-30, 쉼표 = 모두).
+        /// </summary>
+        public static readonly Def[] AutomationDefs =
+        {
+            new Def
+            {
+                File = "LR_AutoRuleExpansion", Name = "정비 규칙 확장", Category = ResearchCategory.Automation, Kind = LinkedResearchKind.Module,
+                Module = "MD_Evo_AutomationCenter", Bracket = Mid, Row = 1,
+                Description = "자동화 센터가 정비 규칙을 나눠 맡아 규칙 1 → 3칸 · 모듈 분류마다 다른 기준 (센터 둘레 · AI 중추가 있으면 정거장 전체, 자동화 줄 1번 칸에서 정함)",
+                Modifiers = new[] { M(ResearchStat.AutomationRuleSlots, 2f) },
+            },
+            new Def
+            {
+                File = "LR_AutoRepair", Name = "자동 수리", Category = ResearchCategory.Automation, Kind = LinkedResearchKind.Module,
+                Module = "MD_Evo_MaintenanceWorks", Bracket = Mid, Row = 1,
+                Description = "정비 공창 둘레의 파손을 수리 대기열에 저절로 등록 · 자원 보호선은 지킴 (AI 중추가 있으면 정거장 전체, 켜고 끄기는 자동화 줄 1번 칸)",
+                Modifiers = new[] { M(ResearchStat.AutoRepair, 1f) },
+            },
+            new Def
+            {
+                File = "LR_LearningPath", Name = "학습 경로", Category = ResearchCategory.Automation, Kind = LinkedResearchKind.Experience,
+                Key = string.Join(",", ExperienceKeys.Game("maze-run"), ExperienceKeys.Game("synapse")), Condition = "AI 중추에서 뇌 미로 · 시냅스 각 1회",
+                Module = "MD_Evo_AICore", Bracket = Continent, Row = 1,
+                Description = "AI 중추가 연구 순서를 익혀 연구 대기열 3칸 · AI 중추가 가동 중일 때 돎 (준비 중)",
+                Modifiers = new[] { M(ResearchStat.ResearchQueueSlots, 3f) },
+            },
+        };
+
+        /// <summary>⑨ 자동화 줄 에셋 이름인지 (봇 · 시험).</summary>
+        public static bool IsAutomationRow(string assetName)
+        {
+            foreach (var def in AutomationDefs)
+                if (def.File == assetName)
+                    return true;
+            return false;
+        }
+
         [MenuItem("SpaceStation/Research/Setup Linked")]
         public static void Run()
         {
@@ -130,9 +179,11 @@ namespace SpaceStation.Editor
 
             var list = new List<LinkedResearchData>();
             foreach (var l in config.Linked)
-                if (l != null && !IsFirstBatch(l.name))
+                if (l != null && !IsFirstBatch(l.name) && !IsAutomationRow(l.name))
                     list.Add(l); // 기존 셋 (Setup Expansion) · 다른 것은 앞에 그대로
-            foreach (var def in Defs)
+            var defs = new List<Def>(Defs);
+            defs.AddRange(AutomationDefs); // ⑨ 자동화 줄 셋은 맨 뒤 (줄 칸 순서 = 이 순서)
+            foreach (var def in defs)
             {
                 string path = $"{ResearchDir}/{def.File}.asset";
                 var asset = AssetDatabase.LoadAssetAtPath<LinkedResearchData>(path);
@@ -142,7 +193,7 @@ namespace SpaceStation.Editor
                     AssetDatabase.CreateAsset(asset, path);
                 }
                 ModuleData module = null;
-                if (def.Kind == LinkedResearchKind.Module)
+                if (!string.IsNullOrEmpty(def.Module)) // 모듈 가동형 · ⑨ 처리 모듈을 정한 해 봄형
                 {
                     module = AssetDatabase.LoadAssetAtPath<ModuleData>($"{EvolvedDir}/{def.Module}.asset");
                     if (module == null)
@@ -153,9 +204,13 @@ namespace SpaceStation.Editor
                 list.Add(asset);
             }
             config.EditorSetLinked(list);
+            var hub = AssetDatabase.LoadAssetAtPath<ModuleData>($"{EvolvedDir}/{AutomationHub}.asset");
+            if (hub == null)
+                Debug.LogWarning($"[LinkedResearchSetup] 자동화 정거장 전체 모듈 {AutomationHub} 없음");
+            config.EditorSetAutomation(AutomationReach, hub); // ⑨
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[LinkedResearchSetup] 연계 연구 첫 묶음 {Defs.Length}개 · 구간 표 {Brackets.Length}줄 · 목록 {list.Count}개 완료");
+            Debug.Log($"[LinkedResearchSetup] 연계 연구 첫 묶음 {Defs.Length}개 + 자동화 줄 {AutomationDefs.Length}개 · 구간 표 {Brackets.Length}줄 · 목록 {list.Count}개 완료");
         }
 
         /// <summary>첫 묶음 에셋 이름인지 (봇 · 시험).</summary>
@@ -188,7 +243,7 @@ namespace SpaceStation.Editor
         /// <summary>정의를 에셋에 씀. 비용 · 전력 · 시간은 구간 표라 Level에는 설명 · 효과만 (Level의 비용 칸은 비워 둠).</summary>
         public static void Apply(LinkedResearchData asset, Def def, ModuleData module)
         {
-            asset.EditorSet(def.Name, def.Category, def.Kind == LinkedResearchKind.Module ? module : null, new ResearchLevel
+            asset.EditorSet(def.Name, def.Category, module, new ResearchLevel
             {
                 StartCost = new List<ResourceAmount>(),
                 PowerDemand = 0f,
@@ -197,18 +252,21 @@ namespace SpaceStation.Editor
                 Modifiers = new List<ResearchModifier>(def.Modifiers),
             });
             bool experience = def.Kind == LinkedResearchKind.Experience;
-            asset.EditorSetLinkKind(def.Kind, experience ? def.Key : "", def.Count, experience ? def.Condition : "", 0, false, def.Bracket);
+            asset.EditorSetLinkKind(def.Kind, experience ? def.Key : "", def.Count, experience ? def.Condition : "", def.Row, false, def.Bracket);
         }
 
         /// <summary>저장하지 않은 첫 묶음 8개 (시험용, 다 쓰면 DestroyImmediate). 모듈 가동형의 모듈은 modules(이름)로 (없으면 null).</summary>
-        public static List<LinkedResearchData> CreateInMemory(System.Func<string, ModuleData> modules = null)
+        public static List<LinkedResearchData> CreateInMemory(System.Func<string, ModuleData> modules = null) => CreateInMemory(Defs, modules);
+
+        /// <summary>저장하지 않은 정의 목록 (⑨ 자동화 줄 셋 = <see cref="AutomationDefs"/>). 모듈을 정한 것은 modules(이름)로 (없으면 null).</summary>
+        public static List<LinkedResearchData> CreateInMemory(IReadOnlyList<Def> defs, System.Func<string, ModuleData> modules = null)
         {
             var list = new List<LinkedResearchData>();
-            foreach (var def in Defs)
+            foreach (var def in defs)
             {
                 var l = ScriptableObject.CreateInstance<LinkedResearchData>();
                 l.name = def.File;
-                Apply(l, def, def.Kind == LinkedResearchKind.Module && modules != null ? modules(def.Module) : null);
+                Apply(l, def, !string.IsNullOrEmpty(def.Module) && modules != null ? modules(def.Module) : null);
                 list.Add(l);
             }
             return list;

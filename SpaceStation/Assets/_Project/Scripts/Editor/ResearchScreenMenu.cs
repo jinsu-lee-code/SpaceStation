@@ -4,8 +4,8 @@ using UnityEditor;
 namespace SpaceStation.Editor
 {
     /// <summary>
-    /// 연구 화면 ② 숨은 스위치 (PlayerPrefs research.newScreen): 메뉴 SpaceStation/Research/New Research Screen 을 누를 때마다 켜고 끔 (체크 = 켜짐).
-    /// 켜면 T · [관리] 연구 칸 · K가 옛 창 대신 화면 전체 연구 화면을 엶. 플레이 중에 바꿔도 다음 키부터 따름. ③에서 새 화면이 기본이 되면 지움.
+    /// 연구 화면 스위치 (PlayerPrefs research.screen2 = <see cref="ResearchPanel.NewScreenKey"/>, ⑨부터 기본 = 새 화면): 메뉴 SpaceStation/Research/New Research Screen 을
+    /// 누를 때마다 새 화면 ↔ 옛 창 (체크 = 새 화면 · 설정 게임 탭 "연구 화면"과 같은 칸). 플레이 중에 바꿔도 다음 키부터 따름. 옛 창 코드와 함께 ⑪에서 지움.
     /// </summary>
     public static class ResearchScreenMenu
     {
@@ -15,7 +15,7 @@ namespace SpaceStation.Editor
         private static void Toggle()
         {
             ResearchPanel.UseNewScreen = !ResearchPanel.UseNewScreen;
-            UnityEngine.Debug.Log($"[ResearchScreen] 새 연구 화면 {(ResearchPanel.UseNewScreen ? "켬" : "끔")} (PlayerPrefs research.newScreen)");
+            UnityEngine.Debug.Log($"[ResearchScreen] 연구 화면 = {(ResearchPanel.UseNewScreen ? "새 화면 (기본)" : "옛 창")} (PlayerPrefs {ResearchPanel.NewScreenKey})");
         }
 
         [MenuItem(Path, true)]

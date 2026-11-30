@@ -38,7 +38,7 @@ namespace SpaceStation.Tests
         {
             var config = Config();
             Assert.AreEqual(8, LinkedResearchSetup.Defs.Length, "중형 열 8개");
-            Assert.AreEqual(OldThree.Length + 8, config.Linked.Count, "기존 셋 + 첫 묶음 8");
+            Assert.AreEqual(OldThree.Length + 8 + LinkedResearchSetup.AutomationDefs.Length, config.Linked.Count, "기존 셋 + 첫 묶음 8 + ⑨ 자동화 줄 셋");
             for (int i = 0; i < OldThree.Length; i++)
                 Assert.AreEqual(OldThree[i], config.Linked[i].name, "기존 셋이 앞 (봇이 보는 순서 그대로)");
 
@@ -81,6 +81,72 @@ namespace SpaceStation.Tests
             Assert.AreEqual(5, experience, "해 봄형 다섯 · 모듈 가동형 셋");
             StringAssert.Contains("(준비 중)", Find(config, "LR_FieldManual").Level.Description, "현장 교범 = 새 기능 ⑩");
             StringAssert.Contains("(준비 중)", Find(config, "LR_IncidentDrill").Level.Description, "사고 대응 훈련 = 새 기능 ⑩");
+        }
+
+        /// <summary>
+        /// ⑨ 자동화 줄 셋 (설계 2-5): 목록 맨 뒤 · 메뉴 순서 (② 정비 규칙 확장 → ③ 자동 수리 → ④ 학습 경로) · 분야 자동화 · 줄 1 (정비 자동화 뒤) · 구간 있음 (봇 기준선이 사지 않음) ·
+        /// 필요 모듈 (자동화 센터 · 정비 공창 · AI 중추) · 효과 값 = 메뉴 · 레벨 표가 정하지 않는 새 값 · 연구 확장 설정의 닿는 거리 0 · 정거장 전체 = AI 중추.
+        /// </summary>
+        [Test]
+        public void AutomationRow_ThreeAtEnd_ValuesSameAsMenu()
+        {
+            var config = Config();
+            var defs = LinkedResearchSetup.AutomationDefs;
+            Assert.AreEqual(3, defs.Length, "자동화 줄 연계 셋 (② ③ ④)");
+            int start = config.Linked.Count - defs.Length;
+            for (int i = 0; i < defs.Length; i++)
+            {
+                var def = defs[i];
+                var l = config.Linked[start + i];
+                Assert.IsNotNull(l, def.File);
+                Assert.AreEqual(def.File, l.name, "목록 맨 뒤 · 메뉴 순서 = 줄 칸 순서");
+                Assert.AreEqual(ResearchCategory.Automation, l.Category, def.File);
+                Assert.AreEqual(def.Name, l.DisplayName, def.File);
+                Assert.AreEqual(def.Kind, l.Kind, def.File);
+                Assert.AreEqual(1, l.Row, def.File + " 줄 = 1 (정비 자동화를 마친 뒤)");
+                Assert.AreEqual(def.Bracket, l.Bracket, def.File);
+                Assert.Greater(l.Bracket, 0, def.File + " 구간 있음 = 봇 기준선 (UseBracketLinked 끔)이 사지 않음");
+                Assert.IsFalse(l.ComingSoon, def.File);
+                Assert.AreEqual(def.Description, l.Level.Description, def.File);
+                Assert.AreEqual(0, l.Level.StartCost.Count, def.File + " 비용은 구간 표");
+                Assert.IsNotNull(l.RequiredModule, def.File + " 필요 모듈");
+                Assert.AreEqual(def.Module, l.RequiredModule.name, def.File);
+                Assert.IsTrue(ResearchExpansionSystem.NeedsModule(l), def.File + " 모듈이 가동 중일 때만 효과");
+                Assert.AreEqual(def.Modifiers.Length, l.Level.Modifiers.Count, def.File);
+                for (int m = 0; m < def.Modifiers.Length; m++)
+                {
+                    Assert.AreEqual(def.Modifiers[m].Stat, l.Level.Modifiers[m].Stat, def.File);
+                    Assert.AreEqual(def.Modifiers[m].Value, l.Level.Modifiers[m].Value, 1e-5f, def.File);
+                }
+                Assert.AreEqual(def.Kind == LinkedResearchKind.Experience ? def.Key : "", l.ExperienceKey, def.File);
+            }
+            Assert.AreEqual("MD_Evo_AutomationCenter", defs[0].Module, "② 정비 규칙 확장 = 자동화 센터");
+            Assert.AreEqual(ResearchStat.AutomationRuleSlots, defs[0].Modifiers[0].Stat);
+            Assert.AreEqual(2f, defs[0].Modifiers[0].Value, 1e-5f, "규칙 칸 1 → 3");
+            Assert.AreEqual("MD_Evo_MaintenanceWorks", defs[1].Module, "③ 자동 수리 = 정비 공창");
+            Assert.AreEqual(ResearchStat.AutoRepair, defs[1].Modifiers[0].Stat);
+            Assert.AreEqual(LinkedResearchKind.Experience, defs[2].Kind, "④ 학습 경로 = 해 봄형");
+            Assert.AreEqual(ExperienceKeys.Game("maze-run") + "," + ExperienceKeys.Game("synapse"), defs[2].Key,
+                "뇌 미로 · 시냅스 둘 다 (InteriorMazeRun · InteriorSynapseMemory가 남기는 키, 사용자 결정 2026-11-30)");
+            Assert.AreEqual(2, config.Linked[start + 2].ExperienceKeyList.Count, "쉼표 = 모두 해 봐야 켜짐");
+            Assert.AreEqual("MD_Evo_AICore", defs[2].Module, "처리 모듈 = AI 중추");
+            StringAssert.Contains("(준비 중)", defs[2].Description, "연구 대기열 = 새 기능 ⑩");
+            Assert.AreEqual(LinkedResearchSetup.AutomationReach, config.AutomationReach, "닿는 거리 = 메뉴 값");
+            Assert.AreEqual(6, config.AutomationReach, "둘레 6칸 (사용자 결정 2026-11-30)");
+            Assert.IsNotNull(config.AutomationHub);
+            Assert.AreEqual(LinkedResearchSetup.AutomationHub, config.AutomationHub.name, "정거장 전체 = AI 중추");
+
+            // 레벨 표가 정하는 값이면 연계 값이 가려짐 (ResearchEffects.Get) — 자동화 줄 값은 레벨이 정하지 않음
+            foreach (var guid in AssetDatabase.FindAssets("t:ResearchCategoryData", new[] { ResearchDir }))
+            {
+                var c = AssetDatabase.LoadAssetAtPath<ResearchCategoryData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (c == null)
+                    continue;
+                foreach (var level in c.Levels)
+                    foreach (var m in level.Modifiers)
+                        foreach (var def in defs)
+                            Assert.AreNotEqual(def.Modifiers[0].Stat, m.Stat, $"{c.name}이 {def.File}의 값을 정함");
+            }
         }
 
         [Test]

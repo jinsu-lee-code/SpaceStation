@@ -83,6 +83,10 @@ namespace SpaceStation.Data
         RemoteFieldRepair,       // 1이면 바깥에서 원격 현장 수리 (현장 교범 — 새 기능 ⑩, 준비 중), 기본 0
         IncidentForecast,        // 1이면 방 상태 화면에 다음 사고 종류 + 남은 시간 (사고 대응 훈련 — 새 기능 ⑩, 준비 중), 기본 0
         ResidentComplaintCause,  // 1이면 주민 명단에 불만 원인 아이콘 (상담 창구 — 표시), 기본 0
+        // 연구 화면 ⑨ 자동화 줄 (2026-11-30, docs/DESIGN_research_screen.md 2-5) — 자동화 줄 연계 연구만 정하는 값. 읽는 곳 = AutomationSystem (학습 경로는 새 기능 ⑩까지 값만)
+        AutomationRuleSlots,     // 정비 규칙 칸 +N (정비 규칙 확장 = +2 → 칸 1 → 3, 모듈 분류마다 다른 기준), 기본 0
+        AutoRepair,              // 1이면 파손을 수리 대기열에 저절로 등록 (자동 수리, 자원 보호선 지킴), 기본 0
+        ResearchQueueSlots,      // 연구 대기열 칸 수 (학습 경로 — 새 기능 ⑩, 준비 중), 기본 0
     }
 
     [Serializable]
