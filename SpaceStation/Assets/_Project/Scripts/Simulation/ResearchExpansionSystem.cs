@@ -270,9 +270,16 @@ namespace SpaceStation.Simulation
             return _activeData.Contains(linked.RequiredModule);
         }
 
-        /// <summary>효과가 켜져 있는지 (연구 완료 + 모듈 가동 중 — 해 봄형은 켜지면 늘, 준비 중은 늘 꺼짐).</summary>
+        /// <summary>효과가 켜져 있는지 (연구 완료 + 모듈 가동 중 — 해 봄형은 켜지면 늘 (⑨ 처리 모듈이 있으면 그 모듈이 가동 중일 때만), 준비 중은 늘 꺼짐).</summary>
         public bool IsActive(LinkedResearchData linked)
-            => IsDone(linked) && !linked.ComingSoon && (linked.IsExperience || HasModule(linked));
+            => IsDone(linked) && !linked.ComingSoon && (!NeedsModule(linked) || HasModule(linked));
+
+        /// <summary>
+        /// 연구 · 효과에 모듈 가동이 필요한지: 모듈 가동형 = 늘 (지금 그대로), 해 봄형 = 필요 모듈을 정해 둔 것만
+        /// (연구 화면 ⑨ 2026-11-30, 설계 2-3 "효과가 자동 처리면 그 처리를 하는 모듈이 가동 중일 때만 (U2)" — 학습 경로 = AI 중추. 옛 해 봄형 에셋은 모듈이 비어 있어 그대로).
+        /// </summary>
+        public static bool NeedsModule(LinkedResearchData linked)
+            => linked != null && (!linked.IsExperience || linked.RequiredModule != null);
 
         public ExpansionProject ProjectOf(LinkedResearchData linked)
         {
@@ -452,6 +459,7 @@ namespace SpaceStation.Simulation
 
         /// <summary>
         /// 시작 판정. 모듈 가동형 = 지금 그대로 (모듈 가동 중 · 빈 일반 연구소 · 자원). 해 봄형 = 그 분야가 줄 레벨 (<see cref="RowOf"/>) 이상 · 빈 일반 연구소 · 바깥 비용.
+        /// ⑨ 줄을 정해 둔 모듈 가동형 (<see cref="LinkedResearchData.Row"/> &gt; 0)도 줄 레벨 먼저, 필요 모듈을 정해 둔 해 봄형도 그 모듈 가동 (<see cref="NeedsModule"/>).
         /// 준비 중 = <see cref="ExpansionStartResult.ComingSoon"/>.
         /// </summary>
         public ExpansionStartResult CanStart(LinkedResearchData linked)
@@ -464,15 +472,16 @@ namespace SpaceStation.Simulation
                 return ExpansionStartResult.AlreadyDone;
             if (ProjectOf(linked) != null)
                 return ExpansionStartResult.AlreadyResearching;
-            if (linked.IsExperience)
+            if (linked.IsExperience || linked.Row > 0)
             {
+                // 해 봄형 · ⑨ 줄을 정해 둔 모듈 가동형 (자동화 줄 = Row 1 = 정비 자동화를 마친 뒤): 그 분야가 줄 레벨에 닿아야 (옛 모듈 가동형 = Row 0 = 지금 그대로)
                 if (Sim.Research.Find(linked.Category) == null)
                     return ExpansionStartResult.Unknown; // 이 판에 없는 분야
                 if (!RowReached(linked))
                     return ExpansionStartResult.LevelTooLow;
             }
-            else if (!HasModule(linked))
-                return ExpansionStartResult.ModuleMissing;
+            if (NeedsModule(linked) && !HasModule(linked))
+                return ExpansionStartResult.ModuleMissing; // ⑨ 해 봄형도 처리 모듈을 정해 두었으면 (학습 경로 = AI 중추)
             if (Sim.Research.Projects.Count + GeneralProjectCount >= Sim.Research.LabSlots)
                 return ExpansionStartResult.NoFreeSlot;
             var cost = CostList(linked);
@@ -699,8 +708,8 @@ namespace SpaceStation.Simulation
             for (int i = 0; i < _linkedProjects.Count; i++)
             {
                 var p = _linkedProjects[i];
-                // 필요한 모듈을 잃으면 멈춤 (진행률 유지) — 해 봄형은 모듈이 없음 (슬롯만)
-                Advance(p, i >= free || (!p.Linked.IsExperience && !_activeData.Contains(p.Linked.RequiredModule)), rate, dt);
+                // 필요한 모듈을 잃으면 멈춤 (진행률 유지) — 해 봄형은 모듈이 없음 (슬롯만, ⑨ 처리 모듈을 정해 둔 것은 그 모듈)
+                Advance(p, i >= free || (NeedsModule(p.Linked) && !_activeData.Contains(p.Linked.RequiredModule)), rate, dt);
             }
             // 통합 연구: 레벨 연구 · 연계 연구가 쓰고 남은 일반 슬롯에서 (모자라면 멈춤, 진행률 유지)
             for (int i = 0; i < _bridgeProjects.Count; i++)
@@ -785,8 +794,8 @@ namespace SpaceStation.Simulation
             {
                 if (l == null || !_linkedDone.Contains(l) || l.ComingSoon)
                     continue;
-                if (!l.IsExperience && (l.RequiredModule == null || !_activeData.Contains(l.RequiredModule)))
-                    continue;
+                if (NeedsModule(l) && (l.RequiredModule == null || !_activeData.Contains(l.RequiredModule)))
+                    continue; // ⑨ 처리 모듈을 정해 둔 해 봄형도 그 모듈이 가동 중일 때만
                 key.Append(l.name).Append('|');
                 _linkedModifiers.AddRange(l.Level.Modifiers);
             }

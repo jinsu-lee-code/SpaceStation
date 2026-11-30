@@ -15,8 +15,9 @@ namespace SpaceStation.UI
     /// - 창 내용은 패드 연구 탭과 같은 <see cref="ResearchView"/> (11-15 ②: 왼쪽 분야 목록 + 오른쪽 상세, 정비 자동화 설정 포함)를 조금 크게 넣는다
     /// - 왼쪽 위 추적기: 진행 중인 연구의 진행률 (창을 닫아도 보임)
     /// 내용은 코드로 만든다 (씬에는 글꼴·스프라이트·테마 아트만 연결된 빈 오브젝트). Esc로 닫으면 다른 Esc 처리는 건너뛴다.
-    /// 연구 화면 ② (docs/DESIGN_research_screen.md): 숨은 스위치 <see cref="UseNewScreen"/> (PlayerPrefs research.newScreen, 기본 0)가 1이면
+    /// 연구 화면 ② (docs/DESIGN_research_screen.md): 스위치 <see cref="UseNewScreen"/> (PlayerPrefs research.screen2, ⑨부터 기본 1 = 새 화면)가 1이면
     /// T · [관리] 메뉴의 연구 칸이 옛 창 대신 화면 전체 <see cref="ResearchScreen"/>을 열고, K (합성) · [관리] 메뉴의 합성 칸 (④)도 같은 화면의 [합성] 탭으로 엶 (진행 추적기 · 여는 칸은 그대로 이 창 몫).
+    /// 0 (설정에서 옛 창을 고름) = 이 창 (옛 창 그대로 — ⑪에서 옛 창 코드와 함께 정리).
     /// 설정 "연구 화면이 열린 동안" (<see cref="GameSettings.ResearchPause"/>)이 일시정지면 옛 창 · 새 화면 모두 열 때 멈추고 닫을 때 우리가 멈춘 것만 되돌림.
     /// </summary>
     [DefaultExecutionOrder(-250)]
@@ -24,7 +25,11 @@ namespace SpaceStation.UI
     {
         private const float ContentScale = 1.22f;   // 패드 화면 기준 내용을 바깥 1920×1080에 맞게
         private const float ContentWidth = 856f;   // = 패드 화면 너비
-        private const string NewScreenKey = "research.newScreen";
+        /// <summary>
+        /// 스위치 PlayerPrefs 키. ⑨ (사용자 결정 2026-11-30 "새 연구 화면을 기본으로"): 옛 키 research.newScreen (기본 0 = 옛 창)에서 이름을 바꿔
+        /// 예전에 설정에서 옛 창을 고른 PC도 모두 새 화면으로 시작 (옛 키는 읽지 않음).
+        /// </summary>
+        public const string NewScreenKey = "research.screen2";
 
         [SerializeField] private StationController _station;
         [SerializeField] private TMP_FontAsset _font;
@@ -39,12 +44,13 @@ namespace SpaceStation.UI
 
         /// <summary>
         /// 연구 화면 스위치: 1이면 T · [관리] 연구 칸 · K가 새 화면을 엶 (⑪에서 옛 창 코드와 함께 지움).
-        /// ③-가 (2026-11-29): 옛 창의 연계 연구 · 정비 자동화 설정이 새 화면에 아직 없어 기본은 그대로 옛 창 (0) —
-        /// 설정 게임 탭 "연구 화면" 줄 · 에디터 메뉴 SpaceStation/Research/New Research Screen 으로 켜고 끔. 누를 때마다 읽으므로 플레이 중에 바꿔도 바로 따름.
+        /// ③-가 (2026-11-29) ~ ⑧: 옛 창이 기본 (0). ⑨ (사용자 결정 2026-11-30): 연계 연구 · 정비 자동화 설정이 새 화면에 다 와서 기본 = 새 화면 (1, 키도 새로 —
+        /// <see cref="NewScreenKey"/>). 설정 게임 탭 "연구 화면 [새 화면 (기본) / 옛 창]" · 에디터 메뉴 SpaceStation/Research/New Research Screen 으로 바꿈.
+        /// 누를 때마다 읽으므로 플레이 중에 바꿔도 바로 따름.
         /// </summary>
         public static bool UseNewScreen
         {
-            get => PlayerPrefs.GetInt(NewScreenKey, 0) == 1;
+            get => PlayerPrefs.GetInt(NewScreenKey, 1) == 1;
             set
             {
                 PlayerPrefs.SetInt(NewScreenKey, value ? 1 : 0);

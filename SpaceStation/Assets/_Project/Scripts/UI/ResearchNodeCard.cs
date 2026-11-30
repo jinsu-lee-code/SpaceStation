@@ -112,6 +112,10 @@ namespace SpaceStation.UI
                 case ResearchStat.RemoteFieldRepair: label = "원격 현장 수리"; kind = Kind.Flag; return;
                 case ResearchStat.IncidentForecast: label = "다음 사고 예고"; kind = Kind.Flag; return;
                 case ResearchStat.ResidentComplaintCause: label = "불만 원인 표시"; kind = Kind.Flag; return;
+                // ⑨ 자동화 줄 (2026-11-30)
+                case ResearchStat.AutomationRuleSlots: label = "정비 규칙 칸"; kind = Kind.Count; return;
+                case ResearchStat.AutoRepair: label = "자동 수리"; kind = Kind.Flag; return;
+                case ResearchStat.ResearchQueueSlots: label = "연구 대기열 칸"; kind = Kind.Plain; return;
                 default: label = stat.ToString(); kind = Kind.Plain; return;
             }
         }
@@ -863,7 +867,10 @@ namespace SpaceStation.UI
             var sb = new StringBuilder(640);
             sb.Append(HudTheme.Icon(ResearchStatIcons.FirstEffect(level, fieldIcon))).Append(" <b>").Append(l.DisplayName).Append("</b>  <size=82%>")
               .Append(LinkedStateText(node)).Append("</size>");
-            sb.Append($"\n<size=84%><color={HudText.Muted}>연계 연구 · {field} Lv.{node.RowLevel} 줄 · {(node.IsExperience ? "해 봄형" : "모듈 가동형")}</color></size>");
+            string kind = node.IsExperience ? "해 봄형" : "모듈 가동형";
+            sb.Append(l.Category == ResearchCategory.Automation // ⑨ 자동화 줄 (분야 줄기가 아니라 왼쪽 아래 줄)
+                ? $"\n<size=84%><color={HudText.Muted}>자동화 줄 · {kind}</color></size>"
+                : $"\n<size=84%><color={HudText.Muted}>연계 연구 · {field} Lv.{node.RowLevel} 줄 · {kind}</color></size>");
             var mods = level != null ? level.Modifiers : null;
             if (node.State != LinkedNodeState.ComingSoon && mods != null && mods.Count > 0)
             {
@@ -885,8 +892,8 @@ namespace SpaceStation.UI
 
             bool done = node.State == LinkedNodeState.Active || node.State == LinkedNodeState.Inactive;
             if (!done)
-                AppendLinkedConditions(sb, node, field);
-            else if (!node.IsExperience) // 모듈 가동형: 효과는 그 모듈이 가동 중일 때만
+                AppendLinkedConditions(sb, node, field, data);
+            else if (ResearchExpansionSystem.NeedsModule(l)) // 모듈 가동형 (⑨ 처리 모듈을 정해 둔 해 봄형도): 효과는 그 모듈이 가동 중일 때만
                 AppendLinkedModule(sb, node);
             bool free = node.State == LinkedNodeState.ExperienceWaiting;
             if (!done && !free)
@@ -953,25 +960,41 @@ namespace SpaceStation.UI
             }
         }
 
-        /// <summary>조건 칩: 해 봄형 = 해 봄 n/m + 조건 글 (해 보면 무료라 막힘이 아님 — 다 해 봤으면 "해 봄 완료") · 분야 Lv.N (지금 M), 모듈 가동형 = 모듈 이름 가동 중 (채운 것 = 흐림, 아닌 것 = 경고 아이콘 + 주황).</summary>
-        private static void AppendLinkedConditions(StringBuilder sb, ResearchLinkedNode node, string field)
+        /// <summary>
+        /// 조건 칩: 해 봄형 = 해 봄 n/m + 조건 글 (해 보면 무료라 막힘이 아님 — 다 해 봤으면 "해 봄 완료") · 분야 Lv.N (지금 M), 모듈 가동형 = 모듈 이름 가동 중 (채운 것 = 흐림, 아닌 것 = 경고 아이콘 + 주황).
+        /// ⑨ 줄을 정해 둔 모듈 가동형 = 줄 칩 + 모듈 칩, 처리 모듈을 정해 둔 해 봄형 = 해 봄 · 줄 칩 + 모듈 칩. 줄이 한 단계짜리 연구 (자동화 줄 = 정비 자동화)면 "○○ 완료 / 먼저".
+        /// </summary>
+        private static void AppendLinkedConditions(StringBuilder sb, ResearchLinkedNode node, string field, ResearchCategoryData data)
         {
             sb.Append($"\n<size=82%><color={HudText.Muted}>조건</color></size>  ");
+            var l = node.Linked;
+            bool any = false;
             if (node.IsExperience)
             {
-                var l = node.Linked;
                 string what = string.IsNullOrEmpty(l.ExperienceText) ? "" : $" · {l.ExperienceText}";
                 sb.Append(node.HasExperience
                     ? $"<nobr><color={HudTheme.GreenHex}>해 봄 완료</color>{what}</nobr>"
                     : $"<nobr>해 봄 {node.ExperienceHave}/{node.ExperienceNeed}{what}</nobr>");
-                sb.Append(HudText.ChipGap);
-                string lv = $"{field} Lv.{node.RowLevel}";
+                any = true;
+            }
+            if (node.IsExperience || l.Row > 0)
+            {
+                if (any)
+                    sb.Append(HudText.ChipGap);
+                bool single = data != null && data.MaxLevel <= 1 && node.RowLevel <= 1; // ⑨ 한 단계짜리 연구가 줄 (정비 자동화)
+                string lv = single ? $"{field} 완료" : $"{field} Lv.{node.RowLevel}";
                 sb.Append(node.RowReached
                     ? $"<nobr><color={HudText.Muted}>{lv}</color></nobr>"
+                    : single ? $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{field} 먼저</color></nobr>"
                     : $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{lv} (지금 {node.FieldLevel})</color></nobr>");
-                return;
+                any = true;
             }
-            AppendModuleChip(sb, node);
+            if (ResearchExpansionSystem.NeedsModule(l))
+            {
+                if (any)
+                    sb.Append(HudText.ChipGap);
+                AppendModuleChip(sb, node);
+            }
         }
 
         /// <summary>끝난 모듈 가동형: 효과 조건 줄 (모듈 가동 중 = 흐림 · 아니면 경고).</summary>

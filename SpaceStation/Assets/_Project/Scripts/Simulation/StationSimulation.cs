@@ -128,8 +128,13 @@ namespace SpaceStation.Simulation
         public ResearchSystem Research { get; }
         /// <summary>현재 연구 효과 (각 시스템이 공유).</summary>
         public ResearchEffects Effects { get; }
-        /// <summary>자동 정비·재건축·일괄 정비 (자동화 연구 완료 후 동작).</summary>
+        /// <summary>자동 정비·재건축·일괄 정비 (자동화 연구 완료 후 동작). 연구 화면 ⑨부터 <see cref="AutomationRules"/>의 정비 규칙 (칸 1) — 코드 · 세이브 그대로.</summary>
         public MaintenanceAutomation Automation { get; }
+        /// <summary>
+        /// 연구 화면 ⑨ 자동화 규칙 (규칙 목록 · 규칙 칸 수 · 범위 · 처리 속도, docs/DESIGN_research_screen.md 2-5 · SPLIT 3-1) — 늘 있음, 틱 자리 = 옛 자동화 단계 그대로 (화물 뒤).
+        /// 정비 규칙 (<see cref="Automation"/>) · 정비 규칙 확장 (분류 규칙) · 자동 수리. 규칙 하나일 때 결과는 전과 같음.
+        /// </summary>
+        public AutomationSystem AutomationRules { get; }
         /// <summary>현재 등급까지 생긴 거주자 요구 (4-9).</summary>
         public IReadOnlyList<ResidentNeed> ActiveNeeds => _stats.ActiveNeeds;
         public EventScheduler Events { get; }
@@ -368,6 +373,7 @@ namespace SpaceStation.Simulation
                 ApplyResidentEffects();
             }
             BuildTickSteps();
+            AutomationRules = AddSystem(new AutomationSystem(Automation), TickStepNames.Cargo); // 연구 화면 ⑨ 옛 자동화 단계 자리 (화물 뒤 · 이름도 "automation" — 합성이 이 뒤에 붙음)
             AddSystem(Experience, null); // 연구 화면 ⑧ 해 봄 기록 (틱 없음 · 세이브만) — 연구 확장보다 먼저 붙어야 연구 확장이 기록을 들음
             if (settings.Recipes != null)
                 Synthesis = AddSystem(new SynthesisSystem(settings.Recipes), TickStepNames.Automation); // 요구 · 인구 계산 전에 교체가 끝나게
@@ -507,7 +513,7 @@ namespace SpaceStation.Simulation
             Add(TickStepNames.Incidents, dt => Incidents.Tick(dt, Resources)); // 11-17 ④ 놓친 사고의 누출
             Add(TickStepNames.Research, dt => Research.Tick(dt, Resources.PowerEfficiency * Effects.ResearchSpeedMultiplier)); // 전력 효율 × 과학자 × 정책
             Add(TickStepNames.Cargo, dt => Cargo.Tick(Grid, Resources, _stats.Strength, dt)); // 8-5 화물선 (가동률만큼)
-            Add(TickStepNames.Automation, dt => Automation.Tick(dt)); // 자동화 연구: 기준값 미만 모듈 정비·재건축
+            // 자동화 단계 (TickStepNames.Automation)는 연구 화면 ⑨부터 AutomationRules 시스템이 같은 자리에 붙음 (생성자 — 화물 바로 뒤)
             Add(TickStepNames.Needs, dt => _stats.RefreshNeeds()); // 4-9: 이번 틱 전력 효율·인구 기준 요구 충족 → 만족도 상한
             Add(TickStepNames.Population, dt =>
             {

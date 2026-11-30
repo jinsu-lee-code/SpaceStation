@@ -342,6 +342,10 @@ namespace SpaceStation.UI
                 case ResearchStat.RemoteFieldRepair: return "repair";
                 case ResearchStat.IncidentForecast: return "event";
                 case ResearchStat.ResidentComplaintCause: return "satisfaction";
+                // ⑨ 자동화 줄 (있는 아이콘을 다시 씀, 2026-11-30)
+                case ResearchStat.AutomationRuleSlots: return "adj_wrench";
+                case ResearchStat.AutoRepair: return "repair";
+                case ResearchStat.ResearchQueueSlots: return "research";
                 default: return fallback;
             }
         }
@@ -407,6 +411,7 @@ namespace SpaceStation.UI
         private static Sprite _squareFill, _squareThin, _squareSolid, _squareThick, _squareDashed, _squareRing, _rule;
         private static Sprite _diamondFill, _diamondThin, _diamondSolid, _diamondThick, _diamondDashed, _diamondRing;
         private static Sprite _shieldFill, _shieldThin, _shieldSolid, _shieldThick, _shieldDashed, _shieldRing, _hand, _check, _warning;
+        private static Sprite _arrowFill, _arrowThin, _arrowSolid, _arrowThick, _arrowDashed, _arrowRing;
         private static Texture2D _lineSolid, _lineDashed;
         /// <summary>④ 네모 모서리 둥글기 (텍셀).</summary>
         public const float SquareRound = 12f;
@@ -548,6 +553,78 @@ namespace SpaceStation.UI
             return (lo + hi) * 0.5f;
         }
 
+        // ---------------- ⑨ 자동화 줄 화살표 칸 ----------------
+
+        /// <summary>
+        /// 화살표 칸 (설계 1-4 "오른쪽을 가리키는 화살표 칸 (이어짐)", 모양 반지름 <see cref="ShapeRadius"/> 비율): 폭 반 · 높이 반 · 오른쪽 끝 깊이 · 왼쪽 홈 깊이.
+        /// 앞 칸의 끝이 다음 칸의 홈에 들어가 칸끼리 이어져 보임 (끝 · 홈 깊이 = 높이 반 × 비율, 모양 크기 68이면 그림 = 폭 62.6 · 높이 40.8 · 끝 · 홈 14.3).
+        /// </summary>
+        public const float ArrowHalfWidth = 0.92f, ArrowHalfHeight = 0.6f, ArrowPoint = 0.7f, ArrowNotch = 0.7f;
+
+        /// <summary>⑨ 화살표 칸 채움.</summary>
+        public static Sprite ArrowFill => Get(ref _arrowFill, "ResearchArrowFill", (x, y) => Fill(ArrowDistance(x, y)));
+
+        /// <summary>⑨ 화살표 칸 윤곽 (점선 = 둘레 14조각).</summary>
+        public static Sprite ArrowOutline(NodeOutline outline)
+        {
+            switch (outline)
+            {
+                case NodeOutline.Dashed: return Get(ref _arrowDashed, "ResearchArrowDashed", (x, y) => Stroke(ArrowDistance(x, y), DashedWidth) * Dash(x, y, 14, 90f, 0.22f));
+                case NodeOutline.Thin: return Get(ref _arrowThin, "ResearchArrowThin", (x, y) => Stroke(ArrowDistance(x, y), ThinWidth));
+                case NodeOutline.Thick: return Get(ref _arrowThick, "ResearchArrowThick", (x, y) => Stroke(ArrowDistance(x, y), ThickWidth));
+                default: return Get(ref _arrowSolid, "ResearchArrowSolid", (x, y) => Stroke(ArrowDistance(x, y), SolidWidth));
+            }
+        }
+
+        /// <summary>⑨ 화살표 칸 진행 테 = 윤곽 자리의 띠 (방패 · 마름모처럼 — 이웃 칸으로 나가지 않게, Filled Radial360으로 위에서 시계 방향).</summary>
+        public static Sprite ArrowRing => Get(ref _arrowRing, "ResearchArrowRing", (x, y) => Stroke(ArrowDistance(x, y), RingWidth + 2f));
+
+        private static readonly Vector2[] ArrowCorners = new Vector2[6];
+
+        /// <summary>화살표 칸까지의 거리 (텍셀, 안 = 음수): 꼭짓점 여섯 (왼위 · 오른위 어깨 · 끝 · 오른아래 어깨 · 왼아래 · 홈)의 다각형 (오목 — 홈).</summary>
+        public static float ArrowDistance(float x, float y)
+        {
+            float r = ShapeRadius;
+            float w = ArrowHalfWidth * r, h = ArrowHalfHeight * r, point = ArrowPoint * h, notch = ArrowNotch * h;
+            var c = ArrowCorners;
+            c[0] = new Vector2(-w, h);
+            c[1] = new Vector2(w - point, h);
+            c[2] = new Vector2(w, 0f);
+            c[3] = new Vector2(w - point, -h);
+            c[4] = new Vector2(-w, -h);
+            c[5] = new Vector2(-w + notch, 0f);
+            var p = new Vector2(x, y);
+            float d = float.MaxValue;
+            bool inside = false;
+            for (int i = 0, j = c.Length - 1; i < c.Length; j = i++)
+            {
+                var a = c[j];
+                var b = c[i];
+                var e = b - a;
+                float t = Mathf.Clamp01(Vector2.Dot(p - a, e) / Mathf.Max(1e-6f, e.sqrMagnitude));
+                d = Mathf.Min(d, (p - (a + e * t)).sqrMagnitude);
+                if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x)
+                    inside = !inside;
+            }
+            d = Mathf.Sqrt(d);
+            return inside ? -d : d;
+        }
+
+        /// <summary>그 방향 (단위 벡터)으로 화살표 칸 윤곽 띠 가운데 (거리 = -inset 텍셀)까지 텍셀 거리 — 진행 테 끝 빛 자리.</summary>
+        public static float ArrowRadius(Vector2 dir, float inset)
+        {
+            float lo = 0f, hi = Size * 0.6f;
+            for (int i = 0; i < 18; i++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                if (ArrowDistance(dir.x * mid, dir.y * mid) < -inset)
+                    lo = mid;
+                else
+                    hi = mid;
+            }
+            return (lo + hi) * 0.5f;
+        }
+
         /// <summary>세로 vesica (원 둘 (-d, 0) · (d, 0), 반지름 r이 겹친 곳 — 위아래 끝은 x = 0) 까지의 거리. 정확한 거리라 반지름을 줄이고 빼면 끝이 둥글어짐.</summary>
         private static float Vesica(float px, float py, float r, float d)
         {
@@ -580,6 +657,7 @@ namespace SpaceStation.UI
             _ = SquareFill; _ = SquareRing; _ = Rule;
             _ = DiamondFill; _ = DiamondRing;
             _ = ShieldFill; _ = ShieldRing; _ = Hand; _ = Check; _ = Warning;
+            _ = ArrowFill; _ = ArrowRing;
             foreach (NodeOutline o in Enum.GetValues(typeof(NodeOutline)))
             {
                 _ = HexOutline(o);
@@ -587,6 +665,7 @@ namespace SpaceStation.UI
                 _ = SquareOutline(o);
                 _ = DiamondOutline(o);
                 _ = ShieldOutline(o);
+                _ = ArrowOutline(o);
             }
             Line(true);
             Line(false);
@@ -827,6 +906,8 @@ namespace SpaceStation.UI
             Diamond,
             /// <summary>⑧ 연계 연구 방패 (위 평평 · 아래 뾰족, 진행 테는 윤곽 위 띠 — 위 종류 배지 · 아래 상태 배지 자리 안).</summary>
             Shield,
+            /// <summary>⑨ 자동화 줄 화살표 칸 (오른쪽 끝 · 왼쪽 홈, 진행 테는 윤곽 위 띠, 마우스 = 끝 · 홈을 뺀 가운데 상자만 — 이웃 칸과 겹치지 않게).</summary>
+            Arrow,
         }
 
         private static readonly Color BackColor = new Color(HudTheme.HoloDeep.r, HudTheme.HoloDeep.g, HudTheme.HoloDeep.b, 0.86f);
@@ -846,6 +927,17 @@ namespace SpaceStation.UI
 
         /// <summary>⑧ 방패 상태 배지 가운데 (노드 안 좌표, 배율 전).</summary>
         public static Vector2 ShieldBadgeAt(float size) => new Vector2(size * ShieldBadgeX, size * ShieldBadgeY);
+
+        /// <summary>⑨ 화살표 칸 상태 배지 가운데 (모양 크기 대비) — 오른쪽 위 어깨 안쪽 (아래는 칸 밑 모듈 그림 자리).</summary>
+        public const float ArrowBadgeX = 0.17f, ArrowBadgeY = 0.13f;
+
+        /// <summary>⑨ 화살표 칸 크기 (폭 · 높이, 모양 크기 size 기준 — 배율 전).</summary>
+        public static Vector2 ArrowExtent(float size)
+            => new Vector2(size * ResearchNodeSprites.ArrowHalfWidth, size * ResearchNodeSprites.ArrowHalfHeight);
+
+        /// <summary>⑨ 화살표 칸의 끝 · 홈 깊이 (모양 크기 size 기준).</summary>
+        public static float ArrowTipDepth(float size)
+            => size * ResearchNodeSprites.ArrowHalfHeight * ResearchNodeSprites.ArrowPoint * 0.5f;
 
         private readonly Shape _shape;
         private readonly float _size;
@@ -899,6 +991,7 @@ namespace SpaceStation.UI
                 case Shape.Square: return ResearchNodeSprites.SquareFill;
                 case Shape.Diamond: return ResearchNodeSprites.DiamondFill;
                 case Shape.Shield: return ResearchNodeSprites.ShieldFill;
+                case Shape.Arrow: return ResearchNodeSprites.ArrowFill;
                 default: return ResearchNodeSprites.CircleFill;
             }
         }
@@ -911,6 +1004,7 @@ namespace SpaceStation.UI
                 case Shape.Square: return ResearchNodeSprites.SquareOutline(outline);
                 case Shape.Diamond: return ResearchNodeSprites.DiamondOutline(outline);
                 case Shape.Shield: return ResearchNodeSprites.ShieldOutline(outline);
+                case Shape.Arrow: return ResearchNodeSprites.ArrowOutline(outline);
                 default: return ResearchNodeSprites.CircleOutline(outline);
             }
         }
@@ -924,6 +1018,7 @@ namespace SpaceStation.UI
             root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0.5f);
             root.sizeDelta = shape == Shape.Hex ? new Vector2(size * 0.866f, size)
                 : shape == Shape.Shield ? new Vector2(size * ResearchNodeSprites.ShieldHalfWidth, size * (ResearchNodeSprites.ShieldTop - ResearchNodeSprites.ShieldTip) * 0.5f)
+                : shape == Shape.Arrow ? ArrowExtent(size)
                 : new Vector2(size, size);
 
             var glowRect = HoloUi.Rect(name + "Glow", glowParent);
@@ -935,11 +1030,24 @@ namespace SpaceStation.UI
             var back = Child(root, "Back", image, FillSprite(shape), BackColor);
             back.raycastTarget = true; // 마우스 받기 (상자 모양 — 노드가 작아 충분)
             var fill = Child(root, "Fill", image, FillSprite(shape), Color.clear);
-            float ringImage = shape == Shape.Diamond || shape == Shape.Shield
-                ? image // ⑥ 마름모 · ⑧ 방패 = 윤곽 위 띠 (좁은 자리 · 배지 자리 밖으로 나가지 않게)
+            if (shape == Shape.Arrow)
+            {
+                // ⑨ 마우스 = 끝 · 홈을 뺀 가운데 상자 (이웃 칸과 겹치는 끝 · 홈은 받지 않음 — 이어진 칸의 올림 · 내림이 깜빡이지 않게)
+                back.raycastTarget = false;
+                var extent = ArrowExtent(size);
+                var hitRect = HoloUi.Rect("Hit", root);
+                hitRect.anchorMin = hitRect.anchorMax = hitRect.pivot = new Vector2(0.5f, 0.5f);
+                hitRect.anchoredPosition = Vector2.zero;
+                hitRect.sizeDelta = new Vector2(extent.x - 2f * ArrowTipDepth(size), extent.y);
+                var hit = hitRect.gameObject.AddComponent<Image>();
+                hit.color = Color.clear;
+                hit.raycastTarget = true;
+            }
+            float ringImage = shape == Shape.Diamond || shape == Shape.Shield || shape == Shape.Arrow
+                ? image // ⑥ 마름모 · ⑧ 방패 · ⑨ 화살표 = 윤곽 위 띠 (좁은 자리 · 배지 자리 밖으로 나가지 않게)
                 : (size * 0.5f + RingGap) * ResearchNodeSprites.Size * 0.5f / ResearchNodeSprites.RingRadius * 2f; // 테 반지름 = 노드 반 + 6
             var ringSprite = shape == Shape.Square ? ResearchNodeSprites.SquareRing : shape == Shape.Diamond ? ResearchNodeSprites.DiamondRing
-                : shape == Shape.Shield ? ResearchNodeSprites.ShieldRing : ResearchNodeSprites.Ring;
+                : shape == Shape.Shield ? ResearchNodeSprites.ShieldRing : shape == Shape.Arrow ? ResearchNodeSprites.ArrowRing : ResearchNodeSprites.Ring;
             var track = Child(root, "RingTrack", ringImage, ringSprite, Color.clear);
             var ring = Child(root, "Ring", ringImage, ringSprite, Color.clear);
             ring.type = Image.Type.Filled;
@@ -968,11 +1076,11 @@ namespace SpaceStation.UI
             Image badgeBack = null, badge = null;
             // ⑥ 마름모 배지 = 아래 두 변 가운데 (꼭짓점 사이 상자 안), 좁은 자리라 조금 작게
             float badgeSize = shape == Shape.Diamond ? DiamondBadgeSize : BadgeSize;
-            if (badges && (shape == Shape.Hex || shape == Shape.Square || shape == Shape.Diamond || shape == Shape.Shield))
+            if (badges && (shape == Shape.Hex || shape == Shape.Square || shape == Shape.Diamond || shape == Shape.Shield || shape == Shape.Arrow))
             {
                 float corner = size * 0.5f - SquareBadgeInset; // ④ 네모 모서리 배지 가운데 (바깥으로 ResearchTreeLayout.RecipeBadgeOut까지만)
                 var at = shape == Shape.Hex ? new Vector2(size * 0.3f, -size * 0.33f) : shape == Shape.Diamond ? new Vector2(size * 0.25f, -size * 0.25f)
-                    : shape == Shape.Shield ? ShieldBadgeAt(size) : new Vector2(corner, -corner);
+                    : shape == Shape.Shield ? ShieldBadgeAt(size) : shape == Shape.Arrow ? new Vector2(size * ArrowBadgeX, size * ArrowBadgeY) : new Vector2(corner, -corner);
                 badgeBack = Child(root, "BadgeBack", badgeSize + 4f, ResearchNodeSprites.CircleFill, new Color(BackColor.r, BackColor.g, BackColor.b, 0.95f));
                 badgeBack.rectTransform.anchoredPosition = at;
                 badge = Child(root, "Badge", badgeSize * 0.72f, ResearchNodeSprites.Lock, new Color(HudTheme.HoloBright.r, HudTheme.HoloBright.g, HudTheme.HoloBright.b, 0.95f));
@@ -1162,6 +1270,8 @@ namespace SpaceStation.UI
                         radius = (_size * 0.5f - 2f) / Mathf.Max(1e-3f, Mathf.Abs(dir.x) + Mathf.Abs(dir.y));
                     else if (_shape == Shape.Shield) // ⑧ 방패 테 = 윤곽 위 띠 가운데 (거리로 찾음, 1 텍셀 = 크기 / 120)
                         radius = ResearchNodeSprites.ShieldRadius(dir, (ResearchNodeSprites.RingWidth + 2f) * 0.5f) * _size / (2f * ResearchNodeSprites.ShapeRadius);
+                    else if (_shape == Shape.Arrow) // ⑨ 화살표 테 = 윤곽 위 띠 가운데 (방패와 같은 방법)
+                        radius = ResearchNodeSprites.ArrowRadius(dir, (ResearchNodeSprites.RingWidth + 2f) * 0.5f) * _size / (2f * ResearchNodeSprites.ShapeRadius);
                     _head.rectTransform.anchoredPosition = dir * radius;
                 }
             }

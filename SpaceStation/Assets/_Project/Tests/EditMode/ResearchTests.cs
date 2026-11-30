@@ -628,6 +628,12 @@ namespace SpaceStation.Tests
             Assert.AreEqual(1, sim.Automation.AutoRepairCount);
             var state = StationStateSerializer.Capture(sim);
             Assert.IsTrue(state.Automation.HasAutoRepair && state.Automation.AutoRepair);
+            // ⑨ (2026-11-30): M-125는 자동 수리 규칙 하나로 합침 — 판이 연 자동 수리 = 그 규칙 (정거장 전체 · 보호선 지킴이 기본)
+            Assert.IsTrue(sim.AutomationRules.AutoRepairGranted && sim.AutomationRules.AutoRepair.Running);
+            Assert.IsTrue(sim.AutomationRules.AutoRepairKeepsReserve, "기본 = 보호선 지킴 (옛 M-125 = 무시)");
+            sim.Automation.AutoRepair = false;
+            Assert.IsFalse(sim.AutomationRules.AutoRepair.Enabled, "옛 창 단추 끔 = 규칙 끔");
+            Assert.IsTrue(sim.AutomationRules.AutoRepairGranted, "판이 연 것은 그대로");
         }
 
         /// <summary>M-49: 자동 · 일괄 정비가 처리하는 동안만 Executing (소리가 모듈마다 나지 않게), 직접 정비는 아님.</summary>

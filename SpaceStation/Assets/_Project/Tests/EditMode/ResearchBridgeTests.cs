@@ -468,7 +468,7 @@ namespace SpaceStation.Tests
 
         // ---------------- ResearchStat 번호 ----------------
 
-        /// <summary>에셋에 정수로 저장되므로 끝에만 덧붙임 (2-7). 28 ~ 30 = main M-127 자리 (main과 번호를 맞춤), 31 ~ 39 = 다리, 40 ~ 47 = 연계 연구 첫 묶음 (⑧).</summary>
+        /// <summary>에셋에 정수로 저장되므로 끝에만 덧붙임 (2-7). 28 ~ 30 = main M-127 자리 (main과 번호를 맞춤), 31 ~ 39 = 다리, 40 ~ 47 = 연계 연구 첫 묶음 (⑧), 48 ~ 50 = 자동화 줄 (⑨).</summary>
         [Test]
         public void ResearchStat_AppendOnly()
         {
@@ -488,6 +488,8 @@ namespace SpaceStation.Tests
                 // 연구 화면 ⑧ 연계 연구 첫 묶음 (40 ~ 47)
                 "VeinRespawnDelay", "DisconnectGrace", "DemolishRefundExtra", "RebuildCostExtra", "EarlyWarningExtra",
                 "RemoteFieldRepair", "IncidentForecast", "ResidentComplaintCause",
+                // 연구 화면 ⑨ 자동화 줄 (48 ~ 50)
+                "AutomationRuleSlots", "AutoRepair", "ResearchQueueSlots",
             };
             var values = (ResearchStat[])Enum.GetValues(typeof(ResearchStat));
             Assert.GreaterOrEqual(values.Length, expected.Length, "값을 지우지 않음");
@@ -498,6 +500,9 @@ namespace SpaceStation.Tests
             }
             Assert.AreEqual(22, (int)ResearchStat.MaintenanceAutomation, "RC_Automation 에셋 값");
             Assert.AreEqual(27, (int)ResearchStat.ServiceRadiusExtra, "LR_PublicWelfare 에셋 값");
+            Assert.AreEqual(48, (int)ResearchStat.AutomationRuleSlots, "LR_AutoRuleExpansion 에셋 값 (⑨)");
+            Assert.AreEqual(49, (int)ResearchStat.AutoRepair, "LR_AutoRepair 에셋 값 (⑨)");
+            Assert.AreEqual(50, (int)ResearchStat.ResearchQueueSlots, "LR_LearningPath 에셋 값 (⑨)");
         }
 
         // ---------------- 도우미 ----------------

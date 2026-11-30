@@ -77,7 +77,9 @@ namespace SpaceStation.UI
     ///   (진행 중이면 두 번 = 취소), 완료 = 번쩍 + 정팔면체 모서리.
     ///   ⑧ 줄기 왼쪽 = 연계 가지 (방패, <see cref="ResearchLinkedBranch"/> · <see cref="ResearchLinkedView"/>): 클릭 = 고정 카드 ([연구 시작] · [취소]), Enter = 시작 (진행 중이면 두 번 = 취소),
     ///   완료 · 해 봄 (<see cref="ResearchExpansionSystem.LinkedCompleted"/> · <see cref="ResearchExpansionSystem.LinkedByExperience"/>) = 선을 따라 빛이 달려가 불이 들어옴 (이웃 분야면 그 노드가 번쩍).
-    ///   자동화 줄 ⑨는 다음 단계
+    ///   ⑨ 왼쪽 아래 = 자동화 줄 (<see cref="AutomationRowView"/>, 화살표 칸 넷 — 늘 보임 · 분야를 돌려도 그대로, 자리 = <see cref="ResearchTreeLayout.AutomationRow"/>):
+    ///   ① 정비 자동화 (마치기 전 = 레벨 노드 카드 [연구 시작], 마친 뒤 클릭 = 자동화 설정 카드 <see cref="AutomationSettingsCard"/> — 옛 창 설정 그대로 + 규칙 2 · 3 · 자동 수리)
+    ///   → ② ~ ④ 자동화 줄 연계 연구 (연계 방패와 같은 카드 · [연구 시작] · [취소], Enter = 시작 · 진행 중이면 두 번 = 취소), 완료 = 그 칸이 번쩍.
     /// - 회전: 배치 하나 = 회전값 Q (<see cref="ResearchScreenRotation"/>), 옮기기 0.55초 (<see cref="ResearchScreenTurn"/>), ←↑→↓ · 카메라 이동 키 = 그쪽 이웃.
     ///   층 미끄러짐 (1-3): 지금 층 = 누른 쪽 반대로 그 방향 화면 크기의 40 % 미끄러지며 흐려짐, 새 층 = 누른 쪽에서 들어오며 밝아짐 (같은 진행값 · smoothstep)
     /// - 배경 움직임 (② 후속 2026-11-29): 하늘은 가만히 있어도 아주 느리게 떠돎 (<see cref="ResearchSkyBackdrop.Drift"/>, 하늘 카메라에만 — Q에는 섞지 않음),
@@ -87,7 +89,7 @@ namespace SpaceStation.UI
     ///   (HUD 캔버스 안에서 이 화면을 그것들 바로 앞 순서에 끼움 — 따로 캔버스 · sortingOrder를 쓰지 않아 일시정지 메뉴 · 결과 화면 · 경고 상자도 그대로 위).
     ///   조기 경보 배너는 열린 동안 탭 머리 왼쪽 빈 칸 (<see cref="NoticeColumn"/>)으로 비키고 정거장 위 "운석 예상" 표시는 숨음 (<see cref="EarlyWarningView"/>)
     /// - 열린 동안 시간: 설정 "연구 화면이 열린 동안" (<see cref="GameSettings.ResearchPause"/>, 기본 = 그대로 흐름), 우리가 멈춘 경우에만 닫을 때 되돌림
-    /// 씬에 놓지 않음: <see cref="ResearchPanel"/>이 처음 열 때 만든다 (③-가 동안도 옛 창이 기본 — 설정 "연구 화면" · 숨은 스위치 research.newScreen = 1일 때만).
+    /// 씬에 놓지 않음: <see cref="ResearchPanel"/>이 처음 열 때 만든다 (⑨부터 기본 = 이 화면 — 설정 "연구 화면"에서 옛 창을 고르면 옛 창, PlayerPrefs research.screen2).
     /// 공통 코드 (main): 판 전용 시스템을 부르지 않음.
     /// </summary>
     [DefaultExecutionOrder(-250)]
@@ -183,6 +185,8 @@ namespace SpaceStation.UI
         private ResearchOctaModel _octa;   // ③-나 정팔면체 모형 (오른쪽 아래)
         private ResearchChipRow _chips;    // ③-나 연구 칩 줄 (분야 이름 아래)
         private ITopLeftRow _row;          // ⑤ 왼쪽 위 판 전용 줄 (타이쿤 = 해금 줄, main = null)
+        private AutomationRowView _autoRow;        // ⑨ 왼쪽 아래 자동화 줄 (공통)
+        private AutomationSettingsCard _autoCard;  // ⑨ ① 칸 고정 카드 = 정비 자동화 설정
         private ResearchNodeCard _hoverCard, _pinnedCard;
         private int _pinned, _hovered;
         private bool _usePoint;      // 고정 카드의 연구 포인트 할인 (옛 창처럼 화면을 닫아도 남음)
@@ -285,6 +289,9 @@ namespace SpaceStation.UI
 
         /// <summary>연구 칩 줄 (③-나).</summary>
         public ResearchChipRow Chips => _chips;
+
+        /// <summary>⑨ 자동화 줄.</summary>
+        public AutomationRowView AutomationRow => _autoRow;
 
         /// <summary>HUD 캔버스 (뿌리) 아래에 화면을 만든다.</summary>
         public static ResearchScreen Create(RectTransform hudRoot, Context context)
@@ -679,6 +686,11 @@ namespace SpaceStation.UI
             ITopLeftRow row = null;
             CreateTopLeftRow(ref row); // ⑤ 판 전용 왼쪽 위 줄 (층 앞 · 카드 뒤, 없으면 null)
             _row = row;
+            // ⑨ 왼쪽 아래 자동화 줄 (층 앞 · 카드 뒤 — 화면에 고정): 올림 = 안내 카드, 클릭 = 고정 카드 (① 완료 = 자동화 설정)
+            _autoRow = AutomationRowView.Create(_c.Ui, _researchPage,
+                index => HoverNode(AutomationRowView.Key + index),
+                index => UnhoverNode(AutomationRowView.Key + index),
+                index => ClickNode(AutomationRowView.Key + index));
 
             // 왼쪽 아래 키 안내 한 줄 (키 모양 칸 + 한 단어, H8)
             _hint = _c.Ui.Label(_researchPage, "", 16f, TextAlignmentOptions.MidlineLeft);
@@ -691,6 +703,7 @@ namespace SpaceStation.UI
             _hint.fontSizeMax = 16f;
 
             _pinnedCard = ResearchNodeCard.Create(_c.Ui, _researchPage, pinned: true, StartPinned, CancelPinned, TogglePoint);
+            _autoCard = AutomationSettingsCard.Create(_c.Ui, _researchPage, _c.Sim); // ⑨ 고정 카드와 같은 자리 (둘 중 하나만)
             _hoverCard = ResearchNodeCard.Create(_c.Ui, _researchPage, pinned: false);
         }
 
@@ -839,6 +852,8 @@ namespace SpaceStation.UI
             _front.Tick(now, dt);
             if (_back.Visible)
                 _back.Tick(now, dt);
+            if (_tab == ResearchScreenTab.Research)
+                _autoRow.Tick(now); // ⑨ 돌 때도 그대로 (화면에 고정)
             if (Time.unscaledTime >= _nextRefresh)
             {
                 _nextRefresh = Time.unscaledTime + RefreshSeconds;
@@ -885,6 +900,7 @@ namespace SpaceStation.UI
             _octa.Place(_layout);
             _chips.Place(_layout);
             _row?.Place(_layout);
+            _autoRow.Place(_layout); // ⑨
             _dockPlaced = false;
             PlaceDock(); // ④ [합성] 탭 합성 창
         }
@@ -928,7 +944,9 @@ namespace SpaceStation.UI
             if (!_open || _turn.Turning)
                 return;
             _hovered = level;
-            _front.SetHover(level);
+            bool auto = AutomationRowView.IsKey(level); // ⑨ 자동화 칸은 층이 아니라 줄이 그림
+            _front.SetHover(auto ? 0 : level);
+            _autoRow.SetHover(auto ? AutomationRowView.IndexOf(level) : -1);
             AudioService.TryPlay(l => l.UiHover);
             RefreshCards();
         }
@@ -939,6 +957,7 @@ namespace SpaceStation.UI
                 return;
             _hovered = 0;
             _front.SetHover(0);
+            _autoRow.SetHover(-1);
             RefreshCards();
         }
 
@@ -961,14 +980,21 @@ namespace SpaceStation.UI
                 AudioService.TryPlay(l => l.UiClick);
             _pinned = key;
             _cancelArmed = false;
-            _front.SetSelected(key);
+            bool auto = AutomationRowView.IsKey(key);
+            _front.SetSelected(auto ? 0 : key);
+            _autoRow.SetSelected(auto ? AutomationRowView.IndexOf(key) : -1);
             RefreshCards();
         }
 
         private bool ValidKey(int key)
-            => ResearchTreeLayer.IsBridge(key)
+            => AutomationRowView.IsKey(key) ? _autoRow != null && _autoRow.Visible && AutoCellAt(key) != null // ⑨ 자동화 칸
+               : ResearchTreeLayer.IsBridge(key)
                || (ResearchTreeLayer.IsLinked(key) ? ResearchTreeLayer.LinkedIndex(key) < _front.LinkedCount
                    : ResearchTreeLayer.IsRecipe(key) ? ResearchTreeLayer.RecipeIndex(key) < _front.RecipeCount : key >= 1 && key <= ResearchTreeModel.Levels);
+
+        /// <summary>⑨ 그 노드 번호의 자동화 칸 (그 밖 = null).</summary>
+        private ResearchAutomationCell AutoCellAt(int key)
+            => AutomationRowView.IsKey(key) && _autoRow != null ? _autoRow.Model.Cell(AutomationRowView.IndexOf(key)) : null;
 
         /// <summary>⑧ 그 노드 번호의 연계 방패 (그 밖 = null).</summary>
         private ResearchLinkedNode LinkedNodeAt(int key)
@@ -1004,6 +1030,7 @@ namespace SpaceStation.UI
             _pinned = 0;
             _cancelArmed = false;
             _front.SetSelected(0);
+            _autoRow.SetSelected(-1);
             if (sound)
                 AudioService.TryPlay(l => l.UiClose);
             RefreshCards();
@@ -1022,6 +1049,9 @@ namespace SpaceStation.UI
             }
             _pinnedCard?.Show(false);
             _hoverCard?.Show(false);
+            _autoCard?.Show(false);
+            _autoRow?.SetHover(-1);
+            _autoRow?.SetSelected(-1);
         }
 
         private void PressEnter()
@@ -1046,6 +1076,11 @@ namespace SpaceStation.UI
             if (ResearchTreeLayer.IsLinked(_pinned))
             {
                 PressEnterLinked(LinkedNodeAt(_pinned));
+                return;
+            }
+            if (AutomationRowView.IsKey(_pinned))
+            {
+                PressEnterAutomation(AutoCellAt(_pinned));
                 return;
             }
             var node = model.Node(_pinned);
@@ -1151,8 +1186,63 @@ namespace SpaceStation.UI
             StartPinned();
         }
 
+        /// <summary>
+        /// ⑨ 자동화 칸 고정 카드에서 Enter: ① = 정비 자동화 연구 시작 · 진행 중이면 취소 확인 → 한 번 더 = 취소 (마친 뒤 = 설정 카드라 Enter로 할 것 없음 → 오류 소리),
+        /// ② ~ ④ = 연계 방패와 같음, 빈자리 = 오류 소리.
+        /// </summary>
+        private void PressEnterAutomation(ResearchAutomationCell cell)
+        {
+            if (cell == null || cell.Kind == AutomationCellKind.Empty)
+            {
+                AudioService.TryPlay(l => l.UiError);
+                return;
+            }
+            if (cell.Kind == AutomationCellKind.Linked)
+            {
+                PressEnterLinked(cell.Linked);
+                return;
+            }
+            var node = cell.Level;
+            if (node.State == ResearchNodeState.Lit)
+            {
+                AudioService.TryPlay(l => l.UiError);
+                return;
+            }
+            if (node.State == ResearchNodeState.Researching || node.State == ResearchNodeState.Paused)
+            {
+                if (_cancelArmed)
+                    CancelPinned();
+                else
+                {
+                    _cancelArmed = true;
+                    AudioService.TryPlay(l => l.UiTab);
+                    RefreshCards();
+                }
+                return;
+            }
+            StartPinned();
+        }
+
+        /// <summary>⑨ 자동화 줄을 지금 상태로 다시 채우고 카드도 (시작 · 취소 · 완료 직후 — 0.25초를 기다리지 않음).</summary>
+        private void RefreshAutomation()
+        {
+            _autoRow.Refresh(_c.Sim, _usePoint);
+            RefreshCards();
+        }
+
         private void StartPinned()
         {
+            var auto = AutoCellAt(_pinned);
+            if (auto != null) // ⑨ 자동화 칸: ① = 옛 창 "연구 시작"과 같음, ② ~ ④ = 연계 방패와 같음
+            {
+                if (auto.Kind == AutomationCellKind.Linked)
+                    ResearchActions.StartLinked(_c.Sim, auto.Linked.Linked);
+                else if (auto.Kind == AutomationCellKind.Research && _autoRow.Model.Model.Data != null && !auto.Lit)
+                    ResearchActions.Start(_c.Sim, _autoRow.Model.Model.Data, _usePoint);
+                _cancelArmed = false;
+                RefreshAutomation();
+                return;
+            }
             var recipe = RecipeNodeAt(_pinned);
             if (recipe != null)
             {
@@ -1188,6 +1278,17 @@ namespace SpaceStation.UI
 
         private void CancelPinned()
         {
+            var auto = AutoCellAt(_pinned);
+            if (auto != null) // ⑨ 자동화 칸 (진행률 · 시작 비용 잃음 — 옛 창과 같음)
+            {
+                if (auto.Kind == AutomationCellKind.Linked)
+                    ResearchActions.CancelLinked(_c.Sim, auto.Linked.Linked);
+                else if (auto.Kind == AutomationCellKind.Research && _autoRow.Model.Model.Data != null)
+                    ResearchActions.Cancel(_c.Sim, _autoRow.Model.Model.Data);
+                _cancelArmed = false;
+                RefreshAutomation();
+                return;
+            }
             var recipe = RecipeNodeAt(_pinned);
             var bridge = BridgeNodeAt(_pinned);
             var linked = LinkedNodeAt(_pinned);
@@ -1220,6 +1321,14 @@ namespace SpaceStation.UI
             }
             if (ResearchTreeLayer.IsBridge(_pinned) || ResearchTreeLayer.IsLinked(_pinned))
                 return; // ⑥ 다리 · ⑧ 연계 카드에는 셋째 단추가 없음 (연구 포인트를 받지 않음)
+            if (AutomationRowView.IsKey(_pinned))
+            {
+                if (AutomationRowView.IndexOf(_pinned) != 0)
+                    return; // ⑨ 자동화 연계 칸 = 셋째 단추 없음
+                _usePoint = !_usePoint; // ① 정비 자동화 = 레벨 노드와 같은 연구 포인트 할인
+                RefreshAutomation();
+                return;
+            }
             _usePoint = !_usePoint;
             RefreshResearch();
         }
@@ -1235,13 +1344,19 @@ namespace SpaceStation.UI
             {
                 _pinned = 0; // 가지가 줄어 (다른 판 데이터 등) 고른 네모가 없어짐
                 _front.SetSelected(0);
+                _autoRow.SetSelected(-1);
             }
             if (_cancelArmed && _pinned > 0)
             {
                 var recipe = RecipeNodeAt(_pinned);
                 var bridgeNode = BridgeNodeAt(_pinned);
                 var linkedNode = LinkedNodeAt(_pinned);
-                bool researching = recipe != null
+                var autoCell = AutoCellAt(_pinned);
+                if (autoCell != null) // ⑨ 자동화 칸
+                    linkedNode = autoCell.Linked;
+                bool researching = autoCell != null && autoCell.Kind == AutomationCellKind.Research
+                    ? autoCell.Level.State == ResearchNodeState.Researching || autoCell.Level.State == ResearchNodeState.Paused
+                    : recipe != null
                     ? recipe.State == RecipeNodeState.Researching || recipe.State == RecipeNodeState.Paused
                     : bridgeNode != null ? bridgeNode.Running != null
                     : linkedNode != null ? linkedNode.State == LinkedNodeState.Researching || linkedNode.State == LinkedNodeState.Paused
@@ -1249,7 +1364,17 @@ namespace SpaceStation.UI
                 if (!researching)
                     _cancelArmed = false; // 연구가 끝났거나 취소됨
             }
-            if (idle && _pinned > 0)
+            bool settings = idle && _pinned > 0 && AutomationRowView.IndexOf(_pinned) == 0 && AutoCellAt(_pinned) != null && _autoRow.Model.AutomationDone;
+            _autoCard.Show(settings); // ⑨ ① 칸 (정비 자동화를 마친 뒤) = 자동화 설정 카드 (보이는 동안 0.25초마다 다시 씀)
+            if (settings)
+                _pinnedCard.Show(false);
+            else if (idle && _pinned > 0 && AutoCellAt(_pinned) is ResearchAutomationCell autoPinned) // ⑨ 자동화 칸 (① 마치기 전 · ② ~ ④)
+            {
+                _pinnedCard.Level = _pinned;
+                SetAutomationContent(_pinnedCard, autoPinned, pinned: true);
+                _pinnedCard.Show(true);
+            }
+            else if (idle && _pinned > 0)
             {
                 _pinnedCard.Level = _pinned;
                 var recipe = RecipeNodeAt(_pinned);
@@ -1283,7 +1408,13 @@ namespace SpaceStation.UI
             }
             else
                 _pinnedCard.Show(false);
-            if (idle && _hovered > 0 && _hovered != _pinned && ValidKey(_hovered))
+            if (idle && _hovered > 0 && _hovered != _pinned && ValidKey(_hovered) && AutoCellAt(_hovered) is ResearchAutomationCell autoHover) // ⑨ 자동화 칸
+            {
+                _hoverCard.Level = _hovered;
+                SetAutomationContent(_hoverCard, autoHover, pinned: false);
+                _hoverCard.Show(true);
+            }
+            else if (idle && _hovered > 0 && _hovered != _pinned && ValidKey(_hovered))
             {
                 _hoverCard.Level = _hovered;
                 var recipe = RecipeNodeAt(_hovered);
@@ -1315,6 +1446,39 @@ namespace SpaceStation.UI
                 _hoverCard.Show(false);
         }
 
+        private readonly List<ModuleData> _autoPictures = new List<ModuleData>(1);
+
+        /// <summary>
+        /// ⑨ 자동화 칸 카드 글: ① = 레벨 노드 카드 (분야 = 정비 자동화 Lv.1 — 옛 창 · 줄기와 같은 판정 · 비용 · 할인), ② ~ ④ = 연계 방패 카드 (+ 필요 모듈 그림 칩), 빈자리 = 준비 중 한 줄.
+        /// </summary>
+        private void SetAutomationContent(ResearchNodeCard card, ResearchAutomationCell cell, bool pinned)
+        {
+            var model = _autoRow.Model.Model;
+            bool armed = pinned && _cancelArmed;
+            _autoPictures.Clear();
+            if (cell.Module != null)
+                _autoPictures.Add(cell.Module);
+            switch (cell.Kind)
+            {
+                case AutomationCellKind.Research:
+                    card.SetContent(ResearchNodeCard.Content(_c.Sim, model, 1, pinned, _usePoint, armed) + AutomationRowView.ResearchNote(cell),
+                        pinned ? ResearchNodeCard.Note(model, 1, armed) : null,
+                        pinned ? ResearchNodeCard.Buttons(_c.Sim, model, 1, _usePoint, armed) : default);
+                    card.SetPictures(null);
+                    break;
+                case AutomationCellKind.Linked:
+                    card.SetContent(ResearchNodeCard.LinkedContent(_c.Sim, model, cell.Linked, pinned, armed),
+                        pinned ? ResearchNodeCard.LinkedNote(cell.Linked, armed) : null,
+                        pinned ? ResearchNodeCard.LinkedButtons(cell.Linked, armed) : default);
+                    card.SetPictures(_autoPictures);
+                    break;
+                default:
+                    card.SetContent(AutomationRowView.EmptyContent(cell.Index), null, default);
+                    card.SetPictures(null);
+                    break;
+            }
+        }
+
         private readonly List<ModuleData> _bridgePictures = new List<ModuleData>(ResearchNodeCard.MaxPictures);
 
         /// <summary>⑥ 다리 · 빈 다리 자리 카드의 그림 칩 = 지나는 레시피 결과 모듈 (공개된 것만, 카드가 베껴 둠 — 목록 하나를 다시 씀).</summary>
@@ -1336,7 +1500,7 @@ namespace SpaceStation.UI
         /// <summary>카드 자리: 노드 옆, 화면 끝 · 탭 머리 · 경보 배너 칸 · 이웃 노드 · 자원 창 · Esc · 안내 줄을 피함 (안내 카드는 고정 카드도 피함).</summary>
         private void PlaceCards()
         {
-            if (!_hasLayout || (!_pinnedCard.Visible && !_hoverCard.Visible))
+            if (!_hasLayout || (!_pinnedCard.Visible && !_hoverCard.Visible && !_autoCard.Visible))
                 return;
             // ⑤ 펼친 왼쪽 위 목록 + 그 아래로 내려간 경보 배너 칸 때문에 카드 자리가 없으면 (UI 130 % 같은 낮은 화면) 목록을 접고 다시 놓음
             if (!TryPlaceCards() && _row != null && _row.Collapse())
@@ -1369,28 +1533,70 @@ namespace SpaceStation.UI
                 if (popup)
                     _extra.Add(list);
             }
+            // ⑨ 자동화 칸 카드: 꼭 피할 칸 (자원 창 · 왼쪽 위 줄 · 옮긴 배너 칸 · 펼친 목록 · 먼저 놓은 카드) / 덮어도 되는 칸 (레시피 가지 · 연계 방패 · 다리 마름모)
+            _autoHard.Clear();
+            if (TryResourceRect(out var autoResource))
+                _autoHard.Add(autoResource);
+            if (_row != null)
+            {
+                _row.AddRects(_autoHard);
+                _autoHard.Add(_layout.NoticeColumnAt(_row.Bottom));
+                if (popup)
+                    _autoHard.Add(_row.Popup);
+            }
+            _autoSoft.Clear();
+            _front.BranchRects(_autoSoft);
+            _autoSoft.AddRange(_linkedRects);
+            _front.BridgeRects(_autoSoft);
             bool clear = true;
+            bool pinnedPlaced = false;
+            if (_autoCard.Visible) // ⑨ 자동화 설정 카드 = 고정 카드 자리
+            {
+                var p = AutomationSpot(_autoCard.Size, 0);
+                var rect = ResearchTreeLayout.CardRect(p, _autoCard.Size);
+                clear &= ResearchTreeLayout.IsClear(rect, _avoid);
+                _autoCard.SetPosition(p);
+                _extra.Add(rect);
+                _autoHard.Add(rect);
+                pinnedPlaced = true;
+            }
             if (_pinnedCard.Visible)
             {
-                var p = SpotAvoidingBridges(_pinnedCard, canvas);
+                bool auto = AutomationRowView.IsKey(_pinnedCard.Level);
+                var p = auto ? AutomationSpot(_pinnedCard.Size, AutomationRowView.IndexOf(_pinnedCard.Level)) : SpotAvoidingBridges(_pinnedCard, canvas);
                 var rect = ResearchTreeLayout.CardRect(p, _pinnedCard.Size);
                 clear &= ResearchTreeLayout.IsClear(rect, _avoid);
                 _pinnedCard.SetPosition(p);
                 _extra.Add(rect);
+                _autoHard.Add(rect);
+                pinnedPlaced = true;
             }
             if (_hoverCard.Visible)
             {
-                var p = SpotAvoidingBridges(_hoverCard, canvas);
-                if (_pinnedCard.Visible && !ResearchTreeLayout.IsClear(ResearchTreeLayout.CardRect(p, _hoverCard.Size), _avoid))
+                bool auto = AutomationRowView.IsKey(_hoverCard.Level);
+                int index = auto ? AutomationRowView.IndexOf(_hoverCard.Level) : 0;
+                var p = auto ? AutomationSpot(_hoverCard.Size, index) : SpotAvoidingBridges(_hoverCard, canvas);
+                if (pinnedPlaced && !ResearchTreeLayout.IsClear(ResearchTreeLayout.CardRect(p, _hoverCard.Size), _avoid))
                 {
                     // ④ 가지 줄까지 피하면 고정 카드 옆에 자리가 없는 화면: 안내 카드는 고정 카드만 덮어도 됨 (마우스가 노드 위에 있는 동안만, HUD · 가지 · 줄기는 안 덮음)
                     _extra.RemoveAt(_extra.Count - 1);
-                    p = SpotAvoidingBridges(_hoverCard, canvas);
+                    _autoHard.RemoveAt(_autoHard.Count - 1);
+                    p = auto ? AutomationSpot(_hoverCard.Size, index) : SpotAvoidingBridges(_hoverCard, canvas);
                 }
                 clear &= ResearchTreeLayout.IsClear(ResearchTreeLayout.CardRect(p, _hoverCard.Size), _avoid);
                 _hoverCard.SetPosition(p);
             }
             return !popup || clear;
+        }
+
+        private readonly List<Rect> _autoHard = new List<Rect>(12);
+        private readonly List<Rect> _autoSoft = new List<Rect>(32);
+
+        /// <summary>⑨ 자동화 칸 카드 자리 (<see cref="ResearchTreeLayout.PlaceAutomationCard"/>) — 끝난 뒤 <see cref="_avoid"/> = 꼭 피할 칸. 할당 없음.</summary>
+        private Vector2 AutomationSpot(Vector2 size, int index)
+        {
+            _layout.AutomationCardAvoid(_avoid, _front.RightY, _autoHard);
+            return _layout.PlaceAutomationCard(_autoRow.CellCenter(index), size, _avoid, _autoSoft);
         }
 
         private readonly List<Rect> _extraBridges = new List<Rect>(24);
@@ -1437,6 +1643,8 @@ namespace SpaceStation.UI
         private Vector2 CardSpot(ResearchNodeCard card, Vector2 canvas)
         {
             int key = card.Level;
+            if (AutomationRowView.IsKey(key)) // ⑨ 자동화 칸 (보통은 TryPlaceCards가 AutomationSpot으로 — 여기는 다른 길로 와도 같은 후보)
+                return _layout.PlaceAutomationCard(_autoRow.CellCenter(AutomationRowView.IndexOf(key)), card.Size, _avoid);
             var node = _front.NodePosition(key);
             if (ResearchTreeLayer.IsLinked(key))
                 return ResearchTreeLayout.PlaceLinkedCard(node, _front.LinkedRowRect(ResearchTreeLayer.LinkedIndex(key)), _layout.NodeHalfWidth, card.Size, canvas, _avoid);
@@ -1455,6 +1663,12 @@ namespace SpaceStation.UI
         /// <summary>레벨 완료 (<see cref="ResearchSystem.Completed"/>): 지금 분야면 선을 따라 빛이 달려가 불이 들어옴, 이웃 분야면 그 노드가 번쩍.</summary>
         private void HandleCompleted(ResearchCategoryData category, int level)
         {
+            if (_open && category != null && category.Category == ResearchCategory.Automation && _tab == ResearchScreenTab.Research)
+            {
+                RefreshAutomation(); // ⑨ ① 정비 자동화 완료 = 그 칸이 번쩍 (돌 때도 — 줄은 화면에 고정)
+                _autoRow.Flash(0);
+                return;
+            }
             if (!_open || category == null || _turn.Turning || !_front.HasShown)
                 return;
             var shown = _front.Shown;
@@ -1493,6 +1707,14 @@ namespace SpaceStation.UI
         /// </summary>
         private void HandleLinkedCompleted(LinkedResearchData linked)
         {
+            if (_open && linked != null && linked.Category == ResearchCategory.Automation && _tab == ResearchScreenTab.Research)
+            {
+                RefreshAutomation(); // ⑨ 자동화 줄 연계 연구 = 그 칸이 번쩍
+                for (int i = 1; i < ResearchAutomationRow.Cells; i++)
+                    if (_autoRow.Model.Cell(i).Linked?.Linked == linked)
+                        _autoRow.Flash(i);
+                return;
+            }
             if (!_open || linked == null || _tab != ResearchScreenTab.Research || _turn.Turning || !_front.HasShown)
                 return;
             RefreshResearch();
@@ -1532,6 +1754,7 @@ namespace SpaceStation.UI
             _octa.Refresh(_c.Sim);  // 다리 모서리 밝기 · 꼭짓점 이름 (돌 때도)
             _chips.Refresh(_c.Sim); // 연구소 · 레시피 슬롯 · 포인트
             _row?.Refresh();        // ⑤ 왼쪽 위 줄 (해금 줄)
+            _autoRow.Refresh(_c.Sim, _usePoint); // ⑨ 자동화 줄 (돌 때도 — 화면에 고정)
             if (!_turn.Turning)
                 RefreshResearch();
             if (_tab == ResearchScreenTab.Synthesis) // ④ 합성 창이 떨어져 나갔으면 (그 창이 꺼짐) 안내 한 장

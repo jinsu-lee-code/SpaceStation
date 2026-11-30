@@ -4266,3 +4266,19 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드. tycoon만: `LR_*` 8 에셋 · `ResearchExpansionConfig` 목록 · 구간 표 · `LinkedResearchSetup` · `OreVeinSystem` 탐광 · `SupplyChainSystem` · `SymbolSystem` · `BalanceConfig.asset` 상한 칸 · `LinkedResearchTycoonTests` · `OreVeinTests`.
+
+## M-408. 연구 화면 ⑨ — AutomationSystem · 자동화 줄 · 서사판 자동 수리 (M-125) 합침 · 새 연구 화면이 기본 (2026-11-30, `main` — tycoon과 같은 코드, 자동화 연계 에셋 셋은 tycoon)
+
+사용자 결정 (2026-11-30 오후): 범위 = 자동화 센터 · 정비 공창 둘레 (tycoon 6칸) + AI 중추 가동이면 정거장 전체 · 학습 경로 = 뇌 미로 + 시냅스 둘 다 · **main의 M-125 자동 수리를 ⑨ 규칙으로 합침** · **새 연구 화면을 바로 기본으로**.
+
+- 새 파일 `Simulation/AutomationSystem` (정비 규칙 = 지금 `MaintenanceAutomation` 그대로 · 분류 규칙 칸 2·3 · 자동 수리 규칙, 세이브는 기본값이면 칸 없음) · `Simulation/ResearchAutomationRow` · `UI/AutomationRowView` · `UI/AutomationSettingsCard` (① 칸 카드 = 옛 창 자동화 설정) · 시험 `AutomationSystemTests`
+- `ResearchStat` 48 ~ 50 끝에, `ResearchExpansionConfig` `_automationReach` · `_automationHub`, `MaintenanceAutomation.ThresholdFor` 고리, 새 화면 왼쪽 아래 자동화 줄
+- **M-125 합침**: `MaintenanceAutomation`의 옛 자동 수리 고리 (`RepairDamaged` · `_toRepair`)를 지우고 `AutoRepair` · `AutoRepairCount` · `AutoRepairActive`는 ⑨ 규칙을 가리킴 (`AutomationSystem.AutoRepairGranted` = 판이 연구 없이 엶 · 정거장 전체). 서사판 `ChapterSystem`의 `AutoRepair = true` · 옛 창 단추 · 세이브 칸 · 운석 알림 글은 그대로 씀.
+  - **서사판에서 바뀌는 것**: 자동 수리가 **자원 보호선을 지킴** (예전 = 무시). 예전 그대로가 필요하면 `ChapterSystem.OnAttached`에 `Sim.AutomationRules.AutoRepairKeepsReserve = false;` 한 줄 — **서사판 세션이 정할 일**. 급한 순서는 같음 (같으면 배치 순서로 고정).
+- **새 연구 화면이 기본**: `ResearchPanel.UseNewScreen` 키 `research.screen2` · 기본 새 화면 (옛 키 안 읽음 — 옛 창을 골랐던 PC도 새 화면), 설정 "연구 화면 [새 화면 (기본) / 옛 창]", 옛 창은 설정에서 고르면 그대로.
+  - **서사판 주의**: 새 화면에는 아직 판 고리 상태 줄 (`IResearchGate.Status`, 예 "기록 조각 N")과 `ShowAutomationRow` · `ShowBridges` 고리가 없음 → 서사판 세션이 인터페이스에 칸을 더할지 정할 일 (지금은 깨지지 않게 손대지 않음).
+
+**확인 (tycoon)**: EditMode 980 통과. main = 21 파일 같은 판 + 5 파일 3-way + `MaintenanceAutomation` (주석 충돌 + M-125 합침 패치) + `ResearchTests` M-125 시험 확인 줄 + csc 컴파일. main 시험 실행은 못 함 (main 창 없음) — 서사판 세션이 돌려 볼 것.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드 (M-125 합침은 main만 — tycoon엔 M-125 없음). tycoon만: `LR_AutoRuleExpansion` · `LR_AutoRepair` · `LR_LearningPath` · `ResearchExpansionConfig` 자동화 칸 · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.

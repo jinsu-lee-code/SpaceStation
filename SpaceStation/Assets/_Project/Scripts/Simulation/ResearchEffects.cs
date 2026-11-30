@@ -152,6 +152,15 @@ namespace SpaceStation.Simulation
         /// <summary>주민 명단에 불만 원인 아이콘을 보이는지 (상담 창구).</summary>
         public bool ResidentComplaintCause => Get(ResearchStat.ResidentComplaintCause, 0f) > 0.5f;
 
+        // 연구 화면 ⑨ 자동화 줄 (2026-11-30, 설계 2-5) — 자동화 줄 연계 연구만 정하는 새 값 (모듈 가동형이라 그 모듈이 가동 중일 때만 들어옴).
+        // 읽는 곳 = AutomationSystem (규칙 칸 · 자동 수리). 켜지지 않으면 모두 0 = 지금 그대로 (정비 규칙 하나 · 자동 수리 없음).
+        /// <summary>정비 규칙 칸에 더하는 수 (정비 규칙 확장 = +2 → 1 → 3).</summary>
+        public int AutomationRuleSlots => Math.Max(0, (int)Math.Round(Get(ResearchStat.AutomationRuleSlots, 0f)));
+        /// <summary>파손을 수리 대기열에 저절로 등록하는지 (자동 수리).</summary>
+        public bool AutoRepair => Get(ResearchStat.AutoRepair, 0f) > 0.5f;
+        /// <summary>연구 대기열 칸 수 (학습 경로 — 새 기능 ⑩, 지금은 읽는 곳 없음).</summary>
+        public int ResearchQueueSlots => Math.Max(0, (int)Math.Round(Get(ResearchStat.ResearchQueueSlots, 0f)));
+
         // 연구 화면 ① 통합 연구 (다리) 층: 다리만 정하는 새 값을 따로 읽는다 (Get과 달리 레벨 · 연계 값에 가려지지 않음).
         // ⑥ 읽는 곳: 원거리 채굴 = OreVeinSystem (타이쿤) · 열 회수 = HeatSystem.WarmMax · 피해 통제 = DamageSystem.Damage · StationEventEffects.HandleSpreadDue.
         // ⑦ 읽는 곳: 부하 분산 = HeatSystem.GridRange · 대피 훈련 = EvacuationSystem (+ PopulationSimulation.OvercrowdingAllowance) · 구역 계획 = NeedsSystem (ServiceRelay) ·

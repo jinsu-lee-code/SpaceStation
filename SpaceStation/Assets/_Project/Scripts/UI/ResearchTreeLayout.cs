@@ -33,6 +33,9 @@ namespace SpaceStation.UI
     ///   줄기 옆부터 바깥 (왼쪽)으로. 넉넉하면 <see cref="LinkedLead"/> · <see cref="LinkedPitch"/>, 피할 칸 (경보 배너가 설 수 있는 곳 전부 <see cref="NoticeReach"/> — ⑤ 펼친 목록 · 내려간 배너 칸 포함 ·
     ///   분야 이름 · 칩 줄 · 이웃 · 다리 자리 · 지나는 레시피 그림 · 안내 줄 · 알림 줄 띠)에 닿으면 사이 → 줄기 틈 순서로 줄이고, 모든 줄이 같은 틈 · 사이 (세로로 줄 맞춤, <see cref="FitLinkedRows"/>).
     ///   피할 칸이 모두 화면 크기에서 정해짐 → 목록을 펼치거나 자원 창이 길어져도 가지는 움직이지 않음. 연계 카드 = <see cref="PlaceLinkedCard"/> (가지 줄 왼쪽 먼저 · 줄기 오른쪽 카드 칸)
+    /// - ⑨ 자동화 줄 (<see cref="AutomationRow"/>, 설계 2-5 · 사용자 결정 9 "왼쪽 아래, 늘 보임"): 화살표 칸 넷 + 칸 아래 모듈 그림 + 위 제목 줄. 왼쪽 끝 = 키 안내 왼쪽 끝,
+    ///   아래 끝 = 키 안내 위 + <see cref="AutoRowGap"/> (칩 줄 · 분야 이름과 가로로 겹치면 그 위), 위 끝 = 왼쪽 이웃 이름 아래 — 모자라면 줄임 (<see cref="AutomationScale"/>).
+    ///   다른 카드 · 연계 가지는 이 줄을 피함, 자동화 칸 카드 = <see cref="PlaceAutomationCard"/> (줄 위 · 줄 오른쪽 분야 이름 위 · 줄기 오른쪽 아래 — 꼭 피할 칸을 안 덮는 첫 곳)
     /// </summary>
     public readonly struct ResearchTreeLayout
     {
@@ -694,7 +697,7 @@ namespace SpaceStation.UI
         private static readonly List<Rect> LinkedObstacleList = new List<Rect>(24);
 
         /// <summary>
-        /// 연계 가지가 피할 칸 (모두 화면 크기에서 정해짐): 경보 배너가 설 수 있는 곳 전부 (<see cref="NoticeReach"/>) · 분야 이름 · 칩 줄 · 안내 줄 · 알림 줄 띠 · 탭 머리 · Esc · 모형 ·
+        /// 연계 가지가 피할 칸 (모두 화면 크기에서 정해짐): 경보 배너가 설 수 있는 곳 전부 (<see cref="NoticeReach"/>) · 분야 이름 · 칩 줄 · 안내 줄 · 알림 줄 띠 · 탭 머리 · Esc · 모형 · ⑨ 자동화 줄 ·
         /// 이웃 넷 · 다리 자리 넷 · 지나는 레시피 그림 칸 넷 (오른쪽 것들은 줄기 오른쪽이라 걸리지 않음).
         /// </summary>
         public void LinkedObstacles(List<Rect> list)
@@ -708,6 +711,7 @@ namespace SpaceStation.UI
             list.Add(TabHead);
             list.Add(Esc);
             list.Add(OctaRect);
+            list.Add(AutomationRow); // ⑨ 자동화 줄 (왼쪽 아래 — 지금 화면 셋에서는 가지에 닿지 않음)
             foreach (var side in ResearchScreenLayout.Sides)
             {
                 list.Add(NeighborRect(side));
@@ -932,6 +936,7 @@ namespace SpaceStation.UI
                 list.Add(side == ResearchScreenSide.Right ? NeighborRect(side, new Vector2(SideX, rightY)) : NeighborRect(side));
             list.Add(OctaRect);    // ③-나 정팔면체 모형 (꼭짓점 아이콘을 누를 수 있게)
             list.Add(ChipRowRect); // ③-나 연구 칩 줄
+            list.Add(AutomationRow); // ⑨ 자동화 줄 (늘 보임)
             if (extra != null)
                 for (int i = 0; i < extra.Count; i++)
                     list.Add(extra[i]);
@@ -1074,6 +1079,159 @@ namespace SpaceStation.UI
         }
 
         public static Rect CardRect(Vector2 center, Vector2 size) => new Rect(center.x - size.x * 0.5f, center.y - size.y * 0.5f, size.x, size.y);
+
+        // ---------------- ⑨ 자동화 줄 ----------------
+
+        /// <summary>화살표 칸 모양 크기 · 칸 사이 틈 (끝 ↔ 다음 칸 홈) · 위 제목 줄 높이 · 제목 ↔ 칸 틈 · 칸 아래 모듈 그림 크기 · 그림 ↔ 칸 틈 (배율 1).</summary>
+        public const float AutoCellSize = 68f, AutoCellGap = 6f, AutoCaption = 18f, AutoCaptionGap = 4f, AutoPicture = 22f, AutoPictureGap = 4f;
+        /// <summary>자동화 줄 ↔ 키 안내 · 칩 줄 · 분야 이름 · 왼쪽 이웃 이름 틈 · 카드 틈.</summary>
+        public const float AutoRowGap = 12f, AutoCardGap = 10f;
+        /// <summary>자동화 줄을 줄여도 이보다 작게는 안 함 (글 · 그림이 읽히게).</summary>
+        public const float AutoMinScale = 0.5f;
+
+        /// <summary>화살표 칸 하나 크기 (배율 1).</summary>
+        public static Vector2 AutoCellExtent => ResearchNodeGraphic.ArrowExtent(AutoCellSize);
+
+        /// <summary>칸 가운데 사이 (앞 칸 끝이 다음 칸 홈에 들어감, 배율 1).</summary>
+        public static float AutoPitch => AutoCellExtent.x - ResearchNodeGraphic.ArrowTipDepth(AutoCellSize) + AutoCellGap;
+
+        /// <summary>줄 전체 폭 · 높이 (배율 1).</summary>
+        public static float AutoRowWidth => (ResearchAutomationRow.Cells - 1) * AutoPitch + AutoCellExtent.x;
+        public static float AutoRowHeight => AutoCaption + AutoCaptionGap + AutoCellExtent.y + AutoPictureGap + AutoPicture;
+
+        /// <summary>자동화 줄 칸 (제목 줄 · 칸 · 그림 전부, 가운데 기준).</summary>
+        public Rect AutomationRow => AutomationFit(out _);
+
+        /// <summary>자동화 줄 배율 (줄기 배율, 위 · 아래가 모자라면 더 줄임 — 최소 <see cref="AutoMinScale"/>).</summary>
+        public float AutomationScale
+        {
+            get
+            {
+                AutomationFit(out float s);
+                return s;
+            }
+        }
+
+        /// <summary>그 칸 (0 ~ 3) 화살표 가운데.</summary>
+        public Vector2 AutomationCell(int index)
+        {
+            var r = AutomationFit(out float s);
+            var e = AutoCellExtent;
+            return new Vector2(r.xMin + (e.x * 0.5f + index * AutoPitch) * s, r.yMin + (AutoPicture + AutoPictureGap + e.y * 0.5f) * s);
+        }
+
+        /// <summary>그 칸 아래 모듈 그림 가운데.</summary>
+        public Vector2 AutomationPicture(int index)
+        {
+            var r = AutomationFit(out float s);
+            return new Vector2(AutomationCell(index).x, r.yMin + AutoPicture * 0.5f * s);
+        }
+
+        /// <summary>제목 줄 (왼쪽 위, 줄 폭).</summary>
+        public Rect AutomationCaption
+        {
+            get
+            {
+                var r = AutomationFit(out float s);
+                return new Rect(r.xMin, r.yMax - AutoCaption * s, r.width, AutoCaption * s);
+            }
+        }
+
+        private Rect AutomationFit(out float scale)
+        {
+            scale = Scale;
+            float left = -Canvas.x * 0.5f + HintInset.x;
+            float floor = Hint.yMax + AutoRowGap;
+            float top = MidY - NeighborRadius - LabelGap - BelowLabel.y - AutoRowGap; // 왼쪽 이웃 이름 아래 끝
+            var chips = ChipRowRect;
+            var title = TitleRect;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                float w = AutoRowWidth * scale, h = AutoRowHeight * scale;
+                float bottom = floor;
+                if (left + w > chips.xMin - AutoRowGap)
+                    bottom = Mathf.Max(bottom, chips.yMax + AutoRowGap); // 칩 줄과 가로로 겹치면 그 위 (4:3)
+                if (left + w > title.xMin - AutoRowGap)
+                    bottom = Mathf.Max(bottom, title.yMax + AutoRowGap);
+                if (pass == 1 || bottom + h <= top)
+                    return new Rect(left, bottom, w, h);
+                scale = Mathf.Max(AutoMinScale, Mathf.Min(scale, (top - bottom) / AutoRowHeight));
+            }
+            return default;
+        }
+
+        /// <summary>자동화 칸 카드 자리 후보 수 (<see cref="AutomationCardCandidate"/>).</summary>
+        public const int AutoCardCandidates = 3;
+
+        /// <summary>
+        /// ⑨ 자동화 칸 카드 자리 후보 (가운데): 0 = 줄 위 (왼쪽 맞춤 — 높은 화면) · 1 = 줄 오른쪽 · 분야 이름 위 (왼쪽 이웃과 줄기 사이 — 1920 · UI 130 %) ·
+        /// 2 = 줄기 오른쪽 · 아래 이웃 위 (4:3 — 왼쪽은 이웃 · 줄기가 막음). 화면 안으로 당김.
+        /// </summary>
+        public Vector2 AutomationCardCandidate(int index, Vector2 cell, Vector2 card)
+        {
+            var row = AutomationRow;
+            Vector2 c;
+            switch (index)
+            {
+                case 0:
+                    c = new Vector2(row.xMin + card.x * 0.5f, row.yMax + AutoCardGap + card.y * 0.5f);
+                    break;
+                case 1:
+                    c = new Vector2(row.xMax + AutoCardGap + card.x * 0.5f, Mathf.Max(row.yMin, TitleRect.yMax + AutoCardGap) + card.y * 0.5f);
+                    break;
+                default:
+                    c = new Vector2(NodeHalfWidth + CardGapRight + card.x * 0.5f, NeighborRect(ResearchScreenSide.Down).yMax + AutoCardGap + card.y * 0.5f);
+                    break;
+            }
+            var screen = new Rect(-Canvas.x * 0.5f + Margin, Bottom + Margin, Canvas.x - 2f * Margin, Canvas.y - 2f * Margin);
+            c.x = Mathf.Clamp(c.x, screen.xMin + card.x * 0.5f, Mathf.Max(screen.xMin + card.x * 0.5f, screen.xMax - card.x * 0.5f));
+            c.y = Mathf.Clamp(c.y, screen.yMin + card.y * 0.5f, Mathf.Max(screen.yMin + card.y * 0.5f, screen.yMax - card.y * 0.5f));
+            return c;
+        }
+
+        /// <summary>⑨ 자동화 칸 카드가 꼭 피할 칸 = 카드가 피할 칸 (<see cref="AvoidRects"/> — HUD · 줄기 · 이웃 · 모형 · 칩 줄 · 자동화 줄 …) + 분야 이름 + 아래 알림 줄 띠.</summary>
+        public void AutomationCardAvoid(List<Rect> list, float rightY, List<Rect> extra = null)
+        {
+            AvoidRects(list, rightY, extra);
+            list.Add(TitleRect);
+            list.Add(StatusBand);
+        }
+
+        /// <summary>
+        /// ⑨ 자동화 칸 카드 가운데: 후보 (<see cref="AutomationCardCandidate"/>) 차례로 꼭 피할 칸 (hard)을 안 덮는 첫 곳 (줄에 가까운 순서 — 덮어도 되는 칸
+        /// (soft — 다리 마름모 · 연계 방패 · 레시피 가지, 고른 동안만 덮음)은 그때 덮어도 됨). 모두 덮으면 hard 넓이가 가장 작은 곳, 같으면 soft가 작은 곳.
+        /// </summary>
+        public Vector2 PlaceAutomationCard(Vector2 cell, Vector2 card, IReadOnlyList<Rect> hard, IReadOnlyList<Rect> soft = null)
+        {
+            Vector2 best = default;
+            float bestHard = float.MaxValue, bestSoft = float.MaxValue;
+            for (int i = 0; i < AutoCardCandidates; i++)
+            {
+                var c = AutomationCardCandidate(i, cell, card);
+                var rect = CardRect(c, card);
+                float h = OverlapArea(rect, hard), s = OverlapArea(rect, soft);
+                if (h <= 1e-3f)
+                    return c; // 줄에 가까운 첫 자리
+                if (h < bestHard - 1e-3f || (Mathf.Abs(h - bestHard) <= 1e-3f && s < bestSoft - 1e-3f))
+                {
+                    best = c;
+                    bestHard = h;
+                    bestSoft = s;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>카드가 칸들과 겹치는 넓이 합.</summary>
+        public static float OverlapArea(Rect card, IReadOnlyList<Rect> rects)
+        {
+            if (rects == null)
+                return 0f;
+            float area = 0f;
+            for (int k = 0; k < rects.Count; k++)
+                area += Area(Intersect(rects[k], card));
+            return area;
+        }
 
         /// <summary>카드가 피할 칸을 하나도 덮지 않는지 (④ 안내 카드가 고정 카드를 피할 자리가 없으면 고정 카드만 덮게 다시 놓을 때).</summary>
         public static bool IsClear(Rect card, IReadOnlyList<Rect> avoid)
