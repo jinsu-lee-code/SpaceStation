@@ -86,6 +86,8 @@ namespace SpaceStation.Simulation
         public readonly List<RecipeData> Cross = new List<RecipeData>(MaxCross);
         /// <summary>지나는 레시피마다 합성 창 상태 (공개 전 = 그림 없음 · 그림자 = 실루엣 · 해금 = 그림).</summary>
         public readonly List<RecipeState> CrossState = new List<RecipeState>(MaxCross);
+        /// <summary>⑩-1 연구 대기열에 담긴 단계 (가장 앞 차례, 0 = 없음) · 그 차례 (1부터, 0 = 없음) — 마름모 배지.</summary>
+        public int QueuedTier, Queued;
 
         public bool IsEmpty => Bridge == null;
 
@@ -160,6 +162,9 @@ namespace SpaceStation.Simulation
             FillTier(node.Outer, node, sim, ex, project);
             node.Rule = node.Bridge != null ? node.Bridge.RequiredRule : StationRule.None;
             node.RuleClosed = node.Rule != StationRule.None && sim != null && !sim.EffectRuleOpen(node.Rule);
+            var queue = sim?.AutomationRules?.ResearchQueue; // ⑩-1
+            node.QueuedTier = queue != null && node.Bridge != null ? queue.QueuedTier(node.Bridge) : 0;
+            node.Queued = node.QueuedTier > 0 ? queue.IndexOf(ResearchQueueEntry.ForBridge(node.Bridge, node.QueuedTier)) + 1 : 0;
             FillCross(node, ex);
         }
 

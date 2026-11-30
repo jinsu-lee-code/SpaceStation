@@ -4288,3 +4288,77 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - [x] `StationSimulation` 충돌: **자동화 규칙 (⑨)을 장 시스템보다 먼저** 붙임 — 옛 이름 `Automation.AutoRepair`는 규칙이 없으면 조용히 무시돼, 장 시스템이 먼저면 캠페인 자동 수리가 꺼진 채였음 (시험 `ChapterTests.Campaign_AutoRepair_GrantedOn_IgnoresReserve`)
 - [x] 자동 수리 보호선: 사용자 결정 2026-11-30 = **예전처럼 무시** (`ChapterSystem.OnAttached` 한 줄)
 - [x] 새 화면 판 고리: 상태 칩 ("기록 조각 N") · `ShowBridges` 고리 = 공통 대기 13번 `b36355da`, 서사판 = 다리 숨김 (사용자 결정 — 캠페인 연구는 기록 조각 중심). `ShowAutomationRow`는 만들지 않음 (자동화 줄은 서사판에도 그대로 — 옛 창 자동화 단추 자리)
+
+## M-409. 연구 화면 ⑩-1 — 연구 대기열 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30): 무료 몫 알림 칩은 "시작 가능 N" 줄 대신 · 앞 칸이 자원을 모으면 뒤 칸도 기다림 · 조건 미달은 넣게 두고 돌 때 건너뜀 · 표시 = 노드 배지 + 학습 경로 칸 n/3 + 추적기 줄.
+
+- 새 파일 `Simulation/ResearchQueueRule` (`AutomationSystem` 규칙 끝 — 레벨 · 연계 · 다리, 슬롯이 비면 앞에서부터 시작, 보호선 지킴, 학습 경로 + AI 중추일 때만 돎) · `UI/ResearchQueueUi` · 시험 `ResearchQueueTests` 11
+- 무료 몫 = 연구소가 쉬면 알림 칩 (`ResearchExpansionConfig._idleLabNoticeGrade`, **main 기본 −1 = 없음** — 서사판이 쓰려면 값만), 모델 넷 `Queued` 차례 · 카드 [대기열에 넣기 / 빼기]
+- 끈 상태 = 결과 · 세이브 그대로 (`Off_SameTimeseries_NoSaveState`)
+
+**확인 (tycoon)**: EditMode 991 통과. main = 굳혀 둔 패치 (`port10.py apply`, 17 파일 같은 판 + `ResearchEffects` 주석 3-way) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `_idleLabNoticeGrade` = 1 (소형) · `LR_LearningPath` "(준비 중)" 뗌 · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.
+
+
+## M-410. 연구 화면 ⑨ · ⑩-1 화면 확인 손질 — 설정 카드 · 대기열 배지 · 알림 카드 · 조작 안내 · 한글 줄바꿈 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 답 (2026-11-30 화면 확인 뒤): 자동화 설정 카드 "지저분해 보임 → 간략하고 가시성 좋게" · 대기열 = 배지 + 노드 점선 테 · 알림 = 오른쪽 자원 패널 아래 카드 + 조작 안내가 잘 안 보인다는 평 → 같이 개선 · 한글 낱말 단위 줄바꿈 켜고 전체 점검.
+
+- `AutomationSettingsCard` 다시 짬 (표 꼴, 글자 최소 13 px, 닫힌 규칙 2 · 3 = 한 줄, 높이 327 그대로) · 글 함수 `RuleName` · `ClosedLine` · `FooterText` · `ReserveSub` · `WaitShort` (옛 창이 부르는 `ReserveText` · `WaitText` 그대로)
+- 대기열 배지 = 밝은 칩 + 굵은 숫자 (`ResearchQueueUi.Tag` = "1", 글 속 차례는 `Order` = "①") + 담긴 노드 모양 점선 테 (`ResearchNodeGraphic` QueueRing)
+- 새 `UI/NoticeCards` · `UI/TextBacking`. `StatusBar.MessageShown` (정적 이벤트) · `CardsTakeOver` — 연구 화면이 열린 동안 아래 알림 줄 대신 자원 창 아래 카드
+- `ControlHints.Cap` 흰 글 · 밝은 상자, HUD 안내 줄 17 px + 글 뒤 판
+- **`Assets/TextMesh Pro/Resources/TMP Settings.asset` `m_UseModernHangulLineBreakingRules: 1`** — 게임 전체 한글이 낱말 단위로 줄바뀜. 서사판 대사 · 장 소개 글도 줄바꿈 자리가 바뀜 (낱말 가운데서 끊기던 것이 없어짐 — 칸이 좁은 곳은 한 줄이 늘 수 있음, 서사판 화면 확인 몫). 점검으로 고친 곳: 주민 명단 요약 한 줄 다섯 · 정책 효과 `<nobr>`.
+
+**확인 (tycoon)**: EditMode 998 통과, 3번 슬롯 플레이 (설정 카드 · 배지 · 점선 테 · 알림 카드 ×2 · HUD 안내 판 · 주민 명단 · 정책 · 외부 접촉). main = port8 (12 복사 + `PolicyPanel` · `StatusBar` 3-way) + TMP 설정 한 줄 + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드.
+
+
+## M-411. 연구 화면 ⑩-2 — 다음 위험 예고 (2026-11-30, `main` — tycoon과 같은 코드)
+
+- 새 파일 `Core/CopyableRandom` (System.Random 참조 구현 그대로 — 같은 씨앗 = 같은 수열, 복사본을 굴려도 원래 수열 그대로) · `Interior/InteriorIncidents.Forecast` · 시험 `IncidentForecastTests` 7
+- 내부 사고 난수를 `CopyableRandom`으로, 방 순서 · 종류 뽑기를 `InteriorIncidentRules`의 순수 함수로 (`OrderRooms` · `Predict` · `KindWeight` · `FrequentKinds`) — 뽑는 수 · 순서 그대로 (시험 `OrderRooms_SameDrawsAsOldCode` · `Forecast_OnOff_SameIncidentTimeline_PredictsNextSpawn`)
+- 무료 몫 "사고 잦음" 칩 (방 상태 화면 `InteriorStatusScreens`) = `ResearchExpansionConfig._incidentNoticeGrade` (**main 기본 −1 = 없음**, 서사판이 쓰려면 값만) · 기준 무게 `_incidentFrequentWeight`
+- 연구 몫 = `ResearchStat.IncidentForecast` (사고 대응 훈련) → "다음 사고 {종류} m:ss" 칩. main에는 이 효과를 주는 연계 연구 에셋이 없음 (tycoon `LR_IncidentDrill`) → 화면 그대로
+- 개발 메뉴 (`ResearchLinkedDevMenu`): Incident Drill 해 봄 · 다음 사고 10초 뒤 · 예고 로그
+- 끈 상태 = 결과 · 세이브 그대로 (`Off_SameTimeseries_NoSaveState`)
+
+**확인 (tycoon)**: EditMode 998 통과. main = port8 (12 복사 + `ResearchCategoryData` · `ResearchEffects` 3-way) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `LR_IncidentDrill` "(준비 중)" 뗌 · `_incidentNoticeGrade` = 2 (중형) · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.
+
+
+## M-412. 알림 카드 = 평소 화면도 · 조작 안내 가시성 2차 · 기본 모듈 14종 건설 칸 그림 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 (2026-11-30): 평소 화면 알림도 자원 창 아래 카드로 · "조작 안내가 잘 안 보인다더라" · "늦게 만든 기본 모듈들 건설 칸에 그림이 없음".
+
+- 새 `UI/HudNotices` (연구 창 `ResearchPanel`이 시작할 때 만듦): 상태 표시줄 알림을 늘 오른쪽 자원 창 아래 카드로 — **아래 가운데 알림 줄은 이제 안 뜸** (`StatusBar.CardsTakeOver` = 카드 담당이 있으면). 연구 화면은 바닥만 정함 (`HudNotices.BottomOverride`). 서사판 장 소개 · 대사 화면은 따로라 그대로, 서사판 알림 (`ShowMessage`를 거치는 것)은 모두 카드로 감.
+- 조작 안내: HUD 안내 18 px · 접힌 줄 "[H] 조작 안내 보기" (전 85 % 회색) · 묶음 안내 키 칸 꼴 · 글 뒤 판 진하게 + 둥근 틀 (`HoloUi.SharedButton`) · "`" 키 칸 = "~" (`ControlHints.CapLabel`)
+- 썸네일 14 (`Art/UI/Thumbs/TH_*` — 관리국 · 통신 중계소 · 상업 · 연결 허브 · 데이터 센터 · 여객 도킹 포트 · 단백질 배양실 · 검역소 · 방사선 대피소 · 방열판 · 학교 · 센서 배열 · 구조 프레임 · 물 추출기) + `MD_*` `_icon` (`MD_Radiator`는 tycoon 방사선 칸 충돌 → main 칸 그대로 · 아이콘만) · 메뉴 SpaceStation/UI/Build Missing Module Thumbnails · 시험 `ModuleIconTests` (모델 있는 모듈은 모두 그림 — main도 빈 것 없음)
+- `Scenes/Main.unity`는 tycoon의 레이아웃 재계산 변경이라 옮기지 않음.
+
+**확인 (tycoon)**: EditMode 999 통과, 3번 슬롯 플레이. main = port8 (복사 + 3-way, 충돌 둘 = 위) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드.
+
+
+## M-413. 조작 안내 C안 — 진한 판 + 밝은 테두리 + 밝은 키 칸 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 (2026-11-30): "내부에 들어가면 모듈 색 때문에 또 안 보일 것" → 비교 그림 셋 중 C안.
+
+- `ControlHints.Key` (링크 "key" + 어두운 굵은 글) — **`TextBacking` 키 칸 모드 판이 붙은 글에만** (판이 없으면 어두운 글만 남음). `ControlHints.Line`은 이제 `Key`를 씀 → `Line`을 부르는 곳은 상태 표시줄 · 1인칭 내부 안내 둘 (둘 다 판 붙임). 서사판이 `Line`을 다른 글에 쓰면 그 글에도 `TextBacking.Attach(label, keycaps: true)`.
+- `TextBacking` keycaps 모드: 꽉 찬 단색 판 (0.94) + `Outline` 테두리 + 링크 자리마다 밝은 키 칸 (판의 자식 = 판 위 · 글 뒤)
+- 1인칭 내부 안내 글 = 회색 → 밝은 글 + 판 (`InteriorMode`), 연구 화면 안내 키 묶음 (↑↓←→ · WASD 한 칸씩)
+- 카드 · 단추 속 키 (`ControlHints.Cap`)는 그대로.
+
+**확인 (tycoon)**: EditMode 999 통과, 바깥 HUD · 바이오스피어 계단 위 화면. main = port8 (4 복사 + `StatusBar` 3-way) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드.

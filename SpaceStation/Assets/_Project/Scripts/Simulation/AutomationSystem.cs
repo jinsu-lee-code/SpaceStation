@@ -181,7 +181,7 @@ namespace SpaceStation.Simulation
     /// <summary>
     /// 연구 화면 ⑨ 자동화 규칙 (docs/DESIGN_research_screen.md 2-5 · SPLIT 3-1 구현 원칙 "AutomationSystem 하나 + 규칙 데이터"): 규칙 목록 · 규칙 칸 수 · 닿는 범위 · 처리 속도.
     /// - 규칙 = 정비 규칙 (칸 1, <see cref="MaintenanceRule"/> = 지금 <see cref="MaintenanceAutomation"/> 그대로) · 정비 규칙 확장 칸 둘 (<see cref="MaintenanceCategoryRule"/>) ·
-    ///   자동 수리 (<see cref="AutoRepairRule"/>). 연구 대기열 (학습 경로)은 새 기능 ⑩.
+    ///   자동 수리 (<see cref="AutoRepairRule"/>) · ⑩-1 연구 대기열 (<see cref="ResearchQueueRule"/>, 학습 경로 — 2026-11-30: 비었으면 아무것도 안 함).
     /// - 칸 수 (모듈이 정함, U3): 기본 1, 자동화 센터 가동 + 정비 규칙 확장 = 3 (<see cref="ResearchEffects.AutomationRuleSlots"/> — 모듈 가동형 연계 연구라 센터를 잃으면 다시 1).
     /// - 범위 (U3 "반경 / 정거장 전체"): 정비 규칙 1 = 정거장 전체 (지금 그대로). 분류 규칙 · 자동 수리 = 연구 확장 설정의 닿는 거리
     ///   (<see cref="ResearchExpansionConfig.AutomationReach"/>, 0 = 정거장 전체 · 기본) 안 — 그 연구의 필요 모듈 (자동화 센터 · 정비 공창) 둘레, AI 중추
@@ -191,8 +191,8 @@ namespace SpaceStation.Simulation
     ///   정비 규칙이 부름) · 수리 등록 (<see cref="StationSimulation.TryRepair"/>). 봇도 같은 규칙으로 돎 (같은 틱 단계).
     /// - 틱 자리 = 옛 "automation" 단계 그대로 (화물 뒤 · 합성 앞, 키 = <see cref="TickStepNames.Automation"/>). 규칙 하나일 때 (분류 규칙 · 자동 수리가 돌지 않을 때)
     ///   정비 규칙만 지금 코드 그대로 돌아 결과가 같음 (시험 AutomationSystemTests).
-    /// - 세이브: 정비 규칙은 지금 칸 (<see cref="StationState.Automation"/>), 이 시스템 몫 (분류 규칙 · 자동 수리 켬 · 횟수)은 시스템 상태 — 기본값이면 저장 칸 없음 (= 전과 같은 세이브),
-    ///   옛 세이브 = 기본 (규칙 하나 · 자동 수리 켬).
+    /// - 세이브: 정비 규칙은 지금 칸 (<see cref="StationState.Automation"/>), 이 시스템 몫 (분류 규칙 · 자동 수리 켬 · 횟수 · ⑩-1 연구 대기열 칸 · 시작 수)은 시스템 상태 — 기본값이면 저장 칸 없음 (= 전과 같은 세이브),
+    ///   옛 세이브 = 기본 (규칙 하나 · 자동 수리 켬 · 빈 대기열).
     /// 공통 코드 (main): 판 전용 시스템을 부르지 않음.
     /// </summary>
     public sealed class AutomationSystem : StationSystem
@@ -226,9 +226,11 @@ namespace SpaceStation.Simulation
             for (int i = 0; i < _categoryRules.Length; i++)
                 _categoryRules[i] = new MaintenanceCategoryRule(this, i + 2);
             AutoRepair = new AutoRepairRule(this);
+            ResearchQueue = new ResearchQueueRule(this);
             _rules.Add(MaintenanceRule);
             _rules.AddRange(_categoryRules);
             _rules.Add(AutoRepair);
+            _rules.Add(ResearchQueue); // ⑩-1 (2026-11-30) 규칙 목록 끝
             _thresholdFor = RuleThreshold;
         }
 
@@ -240,7 +242,9 @@ namespace SpaceStation.Simulation
         /// <summary>정비 규칙 확장 칸 (칸 2 · 3).</summary>
         public IReadOnlyList<MaintenanceCategoryRule> CategoryRules => _categoryRules;
         public AutoRepairRule AutoRepair { get; }
-        /// <summary>규칙 목록 (정비 규칙 · 분류 규칙 둘 · 자동 수리).</summary>
+        /// <summary>⑩-1 연구 대기열 (학습 경로 — 칸 수 = 연구 효과, AI 중추 가동 중일 때만 돎).</summary>
+        public ResearchQueueRule ResearchQueue { get; }
+        /// <summary>규칙 목록 (정비 규칙 · 분류 규칙 둘 · 자동 수리 · 연구 대기열).</summary>
         public IReadOnlyList<AutomationRule> Rules => _rules;
 
         /// <summary>정비 규칙 칸 수 (1 ~ <see cref="MaxRuleSlots"/>): 1 + 정비 규칙 확장 (자동화 센터 가동 중일 때만).</summary>
@@ -287,6 +291,7 @@ namespace SpaceStation.Simulation
             RefreshRules();
             AutoRepair.Tick(dt);   // 파손 먼저 (파괴 · 확산까지 시간이 걸려 있음) — 연구 · 정비 공창 · 켬이 아니면 아무것도 안 함
             Maintenance.Tick(dt);  // 정비 규칙 (지금 코드 그대로)
+            ResearchQueue.Tick(dt); // ⑩-1 연구 대기열 (정비 · 수리 뒤 — 같은 보호선을 먼저 지킨 뒤 연구, 비었으면 아무것도 안 함)
         }
 
         // ---------------- 분류 규칙 (정비 규칙 확장) ----------------
@@ -502,6 +507,9 @@ namespace SpaceStation.Simulation
             /// <summary>자동 수리를 끔 (기본 켬 — 켠 채면 저장하지 않음).</summary>
             public bool AutoRepairOff;
             public int AutoRepairCount;
+            /// <summary>⑩-1 연구 대기열 칸 (차례대로 · 에셋 이름 + 단계). 옛 세이브 = 없음 → 빈 대기열.</summary>
+            public List<ResearchQueueRule.EntryState> Queue = new List<ResearchQueueRule.EntryState>();
+            public int QueueStarted;
         }
 
         [Serializable]
@@ -519,6 +527,8 @@ namespace SpaceStation.Simulation
             {
                 if (!AutoRepair.Enabled || AutoRepair.Count != 0)
                     return false;
+                if (ResearchQueue.Count != 0 || ResearchQueue.StartedCount != 0)
+                    return false; // ⑩-1 대기열을 쓴 적이 없으면 저장 칸 없음 (끈 상태 = 전과 같은 세이브)
                 foreach (var r in _categoryRules)
                     if (r.Enabled || Math.Abs(r.Threshold - MaintenanceAutomation.DefaultThreshold) > 1e-4f)
                         return false;
@@ -531,9 +541,10 @@ namespace SpaceStation.Simulation
         {
             if (IsDefault)
                 return null;
-            var s = new State { AutoRepairOff = !AutoRepair.Enabled, AutoRepairCount = AutoRepair.Count };
+            var s = new State { AutoRepairOff = !AutoRepair.Enabled, AutoRepairCount = AutoRepair.Count, QueueStarted = ResearchQueue.StartedCount };
             foreach (var r in _categoryRules)
                 s.Rules.Add(new RuleState { Slot = r.Slot, Enabled = r.Enabled, Category = (int)r.Category, Threshold = r.Threshold });
+            ResearchQueue.CaptureTo(s.Queue);
             return JsonUtility.ToJson(s);
         }
 
@@ -557,6 +568,7 @@ namespace SpaceStation.Simulation
                     rule.SetThresholdRaw(saved.Threshold);
                 }
             }
+            ResearchQueue.RestoreFrom(s.Queue, s.QueueStarted); // ⑩-1 (칸이 없는 옛 세이브 = 빈 대기열)
             RefreshRules();
         }
     }

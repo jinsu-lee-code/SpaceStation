@@ -92,28 +92,10 @@ namespace SpaceStation.Interior
         /// <summary>
         /// 그 방에서 사고 종류가 뽑힐 무게: 환기 경보가 잦은 방 = 환기 ×2 (CONNECT A5), 과열 방 = 화재 ×2 · 서늘한 방(방열판 옆) = 차단기 ×0.5 (A10),
         /// 배전 범위 밖 대전력 방 = 차단기 ×2 (A11). 전체 빈도는 그대로 (그 방 안에서 무엇이 뽑히는지만).
+        /// 계산은 <see cref="InteriorIncidentRules.KindWeight"/> (연구 화면 ⑩-2 "사고 잦음" 칩과 같은 값 — 2026-11-30 순수 계산으로 옮김, 값 · 순서 그대로).
         /// </summary>
         private float KindWeight(IncidentKind kind, List<InnerHit> hits, ModuleInstance room)
-        {
-            float w = 1f;
-            if (kind == IncidentKind.Filter && Has(hits, InnerFace.FilterFrequent))
-                w *= 2f;
-            var heat = Sim.Heat;
-            var comfort = heat != null ? heat.Comfort : null;
-            if (comfort != null && room != null)
-            {
-                if (kind == IncidentKind.Fire && heat.Active && heat.IsOverheated(room))
-                    w *= comfort.HotFireWeight;
-                if (kind == IncidentKind.Breaker)
-                {
-                    if (heat.IsOverloaded(room))
-                        w *= comfort.OverloadBreakerWeight;
-                    if (heat.IsCoolRoom(room))
-                        w *= comfort.CoolBreakerWeight;
-                }
-            }
-            return w;
-        }
+            => InteriorIncidentRules.KindWeight(kind, kind == IncidentKind.Filter && Has(hits, InnerFace.FilterFrequent), Sim.Heat, room);
 
         /// <summary>무게대로 종류를 여러 번 넣은 목록 (무게가 모두 1이면 그대로). 0.5 단위 — 같은 종류는 뒤에 이어 붙임 (환기 ×2만이면 예전 목록과 같음).</summary>
         private IReadOnlyList<IncidentKind> Biased(IReadOnlyList<IncidentKind> kinds, List<InnerHit> hits, ModuleInstance room)

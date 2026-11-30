@@ -19,6 +19,11 @@ namespace SpaceStation.UI
     /// T · [관리] 메뉴의 연구 칸이 옛 창 대신 화면 전체 <see cref="ResearchScreen"/>을 열고, K (합성) · [관리] 메뉴의 합성 칸 (④)도 같은 화면의 [합성] 탭으로 엶 (진행 추적기 · 여는 칸은 그대로 이 창 몫).
     /// 0 (설정에서 옛 창을 고름) = 이 창 (옛 창 그대로 — ⑪에서 옛 창 코드와 함께 정리).
     /// 설정 "연구 화면이 열린 동안" (<see cref="GameSettings.ResearchPause"/>)이 일시정지면 옛 창 · 새 화면 모두 열 때 멈추고 닫을 때 우리가 멈춘 것만 되돌림.
+    /// 연구 화면 ⑩-1 (2026-11-30, 설계 2-6 "연구 대기열"):
+    /// - 무료 몫 = 판 데이터 등급부터 (<see cref="ResearchStartable.IdleNoticeUnlocked"/> — 타이쿤 = 소형) 연구소 슬롯이 비고 시작할 수 있는 연구가 있으면 추적기 바로 아래 알림 칩
+    ///   "연구소가 쉬고 있어요 · 시작 가능 N · [T]" (눌러도 연구 화면이 열림, 테두리가 천천히 숨쉼 — 색만으로 알리지 않음). 그 등급 전 · 데이터가 없는 판은 지금처럼 추적기 "시작 가능 N" 줄.
+    ///   칩은 추적기 글 아래에 붙어 추적기 높이 (<see cref="TrackerHeight"/>)에 들어감 → 합성 추적기 · 튜토리얼 카드가 그만큼 비켜 섬 (겹치지 않음).
+    /// - 연구 몫 = 학습 경로를 익히면 추적기에 대기열 한 줄 ("대기열 2/3 다음 생산 Lv.4 · 금속 모으는 중", <see cref="ResearchQueueUi.TrackerLine"/>).
     /// </summary>
     [DefaultExecutionOrder(-250)]
     public sealed class ResearchPanel : MonoBehaviour
@@ -87,6 +92,12 @@ namespace SpaceStation.UI
         private TMP_Text _tracker;
         private bool _open;
         private float _nextRefresh;
+        // ⑩-1 무료 몫: 연구소가 쉬면 알림 칩 (추적기 글 아래 — 추적기의 자식이라 연구 화면이 추적기를 숨기면 함께 숨음)
+        private const float IdleChipHeight = 30f, IdleChipGap = 6f, IdleChipPad = 12f;
+        private RectTransform _idleChip;
+        private TMP_Text _idleLabel;
+        private UnityEngine.UI.Outline _idleOutline;
+        private string _idleShown;
 
         /// <summary>옛 창 또는 새 연구 화면이 열려 있음.</summary>
         public bool IsOpen => _open || ScreenOpen;
@@ -105,6 +116,7 @@ namespace SpaceStation.UI
                 return;
             }
             _ui = HoloUi.For(_holoArt, _font, _fillSprite, _frameSprite, _buttonSprite);
+            HudNotices.Create(_ui, transform.parent); // 알림 = 오른쪽 자원 창 아래 카드 (2026-11-30 사용자 "평소도 카드로")
             _clock = FindFirstObjectByType<SimulationClock>();
             BuildLauncher();
             BuildWindow();
@@ -152,6 +164,11 @@ namespace SpaceStation.UI
             {
                 _nextRefresh = Time.unscaledTime + _refreshSeconds;
                 Refresh();
+            }
+            if (_idleShown != null && _idleOutline != null) // ⑩-1 알림 칩 테두리 숨쉬기 (2초, 밝기 55 ↔ 95 % — 시작 가능 노드와 같은 느낌)
+            {
+                var a = HudTheme.Accent;
+                _idleOutline.effectColor = new Color(a.r, a.g, a.b, 0.55f + 0.4f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * Mathf.PI)));
             }
         }
 
@@ -271,6 +288,64 @@ namespace SpaceStation.UI
             });
             _tracker = _ui.Label(root, "", 15f, TextAlignmentOptions.TopLeft);
             HoloUi.Place(_tracker.rectTransform, new Vector2(28f, -76f), new Vector2(420f, 120f));
+            BuildIdleChip();
+        }
+
+        /// <summary>⑩-1 연구소가 쉬면 알림 칩 (어두운 칩 + 강조색 테두리 + 아이콘 · 글 · 키, 누르면 연구 화면). 추적기의 자식 — 자리는 <see cref="PlaceIdleChip"/>.</summary>
+        private void BuildIdleChip()
+        {
+            var rt = HoloUi.Rect("IdleLabChip", _tracker.transform);
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f); // 추적기 왼쪽 위 기준
+            rt.sizeDelta = new Vector2(240f, IdleChipHeight);
+            var back = rt.gameObject.AddComponent<UnityEngine.UI.Image>();
+            back.sprite = _ui.ButtonSprite;
+            back.type = UnityEngine.UI.Image.Type.Sliced;
+            back.color = new Color(0.02f, 0.06f, 0.1f, 0.9f);
+            back.raycastTarget = true;
+            _idleOutline = rt.gameObject.AddComponent<UnityEngine.UI.Outline>();
+            _idleOutline.effectDistance = new Vector2(1.5f, -1.5f);
+            _idleOutline.effectColor = HudTheme.Accent;
+            var button = rt.gameObject.AddComponent<UnityEngine.UI.Button>();
+            button.targetGraphic = back;
+            button.onClick.AddListener(() => Toggle());
+            _idleLabel = _ui.Label(rt, "", 15f, TextAlignmentOptions.MidlineLeft);
+            HoloUi.Stretch(_idleLabel.rectTransform, new Vector2(IdleChipPad, 0f), new Vector2(-IdleChipPad, 0f));
+            _idleLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            _idleLabel.raycastTarget = false;
+            _idleChip = rt;
+            rt.gameObject.SetActive(false);
+        }
+
+        /// <summary>⑩-1 알림 칩 글 (null = 숨김) — 바뀔 때만 다시 재고, 자리는 늘 추적기 글 바로 아래.</summary>
+        private void SetIdleChip(string text)
+        {
+            if (_idleChip == null)
+                return;
+            if (text != _idleShown)
+            {
+                _idleShown = text;
+                bool on = text != null;
+                if (_idleChip.gameObject.activeSelf != on)
+                    _idleChip.gameObject.SetActive(on);
+                if (on)
+                {
+                    _idleLabel.SetText(text);
+                    float w = _idleLabel.GetPreferredValues(text, 800f, 0f).x;
+                    _idleChip.sizeDelta = new Vector2(Mathf.Ceil(w) + 2f * IdleChipPad, IdleChipHeight);
+                }
+            }
+            PlaceIdleChip();
+        }
+
+        /// <summary>추적기 글 높이 (빈 글 = 0).</summary>
+        private float TrackerTextHeight => _tracker != null && !string.IsNullOrEmpty(_tracker.text) ? _tracker.preferredHeight : 0f;
+
+        private void PlaceIdleChip()
+        {
+            if (_idleChip == null || _idleShown == null)
+                return;
+            float text = TrackerTextHeight;
+            _idleChip.anchoredPosition = new Vector2(0f, -(text > 0f ? text + IdleChipGap : 0f));
         }
 
         private void BuildWindow()
@@ -334,9 +409,22 @@ namespace SpaceStation.UI
             RefreshTracker();
         }
 
-        /// <summary>11-18: 왼쪽 위 진행 표시가 차지하는 높이 (안 보이면 0) — 튜토리얼 카드가 이만큼 비켜 섬.</summary>
-        public float TrackerHeight =>
-            _tracker != null && _tracker.isActiveAndEnabled && !string.IsNullOrEmpty(_tracker.text) ? _tracker.preferredHeight : 0f;
+        /// <summary>
+        /// 11-18: 왼쪽 위 진행 표시가 차지하는 높이 (안 보이면 0) — 튜토리얼 카드 · 합성 추적기가 이만큼 비켜 섬.
+        /// ⑩-1: 알림 칩이 보이면 칩까지 (<see cref="IdleChipHeight"/> + 틈).
+        /// </summary>
+        public float TrackerHeight
+        {
+            get
+            {
+                if (_tracker == null || !_tracker.isActiveAndEnabled)
+                    return 0f;
+                float text = TrackerTextHeight;
+                if (_idleShown == null)
+                    return text;
+                return (text > 0f ? text + IdleChipGap : 0f) + IdleChipHeight;
+            }
+        }
 
         /// <summary>
         /// [관리] 연구 칸 숫자 배지 · 추적기 "시작 가능 N" (같은 수): 다음 레벨 + 연계 + ⑥ 다리 (다리는 새 화면 스위치가 켜졌을 때만 — 옛 창에는 다리를 시작할 곳이 없음).
@@ -363,11 +451,27 @@ namespace SpaceStation.UI
             int bridges = ex != null ? ex.BridgeProjects.Count : 0;
             // ② 후속 (2026-11-29): 메뉴가 접혀 있어도 보이게 — 연구소 슬롯이 비고 시작할 수 있는 연구가 있으면 "시작 가능 N" (메뉴 연구 칸 숫자 배지와 같은 수)
             int startable = StartableCount();
-            string startLine = startable > 0 ? $"{HudTheme.Icon("research")} 시작 가능 {(startable > 9 ? "9+" : startable.ToString())} <color={HudText.Muted}>({KeyBindings.Label(GameAction.Research)})</color>" : null;
+            // ⑩-1 무료 몫 (2026-11-30): 판 데이터 등급부터 그 줄 대신 알림 칩 (같은 수 · 같은 판정 — 같은 말을 두 번 하지 않게)
+            bool chip = startable > 0 && ResearchStartable.IdleNoticeUnlocked(_sim);
+            string startLine = startable > 0 && !chip ? $"{HudTheme.Icon("research")} 시작 가능 {(startable > 9 ? "9+" : startable.ToString())} <color={HudText.Muted}>({KeyBindings.Label(GameAction.Research)})</color>" : null;
+            string queueLine = ResearchQueueUi.TrackerLine(_sim); // ⑩-1 연구 몫 (담긴 칸이 있을 때만)
+            SetIdleChip(chip ? ResearchQueueUi.IdleChipText(startable, KeyBindings.Label(GameAction.Research)) : null);
             if (research.Projects.Count == 0 && linked == 0 && bridges == 0)
             {
-                string idle = research.LabSlots > 0 && research.IsOpen ? $"<color={HudText.Muted}>진행 중인 {Title} 없음</color>" : "";
-                SetTracker(startLine != null ? (idle.Length > 0 ? idle + "\n" + startLine : startLine) : idle);
+                string idle = research.LabSlots > 0 && research.IsOpen && !chip ? $"<color={HudText.Muted}>진행 중인 {Title} 없음</color>" : ""; // 칩이 있으면 칩이 말함
+                var lines = new System.Text.StringBuilder(idle);
+                void Line(string line)
+                {
+                    if (string.IsNullOrEmpty(line))
+                        return;
+                    if (lines.Length > 0)
+                        lines.Append('\n');
+                    lines.Append(line);
+                }
+                Line(queueLine);
+                Line(startLine);
+                SetTracker(lines.ToString());
+                PlaceIdleChip();
                 return;
             }
             var sb = new System.Text.StringBuilder();
@@ -397,9 +501,12 @@ namespace SpaceStation.UI
                     sb.Append(p.Paused ? $" <color={HudText.Orange}>멈춤</color>" : $" <color={HudText.Muted}>{ResearchView.FormatTime(p.RemainingSeconds)}</color>");
                 }
             }
+            if (queueLine != null)
+                sb.Append('\n').Append(queueLine);
             if (startLine != null)
                 sb.Append('\n').Append(startLine);
             SetTracker(sb.ToString());
+            PlaceIdleChip(); // 글 높이가 바뀌면 칩도 따라 내려감
         }
     }
 }

@@ -112,8 +112,9 @@ namespace SpaceStation.Tests
             Assert.IsNotNull(rules, "늘 있음");
             Assert.AreSame(sim.Automation, rules.Maintenance, "정비 규칙 = 지금 정비 자동화 그대로");
             Assert.AreSame(rules, sim.GetSystem(TickStepNames.Automation), "키 = 옛 자동화 단계 이름");
-            Assert.AreEqual(4, rules.Rules.Count, "정비 규칙 · 분류 규칙 둘 · 자동 수리");
+            Assert.AreEqual(5, rules.Rules.Count, "정비 규칙 · 분류 규칙 둘 · 자동 수리 · ⑩-1 연구 대기열");
             Assert.AreSame(rules.MaintenanceRule, rules.Rules[0]);
+            Assert.AreSame(rules.ResearchQueue, rules.Rules[4], "연구 대기열 = 목록 끝");
             Assert.AreEqual(AutomationSystem.CheckSeconds, 1f, "처리 속도 = 1초 (정비 규칙과 같음)");
             var names = new List<string>();
             foreach (var s in sim.TickSteps)
@@ -471,27 +472,32 @@ namespace SpaceStation.Tests
             StringAssert.Contains("정비 규칙 1칸", AutomationSettingsCard.TitleText(sim));
             StringAssert.Contains("닫힘", AutomationSettingsCard.RuleLine(rules, rules.RuleAt(2)), "칸이 닫혀 있으면 닫힘 + 여는 법");
             StringAssert.Contains("자동화 센터", AutomationSettingsCard.RuleLine(rules, rules.RuleAt(2)));
+            Assert.IsFalse(AutomationSettingsCard.RulesShown(rules), "칸이 닫혀 있으면 규칙 2 · 3 두 줄 대신 닫힘 한 줄");
+            StringAssert.Contains("닫힘", AutomationSettingsCard.ClosedLine());
             Place(sim, _center, 1);
             Done(sim, _ruleExpansion);
             sim.Tick(0f);
             StringAssert.Contains("정비 규칙 3칸", AutomationSettingsCard.TitleText(sim));
+            Assert.IsTrue(AutomationSettingsCard.RulesShown(rules), "칸이 열리면 규칙 2 · 3 줄");
             StringAssert.Contains("비어 있음", AutomationSettingsCard.RuleLine(rules, rules.RuleAt(2)));
             rules.SetCategory(2, ModuleCategory.Life);
             rules.RuleAt(2).Threshold = 70f;
-            StringAssert.Contains("기준 <b>70%</b>", AutomationSettingsCard.RuleLine(rules, rules.RuleAt(2)));
+            StringAssert.Contains("<b>70%</b>", AutomationSettingsCard.RuleLine(rules, rules.RuleAt(2)));
+            Assert.AreEqual("생활 모듈", AutomationSettingsCard.RuleName(rules.RuleAt(2)));
             string status = AutomationSettingsCard.StatusText(sim, sim.Automation.Plan());
             StringAssert.Contains("기준 미만 모듈 없음", status, "옛 창과 같은 글");
-            StringAssert.Contains("일괄 정비는 남겨 둘 양을 무시", status);
+            StringAssert.Contains("일괄 정비는 보호선 무시", AutomationSettingsCard.FooterText(sim));
             StringAssert.DoesNotContain("자동 수리", status, "자동 수리 연구 전엔 그 줄 없음");
             Place(sim, _works, 2);
             Done(sim, _autoRepair);
             sim.Tick(0f);
             status = AutomationSettingsCard.StatusText(sim, sim.Automation.Plan());
-            StringAssert.Contains("자동 수리: 파손이 나면 수리 대기열에 저절로", status);
+            StringAssert.Contains("자동 수리 · ", status);
+            StringAssert.Contains("수리 0", AutomationSettingsCard.FooterText(sim), "자동 수리를 익히면 처리 횟수에 수리도");
             StringAssert.Contains("· 자동 수리", AutomationSettingsCard.TitleText(sim));
             StringAssert.Contains("자원 보호선 <b>40%</b>", AutomationSettingsCard.ReserveText(sim, sim.Automation, sim.Automation.Plan()));
             StringAssert.Contains("정비 규칙 3칸", AutomationRowView.CaptionText(sim, Row(sim)));
-            foreach (var text in new[] { AutomationSettingsCard.TitleText(sim), status, AutomationRowView.EmptyContent(1), AutomationRowView.ResearchNote(Row(sim).Cell(0)) })
+            foreach (var text in new[] { AutomationSettingsCard.TitleText(sim), status, AutomationSettingsCard.FooterText(sim), AutomationSettingsCard.ClosedLine(), AutomationRowView.EmptyContent(1), AutomationRowView.ResearchNote(Row(sim).Cell(0)) })
             {
                 StringAssert.DoesNotContain(((char)0xA0).ToString(), text, "U+00A0 (글꼴에 없음)");
                 StringAssert.DoesNotContain(((char)0x2014).ToString(), text, "U+2014 (글꼴에 없음)");

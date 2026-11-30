@@ -931,6 +931,61 @@ namespace SpaceStation.UI
         /// <summary>⑨ 화살표 칸 상태 배지 가운데 (모양 크기 대비) — 오른쪽 위 어깨 안쪽 (아래는 칸 밑 모듈 그림 자리).</summary>
         public const float ArrowBadgeX = 0.17f, ArrowBadgeY = 0.13f;
 
+        /// <summary>⑩-1 대기열 배지 (작은 글 칩 — 차례 ① ② ③ · ④ 칸 = 담은 수 / 칸 수) 높이 · 글 크기 · 글 좌우 여백.</summary>
+        public const float TagHeight = 20f, TagFont = 14f, TagPad = 4f;
+        /// <summary>⑨ 화살표 칸 배지는 작게 그대로 (칸이 낮고 오른쪽 위에 상태 배지 — "3/3"이 닿지 않게).</summary>
+        public const float ArrowTagHeight = 16f, ArrowTagFont = 12f;
+
+        /// <summary>그 모양의 대기열 배지 높이.</summary>
+        public static float TagHeightOf(Shape shape) => shape == Shape.Arrow ? ArrowTagHeight : TagHeight;
+        /// <summary>배지 너비 어림 (자리 시험): 차례 "①" · 담은 수 "3/3".</summary>
+        public const float TagOrderWidth = 20f, TagCountWidth = 26f;
+
+        /// <summary>
+        /// 2026-11-30 화면 확인 (사용자 "배지 + 노드 테두리 점선"): 대기열에 담긴 노드 둘레 점선 테 = 모양 점선을 조금 크게 (육각 · 방패 · 마름모),
+        /// 화살표 = 모양 점선 (이웃 칸과 붙어 있어 같은 크기). 밝기가 숨쉼 (색이 아니라 밝기 · 움직임 — 사용자 색약).
+        /// 동그라미 점선이 도는 안은 줄기 왼쪽 "Lv.N" 글 끝을 덮어 뺌 (육각 옆 폭 24 → 동그라미 반지름 35).
+        /// </summary>
+        public const float QueueRingShapeScale = 1.12f;
+
+        /// <summary>
+        /// ⑩-1 대기열 배지 가운데 (노드 안 좌표, 배율 전) — 상태 배지 (오른쪽 아래 · 화살표 = 오른쪽 위)와 겹치지 않는 쪽:
+        /// 육각 = 왼쪽 위 (Lv 글은 노드 바깥 왼쪽), 방패 = 왼쪽 아래 (위는 해 봄 알약), 마름모 = 왼쪽 위 바깥 변 (아래 둘은 상태 · 규칙 배지, 안 마름모를 덜 가리게),
+        /// 화살표 = 왼쪽 위 (상태 배지와 좌우 대칭보다 조금 더 왼쪽 — "3/3"이 닿지 않게). 네모 (레시피) · 동그라미 (이웃) = 없음 (대기열에 넣지 않음).
+        /// </summary>
+        public static Vector2 TagAt(Shape shape, float size)
+        {
+            switch (shape)
+            {
+                case Shape.Hex: return new Vector2(-size * 0.25f, size * 0.3f);
+                case Shape.Shield: return new Vector2(-size * 0.29f, size * ShieldBadgeY);
+                case Shape.Diamond: return new Vector2(-size * 0.2875f, size * 0.2875f);
+                case Shape.Arrow: return new Vector2(-size * 0.2f, size * ArrowBadgeY);
+                default: return Vector2.zero;
+            }
+        }
+
+        /// <summary>상태 배지 가운데 · 한 변 (배지 바탕, 배율 전 — 자리 시험이 대기열 배지와 견줌). 배지가 없는 모양 = 크기 0.</summary>
+        public static Rect BadgeRect(Shape shape, float size)
+        {
+            float b = (shape == Shape.Diamond ? DiamondBadgeSize : BadgeSize) + 4f;
+            float corner = size * 0.5f - SquareBadgeInset;
+            Vector2 at;
+            switch (shape)
+            {
+                case Shape.Hex: at = new Vector2(size * 0.3f, -size * 0.33f); break;
+                case Shape.Diamond: at = new Vector2(size * 0.25f, -size * 0.25f); break;
+                case Shape.Shield: at = ShieldBadgeAt(size); break;
+                case Shape.Arrow: at = new Vector2(size * ArrowBadgeX, size * ArrowBadgeY); break;
+                case Shape.Square: at = new Vector2(corner, -corner); break;
+                default: return default;
+            }
+            return new Rect(at.x - b * 0.5f, at.y - b * 0.5f, b, b);
+        }
+
+        /// <summary>그 모양에 대기열 배지가 있는지.</summary>
+        public static bool HasTag(Shape shape) => shape == Shape.Hex || shape == Shape.Shield || shape == Shape.Diamond || shape == Shape.Arrow;
+
         /// <summary>⑨ 화살표 칸 크기 (폭 · 높이, 모양 크기 size 기준 — 배율 전).</summary>
         public static Vector2 ArrowExtent(float size)
             => new Vector2(size * ResearchNodeSprites.ArrowHalfWidth, size * ResearchNodeSprites.ArrowHalfHeight);
@@ -948,6 +1003,13 @@ namespace SpaceStation.UI
         private Image _picture, _rim, _ruleBack, _rule;
         private RectTransform _countRect;
         private TMP_Text _countText;
+        // ⑩-1 대기열 배지 (육각 · 방패 · 마름모 · 화살표)
+        private RectTransform _tagRect;
+        private TMP_Text _tagText;
+        private string _tagShown;
+        private Image _queueRing;
+        private bool _queueOn;
+        private float _tagHeight = TagHeight;
         private Sprite _pictureSprite;
         private bool _hasPicture;
         private int _countShown = -1;
@@ -1066,6 +1128,15 @@ namespace SpaceStation.UI
                 picture.preserveAspect = true;
                 rim.enabled = picture.enabled = false;
             }
+            Image queueRing = null;
+            if (badges && HasTag(shape))
+            {
+                // 대기열 점선 테 (윤곽 밑 · 진행 테와 같은 층 — 담긴 노드는 아직 시작 전이라 진행 테가 비어 있음)
+                var queueSprite = OutlineSprite(shape, NodeOutline.Dashed);
+                float queueImage = shape == Shape.Arrow ? image : image * QueueRingShapeScale;
+                queueRing = Child(root, "QueueRing", queueImage, queueSprite, Color.clear);
+                queueRing.enabled = false;
+            }
             var outline = Child(root, "Outline", image, OutlineSprite(shape, NodeOutline.Solid), Color.clear);
 
             var icon = ui.Label(root, "", iconSize, TextAlignmentOptions.Center);
@@ -1078,9 +1149,8 @@ namespace SpaceStation.UI
             float badgeSize = shape == Shape.Diamond ? DiamondBadgeSize : BadgeSize;
             if (badges && (shape == Shape.Hex || shape == Shape.Square || shape == Shape.Diamond || shape == Shape.Shield || shape == Shape.Arrow))
             {
-                float corner = size * 0.5f - SquareBadgeInset; // ④ 네모 모서리 배지 가운데 (바깥으로 ResearchTreeLayout.RecipeBadgeOut까지만)
-                var at = shape == Shape.Hex ? new Vector2(size * 0.3f, -size * 0.33f) : shape == Shape.Diamond ? new Vector2(size * 0.25f, -size * 0.25f)
-                    : shape == Shape.Shield ? ShieldBadgeAt(size) : shape == Shape.Arrow ? new Vector2(size * ArrowBadgeX, size * ArrowBadgeY) : new Vector2(corner, -corner);
+                // 육각 = 오른쪽 아래 · 마름모 = 아래 두 변 가운데 · 방패 = 오른쪽 아래 · 화살표 = 오른쪽 위 · ④ 네모 = 모서리 (바깥으로 ResearchTreeLayout.RecipeBadgeOut까지만) — ⑩-1 대기열 배지 시험과 같은 값 (BadgeRect)
+                var at = BadgeRect(shape, size).center;
                 badgeBack = Child(root, "BadgeBack", badgeSize + 4f, ResearchNodeSprites.CircleFill, new Color(BackColor.r, BackColor.g, BackColor.b, 0.95f));
                 badgeBack.rectTransform.anchoredPosition = at;
                 badge = Child(root, "Badge", badgeSize * 0.72f, ResearchNodeSprites.Lock, new Color(HudTheme.HoloBright.r, HudTheme.HoloBright.g, HudTheme.HoloBright.b, 0.95f));
@@ -1088,6 +1158,31 @@ namespace SpaceStation.UI
                 badgeBack.enabled = badge.enabled = false;
             }
             var node = new ResearchNodeGraphic(shape, size, root, glowRect, glow, back, fill, outline, track, ring, head, badgeBack, badge, icon);
+            if (badges && HasTag(shape))
+            {
+                // ⑩-1 대기열 배지 (어두운 칩 + 밝은 글 — 레시피 "×N" 개수 배지와 같은 꼴, 안 쓰면 꺼 둠)
+                var tag = HoloUi.Rect("QueueTag", root);
+                tag.anchorMin = tag.anchorMax = tag.pivot = new Vector2(0.5f, 0.5f);
+                tag.anchoredPosition = TagAt(shape, size);
+                float tagHeight = TagHeightOf(shape);
+                tag.sizeDelta = new Vector2(tagHeight, tagHeight);
+                var tagBack = tag.gameObject.AddComponent<Image>();
+                tagBack.sprite = ui.ButtonSprite;
+                tagBack.type = Image.Type.Sliced;
+                var bright = HudTheme.HoloBright;
+                tagBack.color = new Color(bright.r, bright.g, bright.b, 0.95f); // 밝은 칩 + 어두운 굵은 숫자 (작은 어두운 칩은 잘 안 보였음 — 2026-11-30 화면 확인)
+                tagBack.raycastTarget = false;
+                var tagText = ui.Label(tag, "", shape == Shape.Arrow ? ArrowTagFont : TagFont, TextAlignmentOptions.Center);
+                HoloUi.Stretch(tagText.rectTransform);
+                tagText.fontStyle = FontStyles.Bold;
+                tagText.color = new Color(0.02f, 0.06f, 0.1f, 1f);
+                tagText.raycastTarget = false;
+                node._tagRect = tag;
+                node._tagText = tagText;
+                node._queueRing = queueRing;
+                node._tagHeight = tagHeight;
+                tag.gameObject.SetActive(false);
+            }
             if (badges && shape == Shape.Diamond)
             {
                 // ⑥ 왼쪽 아래 변 = 효과 규칙 닫힘 (해금 선택 배지와 같은 그림 — 연구는 되고 효과는 규칙이 열리면)
@@ -1224,6 +1319,26 @@ namespace SpaceStation.UI
             _countRect.sizeDelta = new Vector2(Mathf.Ceil(w) + 8f, CountHeight);
         }
 
+        /// <summary>⑩-1 대기열 배지 글 (null · 빈 글 = 숨김, <see cref="ResearchQueueUi.Tag"/> · <see cref="ResearchQueueUi.CountTag"/>) — 바뀔 때만 다시 씀. 배지가 없는 모양은 아무것도 안 함.</summary>
+        public void SetTag(string text)
+        {
+            if (_tagRect == null || text == _tagShown)
+                return;
+            _tagShown = text;
+            bool on = !string.IsNullOrEmpty(text);
+            if (_tagRect.gameObject.activeSelf != on)
+                _tagRect.gameObject.SetActive(on);
+            // 점선 테 = 차례 배지일 때만 (④ 칸의 담은 수 "n/3"은 담긴 노드가 아님)
+            _queueOn = on && text.IndexOf('/') < 0;
+            if (_queueRing != null && _queueRing.enabled != _queueOn)
+                _queueRing.enabled = _queueOn;
+            if (!on)
+                return;
+            _tagText.SetText(text);
+            float w = _tagText.GetPreferredValues(text, 200f, 0f).x;
+            _tagRect.sizeDelta = new Vector2(Mathf.Max(_tagHeight, Mathf.Ceil(w) + 2f * TagPad), _tagHeight);
+        }
+
         /// <summary>④ 해금 선택 필요 배지 (합성 단계 규칙이 닫힘).</summary>
         public void SetRuleBadge(bool on)
         {
@@ -1325,6 +1440,11 @@ namespace SpaceStation.UI
             {
                 _shownHead = head;
                 _head.color = new Color(1f, 1f, 1f, head);
+            }
+            if (_queueOn && _queueRing != null)
+            {
+                var q = HudTheme.HoloBright;
+                _queueRing.color = new Color(q.r, q.g, q.b, 0.55f + 0.35f * (0.5f + 0.5f * Mathf.Sin(time * 3.1f)));
             }
             float bump = 1f + 0.12f * flash + 0.05f * hover;
             if (Mathf.Abs(bump - _shownBump) > 0.002f)

@@ -45,8 +45,28 @@ namespace SpaceStation.UI
                 Version++;
         }
 
-        /// <summary>키 모양 칸 (밝은 테두리 상자 안 굵은 글자 — 색이 아니라 모양 · 밝기로 구분).</summary>
-        public static string Cap(string key) => $"<mark=#9FD8FF30 padding=\"7,7,3,3\"><b>{key}</b></mark>";
+        /// <summary>
+        /// 키 모양 칸 (밝은 상자 안 흰 굵은 글자 — 색이 아니라 모양 · 밝기로 구분). 2026-11-30 사용자 "조작 안내가 잘 안 보인다는 평" → 상자를 더 밝게 (19 → 35 %) + 글자 흰색
+        /// (안내 줄 전체가 흐린 색으로 감싸여도 키는 밝게).
+        /// </summary>
+        public static string Cap(string key) => $"<mark=#9FD8FF5A padding=\"7,7,3,3\"><b><color=#FFFFFF>{CapLabel(key)}</color></b></mark>";
+
+        /// <summary>키 칸에 쓸 글: 가는 "`" (건설 탭 기본 키)는 같은 키에 함께 적힌 "~"로 (칸이 실처럼 가늘어 안 보였음 — 2026-11-30).</summary>
+        public static string CapLabel(string key) => key == "`" ? "~" : key;
+
+        /// <summary>안내 줄 키 표시 (링크 이름) — <see cref="TextBacking"/> 키 칸 모드가 이 자리마다 밝은 칸을 그림.</summary>
+        public const string KeyLinkId = "key";
+        /// <summary>밝은 키 칸 위 글자 색 (어두운 남색).</summary>
+        public const string KeyTextHex = "#06101A";
+
+        /// <summary>
+        /// 조작 안내 줄의 키 (2026-11-30 사용자 고른 C안 — 진한 판 + 밝게 채운 키 칸 + 어두운 굵은 글): 칸 그림은 글 뒤 판 (<see cref="TextBacking"/> keycaps)이 그림.
+        /// <b>키 칸 모드 판이 붙은 글에만</b> 쓸 것 (판이 없으면 어두운 글만 남음) — 카드 · 단추 속 키는 <see cref="Cap"/>.
+        /// </summary>
+        public static string Key(string key) => $"<space=8><link=\"{KeyLinkId}\"><b><color={KeyTextHex}>{CapLabel(key)}</color></b></link><space=8>";
+
+        /// <summary>안내 줄 낱말 색 (흐린 회색보다 밝게 — 우주 · 정거장 위에서도 읽히게).</summary>
+        public const string WordHex = "#D6E6F5";
 
         /// <summary>안내 줄: (조작 id, 키 글자, 한 단어). 익숙해진 조작은 뺌 (고정이면 모두).</summary>
         public static string Line(bool pinned, params (string id, string key, string word)[] items)
@@ -58,7 +78,7 @@ namespace SpaceStation.UI
                     continue;
                 if (Sb.Length > 0)
                     Sb.Append("    ");
-                Sb.Append(Cap(key)).Append(' ').Append(word);
+                Sb.Append(Key(key)).Append(' ').Append(word); // 안내 줄 (상태 표시줄 · 1인칭) = 키 칸 모드 판이 붙음
             }
             return Sb.ToString();
         }

@@ -1887,7 +1887,8 @@ namespace SpaceStation.Interior
             hrt.pivot = new Vector2(0.5f, 0f);
             hrt.anchoredPosition = new Vector2(0f, 20f);
             hrt.sizeDelta = new Vector2(0f, 30f);
-            hint.color = HoloUi.MutedColor;
+            hint.color = new Color(0.86f, 0.92f, 0.98f, 1f); // 2026-11-30: 흐린 회색은 밝은 방 · 바닥 위에서 안 보였음 → 밝은 글 + 진한 판 + 밝은 키 칸 (C안)
+            UI.TextBacking.Attach(hint, pad: new Vector2(14f, 6f), keycaps: true);
             _hint = hint;
             KeyBindings.Changed += RefreshHint;
             RefreshHint();

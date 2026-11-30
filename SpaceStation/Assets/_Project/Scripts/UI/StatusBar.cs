@@ -29,6 +29,16 @@ namespace SpaceStation.UI
         [Tooltip("5-8: 시작 후 이 시간(실시간 초) 동안만 조작 안내를 보여주고, 이후에는 H로 켜고 끈다")]
         [SerializeField] private float _idleHintSeconds = 60f;
 
+        /// <summary>
+        /// 알림 한 줄이 나올 때 (아이콘까지 붙인 글) — 연구 화면이 열린 동안 오른쪽 자원 창 아래 알림 카드 (<see cref="NoticeCards"/>)가 받음 (2026-11-30 사용자).
+        /// </summary>
+        public static event System.Action<string> MessageShown;
+        /// <summary>참이면 아래 가운데 알림 줄을 띄우지 않음 (HUD 알림 카드 <see cref="HudNotices"/>가 있으면 늘 그쪽 — 시작 순서와 상관없이 지금 있는지로 판단).</summary>
+        public static bool CardsTakeOver => HudNotices.Instance != null;
+
+        /// <summary>바깥 조작 안내 줄 글자 크기 (2026-11-30 — 씬 값이 더 작으면 이것으로).</summary>
+        public const float HintFontSize = 18f;
+
         private float _messageUntil;
         private bool _helpPinned;      // H로 켠 상태
         private bool _helpDismissed;   // 시간이 지났거나 첫 건설을 함
@@ -53,6 +63,13 @@ namespace SpaceStation.UI
 
         private void Start()
         {
+            // 2026-11-30 사용자 "조작 안내가 잘 안 보인다는 평" (두 번): 안내 줄 18 px · 밝은 글 + 글 뒤 진한 판 (둥근 틀), 접힌 줄도 같은 크기 · 밝기
+            if (_hintText != null)
+            {
+                _hintText.fontSize = Mathf.Max(_hintText.fontSize, HintFontSize);
+                _hintText.color = new Color(0.86f, 0.92f, 0.98f, 1f);
+                TextBacking.Attach(_hintText, pad: new Vector2(14f, 4f), keycaps: true); // C안: 진한 판 + 밝은 테두리 + 밝은 키 칸
+            }
             _selection.Removed += HandleRemoved;
             _selection.RemoveRejected += HandleRemoveRejected;
             _station.Connectivity.ActiveStateChanged += HandleActiveStateChanged;
@@ -254,6 +271,11 @@ namespace SpaceStation.UI
                 _hintInitialized = false;
             }
             UpdateHint();
+            if (CardsTakeOver && _messageUntil > 0f) // 카드가 맡은 동안 떠 있던 줄도 거둠
+            {
+                _messageUntil = 0f;
+                _messageTween?.Hide();
+            }
             _messageTween?.Update();
             if (_messageUntil > 0f && Time.unscaledTime >= _messageUntil)
             {
@@ -320,10 +342,10 @@ namespace SpaceStation.UI
             {
                 var moving = _build.Moving; // 12-3b 이동 모드
                 string text = movingGroup != null // CONNECT M7 묶음째
-                    ? $"<b>묶음 {movingGroup.Count}개</b> 옮기기 ({HudText.Cost(_build.GroupCost)})    {ControlHints.Cap("좌클릭")} 확정    {ControlHints.Cap(K(GameAction.Rotate))} 회전 <size=80%>({build.DisplayName} 중심)</size>    {ControlHints.Cap("우클릭 · Esc")} 취소" // H8 꼴 (2026-11-29)
+                    ? $"<b>묶음 {movingGroup.Count}개</b> 옮기기 ({HudText.Cost(_build.GroupCost)})    {ControlHints.Key("좌클릭")} 확정    {ControlHints.Key(K(GameAction.Rotate))} 회전 <size=80%>({build.DisplayName} 중심)</size>    {ControlHints.Key("우클릭 · Esc")} 취소" // H8 꼴 (2026-11-29)
                     : moving != null
-                    ? $"<b>{build.DisplayName}</b> 옮기기 ({HudText.Cost(_station.Simulation.GetMoveCost(moving))})    {ControlHints.Cap("좌클릭")} 확정    {ControlHints.Cap(K(GameAction.Rotate))} 회전    {ControlHints.Cap("우클릭 · Esc")} 취소"
-                    : $"<b>{build.DisplayName}</b>    {ControlHints.Cap("좌클릭")} 배치    {ControlHints.Cap(K(GameAction.Rotate))} 회전    {ControlHints.Cap("우클릭 · Esc")} 취소";
+                    ? $"<b>{build.DisplayName}</b> 옮기기 ({HudText.Cost(_station.Simulation.GetMoveCost(moving))})    {ControlHints.Key("좌클릭")} 확정    {ControlHints.Key(K(GameAction.Rotate))} 회전    {ControlHints.Key("우클릭 · Esc")} 취소"
+                    : $"<b>{build.DisplayName}</b>    {ControlHints.Key("좌클릭")} 배치    {ControlHints.Key(K(GameAction.Rotate))} 회전    {ControlHints.Key("우클릭 · Esc")} 취소";
                 if (hasTarget && result != PlacementResult.Valid)
                     text += $"\n<color={HudText.Red}>{(moving != null ? "옮기기" : "배치")} 불가: {HudText.PlacementReason(result, _station.Simulation.BuildZone)}</color>";
                 else if (hasTarget && movingGroup != null)
@@ -371,9 +393,9 @@ namespace SpaceStation.UI
                     : damageState == 3 ? $"  ·  <color={HudText.Yellow}>{K(GameAction.Repair)}: 우선 수리  ·  {K(GameAction.CancelRepair)}: 대기 취소</color>" : string.Empty;
                 string lab = selected.Data != null && selected.Data.ResearchSlots > 0 ? $"  ·  <color=#B79CFF>{K(GameAction.Research)}: 연구 창</color>" : string.Empty;
                 if (groupCount > 1) // CONNECT M7 묶음
-                    _hintText.SetText($"묶음: <b>{groupCount}개</b> (대표 {name})  ·  {K(GameAction.Move)}: 묶음 옮기기  ·  {K(GameAction.SelectBranch)}: 가지 선택  ·  Shift+클릭: 더하기 · 빼기  ·  Esc: 선택 해제");
+                    _hintText.SetText($"묶음 <b>{groupCount}개</b> (대표 {name})    {ControlHints.Key(K(GameAction.Move))} 묶음 옮기기    {ControlHints.Key(K(GameAction.SelectBranch))} 가지 선택    {ControlHints.Key("Shift+클릭")} 더하기 · 빼기    {ControlHints.Key("Esc")} 해제");
                 else
-                    _hintText.SetText($"{ControlHints.Cap("Shift+클릭")} 묶음    {ControlHints.Cap("Esc")} 해제{state}"); // 8번 HUD H3: 동작은 모듈 옆 창 단추에 (같은 말 두 번 X)
+                    _hintText.SetText($"{ControlHints.Key("Shift+클릭")} 묶음    {ControlHints.Key("Esc")} 해제{state}"); // 8번 HUD H3: 동작은 모듈 옆 창 단추에 (같은 말 두 번 X)
             }
             else
             {
@@ -381,9 +403,10 @@ namespace SpaceStation.UI
                 var hints = Settings.GameSettings.Hints;
                 bool full = _helpPinned || hints == Settings.HintMode.Always || (!_helpDismissed && hints == Settings.HintMode.FirstMinute);
                 string idle = full ? IdleHint(_helpPinned) : string.Empty; // 다 익숙해졌으면 비어서 접힌 안내만
+                // 2026-11-30 "조작 안내가 잘 안 보임": 접힌 줄을 작은 회색 (85 %) 대신 같은 크기 · 밝은 글로 (H를 누르면 모두 보임)
                 _hintText.SetText(!string.IsNullOrEmpty(idle)
-                    ? $"{idle}    <size=85%><color={HudText.Muted}>{ControlHints.Cap(K(GameAction.ToggleHelp))} 안내 {(_helpPinned ? "숨기기" : "고정")}</color></size>"
-                    : $"<size=85%><color={HudText.Muted}>{HudTheme.Icon("info")} {ControlHints.Cap(K(GameAction.ToggleHelp))} 조작 안내</color></size>");
+                    ? $"{idle}    {ControlHints.Key(K(GameAction.ToggleHelp))} 안내 {(_helpPinned ? "숨기기" : "고정")}"
+                    : $"{HudTheme.Icon("info")} {ControlHints.Key(K(GameAction.ToggleHelp))} 조작 안내 보기");
             }
         }
 
@@ -417,7 +440,11 @@ namespace SpaceStation.UI
             // 5-8: 색으로 중요도를 판단해 아이콘을 붙이고, 짧게 나타났다 사라짐
             string icon = message.Contains(HudText.Red) || message.Contains(HudText.Orange) ? "warning"
                 : message.Contains(HudTheme.GreenHex) ? "event" : "info";
-            _messageText.SetText($"{HudTheme.Icon(icon)} {message}");
+            string shown = $"{HudTheme.Icon(icon)} {message}";
+            MessageShown?.Invoke(shown);
+            if (CardsTakeOver)
+                return;
+            _messageText.SetText(shown);
             _messageUntil = Time.unscaledTime + _messageSeconds;
             _messageTween?.Play(restart: !_messageTween.Visible);
         }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SpaceStation.Core;
 using SpaceStation.Data;
 using SpaceStation.Simulation;
 
@@ -178,6 +179,127 @@ namespace SpaceStation.Interior
             }
             entered++;
             return entered >= order.Length ? SwitchPress.AllDone : SwitchPress.Fixed;
+        }
+
+        // ---------------- 연구 화면 ⑩-2 다음 위험 예고 (2026-11-30, docs/DESIGN_research_screen.md 2-6) ----------------
+
+        /// <summary>사고가 지금 방에서 먼저 찾아지는 몫 (나머지는 옆방을 먼저) — 11-17 ④부터 쓰던 값 그대로 (<see cref="OrderRooms{T}"/>).</summary>
+        public const double CurrentRoomFirst = 0.6;
+
+        /// <summary>
+        /// 사고를 찾아볼 방 순서 (InteriorIncidents.TrySpawn · 예고가 함께 씀 — 뽑는 수 · 순서가 11-17 ④ 코드와 같음, 시험 IncidentForecastTests.OrderRooms_SameDrawsAsOldCode):
+        /// 옆방 목록을 뒤에서부터 섞고 (Fisher-Yates), 지금 방을 정한 사고면 맨 앞, 아니면 <see cref="CurrentRoomFirst"/> 확률로 맨 앞 · 아니면 맨 뒤.
+        /// </summary>
+        /// <param name="rooms">지금 방이 아닌 후보 방 (그리드 이웃 순서) — 이 목록을 그 자리에서 섞고 지금 방을 넣음</param>
+        public static void OrderRooms<T>(Random rng, List<T> rooms, T current, bool forced)
+        {
+            for (int i = rooms.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (rooms[i], rooms[j]) = (rooms[j], rooms[i]);
+            }
+            if (forced || rng.NextDouble() < CurrentRoomFirst)
+                rooms.Insert(0, current);
+            else
+                rooms.Add(current);
+        }
+
+        /// <summary>
+        /// 다음 사고 예고 (사고 대응 훈련): 방 순서대로 종류를 뽑아 처음 뽑히는 방 · 종류 (<see cref="OrderRooms{T}"/> 다음 TrySpawn이 하는 순서 그대로 — 소품을 놓는 데는 성공한다고 봄).
+        /// rng = 원래 난수의 복사본 (<see cref="CopyableRandom.Copy"/>) — 원래 수열은 그대로라 예고를 켜든 끄든 결과가 같음. 뽑히는 방이 없으면 false.
+        /// </summary>
+        /// <param name="pick">그 방에서 종류 하나 뽑기 (TrySpawn과 같은 함수 — 없으면 null)</param>
+        public static bool Predict<T>(Random rng, List<T> rooms, Func<T, Random, IncidentKind?> pick, out T room, out IncidentKind kind)
+        {
+            foreach (var r in rooms)
+            {
+                var k = pick(r, rng);
+                if (!k.HasValue)
+                    continue;
+                room = r;
+                kind = k.Value;
+                return true;
+            }
+            room = default;
+            kind = default;
+            return false;
+        }
+
+        /// <summary>
+        /// 그 방에서 사고 종류가 뽑힐 무게 (CONNECT A5 · A10 · A11 — InteriorIncidents.Biased가 쓰는 값 그대로, 전체 빈도는 그대로 · 그 방 안에서 무엇이 뽑히는지만):
+        /// 환기 경보가 잦은 방 (안쪽 얼굴 FilterFrequent) = 환기 ×2, 과열 방 = 화재 × <see cref="HeatPowerConfig.HotFireWeight"/>,
+        /// 배전 범위 밖 대전력 방 = 차단기 × <see cref="HeatPowerConfig.OverloadBreakerWeight"/>, 서늘한 방 = 차단기 × <see cref="HeatPowerConfig.CoolBreakerWeight"/>.
+        /// ⑩-2 무료 몫 "사고 잦음" 칩도 이 값을 읽음 (<see cref="FrequentKinds"/>).
+        /// </summary>
+        public static float KindWeight(IncidentKind kind, bool filterFrequent, HeatSystem heat, ModuleInstance room)
+        {
+            float w = 1f;
+            if (kind == IncidentKind.Filter && filterFrequent)
+                w *= 2f;
+            var comfort = heat != null ? heat.Comfort : null;
+            if (comfort != null && room != null)
+            {
+                if (kind == IncidentKind.Fire && heat.Active && heat.IsOverheated(room))
+                    w *= comfort.HotFireWeight;
+                if (kind == IncidentKind.Breaker)
+                {
+                    if (heat.IsOverloaded(room))
+                        w *= comfort.OverloadBreakerWeight;
+                    if (heat.IsCoolRoom(room))
+                        w *= comfort.CoolBreakerWeight;
+                }
+            }
+            return w;
+        }
+
+        /// <summary>
+        /// ⑩-2 무료 몫 "사고 잦음": 그 방에서 낼 수 있는 종류 (kinds — 차단기는 canTrip일 때만) 가운데 뽑힐 무게가 threshold 이상인 것 (판 데이터
+        /// <see cref="ResearchExpansionConfig.IncidentFrequentWeight"/>, 보통 = 1). 같은 종류는 한 번만 · kinds 순서. 찾은 수를 돌려줌.
+        /// </summary>
+        public static int FrequentKinds(IReadOnlyList<IncidentKind> kinds, Func<IncidentKind, float> weight, bool canTrip, float threshold, List<IncidentKind> result)
+        {
+            result.Clear();
+            if (kinds == null)
+                return 0;
+            foreach (var k in kinds)
+            {
+                if (k == IncidentKind.Breaker && !canTrip)
+                    continue;
+                if (result.Contains(k) || weight(k) < threshold - 1e-4f)
+                    continue;
+                result.Add(k);
+            }
+            return result.Count;
+        }
+
+        /// <summary>
+        /// ⑩-2 무료 몫 (설계 2-6 "다음 위험 예고 — 등급 무료: 방 상태 화면에 사고 잦음 칩"): 판 데이터가 정한 등급
+        /// (<see cref="ResearchExpansionConfig.IncidentNoticeGrade"/>, -1 = 없음 — main · 서사판은 그대로)에 한 번이라도 닿았는지 (<see cref="StationProgression.HighestGradeIndex"/>).
+        /// 연구 확장 설정이 없는 판 = 없음 (⑩-1 <see cref="ResearchStartable.IdleNoticeUnlocked"/>과 같은 방식).
+        /// </summary>
+        public static bool NoticeUnlocked(StationSimulation sim)
+        {
+            var config = sim?.ResearchExpansion?.Config;
+            if (config == null || config.IncidentNoticeGrade < 0 || sim.Progression == null)
+                return false;
+            return sim.Progression.HighestGradeIndex >= config.IncidentNoticeGrade;
+        }
+
+        /// <summary>⑩-2 연구 몫: 사고 대응 훈련 효과 (<see cref="ResearchEffects.IncidentForecast"/>)가 켜졌는지 — 방 상태 화면에 다음 사고 종류 + 남은 시간.</summary>
+        public static bool ForecastOn(StationSimulation sim) => sim?.Effects != null && sim.Effects.IncidentForecast;
+
+        /// <summary>"사고 잦음" 기준 무게 (판 데이터, 설정이 없으면 끝없음 = 잦은 것 없음 — 그때는 <see cref="NoticeUnlocked"/>도 false).</summary>
+        public static float FrequentThreshold(StationSimulation sim)
+        {
+            var config = sim?.ResearchExpansion?.Config;
+            return config != null ? config.IncidentFrequentWeight : float.PositiveInfinity;
+        }
+
+        /// <summary>예고 칩이 깜빡이기 시작하는 남은 초 (판 데이터, 설정이 없으면 0 = 깜빡이지 않음).</summary>
+        public static float ForecastBlinkSeconds(StationSimulation sim)
+        {
+            var config = sim?.ResearchExpansion?.Config;
+            return config != null ? config.IncidentForecastBlinkSeconds : 0f;
         }
 
         public static string Title(IncidentKind kind)

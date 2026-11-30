@@ -31,6 +31,10 @@ namespace SpaceStation.Simulation
         public bool Lit;
         /// <summary>지금 바로 시작할 수 있음 (숨쉬기 — 시작 가능 배지와 같은 판정).</summary>
         public bool CanStartNow;
+        /// <summary>⑩-1 연구 대기열 차례 (1부터, 0 = 없음) — ① 정비 자동화 · ② ③ 연계 칸도 대기열에 넣을 수 있음.</summary>
+        public int Queued;
+        /// <summary>⑩-1 이 칸의 연계 연구가 연구 대기열 칸을 주는지 (④ 학습 경로 — <see cref="ResearchStat.ResearchQueueSlots"/>) → 칸 배지 = 담은 수 / 칸 수, 카드 = 대기열 목록.</summary>
+        public bool QueueGiver;
     }
 
     /// <summary>
@@ -91,6 +95,8 @@ namespace SpaceStation.Simulation
             first.ModuleRunning = false;
             first.Lit = has && level.State == ResearchNodeState.Lit;
             first.CanStartNow = has && level.CanStartNow;
+            first.Queued = has ? level.Queued : 0;
+            first.QueueGiver = false;
             var ex = sim?.ResearchExpansion;
             for (int i = 1; i < Cells; i++)
             {
@@ -103,7 +109,20 @@ namespace SpaceStation.Simulation
                 cell.ModuleRunning = cell.Module != null && ex != null && ex.HasModule(node.Linked);
                 cell.Lit = node != null && node.State == LinkedNodeState.Active;
                 cell.CanStartNow = node != null && node.CanStartNow;
+                cell.Queued = node != null ? node.Queued : 0;
+                cell.QueueGiver = node != null && GivesQueue(node.Linked);
             }
+        }
+
+        /// <summary>⑩-1 그 연계 연구가 연구 대기열 칸을 주는지 (효과에 <see cref="ResearchStat.ResearchQueueSlots"/> &gt; 0).</summary>
+        public static bool GivesQueue(LinkedResearchData linked)
+        {
+            if (linked == null || linked.Level == null)
+                return false;
+            foreach (var m in linked.Level.Modifiers)
+                if (m.Stat == ResearchStat.ResearchQueueSlots && m.Value > 0.5f)
+                    return true;
+            return false;
         }
     }
 }

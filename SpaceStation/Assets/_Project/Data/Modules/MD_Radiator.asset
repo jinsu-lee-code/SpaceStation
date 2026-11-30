@@ -17,7 +17,7 @@ MonoBehaviour:
   _cellOffsets:
   - {x: 0, y: 0, z: 0}
   _prefab: {fileID: 8510289465194373552, guid: 9f09d88ec4752204a94427411a9dbf8b, type: 3}
-  _icon: {fileID: 0}
+  _icon: {fileID: -6302532101776692042, guid: 68cb9ce12b401484b88ab6ad9c971e54, type: 3}
   _removable: 1
   _terminalOnly: 0
   _dockFront: {x: 0, y: 0, z: 1}

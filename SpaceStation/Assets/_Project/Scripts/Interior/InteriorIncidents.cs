@@ -148,7 +148,8 @@ namespace SpaceStation.Interior
         private IncidentKind? _last;
         private Incident _active;
         private bool _quitting;
-        private readonly System.Random _rng = new System.Random();
+        /// <summary>사고 난수 — System.Random과 같은 수열 (씨앗 = 시각), 연구 화면 ⑩-2 예고가 복사본으로 미리 굴려 봄 (원래 수열은 그대로, InteriorIncidents.Forecast.cs).</summary>
+        private readonly CopyableRandom _rng = new CopyableRandom();
         private readonly List<ModuleInstance> _neighbors = new List<ModuleInstance>();
         private readonly List<(Vector3 Position, Vector3 Normal)> _walls = new List<(Vector3, Vector3)>();
         private MaterialPropertyBlock _block;
@@ -183,6 +184,7 @@ namespace SpaceStation.Interior
             r._spark = spark;
             r._block = new MaterialPropertyBlock();
             r._timer = station.Simulation.Balance.IncidentFirstDelay;
+            Current = r; // 연구 화면 ⑩-2 방 상태 화면이 읽음 (사고 잦음 · 다음 사고 예고)
             return r;
         }
 
@@ -216,6 +218,8 @@ namespace SpaceStation.Interior
 
         private void OnDestroy()
         {
+            if (Current == this)
+                Current = null;
             if (_active != null && !_quitting)
                 RestoreLights(_active);
         }
@@ -345,25 +349,10 @@ namespace SpaceStation.Interior
 
         private bool TrySpawn(IncidentKind? forced, bool tutorial = false)
         {
-            if (_layout == null || CurrentRoom == null || !_layout.Contains(CurrentRoom))
-                return false;
-            // 지금 방 먼저(60%), 아니면 옆방 중 하나
+            // 지금 방 먼저(60%), 아니면 옆방 중 하나 — 순서 · 뽑기는 예고 (InteriorIncidents.Forecast.cs)와 같은 함수 (연구 화면 ⑩-2, 뽑는 수 · 순서는 11-17 ④ 그대로)
             var rooms = new List<ModuleInstance>();
-            _station.Grid.GetNeighborModules(CurrentRoom, _neighbors);
-            foreach (var n in _neighbors)
-            {
-                if (_layout.Contains(n) && n != CurrentRoom && _builder.RoomParent(n) != null)
-                    rooms.Add(n);
-            }
-            for (int i = rooms.Count - 1; i > 0; i--)
-            {
-                int j = _rng.Next(i + 1);
-                (rooms[i], rooms[j]) = (rooms[j], rooms[i]);
-            }
-            if (forced != null || _rng.NextDouble() < 0.6)
-                rooms.Insert(0, CurrentRoom);
-            else
-                rooms.Add(CurrentRoom);
+            if (!SpawnRooms(_rng, forced != null, rooms, _neighbors))
+                return false;
             foreach (var room in rooms)
             {
                 // CONNECT A6 단계별 상황: 방의 진화 단계에 맞는 상황만 (트인 방에 벽 상황이 붙지 않게)
@@ -379,7 +368,7 @@ namespace SpaceStation.Interior
                 }
                 else
                 {
-                    var picked = InteriorIncidentRules.Pick(Biased(kinds, _hitScratch, room), canTrip, _last, _rng.NextDouble()); // 환기 경보가 잦은 방 = 환기 2배 · 과열 방 = 화재 2배 · 서늘한 방 = 차단기 절반 · 배전 범위 밖 = 차단기 2배
+                    var picked = PickIn(room, kinds, _hitScratch, canTrip, _rng); // 환기 경보가 잦은 방 = 환기 2배 · 과열 방 = 화재 2배 · 서늘한 방 = 차단기 절반 · 배전 범위 밖 = 차단기 2배
                     if (picked == null)
                         continue;
                     kind = picked.Value;

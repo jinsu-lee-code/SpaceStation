@@ -45,6 +45,9 @@ namespace SpaceStation.Data
     /// - 통합 연구(<see cref="BridgeResearchData"/>, 연구 화면 ①): 이웃 두 분야가 Lv.3 · Lv.6이면 1차 · 2차 (일반 연구 슬롯을 씀).
     /// - 연구 화면 ⑧ 연계 연구 구간 표 (<see cref="LinkedBracket"/>): 구간이 있는 연계 연구의 바깥 비용 · 해 봄형 줄. 비면 구간 없음 (지금과 같음).
     /// - 연구 화면 ⑨ 자동화 줄 닿는 거리 (<see cref="AutomationReach"/>, 0 = 정거장 전체) · 정거장 전체 모듈 (<see cref="AutomationHub"/>, AI 중추) — 읽는 곳 = AutomationSystem.
+    /// - 연구 화면 ⑩ 새 기능 무료 몫이 생기는 등급 (U1 "틀 공통 · 얻는 법은 판마다"): ⑩-1 연구소가 쉬면 알림 칩 (<see cref="IdleLabNoticeGrade"/>, 기본 -1 = 없음 — 판의 Setup Linked 메뉴가 정함),
+    ///   ⑩-2 방 상태 화면 "사고 잦음" 칩 (<see cref="IncidentNoticeGrade"/>, 기본 -1 = 없음) + 그 기준 무게 (<see cref="IncidentFrequentWeight"/>) · 다음 사고 예고 칩이 깜빡이는 남은 초
+    ///   (<see cref="IncidentForecastBlinkSeconds"/>, 예고 = 사고 대응 훈련 연구) — 읽는 곳 = InteriorIncidentRules · InteriorStatusScreens.
     /// 메뉴 SpaceStation/Research/Setup Expansion이 만든다 (구간 표 · 새 연계 연구는 판의 Setup Linked 메뉴).
     /// </summary>
     [CreateAssetMenu(menuName = "SpaceStation/Research Expansion Config", fileName = "ResearchExpansionConfig")]
@@ -69,6 +72,18 @@ namespace SpaceStation.Data
         [Tooltip("이 모듈이 가동 중이면 닿는 거리와 상관없이 정거장 전체 (AI 중추). 비면 없음")]
         [SerializeField] private ModuleData _automationHub;
 
+        [Header("연구 화면 ⑩ 새 기능 무료 몫 (등급, 2026-11-30 설계 2-6 · SPLIT 3-1 U1 \"얻는 법은 판마다\")")]
+        [Tooltip("⑩-1 연구소가 쉬면 알림 칩 (HUD)이 생기는 등급 인덱스 (한 번 닿은 가장 높은 등급 기준 — 1 = 소형). -1 = 없음 (기본 — 지금처럼 추적기 \"시작 가능 N\" 줄만)")]
+        [SerializeField, Min(-1)] private int _idleLabNoticeGrade = -1;
+        [Tooltip("⑩-2 방 상태 화면 \"사고 잦음\" 칩이 생기는 등급 인덱스 (한 번 닿은 가장 높은 등급 기준 — 2 = 중형). -1 = 없음 (기본 — 지금 칩 그대로)")]
+        [SerializeField, Min(-1)] private int _incidentNoticeGrade = -1;
+
+        [Header("연구 화면 ⑩-2 다음 위험 예고 (2026-11-30, 설계 2-6 · 2-3 사고 대응 훈련)")]
+        [Tooltip("\"사고 잦음\" 기준: 그 방에서 사고 종류가 뽑힐 무게가 이 값 이상인 종류가 있으면 칩 (보통 = 1, 환기 경보가 잦은 방 · 과열 방 화재 · 배전 범위 밖 차단기 = 2)")]
+        [SerializeField, Min(1f)] private float _incidentFrequentWeight = 2f;
+        [Tooltip("다음 사고 예고 칩 (사고 대응 훈련)이 깜빡이기 시작하는 남은 초 (밝기 깜빡임 — 색이 아니라). 0 = 깜빡이지 않음")]
+        [SerializeField, Min(0f)] private float _incidentForecastBlinkSeconds = 10f;
+
         public IReadOnlyList<LinkedResearchData> Linked => _linked;
         public IReadOnlyList<BridgeResearchData> Bridges => _bridges;
         public int ShadowLevelOffset => _shadowLevelOffset;
@@ -78,6 +93,14 @@ namespace SpaceStation.Data
         public int AutomationReach => _automationReach;
         /// <summary>⑨ 가동 중이면 정거장 전체로 닿게 하는 모듈 (AI 중추, null = 없음).</summary>
         public ModuleData AutomationHub => _automationHub;
+        /// <summary>⑩-1 연구소가 쉬면 알림 칩이 생기는 등급 인덱스 (-1 = 없음).</summary>
+        public int IdleLabNoticeGrade => _idleLabNoticeGrade;
+        /// <summary>⑩-2 방 상태 화면 "사고 잦음" 칩이 생기는 등급 인덱스 (-1 = 없음).</summary>
+        public int IncidentNoticeGrade => _incidentNoticeGrade;
+        /// <summary>⑩-2 "사고 잦음" 기준 무게 (그 방에서 뽑힐 무게가 이 값 이상인 종류, 보통 = 1).</summary>
+        public float IncidentFrequentWeight => _incidentFrequentWeight;
+        /// <summary>⑩-2 다음 사고 예고 칩이 깜빡이기 시작하는 남은 초 (0 = 깜빡이지 않음).</summary>
+        public float IncidentForecastBlinkSeconds => _incidentForecastBlinkSeconds;
 
         /// <summary>그 구간 (정거장 등급 인덱스)의 표 한 줄. 없거나 0이면 null.</summary>
         public LinkedBracket BracketFor(int grade)
@@ -128,6 +151,25 @@ namespace SpaceStation.Data
         {
             _automationReach = Mathf.Max(0, reach);
             _automationHub = hub;
+        }
+
+        /// <summary>연구 화면 ⑩ 새 기능 무료 몫 등급만 바꿈 (⑩-1 연구소가 쉬면 알림 칩, -1 = 없음).</summary>
+        public void EditorSetFreeGrades(int idleLabNotice)
+        {
+            _idleLabNoticeGrade = Mathf.Max(-1, idleLabNotice);
+        }
+
+        /// <summary>연구 화면 ⑩-2 "사고 잦음" 칩 등급만 바꿈 (-1 = 없음). 기준 무게 · 깜빡임 초는 그대로 (기본값 = 두 판 공통).</summary>
+        public void EditorSetIncidentNotice(int grade)
+        {
+            _incidentNoticeGrade = Mathf.Max(-1, grade);
+        }
+
+        /// <summary>연구 화면 ⑩-2 "사고 잦음" 기준 무게 · 예고 깜빡임 초 (시험 · 판 메뉴용).</summary>
+        public void EditorSetIncidentForecast(float frequentWeight, float blinkSeconds)
+        {
+            _incidentFrequentWeight = Mathf.Max(1f, frequentWeight);
+            _incidentForecastBlinkSeconds = Mathf.Max(0f, blinkSeconds);
         }
 #endif
     }
