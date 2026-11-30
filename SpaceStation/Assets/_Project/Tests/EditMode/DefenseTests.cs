@@ -180,6 +180,21 @@ namespace SpaceStation.Tests
             Assert.AreEqual(0f, defense.GetInterceptChance(_grid, far), Eps);
         }
 
+        /// <summary>요격 눈 (서사판 고양이 종족 기술): 포탑 격추 확률에 배율, 상한은 그대로.</summary>
+        [Test]
+        public void Turret_SpotterMultiplier_RaisesIntercept_CapStays()
+        {
+            var sim = MakeSim(out _);
+            sim.Grid.TryPlace(_block, Vector3Int.left, 0, out var target);
+            sim.Grid.TryPlace(_turret, new Vector3Int(-2, 0, 0), 0, out _);
+            Assert.AreEqual(0.2f, sim.Defense.GetInterceptChance(sim.Grid, target), Eps, "요격 눈 없음 = 그대로");
+            sim.Effects.TraitInterceptMultiplier = 1.1f;
+            Assert.AreEqual(0.22f, sim.Defense.GetInterceptChance(sim.Grid, target), Eps, "+10%");
+            sim.Grid.TryPlace(_turret, new Vector3Int(-1, 1, 0), 0, out _);
+            sim.Grid.TryPlace(_turret, new Vector3Int(-1, -1, 0), 0, out _);
+            Assert.AreEqual(0.6f, sim.Defense.GetInterceptChance(sim.Grid, target), Eps, "상한 그대로");
+        }
+
         [Test]
         public void CountCovered_ForPlacementPreview()
         {
