@@ -172,6 +172,21 @@ namespace SpaceStation.Tests
             public string Note(ResearchCategoryData category, int level) => null;
             public bool Linked = true;
             public bool ShowLinked => Linked;
+            public bool Bridges = true;
+            public bool ShowBridges => Bridges;
+        }
+
+        [Test]
+        public void Gate_HidesBridges()
+        {
+            var sim = Sim(Category(ResearchStat.RepairCostRate, 0.25f));
+            var gate = new FakeGate();
+            sim.Research.Gate = gate;
+            Assert.IsTrue(sim.Research.ShowBridges, "고리가 다리를 보이면 그대로");
+            gate.Bridges = false;
+            Assert.IsFalse(sim.Research.ShowBridges, "판 고리가 다리를 숨김 (서사판)");
+            sim.Research.Gate = null;
+            Assert.IsTrue(sim.Research.ShowBridges, "고리가 없으면 늘 보임 (타이쿤 · 봇)");
         }
 
         [Test]

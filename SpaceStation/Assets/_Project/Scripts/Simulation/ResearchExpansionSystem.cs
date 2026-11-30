@@ -148,7 +148,12 @@ namespace SpaceStation.Simulation
         public IReadOnlyList<ExpansionProject> RecipeProjects => _recipeProjects;
         public IReadOnlyList<ExpansionProject> LinkedProjects => _linkedProjects;
         public IReadOnlyList<LinkedResearchData> Linked => _config.Linked;
-        public IReadOnlyList<BridgeResearchData> Bridges => _config.Bridges;
+        /// <summary>통합 연구 (다리) 목록 — 판 고리가 숨기면 (<see cref="ResearchSystem.ShowBridges"/>, 서사판) 빈 목록 (화면 · 셈 · 봇이 모두 이것을 봄).</summary>
+        public IReadOnlyList<BridgeResearchData> Bridges => BridgesShown ? _config.Bridges : (IReadOnlyList<BridgeResearchData>)NoBridges;
+
+        private static readonly BridgeResearchData[] NoBridges = new BridgeResearchData[0];
+
+        private bool BridgesShown => Sim == null || Sim.Research == null || Sim.Research.ShowBridges;
         public IReadOnlyList<ExpansionProject> BridgeProjects => _bridgeProjects;
         /// <summary>레시피 연구 슬롯 (마지막 틱 기준).</summary>
         public int RecipeSlots { get; private set; }
@@ -626,7 +631,7 @@ namespace SpaceStation.Simulation
         /// <summary>그 단계를 시작할 수 있는지 (화면의 바깥 테 = 2차처럼 단계를 골라 물을 때).</summary>
         public ExpansionStartResult CanStart(BridgeResearchData bridge, int tier)
         {
-            if (bridge == null || bridge.TierCount == 0)
+            if (bridge == null || bridge.TierCount == 0 || !BridgesShown) // 판 고리가 다리를 숨김 (서사판) = 시작 안 됨
                 return ExpansionStartResult.Unknown;
             if (!ResearchOctahedron.Default.AreNeighbors(bridge.A, bridge.B))
                 return ExpansionStartResult.Unknown; // 이웃 쌍만 (정반대 · 같은 분야 · 자동화는 다리가 아님)

@@ -36,5 +36,11 @@ namespace SpaceStation.Simulation
 
         /// <summary>연구 창에 연계 연구(12-4) 칸을 보일지 (M-21, false면 숨기고 창을 줄임 — 서사판: 합성이 열리는 장부터).</summary>
         bool ShowLinked { get; }
+
+        /// <summary>
+        /// 통합 연구 (다리, 연구 화면 ⑥)를 보이고 시작하게 할지 (false면 <see cref="ResearchExpansionSystem.Bridges"/>가 비고 시작도 안 됨 —
+        /// 서사판: 캠페인 연구는 기록 조각 중심이라 숨김, 사용자 결정 2026-11-30 M-408 뒤).
+        /// </summary>
+        bool ShowBridges { get; }
     }
 }

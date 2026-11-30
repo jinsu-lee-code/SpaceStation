@@ -246,6 +246,43 @@ namespace SpaceStation.Tests
             Assert.AreEqual(ExpansionStartResult.Unknown, ex.CanStart(opposite));
         }
 
+        /// <summary>판 고리 (서사판 기록 복원)가 다리를 숨기면: 목록이 비고 · 조건을 채워도 시작 안 됨 · 고리를 떼면 그대로 (2026-11-30 M-408 뒤 사용자 결정).</summary>
+        private sealed class HideBridgesGate : IResearchGate
+        {
+            public bool IsOpen => true;
+            public string ClosedReason => null;
+            public string Title => null;
+            public string Status => null;
+            public string BlockReason(ResearchCategoryData category, int level) => null;
+            public void OnStarted(ResearchCategoryData category, int level) { }
+            public IReadOnlyList<ResearchModifier> Modifiers(ResearchCategoryData category, int level, IReadOnlyList<ResearchModifier> defaults) => defaults;
+            public string Note(ResearchCategoryData category, int level) => null;
+            public bool ShowLinked => true;
+            public bool ShowBridges => false;
+        }
+
+        [Test]
+        public void Gate_HidesBridges_EmptyList_CannotStart()
+        {
+            var sim = Sim();
+            var ex = sim.ResearchExpansion;
+            var mining = Bridge("BR_RemoteMining");
+            Place(sim, _lab, new Vector3Int(-1, 0, 0));
+            sim.Tick(0.1f);
+            sim.Research.SetLevel(_construction, 3);
+            sim.Research.SetLevel(_production, 3);
+            Assert.AreEqual(ExpansionStartResult.Ok, ex.CanStart(mining), "고리 없음 = 다리 그대로");
+            int all = ex.Bridges.Count;
+            Assert.Greater(all, 0);
+            sim.Research.Gate = new HideBridgesGate();
+            Assert.AreEqual(0, ex.Bridges.Count, "숨기면 목록이 빔 (화면 · 셈 · 봇)");
+            Assert.AreEqual(ExpansionStartResult.Unknown, ex.CanStart(mining));
+            Assert.AreEqual(ExpansionStartResult.Unknown, ex.TryStart(mining));
+            Assert.IsNull(ex.ProjectOf(mining));
+            sim.Research.Gate = null;
+            Assert.AreEqual(all, ex.Bridges.Count);
+        }
+
         [Test]
         public void Bridge_CostIsLevel4AndLevel7Values_NoResearchPoints()
         {
