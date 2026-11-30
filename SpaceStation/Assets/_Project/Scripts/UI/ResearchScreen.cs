@@ -705,7 +705,7 @@ namespace SpaceStation.UI
             _hint.enableAutoSizing = true; // 좁은 화면 (4:3)에서도 한 줄
             _hint.fontSizeMin = 13f;
             _hint.fontSizeMax = 17f;
-            TextBacking.Attach(_hint, sprite: _c.Ui.ButtonSprite); // 2026-11-30 "조작 안내가 잘 안 보임" → 글 뒤 어두운 판
+            TextBacking.Attach(_hint, pad: new Vector2(12f, 6f), sprite: _c.Ui.ButtonSprite, keycaps: true); // 2026-11-30 C안: 진한 판 + 밝은 키 칸
 
             _pinnedCard = ResearchNodeCard.Create(_c.Ui, _researchPage, pinned: true, StartPinned, CancelPinned, TogglePoint, QueuePinned); // ⑩-1 대기열 단추
             _autoCard = AutomationSettingsCard.Create(_c.Ui, _researchPage, _c.Sim); // ⑨ 고정 카드와 같은 자리 (둘 중 하나만)
@@ -1914,10 +1914,9 @@ namespace SpaceStation.UI
                 return;
             EnsureLayout();
             _front.Show(_c.Sim, _turn.Layout, _usePoint, TutorialGate.IsAllowed(TutorialAction.Research));
-            Show(_hint, $"<color={ControlHints.WordHex}>{ControlHints.Cap("1~8")} 레벨   {ControlHints.Cap("Enter")} 시작   " +
-                        $"{ControlHints.Cap("↑")} {ControlHints.Cap("↓")} {ControlHints.Cap("←")} {ControlHints.Cap("→")} " +
-                        $"{ControlHints.Cap(KeyBindings.Label(GameAction.CameraForward))} {ControlHints.Cap(KeyBindings.Label(GameAction.CameraLeft))} " +
-                        $"{ControlHints.Cap(KeyBindings.Label(GameAction.CameraBack))} {ControlHints.Cap(KeyBindings.Label(GameAction.CameraRight))}  이웃 분야</color>");
+            Show(_hint, $"<color={ControlHints.WordHex}>{ControlHints.Key("1~8")} 레벨   {ControlHints.Key("Enter")} 시작   " +
+                        $"{ControlHints.Key("↑↓←→")} " +
+                        $"{ControlHints.Key(KeyBindings.Label(GameAction.CameraForward) + KeyBindings.Label(GameAction.CameraLeft) + KeyBindings.Label(GameAction.CameraBack) + KeyBindings.Label(GameAction.CameraRight))} 이웃 분야</color>");
             RefreshCards();
         }
 
