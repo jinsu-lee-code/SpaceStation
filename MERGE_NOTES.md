@@ -4372,6 +4372,7 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 순수 계산 `HudNotices.StackTop` · 시험 `HudNoticesTests` 3.
 
 ### `narrative` 합칠 때 (서사판 세션 몫 — 한 줄씩)
-- [ ] `ChapterView.BuildCard()` 끝에 `HudNotices.RegisterAbove(_card);` (장 카드 = 그 CanvasGroup가 붙은 `_card`), `OnDestroy`에 `HudNotices.UnregisterAbove(_card);` → 3장 지점 등에서 알림 (예: 저장 불러옴)이 장 카드 아래에 뜨는지 확인. 장 카드 오른쪽 아래 버튼 · 안내가 있으면 그 칸도 같은 방법으로 등록.
+- [x] `ChapterView.BuildCard()` 끝에 `HudNotices.RegisterAbove(_card);` (장 카드 = 그 CanvasGroup가 붙은 `_card`), `OnDestroy`에 `HudNotices.UnregisterAbove(_card);` → 3장 지점 등에서 알림 (예: 저장 불러옴)이 장 카드 아래에 뜨는지 확인. 장 카드 오른쪽 아래 버튼 · 안내가 있으면 그 칸도 같은 방법으로 등록.
+  - 2026-11-30 서사판: 두 줄 넣음. 플레이 확인 메뉴 4 (3장 위기 15초 전)에서 위기 시작 알림 카드 ("대이주: 토끼 6명 · 0:20 뒤 도착")가 장 카드 바로 아래에 붙음 (겹치지 않음). '바로 맞이하기' 단추는 장 카드 안이라 따로 등록 안 함 · 오른쪽 위에 붙는 서사판 칸은 장 카드 하나뿐. 시험 17 (HudNotices · 장 · 글꼴) 통과
 
 **확인 (tycoon)**: 시험 15 통과 (HudNoticesTests · ModuleIconTests · ResearchQueueTests). main = port8 (3 복사) + csc 컴파일.

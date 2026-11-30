@@ -139,6 +139,7 @@ namespace SpaceStation.UI
 
         private void OnDestroy()
         {
+            HudNotices.UnregisterAbove(_card); // main M-414
             if (_chapters == null)
                 return;
             _chapters.ClimaxEnded -= HandleClimaxEnded;
@@ -325,6 +326,7 @@ namespace SpaceStation.UI
 
             HoloGlitch.Add(_card, _holoArt);
             _cardTween = new UiTween(_card, group, new Vector2(30f, 0f), 0.25f, 0.2f, glitch: true);
+            HudNotices.RegisterAbove(_card); // main M-414: 알림 카드는 장 카드 아래로 이어 붙음 (정거장 패널 → 장 카드 → 알림)
         }
 
         private void BuildModal()
