@@ -41,6 +41,7 @@ namespace SpaceStation.UI
         private ResourceSimulation _sim;
         private PopulationSimulation _population;
         private bool _dirty = true;
+        private PowerPriorityCard _powerCard; // 연구 화면 ⑩-4 전력 줄을 누르면 왼쪽에 뜨는 끄는 차례 카드 (처음 누를 때 만듦)
 
         private void Start()
         {
@@ -71,6 +72,23 @@ namespace SpaceStation.UI
             if (_dirty)
                 Refresh();
             UpdateHover();
+            _powerCard?.Tick(Time.unscaledTime);
+        }
+
+        /// <summary>연구 화면 ⑩-4: 전력 줄을 누르면 끄는 차례 카드 (무료 몫 등급 · 부하 분산 전에는 아무것도 안 함 = 지금 그대로).</summary>
+        private bool TogglePowerCard()
+        {
+            var station = _station != null ? _station.Simulation : null;
+            if (!PowerPriorityUi.CanOpen(station))
+                return false;
+            if (_powerCard == null)
+            {
+                var skin = GetComponentInParent<HoloSkin>();
+                var ui = skin != null && skin.Art != null ? new HoloUi(skin.Art, tech: true) { PanelLine = false } : new HoloUi(_body.font, null, null, HoloUi.SharedButton);
+                _powerCard = PowerPriorityCard.Create(ui, (RectTransform)transform, station);
+            }
+            _powerCard.Toggle();
+            return true;
         }
 
         /// <summary>자원 줄(&lt;link&gt;) 위에 마우스가 있으면 상세 툴팁을 패널 왼쪽에 띄운다.</summary>
@@ -90,6 +108,11 @@ namespace SpaceStation.UI
                     ToggleFold(link.Substring(2));
                     InputGate.ConsumeClick();
                 }
+                // 연구 화면 ⑩-4: 전력 줄 · 꺼 둔 모듈 칩을 누르면 끄는 차례 카드 (열 수 있을 때만)
+                if ((link == "power" || link == "warn.shed") && mouse.leftButton.wasPressedThisFrame && TogglePowerCard())
+                    InputGate.ConsumeClick();
+                if (link == "power" && _powerCard != null && _powerCard.IsOpen)
+                    link = null; // 카드가 같은 자리 (자원 창 왼쪽)에 떠 있으면 설명은 띄우지 않음
             }
             if (link == null)
             {
@@ -160,6 +183,8 @@ namespace SpaceStation.UI
                     return $"<color={HudText.Red}><b>코어 주변 전부 파손</b> · {SpaceStation.Core.TimeText.Clock(failure.CoreRemaining)} 후 게임 오버</color>";
                 case "warn.stop":
                     return $"<b>{HudTheme.Icon("pause")} 입력 자원 부족으로 정지</b> {_sim.StoppedModuleCount}개";
+                case "warn.shed": // 연구 화면 ⑩-4 전력 배분으로 꺼 둔 모듈
+                    return PowerPriorityUi.ChipHover(_station.Simulation);
                 case "warn.unlink":
                     return $"<b>{HudTheme.Icon("unlink")} 코어와 분리된 모듈</b> {_station.Grid.ModuleCount - _station.Connectivity.ActiveCount}개 (비활성)" + GraceLine();
                 case "warn.worn":
@@ -171,7 +196,8 @@ namespace SpaceStation.UI
             if (link == "power")
             {
                 return $"<b>{HudTheme.Icon("power")} 전력</b>\n공급 {_sim.PowerSupply:0.#}  ·  수요 {_sim.PowerDemand:0.#}\n" +
-                       $"<color={HudText.Muted}>효율이 100% 미만이면 전력을 쓰는 모듈의 생산·소비가 함께 줄어듭니다</color>";
+                       $"<color={HudText.Muted}>효율이 100% 미만이면 전력을 쓰는 모듈의 생산·소비가 함께 줄어듭니다</color>"
+                       + PowerPriorityUi.PowerHoverTail(_station != null ? _station.Simulation : null); // 연구 화면 ⑩-4 (열 수 있을 때만 한 줄)
             }
             if (link == "population")
             {
@@ -378,6 +404,9 @@ namespace SpaceStation.UI
             AppendFailureChip(sb, failure.CoreRemaining, "warn.core", "module");
             if (_sim.StoppedModuleCount > 0)
                 Chip(sb, "warn.stop", HudText.Red, "pause", _sim.StoppedModuleCount.ToString());
+            var shedder = _station.Simulation.PowerPriority; // 연구 화면 ⑩-4 전력 배분으로 꺼 둔 모듈 (아이콘 + "끔 N" 글 — 색만으로 X)
+            if (shedder != null && shedder.ShedCount > 0)
+                Chip(sb, "warn.shed", HudText.Yellow, "power", PowerPriorityUi.ChipText(shedder));
             int inactive = _station.Grid.ModuleCount - _station.Connectivity.ActiveCount;
             if (inactive > 0)
                 Chip(sb, "warn.unlink", HudText.Orange, "unlink", inactive.ToString());

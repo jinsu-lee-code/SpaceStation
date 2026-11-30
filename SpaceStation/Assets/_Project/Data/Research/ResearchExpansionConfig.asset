@@ -129,7 +129,14 @@ MonoBehaviour:
   _idleLabNoticeGrade: 1
   _incidentNoticeGrade: 2
   _repairListGrade: 2
+  _powerOrderGrade: 2
   _incidentFrequentWeight: 2
   _incidentForecastBlinkSeconds: 10
   _repairListBlinkSeconds: 30
   _repairListRows: 6
+  _powerLookAheadSeconds: 20
+  _powerRestoreHoldSeconds: 30
+  _powerRestoreMargin: 0.05
+  _powerBatteryReserve: 0.1
+  _powerTrendSeconds: 5
+  _powerNoticeSeconds: 60

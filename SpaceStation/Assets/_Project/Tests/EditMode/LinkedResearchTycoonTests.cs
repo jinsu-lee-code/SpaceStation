@@ -211,6 +211,11 @@ namespace SpaceStation.Tests
             Assert.AreEqual(LinkedResearchSetup.Mid, config.RepairListGrade, "파손 목록 = 중형부터 (설계 2-6 표)");
             Assert.AreEqual(30f, config.RepairListBlinkSeconds, 1e-5f, "급함 깜빡임 30초 (설정 기본값)");
             Assert.AreEqual(6, config.RepairListRows, "목록 6줄 (설정 기본값)");
+            Assert.AreEqual(LinkedResearchSetup.PowerOrderGrade, config.PowerOrderGrade, "⑩-4 무료 몫 등급 = 메뉴 값");
+            Assert.AreEqual(LinkedResearchSetup.Mid, config.PowerOrderGrade, "끄는 차례 카드 = 중형부터 (설계 2-6 표)");
+            Assert.AreEqual(20f, config.PowerLookAheadSeconds, 1e-5f, "부하 분산 미리 보는 초 (설정 기본값)");
+            Assert.AreEqual(30f, config.PowerRestoreHoldSeconds, 1e-5f, "다시 켜는 기준 (설정 기본값)");
+            Assert.AreEqual(0.1f, config.PowerBatteryReserve, 1e-5f, "배터리 남김 (설정 기본값)");
 
             // 레벨 표가 정하면 연계 값이 가려짐 (ResearchEffects.Get) — 수리 순서 값은 레벨이 정하지 않음
             foreach (var guid in AssetDatabase.FindAssets("t:ResearchCategoryData", new[] { ResearchDir }))

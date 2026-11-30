@@ -555,6 +555,10 @@ namespace SpaceStation.UI
                     ? $"<color={HudText.Yellow}>비상 연결: {SpaceStation.Core.TimeText.Clock(station.DisconnectGraceLeft(module))} 뒤 멈춤</color> <color={HudText.Muted}>(코어와 분리됨 · 다시 이으면 계속 가동)</color>"
                     : $"<color={HudText.Orange}>비활성 (코어와 분리됨)</color>";
             }
+            else if (_station.Simulation.IsPowerShed(module)) // 연구 화면 ⑩-4 전력 배분 (끄는 차례)으로 꺼짐 — 3D 모습은 멈춤과 같아 글로 구분
+            {
+                state = PowerPriorityUi.InfoLine(_station.Simulation, module);
+            }
             else if (module.Data != null && module.Data.OnDemandPower) // 8-5 연료전지
             {
                 var res = _resources.Simulation;

@@ -252,5 +252,88 @@ namespace SpaceStation.Editor
         [MenuItem(DevRepairOrder, true)]
         [MenuItem(DevBreak, true)]
         private static bool ValidateRepair() => PlaySim() != null;
+
+        // ---------------- ⑩-4 전력 배분 우선순위 (2026-11-30) ----------------
+
+        private const string DevShortage = "SpaceStation/Research/Dev - Power: Shortage On-Off (Supply 40%)";
+        private const string DevBalancing = "SpaceStation/Research/Dev - Load Balancing: Learn Tier 1";
+        private const string DevPowerLog = "SpaceStation/Research/Dev - Power Order: Log";
+
+        /// <summary>
+        /// ⑩-4 확인용: 전력 부족 만들기 — 모든 발전 배율 (태양 폭풍과 같은 칸 <see cref="SpaceStation.Simulation.ResourceSimulation.PowerSupplyMultiplier"/>)을 40% ↔ 100%로.
+        /// 배터리가 있으면 비어야 모자람 (부하 분산을 익혔으면 그 전에 미리 끔). 태양 폭풍이 지나가면 그 끝이 100%로 되돌림.
+        /// </summary>
+        [MenuItem(DevShortage)]
+        private static void ToggleShortage()
+        {
+            var sim = PlaySim();
+            if (sim == null)
+                return;
+            var res = sim.Resources;
+            res.PowerSupplyMultiplier = res.PowerSupplyMultiplier > 0.5f ? 0.4f : 1f;
+            var p = sim.PowerPriority;
+            UnityEngine.Debug.Log($"[PowerPriority] 개발: 발전 배율 {res.PowerSupplyMultiplier * 100f:0}% · 배터리 {res.BatteryCharge:0}/{res.BatteryCapacity:0} · "
+                                  + (p == null ? "전력 배분 없음 (연구 확장 설정이 없는 판)"
+                                      : !p.Unlocked ? "끄는 차례 카드 잠김 (무료 몫 등급 전 · 부하 분산 전 — 아래 메뉴로 1차를 익히면 열림)"
+                                      : $"방식 {SpaceStation.UI.PowerPriorityUi.ModeName(p.Mode)} (자원 창 전력 줄을 눌러 카드)"));
+        }
+
+        /// <summary>⑩-4 확인용: 효과에 끄는 순서 자동 (<see cref="SpaceStation.Data.ResearchStat.PowerPriorityAuto"/>)이 있는 다리 (부하 분산)의 1차를 마친 것으로 (배전 범위 +1도 함께).</summary>
+        [MenuItem(DevBalancing)]
+        private static void LearnBalancing()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.ResearchExpansion == null)
+                return;
+            foreach (var bridge in sim.ResearchExpansion.Bridges)
+            {
+                if (bridge == null || !GivesPowerAuto(bridge))
+                    continue;
+                if (sim.ResearchExpansion.StageOf(bridge) < 1)
+                    sim.ResearchExpansion.SetStage(bridge, 1);
+                UnityEngine.Debug.Log($"[PowerPriority] 개발: {bridge.DisplayName} 1차 완료 · 미리 끄기 {(sim.Effects.PowerPriorityAuto ? "켜짐" : "꺼짐")} (차례대로 끄기를 고른 판에서 돎)");
+                return;
+            }
+            UnityEngine.Debug.Log("[PowerPriority] 개발: 이 판에 끄는 순서 자동 다리가 없음");
+        }
+
+        private static bool GivesPowerAuto(SpaceStation.Data.BridgeResearchData bridge)
+        {
+            for (int tier = 1; tier <= bridge.TierCount; tier++)
+            {
+                var t = bridge.GetTier(tier);
+                if (t == null || t.Modifiers == null)
+                    continue;
+                foreach (var m in t.Modifiers)
+                    if (m.Stat == SpaceStation.Data.ResearchStat.PowerPriorityAuto && m.Value > 0.5f)
+                        return true;
+            }
+            return false;
+        }
+
+        /// <summary>⑩-4 확인용: 지금 방식 · 차례 · 꺼 둔 모듈 · 발전 추세 · 배터리를 콘솔에.</summary>
+        [MenuItem(DevPowerLog)]
+        private static void LogPowerOrder()
+        {
+            var sim = PlaySim();
+            var p = sim?.PowerPriority;
+            if (p == null)
+            {
+                UnityEngine.Debug.Log("[PowerPriority] 개발: 전력 배분 없음 (연구 확장 설정이 없는 판)");
+                return;
+            }
+            var res = sim.Resources;
+            var order = new System.Text.StringBuilder();
+            foreach (var c in p.Order)
+                order.Append(order.Length > 0 ? " → " : "").Append(SpaceStation.Data.ModuleCategoryExtensions.DisplayName(c));
+            UnityEngine.Debug.Log($"[PowerPriority] 개발: 열림 {p.Unlocked} (등급 {p.FreeUnlocked} · 부하 분산 {p.Researched}) · 방식 {SpaceStation.UI.PowerPriorityUi.ModeName(p.Mode)} · 차례 {order} · "
+                                  + $"꺼 둠 {p.ShedCount} ({p.ShedSummary()}) · 아낀 전력 {p.ShedPower:0.#} · 발전 {res.PowerSupply:0.#} (추세 {p.SupplySlope:+0.##;-0.##;0}/s) · 수요 {res.PowerDemand:0.#} · "
+                                  + $"배터리 {res.BatteryCharge:0}/{res.BatteryCapacity:0} · 효율 {res.PowerEfficiency * 100f:0}%");
+        }
+
+        [MenuItem(DevShortage, true)]
+        [MenuItem(DevBalancing, true)]
+        [MenuItem(DevPowerLog, true)]
+        private static bool ValidatePower() => PlaySim() != null;
     }
 }

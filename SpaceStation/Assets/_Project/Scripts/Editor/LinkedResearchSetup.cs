@@ -21,7 +21,8 @@ namespace SpaceStation.Editor
     ///   목록 맨 뒤 (첫 묶음 다음). 연구 확장 설정의 자동화 닿는 거리 = 6칸 · 정거장 전체 모듈 = AI 중추 (사용자 결정 2026-11-30).
     /// - 연구 화면 ⑩ 새 기능 무료 몫 등급 (설계 2-6 Q11 "기본형 = 등급 무료", U1 "얻는 법은 판마다"): ⑩-1 연구소가 쉬면 알림 칩 = 소형 (<see cref="IdleLabNoticeGrade"/>, 2026-11-30),
     ///   ⑩-2 방 상태 화면 "사고 잦음" 칩 = 중형 (<see cref="IncidentNoticeGrade"/>, 2026-11-30 — 기준 무게 · 예고 깜빡임 초는 설정 기본값 그대로),
-    ///   ⑩-3 HUD 파손 목록 = 중형 (<see cref="RepairListGrade"/>, 2026-11-30 — 깜빡임 초 · 줄 수는 설정 기본값 그대로).
+    ///   ⑩-3 HUD 파손 목록 = 중형 (<see cref="RepairListGrade"/>, 2026-11-30 — 깜빡임 초 · 줄 수는 설정 기본값 그대로),
+    ///   ⑩-4 전력이 모자랄 때 끄는 차례 카드 = 중형 (<see cref="PowerOrderGrade"/>, 2026-11-30 — 판단 값은 설정 기본값 그대로).
     /// - 연구 화면 ⑩ 새 기능 연계 (<see cref="FeatureDefs"/>, 2-3 표 "새 기능" 줄): ⑩-3 수리 순서 (유지보수 · 해 봄: 수리 사령부 드론 순서 기억하기 1회 · 구간 대륙 = Lv.7 줄 ·
     ///   효과 = 수리 순서 규칙). 목록 자리 = 첫 묶음 다음 · 자동화 줄 셋 앞 (자동화 줄 셋은 늘 맨 뒤).
     /// </summary>
@@ -50,6 +51,12 @@ namespace SpaceStation.Editor
 
         /// <summary>⑩-3 무료 몫: HUD 파손 목록 (한눈에 + 우선 수리)이 생기는 등급 (설계 2-6 표 "중형: 파손 목록 한눈에 + 우선 수리" — 2 = 중형, 설정 SO 값).</summary>
         public const int RepairListGrade = Mid;
+
+        /// <summary>
+        /// ⑩-4 무료 몫: 자원 창 전력 줄을 눌러 "전력이 모자랄 때 끄는 차례"를 고르는 카드가 생기는 등급 (설계 2-6 표 "중형: 부족할 때 끄는 순서를 손으로 정함" — 2 = 중형, 설정 SO 값).
+        /// 미리 보는 초 · 다시 켜는 기준 · 배터리 남김 · 추세 · 알림 간격은 설정 기본값 그대로.
+        /// </summary>
+        public const int PowerOrderGrade = Mid;
 
         /// <summary>구간 표 (2-3 "바깥 비용 가안 (구간별 고정)" + "구간 → 줄"). 산소 · 물 · 금속 · 전력 · 초.</summary>
         public static readonly (int Grade, int Row, float Oxygen, float Water, float Metal, float Power, float Duration)[] Brackets =
@@ -250,6 +257,7 @@ namespace SpaceStation.Editor
             config.EditorSetFreeGrades(IdleLabNoticeGrade); // ⑩-1 무료 몫 등급
             config.EditorSetIncidentNotice(IncidentNoticeGrade); // ⑩-2 무료 몫 등급 ("사고 잦음" 칩)
             config.EditorSetRepairList(RepairListGrade); // ⑩-3 무료 몫 등급 (HUD 파손 목록)
+            config.EditorSetPowerOrder(PowerOrderGrade); // ⑩-4 무료 몫 등급 (전력이 모자랄 때 끄는 차례 카드)
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
             Debug.Log($"[LinkedResearchSetup] 연계 연구 첫 묶음 {Defs.Length}개 + 새 기능 {FeatureDefs.Length}개 + 자동화 줄 {AutomationDefs.Length}개 · 구간 표 {Brackets.Length}줄 · 목록 {list.Count}개 완료");
