@@ -104,7 +104,7 @@ namespace SpaceStation.Building
         /// </summary>
         public static ModulePowerLook PowerLookOf(SpaceStation.Simulation.StationSimulation sim, ModuleInstance module)
         {
-            if (sim == null || module == null || !sim.IsRunning(module))
+            if (sim == null || module == null || !sim.IsRunning(module) || sim.IsPowerShed(module)) // 연구 화면 ⑩-4 전력 배분으로 꺼짐 = 멈춤과 같은 모습 (정보 창 글로 구분)
                 return ModulePowerLook.Off;
             return sim.InDisconnectGrace(module) ? ModulePowerLook.EmergencyBlink : ModulePowerLook.On;
         }

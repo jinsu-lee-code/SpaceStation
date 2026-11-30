@@ -50,6 +50,8 @@ namespace SpaceStation.Data
     ///   (<see cref="IncidentForecastBlinkSeconds"/>, 예고 = 사고 대응 훈련 연구) — 읽는 곳 = InteriorIncidentRules · InteriorStatusScreens.
     ///   ⑩-3 HUD 파손 목록 (<see cref="RepairListGrade"/>, 기본 -1 = 없음) + 깜빡이는 남은 초 (<see cref="RepairListBlinkSeconds"/>) · 보이는 줄 수 (<see cref="RepairListRows"/>)
     ///   — 읽는 곳 = RepairPriority · DamageListView (수리 순서 규칙 = 수리 순서 연구).
+    ///   ⑩-4 전력이 모자랄 때 끄는 차례 카드 (<see cref="PowerOrderGrade"/>, 기본 -1 = 없음) + 끄기 판단 값 (미리 보는 초 · 다시 켜는 기준 · 배터리 남김 · 추세 · 알림 간격)
+    ///   — 읽는 곳 = PowerPrioritySystem (미리 끄기 = 부하 분산 다리).
     /// 메뉴 SpaceStation/Research/Setup Expansion이 만든다 (구간 표 · 새 연계 연구는 판의 Setup Linked 메뉴).
     /// </summary>
     [CreateAssetMenu(menuName = "SpaceStation/Research Expansion Config", fileName = "ResearchExpansionConfig")]
@@ -81,6 +83,8 @@ namespace SpaceStation.Data
         [SerializeField, Min(-1)] private int _incidentNoticeGrade = -1;
         [Tooltip("⑩-3 HUD 파손 목록 (왼쪽 위 추적기 아래 칩 → 펼치면 모듈 · 파괴까지 · 수리 중 / 대기 순번 · [우선] [수리])이 생기는 등급 인덱스 (한 번 닿은 가장 높은 등급 기준 — 2 = 중형). -1 = 없음 (기본 — 지금 그대로)")]
         [SerializeField, Min(-1)] private int _repairListGrade = -1;
+        [Tooltip("⑩-4 전력 배분: 자원 창 전력 줄을 눌러 \"전력이 모자랄 때 끄는 차례\"를 고르는 작은 카드가 생기는 등급 인덱스 (한 번 닿은 가장 높은 등급 기준 — 2 = 중형). -1 = 없음 (기본 — 지금처럼 모두 함께 효율 저하, 부하 분산 다리를 익히면 열림)")]
+        [SerializeField, Min(-1)] private int _powerOrderGrade = -1;
 
         [Header("연구 화면 ⑩-2 다음 위험 예고 (2026-11-30, 설계 2-6 · 2-3 사고 대응 훈련)")]
         [Tooltip("\"사고 잦음\" 기준: 그 방에서 사고 종류가 뽑힐 무게가 이 값 이상인 종류가 있으면 칩 (보통 = 1, 환기 경보가 잦은 방 · 과열 방 화재 · 배전 범위 밖 차단기 = 2)")]
@@ -93,6 +97,20 @@ namespace SpaceStation.Data
         [SerializeField, Min(0f)] private float _repairListBlinkSeconds = 30f;
         [Tooltip("파손 목록에 보이는 줄 수 (넘치면 \"외 N곳\" 한 줄)")]
         [SerializeField, Min(1)] private int _repairListRows = 6;
+
+        [Header("연구 화면 ⑩-4 전력 배분 우선순위 (2026-11-30, 설계 2-6 · 부하 분산 다리)")]
+        [Tooltip("부하 분산 (미리 끄기): 이 초 안에 전력이 모자랄 것으로 보이면 (발전 추세 · 배터리 · 수요) 정한 차례대로 지금 끔")]
+        [SerializeField, Min(1f)] private float _powerLookAheadSeconds = 20f;
+        [Tooltip("다시 켜는 기준: 배터리가 다시 켤 모듈까지 이 초 동안 버틸 수 있어야 다시 켬 (끄는 기준보다 늘 엄격 — 깜빡거리지 않게)")]
+        [SerializeField, Min(1f)] private float _powerRestoreHoldSeconds = 30f;
+        [Tooltip("다시 켜는 기준: 수요에 이 비율을 더해도 버틸 때만 다시 켬 (0.05 = 5%)")]
+        [SerializeField, Range(0f, 1f)] private float _powerRestoreMargin = 0.05f;
+        [Tooltip("부하 분산: 배터리를 저장량의 이 비율 아래로 쓰지 않게 미리 끔 (0.1 = 10%)")]
+        [SerializeField, Range(0f, 1f)] private float _powerBatteryReserve = 0.1f;
+        [Tooltip("발전 추세를 보는 시간 (초, 클수록 천천히 따라감 — 미리 끄기가 떨어지는 쪽만 봄)")]
+        [SerializeField, Min(0.1f)] private float _powerTrendSeconds = 5f;
+        [Tooltip("\"전력 부족: 차례대로 껐어요\" 알림 최소 간격 (초)")]
+        [SerializeField, Min(0f)] private float _powerNoticeSeconds = 60f;
 
         public IReadOnlyList<LinkedResearchData> Linked => _linked;
         public IReadOnlyList<BridgeResearchData> Bridges => _bridges;
@@ -117,6 +135,20 @@ namespace SpaceStation.Data
         public float RepairListBlinkSeconds => _repairListBlinkSeconds;
         /// <summary>⑩-3 파손 목록에 보이는 줄 수 (1 이상).</summary>
         public int RepairListRows => Mathf.Max(1, _repairListRows);
+        /// <summary>⑩-4 전력이 모자랄 때 끄는 차례를 고르는 카드가 생기는 등급 인덱스 (-1 = 없음).</summary>
+        public int PowerOrderGrade => _powerOrderGrade;
+        /// <summary>⑩-4 부하 분산: 미리 내다보는 초.</summary>
+        public float PowerLookAheadSeconds => Mathf.Max(1f, _powerLookAheadSeconds);
+        /// <summary>⑩-4 다시 켤 때 배터리가 버텨야 하는 초.</summary>
+        public float PowerRestoreHoldSeconds => Mathf.Max(1f, _powerRestoreHoldSeconds);
+        /// <summary>⑩-4 다시 켤 때 수요 여유 비율.</summary>
+        public float PowerRestoreMargin => Mathf.Clamp01(_powerRestoreMargin);
+        /// <summary>⑩-4 부하 분산: 배터리를 남기는 비율.</summary>
+        public float PowerBatteryReserve => Mathf.Clamp01(_powerBatteryReserve);
+        /// <summary>⑩-4 발전 추세를 보는 초.</summary>
+        public float PowerTrendSeconds => Mathf.Max(0.1f, _powerTrendSeconds);
+        /// <summary>⑩-4 "차례대로 껐어요" 알림 최소 간격 (초).</summary>
+        public float PowerNoticeSeconds => Mathf.Max(0f, _powerNoticeSeconds);
 
         /// <summary>그 구간 (정거장 등급 인덱스)의 표 한 줄. 없거나 0이면 null.</summary>
         public LinkedBracket BracketFor(int grade)
@@ -199,6 +231,23 @@ namespace SpaceStation.Data
         {
             _repairListBlinkSeconds = Mathf.Max(0f, blinkSeconds);
             _repairListRows = Mathf.Max(1, rows);
+        }
+
+        /// <summary>연구 화면 ⑩-4 전력 배분 카드 등급만 바꿈 (-1 = 없음). 판단 값 (미리 보는 초 등)은 그대로 (기본값 = 두 판 공통).</summary>
+        public void EditorSetPowerOrder(int grade)
+        {
+            _powerOrderGrade = Mathf.Max(-1, grade);
+        }
+
+        /// <summary>연구 화면 ⑩-4 끄기 판단 값 (시험 · 판 메뉴용).</summary>
+        public void EditorSetPowerOrderTuning(float lookAhead, float hold, float margin, float reserve, float trendSeconds, float noticeSeconds)
+        {
+            _powerLookAheadSeconds = Mathf.Max(1f, lookAhead);
+            _powerRestoreHoldSeconds = Mathf.Max(1f, hold);
+            _powerRestoreMargin = Mathf.Clamp01(margin);
+            _powerBatteryReserve = Mathf.Clamp01(reserve);
+            _powerTrendSeconds = Mathf.Max(0.1f, trendSeconds);
+            _powerNoticeSeconds = Mathf.Max(0f, noticeSeconds);
         }
 #endif
     }

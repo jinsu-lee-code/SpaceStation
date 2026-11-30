@@ -4385,3 +4385,19 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드. tycoon만: `LR_RepairOrder` · `_repairListGrade` = 2 (중형) · `LinkedResearchSetup.FeatureDefs` · `LinkedResearchTycoonTests`.
+
+
+## M-416. 연구 화면 ⑩-4 — 전력 배분 우선순위 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30, 모두 추천안): 카드에서 "차례대로 끄기"를 골라야 돎 (기본 = 지금 고르게 낮춤) · 끄지 않음 = 코어 · 발전 · 배터리 · 생명 유지 (산소 · 물 · 식량 생산) · 기본 차례 = 산업 → 방어 → 생활 → 생산 · 부하 분산 미리 끄기 = 차례대로 끄기를 고른 판에서만.
+
+- 새 파일 `Simulation/PowerPriority` (순수 판정 — 끄기 · 다시 켜기 · 예측) · `Simulation/PowerPrioritySystem` · `UI/PowerPriorityUi` · `UI/PowerPriorityCard` (자원 창 전력 줄 · 경고 칩을 누르면 자원 창 왼쪽 카드, 꽉 찬 단색 바탕 · 폭 388) · 시험 `PowerPriorityTests` 13
+- `ResourceSimulation` 자원 틱 고리 (꺼짐 = 부르지 않음), `StationModuleStats` · `StationSimulation` (꺼진 모듈 = 전력 · 생산 · 소비 · 슬롯 0, 연결 · 수용 · 저장 그대로), `ModuleView` (기존 멈춤 모습), `SelectionActionsPanel` 정보 창 "꺼짐 · 전력 배분", `ResourcePanel` 칩 "끔 N"
+- 무료 몫 등급 = `ResearchExpansionConfig._powerOrderGrade` (**main 기본 −1 = 없음**). 연구 몫 = ⑦ 부하 분산 1차 `PowerPriorityAuto` (20초 앞 예측으로 미리 끔, 배터리 10 % 남김) — 서사판은 다리를 숨겨 (M-408 뒤 서사판 몫) 그대로
+- `BR_LoadBalancing` 1차 글 "배전 범위 3 → 4칸 · 끄는 순서 자동" ("(준비 중)" 뗌, `BridgeResearchSetup` 같은 글)
+- 끈 상태 = 결과 · 세이브 그대로 (`Off_SameTimeseries_NoSaveState`, 세이브 칸 `power-priority`는 고른 판만)
+
+**확인 (tycoon)**: EditMode 1024 통과, 3번 슬롯 플레이 (카드 · 차례대로 끄기 → 부족 때 산업 21 · 방어 5 꺼짐 · 다시 차오름). main = port8 (17 복사 + 4 3-way, 충돌 0) + `BR_LoadBalancing` (main 판 = 바꾸기 전 판) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `_powerOrderGrade` = 2 (중형) · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.

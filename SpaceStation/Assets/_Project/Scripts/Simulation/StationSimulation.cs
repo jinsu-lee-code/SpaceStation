@@ -264,6 +264,8 @@ namespace SpaceStation.Simulation
         public ResearchExpansionSystem ResearchExpansion { get; }
         /// <summary>연구 화면 ⑦ 대피 훈련 (다리 — 연구 확장 설정이 없으면 null, 마치지 않았으면 아무것도 안 함).</summary>
         public EvacuationSystem Evacuation { get; }
+        /// <summary>연구 화면 ⑩-4 전력 배분 우선순위 (연구 확장 설정이 없으면 null — 차례대로 끄기를 고르지 않았으면 아무것도 안 함 = 지금 그대로).</summary>
+        public PowerPrioritySystem PowerPriority { get; }
 
         public StationSimulation(StationSimulationSettings settings)
         {
@@ -392,6 +394,11 @@ namespace SpaceStation.Simulation
                 ResearchExpansion = AddSystem(new ResearchExpansionSystem(settings.ResearchExpansion), TickStepNames.Research); // 레벨 연구 바로 뒤
             if (ResearchExpansion != null) // ⑦ 대피 훈련 (다리는 연구 확장에 있음): 인구 계산 전에 임시 거처 — 다리를 마치지 않았으면 아무것도 안 함
                 Evacuation = AddSystem(new EvacuationSystem(_stats.EffectiveHousing), TickStepNames.Needs);
+            if (ResearchExpansion != null) // 연구 화면 ⑩-4 전력 배분: 끄는 판단은 자원 틱 안 (고리), 시스템 틱 = 자원 바로 뒤 알림만 — 차례대로 끄기를 고르지 않았으면 아무것도 안 함
+            {
+                PowerPriority = AddSystem(new PowerPrioritySystem(), TickStepNames.Resources);
+                Resources.PowerShedding = PowerPriority;
+            }
             if (settings.Contact != null)
                 Contact = AddSystem(new ContactSystem(settings.Contact, settings.HazardRandom01), HeatSystem.SystemKey); // 지구급 전에는 아무것도 안 함
             if (Contact != null && settings.Contact.Fleet != null) // REVIEW_1115 6번 단계형 습격 (규칙 '함대 습격'이 열려야 넘겨받음)
@@ -401,6 +408,15 @@ namespace SpaceStation.Simulation
 
         /// <summary>12-3: 합성 중이라 가동이 멈춘 재료인지 (수리 중과 같은 처리).</summary>
         public bool IsHalted(ModuleInstance module) => Synthesis != null && Synthesis.IsHalted(module);
+
+        /// <summary>
+        /// 연구 화면 ⑩-4: 전력 배분 (끄는 차례)으로 꺼 둔 모듈인지 — 전력 · 생산 · 소비 · 가동률 0. 가동 판정 (<see cref="IsRunning"/> — 연결 · 수용 · 저장)은 그대로.
+        /// 차례대로 끄기를 고르지 않았으면 늘 false.
+        /// </summary>
+        public bool IsPowerShed(ModuleInstance module) => PowerPriority != null && PowerPriority.IsShed(module);
+
+        /// <summary>⑩-4 활성 모듈 (자원 틱 목록과 같은 순서 — 전력 배분이 번호로 모듈을 찾음).</summary>
+        internal IReadOnlyList<ModuleInstance> ActiveModuleInstances => _stats.ActiveInstances;
 
         /// <summary>세이브 · 전시용 모듈 정의 찾기: 등급 해금 목록 → 12-3 레시피 결과(진화 모듈). 없으면 null.</summary>
         public ModuleData FindModuleData(string assetName)

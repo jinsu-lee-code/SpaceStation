@@ -58,6 +58,8 @@ namespace SpaceStation.Building
             _sim.Resources.Ticked += RefreshWornVisuals;
             _sim.Durability.Maintained += HandleMaintained;
             _sim.ShieldDeflected += HandleShieldDeflected;
+            if (_sim.PowerPriority != null)
+                _sim.PowerPriority.ShedChanged += HandleShedChanged; // 연구 화면 ⑩-4 전력 배분으로 꺼짐 · 다시 켜짐 = 멈춤 모습 (끊김과 같음)
             // 12-3b: 합성 중인 재료의 모습은 SynthesisFx(비행 고리 · 기계팔 · 잘라내기)가 맡음 — 모듈 뷰 자체 표시는 없음 (사용자 결정)
         }
 
@@ -79,6 +81,8 @@ namespace SpaceStation.Building
             _sim.Resources.Ticked -= RefreshWornVisuals;
             _sim.Durability.Maintained -= HandleMaintained;
             _sim.ShieldDeflected -= HandleShieldDeflected;
+            if (_sim.PowerPriority != null)
+                _sim.PowerPriority.ShedChanged -= HandleShedChanged;
         }
 
         /// <summary>
@@ -255,6 +259,12 @@ namespace SpaceStation.Building
         {
             if (_views.TryGetValue(module, out var view))
                 ApplyPowerLook(module, view); // 유예 끝 = 지금처럼 비활성 모습 (깜빡임 끝)
+        }
+
+        private void HandleShedChanged(ModuleInstance module, bool shed)
+        {
+            if (_views.TryGetValue(module, out var view) && view != null)
+                ApplyPowerLook(module, view); // ⑩-4 꺼짐 = 멈춤 모습, 다시 켜짐 = 평소 (정보 창은 "꺼짐 · 전력 배분"으로 구분)
         }
 
         // ---------------- 연구 화면 ⑧ 비상 연결 깜빡임 (사용자 결정 2026-11-30 "3D 모듈 밝기 깜빡임") ----------------
