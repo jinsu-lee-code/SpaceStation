@@ -387,6 +387,22 @@ namespace SpaceStation.Editor.Balance
             result.MetalSpentOnRepairs = bot.MetalSpentOnRepairs;
             result.Maintenances = bot.Maintenances;
             result.Rebuilds = bot.Rebuilds;
+            var ex = sim.ResearchExpansion; // 연구 화면 ⑦ · ⑧ (2026-12-01 봇 측정)
+            if (ex != null)
+            {
+                foreach (var l in ex.Linked)
+                    if (l != null && ex.IsDone(l))
+                    {
+                        result.LinkedDone++;
+                        if (l.IsExperience)
+                            result.LinkedDoneExperience++;
+                    }
+                foreach (var b in ex.Bridges)
+                    if (b != null)
+                        result.BridgeStages += ex.StageOf(b);
+            }
+            result.LinkedStarted = bot.LinkedResearched;
+            result.BridgesStarted = bot.BridgesResearched;
             var veins = sim.GetSystem<OreVeinSystem>(); // CONNECT_1121 1번 광맥
             if (veins != null)
             {

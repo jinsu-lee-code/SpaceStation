@@ -60,6 +60,7 @@ namespace SpaceStation.Editor.Balance
             {
                 TryRecipeResearch(ex);
                 TryLinkedResearch(ex);
+                TryBridgeResearch(ex);
             }
             if (_sim.Synthesis != null)
                 TrySynthesis();
@@ -128,6 +129,33 @@ namespace SpaceStation.Editor.Balance
                 if (ex.TryStart(l) == ExpansionStartResult.Ok)
                 {
                     LinkedResearched++;
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 연구 화면 ⑦ 다리 (통합 연구, 2026-12-01 봇 측정): 두 분야가 그 단계 레벨에 닿았고 일반 슬롯이 비면 다음 단계를 삼 (목록 순서 · 결정마다 하나,
+        /// 비용 · 전력 = 레벨 연구와 같은 보호선). 기본 false = 사지 않음 → 기준선 timeseries 그대로 (다리 효과를 잴 때만 켬).
+        /// </summary>
+        public static bool UseBridges = false;
+
+        public int BridgesResearched { get; private set; }
+
+        private void TryBridgeResearch(ResearchExpansionSystem ex)
+        {
+            if (!UseBridges || ex.Bridges == null)
+                return;
+            foreach (var b in ex.Bridges)
+            {
+                if (b == null || ex.CanStart(b) != ExpansionStartResult.Ok)
+                    continue;
+                var level = ex.CostLevelOf(b, ex.NextTier(b));
+                if (level == null || PowerSurplus() < level.PowerDemand || !SafeToSpend(level.StartCost))
+                    continue;
+                if (ex.TryStart(b) == ExpansionStartResult.Ok)
+                {
+                    BridgesResearched++;
                     return;
                 }
             }

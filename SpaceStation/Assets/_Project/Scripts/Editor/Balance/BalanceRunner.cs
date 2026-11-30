@@ -102,6 +102,8 @@ namespace SpaceStation.Editor.Balance
         public int ResearchStarted;
         /// <summary>CONNECT_1121 1번 광맥: 잡힌 신호 묶음 · 다 캔 광맥 · 봇이 깐 길 프레임 · 광맥에 지은 · 옮긴 도킹 · 끝 제자리 생산 평균 (광맥이 없으면 0).</summary>
         public int VeinRounds, VeinsExhausted, VeinFrames, VeinDocksBuilt, VeinDocksMoved, VeinDocksFinal, VeinReconnects, VeinFramesFolded, VeinFramesFinal;
+        /// <summary>연구 화면 ⑦ · ⑧ (2026-12-01 봇 측정): 끝에 마친 연계 연구 수 (그중 체험형) · 다리 단계 합 · 봇이 시작한 연계 · 다리 연구 수 (연구 확장이 없으면 0).</summary>
+        public int LinkedDone, LinkedDoneExperience, BridgeStages, LinkedStarted, BridgesStarted;
         public float InPlaceScaleFinal = 1f;
         /// <summary>CONNECT ⑤ 끝 상태: 따뜻함 모듈 · 그중 온기 구간 · 과열 모듈 · 배전 범위 밖 대전력 (설정이 없으면 0).</summary>
         public int WarmModules, WarmInBand, Overheated, Overloaded;
@@ -375,6 +377,8 @@ namespace SpaceStation.Editor.Balance
             sb.AppendLine($"최종 인구 평균 {Avg(results, r => r.FinalPopulation):0.0}, 최대 인구 평균 {Avg(results, r => r.MaxPopulation):0.0}, 최종 모듈 평균 {Avg(results, r => r.FinalModules):0.0}");
             sb.AppendLine($"이벤트 평균 {Avg(results, r => r.Events):0.0}, 파손 {Avg(results, r => r.ModulesDamaged):0.0}, 파괴 {Avg(results, r => r.ModulesDestroyed):0.00}, 확산 {Avg(results, r => r.DamageSpreads):0.00}, 격추 {Avg(results, r => r.MeteorsIntercepted):0.00}, 실드 빗겨냄 {Avg(results, r => r.MeteorsBlocked):0.00} (튕겨 명중 {Avg(results, r => r.Ricochets):0.00})");
             sb.AppendLine($"수리 금속 평균 {Avg(results, r => r.MetalSpentOnRepairs):0}, 정비 {Avg(results, r => r.Maintenances):0.0}회, 재건축 {Avg(results, r => r.Rebuilds):0.0}회, 유지비 금속 {Avg(results, r => r.MetalSpentOnUpkeep):0}");
+            if (Avg(results, r => r.LinkedDone) > 0f || Avg(results, r => r.BridgeStages) > 0f)
+                sb.AppendLine($"연구 화면 (끝): 연계 연구 완료 {Avg(results, r => r.LinkedDone):0.0} (체험형 {Avg(results, r => r.LinkedDoneExperience):0.0}) · 봇이 시작한 연계 {Avg(results, r => r.LinkedStarted):0.0} · 다리 단계 합 {Avg(results, r => r.BridgeStages):0.0} (봇이 시작 {Avg(results, r => r.BridgesStarted):0.0})");
             if (Avg(results, r => r.VeinRounds) > 0f)
                 sb.AppendLine($"광맥 평균: 신호 {Avg(results, r => r.VeinRounds):0.0}번 · 다 캔 광맥 {Avg(results, r => r.VeinsExhausted):0.0} · 길 프레임 {Avg(results, r => r.VeinFrames):0.0} · 광맥 도킹 지음 {Avg(results, r => r.VeinDocksBuilt):0.0} · 옮김 {Avg(results, r => r.VeinDocksMoved):0.0} · 다시 이음 {Avg(results, r => r.VeinReconnects):0.0} · 끝에 광맥 도킹 {Avg(results, r => r.VeinDocksFinal):0.0} · 끝 제자리 생산 {Avg(results, r => r.InPlaceScaleFinal) * 100f:0}% · 접은 길 프레임 {Avg(results, r => r.VeinFramesFolded):0.0} · 끝 구조 프레임 {Avg(results, r => r.VeinFramesFinal):0.0}");
             if (Avg(results, r => r.SupplyModules) > 0f || Avg(results, r => r.SupplyShortModuleSeconds) > 0f)
