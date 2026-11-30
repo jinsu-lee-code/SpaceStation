@@ -1,226 +1,238 @@
-# 14-7c 추모관 외형 (서사판, 사용자 결정 2026-11-30): 1칸 기본 모듈 — 받침 · 팔각 홀 (따뜻한 빛 창 8) · 강조 띠 · 낮은 돔 · 꼭대기 꺼지지 않는 등.
-# 실행: blender -b --factory-startup -P memorial_builder.py -- [--export] [--preview]
-# 단위 = 칸 1 (원점 = 칸 가운데, Blender z 위). 재질 슬롯 = Unity 공용 (Hull · HullDark · Window · Accent) — 굽지 않음.
-# 체크리스트 (docs/modeling/00-checklist.md): 조각마다 닫힌 덩어리 · 부호 있는 부피로 바깥 (1) · 같은 평면 겹침 없음 (3 — 이음은 1cm / 2mm 묻음) ·
-# 맞닿는 꼭짓점 없음 (4) · n각형 삼각형화 전 normal_update (9) · 곡면만 부드러운 음영 (13) · FBX 고정값 (55) · 칸 안 (위 0.47).
+# 14-7c 추모관 외형 (서사판, 사용자 결정 2026-11-30 — 시안 C 다듬음 확정): 1칸 기본 모듈.
+#   안이 있는 홀 몸체 (따뜻한 세로 창 8 · 처마 아래 연보라 띠 · 사방 해치) + 지붕 광장 (판석 줄눈) 위
+#   뒤 반원 이름 벽 (이어진 벽 · 갓돌 · 연보라 이름 판 3줄 · 발치 촛불 9) · 가운데 두 단 받침 위 불 그릇 (꺼지지 않는 불) ·
+#   이름 벽 뒤 별 비석 · 앞 등 2 · 꽃 화분 2.
+# 기본 모듈 외형 방식 그대로 (docs/modeling/04-exterior.md 7-7): Modules_Work.blend 텍스트 newbasic_builder (tex_builder 키트)로 짓고
+#   몸체는 색 굽기 (Textures/Memorial/T_Memorial_*, 슬롯 Tex_Memorial), 빛 부품은 굽지 않는 자식 —
+#   창 · 촛불 · 등 = 슬롯 Window (공용 창 빛), 불꽃 = FX_FluorOrange, 별 = FX_FluorPurple.
+# 실행 (Modules_Work.blend는 열기만 하고 저장하지 않음 — finalize() 대신 굽기 · 내보내기만 부름):
+#   blender -b BlenderWork/Modules_Work.blend --factory-startup -P BlenderWork/Memorial/memorial_builder.py -- [--export] [--preview]
 import bpy, bmesh, math, os, sys
-from mathutils import Vector, Matrix
+from mathutils import Vector
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
-FBX = os.path.join(ROOT, 'SpaceStation', 'Assets', '_Project', 'Art', 'Models', 'Modules', 'SM_Memorial.fbx')
-PREVIEW = os.path.join(HERE, 'preview')
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+HERE = os.path.dirname(os.path.abspath(__file__))
+PREVIEW = os.path.join(HERE, 'preview')
 
-SLOTS = ['Hull', 'HullDark', 'Window', 'Accent']
-SI = {n: i for i, n in enumerate(SLOTS)}
-# 미리보기 색 (Unity에선 공용 재질로 바뀜 — 이름만 중요)
-PREV = {'Hull': ((0.72, 0.72, 0.75), 0.55, 0.6, 0), 'HullDark': ((0.22, 0.23, 0.26), 0.45, 0.7, 0),
-        'Window': ((0.08, 0.07, 0.06), 0.1, 0.1, 2.2), 'Accent': ((0.78, 0.62, 0.95), 0.4, 0.3, 0)}
+G = {'__name__': 'memorial'}
+exec(bpy.data.texts['newbasic_builder'].as_string(), G)
+ns = G['ns']
+Kit, flat_mat, palette, kit_for, hatch = G['Kit'], G['flat_mat'], G['palette'], G['kit_for'], G['hatch']
+replace_object, part_object, orient_parts, window_part = G['replace_object'], G['part_object'], G['orient_parts'], G['window_part']
+poly_bm, star_pts, place_basis, revolve, U2B = G['poly_bm'], G['star_pts'], G['place_basis'], G['revolve'], G['U2B']
 
-for o in list(bpy.data.objects):
-    bpy.data.objects.remove(o, do_unlink=True)
-
-
-def material(name):
-    rgb, rough, metal, emit = PREV[name]
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
-    b.inputs['Base Color'].default_value = rgb + (1,)
-    b.inputs['Roughness'].default_value = rough
-    b.inputs['Metallic'].default_value = metal
-    if emit:
-        b.inputs['Emission Color'].default_value = (1.0, 0.82, 0.55, 1)
-        b.inputs['Emission Strength'].default_value = emit
-    return m
+KEY = 'Memorial'
+COL = 'NB_' + KEY
+LOC = (38.5, -14, 0)          # 새 기본 모듈 줄 (통신 중계소 35.5 다음)
+ACC = (0.5, 0.38, 0.9)        # 연보라 (M_Accent_Memorial 0.62 0.5 0.86 의 선형 근처)
+CZ = 0.05                     # 불 자리 (광장 가운데에서 조금 앞)
+WINDOWS = []                  # 창 · 촛불 · 등 빛 (center, size) → window_part
 
 
-MATS = [material(n) for n in SLOTS]
-PARTS = []  # (이름, bmesh)
-
-
-def signed_volume(bm):
-    vol = 0.0
-    for f in bm.faces:
-        vs = [v.co for v in f.verts]
-        for i in range(1, len(vs) - 1):
-            vol += vs[0].dot(vs[i].cross(vs[i + 1])) / 6
-    return vol
-
-
-def add(name, bm, mat, smooth=False):
-    for f in bm.faces:
-        f.material_index = SI[mat]
-        f.smooth = smooth
-    if signed_volume(bm) < 0:  # 덩어리마다 바깥 (recalc를 믿지 않음)
-        for f in bm.faces:
-            f.normal_flip()
-    PARTS.append((name, bm))
-    return bm
-
-
-def box(name, mn, mx, mat):
+def arc_solid(k, mat, cx, cz, r0, r1, y0, y1, th0, th1, n):
+    """(cx, cz) 둘레 부채꼴 고리 덩어리 (θ = +z에서 +x 쪽으로 도, θ 180 = −z 뒤). Unity 좌표, 닫힌 덩어리."""
     bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
-    c = [(a + b) / 2 for a, b in zip(mn, mx)]
-    s = [b - a for a, b in zip(mn, mx)]
-    bmesh.ops.transform(bm, matrix=Matrix.Translation(c) @ Matrix.Diagonal((s[0], s[1], s[2], 1)), verts=bm.verts)
-    return add(name, bm, mat)
+    rings = []
+    for i in range(n + 1):
+        a = math.radians(th0 + (th1 - th0) * i / n)
+        s, c = math.sin(a), math.cos(a)
+        rings.append([bm.verts.new((cx + r * s, y, cz + r * c)) for (r, y) in ((r0, y0), (r1, y0), (r1, y1), (r0, y1))])
+    for i in range(n):
+        for j in range(4):
+            jj = (j + 1) % 4
+            bm.faces.new((rings[i][j], rings[i][jj], rings[i + 1][jj], rings[i + 1][j]))
+    bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1])
+    bm.normal_update()
+    k._add(bm, mat, None)
 
 
-def prism(name, sides, radius, z0, z1, mat, rot=0.0, center=(0, 0)):
-    """원기둥꼴 (꼭짓점 = 반지름 radius, rot = 첫 꼭짓점 각)."""
+def lathe(k, mat, prof, cx, cy, cz, segs=14):
+    """(r, h) 윤곽을 세로축으로 돌린 닫힌 회전체 (양 끝 뚜껑, r > 0)."""
     bm = bmesh.new()
-    lo, hi = [], []
-    for k in range(sides):
-        a = rot + 2 * math.pi * k / sides
-        x, y = center[0] + radius * math.cos(a), center[1] + radius * math.sin(a)
-        lo.append(bm.verts.new((x, y, z0)))
-        hi.append(bm.verts.new((x, y, z1)))
-    for k in range(sides):
-        k2 = (k + 1) % sides
-        bm.faces.new((lo[k], lo[k2], hi[k2], hi[k]))
-    bm.faces.new(list(reversed(lo)))
-    bm.faces.new(hi)
-    return add(name, bm, mat)
+    rings = []
+    for (r, h) in prof:
+        rings.append([bm.verts.new((cx + r * math.cos(2 * math.pi * i / segs), cy + h, cz + r * math.sin(2 * math.pi * i / segs))) for i in range(segs)])
+    for a in range(len(rings) - 1):
+        for i in range(segs):
+            j = (i + 1) % segs
+            bm.faces.new((rings[a][i], rings[a][j], rings[a + 1][j], rings[a + 1][i]))
+    bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1])
+    bm.normal_update()
+    k._add(bm, mat, None)
 
 
-def dome(name, radius, z0, mat, segs=24, rings=12):
-    """반구 (밑면 막음, 꼭대기 = 극점)."""
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=radius)
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(0, 0, 1), clear_inner=True)
-    edges = [e for e in bm.edges if e.is_boundary]
-    bmesh.ops.holes_fill(bm, edges=edges, sides=0)
-    bmesh.ops.translate(bm, vec=(0, 0, z0), verts=bm.verts)
-    add(name, bm, mat, smooth=True)
-    for f in bm.faces:  # 밑면 뚜껑은 평면 음영
-        if f.normal.z < -0.99:
-            f.smooth = False
-    return bm
+def build():
+    pal = palette(KEY, ACC)
+    pal['White'] = flat_mat('NB_MemStone', (0.66, 0.68, 0.74), 0.6, 0.05)     # 광장 돌 (게임 조명에서 회백 — 조명 반대 색 섞음)
+    pal['Leaf'] = flat_mat('NB_MemLeaf', (0.2, 0.42, 0.14), 0.6, 0.0)
+    pal['Petal'] = flat_mat('NB_MemPetal', (0.95, 0.85, 0.35), 0.5, 0.0)
+    pal['Lilac'] = flat_mat('NB_MemLilac', (0.78, 0.6, 1.0), 0.5, 0.0)
+    k, mats = kit_for(pal)
+    fk = Kit(['FX_FluorOrange'])      # 꺼지지 않는 불
+    sk = Kit(['FX_FluorPurple'])      # 비석 별
+
+    # ---- 받침 · 홀 (y −0.37 ~ −0.1, 안에 방이 있는 몸체) ----
+    k.box('HullDark', (0, -0.4, 0), (0.86, 0.06, 0.86), 0.15)                 # 받침 (윗면 −0.37)
+    k.box('Hull', (0, -0.235, 0), (0.78, 0.27, 0.78), 0.1)                    # 홀
+    k.box('HullDark', (0, -0.355, 0), (0.8, 0.03, 0.8), 0.2)                  # 아래 띠
+    k.box('HullDark', (0, -0.088, 0), (0.83, 0.028, 0.83), 0.2)               # 처마 (윗면 −0.074)
+    for ax in ('x', 'z'):
+        for sg in (-1, 1):
+            for lat in (-0.22, 0.22):                                          # 세로 창 2 (해치 양옆): 어두운 틀 + 빛 (Window 부품)
+                if ax == 'x':
+                    k.box('HullDark', (sg * 0.392, -0.23, lat), (0.02, 0.17, 0.075), 0.1)
+                    WINDOWS.append(((sg * 0.4015, -0.23, lat), (0.006, 0.14, 0.045)))
+                else:
+                    k.box('HullDark', (lat, -0.23, sg * 0.392), (0.075, 0.17, 0.02), 0.1)
+                    WINDOWS.append(((lat, -0.23, sg * 0.4015), (0.045, 0.14, 0.006)))
+            if ax == 'x':                                                      # 처마 아래 연보라 띠 (창 사이)
+                k.box('Accent', (sg * 0.392, -0.12, 0), (0.012, 0.02, 0.66), 0.1)
+            else:
+                k.box('Accent', (0, -0.12, sg * 0.392), (0.66, 0.02, 0.012), 0.1)
+            hatch(k, (sg * 0.39, -0.275, 0) if ax == 'x' else (0, -0.275, sg * 0.39), ax, sg, w=0.18, h=0.15)
+
+    # ---- 지붕 광장 (윗면 −0.056) ----
+    k.box('White', (0, -0.066, 0), (0.74, 0.02, 0.74), 0.15)
+    for i in (-1, 0, 1):                                                       # 판석 줄눈 (돌 판 윗면에 1 mm 묻힌 얕은 줄, 엇갈린 높이)
+        k.box('HullDark', (i * 0.185, -0.0555, 0.0), (0.006, 0.0022, 0.7), 0.0)
+        k.box('HullDark', (0.0, -0.0552, i * 0.185), (0.7, 0.0024, 0.006), 0.0)
+    k.tube('Hull', (0, -0.045, CZ), 0.15, 0.15, 0.024, axis='y', verts=32)     # 단 1 (돌 판 속 1 mm)
+    revolve(k, 'Accent', [(0.149, -0.007), (0.158, -0.007), (0.158, 0.003), (0.149, 0.003)], (0, -0.045, CZ), (0, 1, 0), 32)   # 단 둘레 연보라 띠
+    k.tube('HullDark', (0, -0.026, CZ), 0.11, 0.11, 0.02, axis='y', verts=32)  # 단 2
+    # 불 그릇: 받침 · 대 · 그릇 · 연보라 테 · 숯 · 불꽃 (FX)
+    k.tube('HullDark', (0, -0.005, CZ), 0.045, 0.035, 0.03, axis='y', verts=16)
+    k.tube('Hull', (0, 0.035, CZ), 0.022, 0.022, 0.062, axis='y', verts=12)
+    k.tube('Hull', (0, 0.075, CZ), 0.03, 0.085, 0.035, axis='y', verts=24)    # 그릇 (y 0.0575 ~ 0.0925)
+    revolve(k, 'Accent', [(0.076, 0.0), (0.091, 0.0), (0.091, 0.009), (0.076, 0.009)], (0, 0.087, CZ), (0, 1, 0), 24)
+    k.tube('HullDark', (0, 0.0925, CZ), 0.074, 0.074, 0.006, axis='y', verts=24)
+    lathe(fk, 'FX_FluorOrange', [(0.012, 0.0), (0.032, 0.018), (0.033, 0.036), (0.022, 0.06), (0.009, 0.085), (0.003, 0.095)], 0, 0.093, CZ)
+
+    # ---- 뒤 반원 이름 벽 ----
+    R0, R1 = 0.255, 0.3
+    TH0, TH1 = 108.0, 252.0
+    arc_solid(k, 'HullDark', 0, CZ, R0, R1, -0.058, 0.13, TH0, TH1, 18)
+    arc_solid(k, 'Hull', 0, CZ, R0 - 0.012, R1 + 0.012, 0.128, 0.145, TH0 - 2, TH1 + 2, 18)      # 갓돌 (벽 속 2 mm)
+    for row, yy in enumerate((0.095, 0.06, 0.025)):                            # 이름 판 3줄 (윗줄 가운데 둘은 비움 — 비석 자리)
+        for i in range(8):
+            if row == 0 and i in (3, 4):
+                continue
+            a = TH0 + (TH1 - TH0) * (i + 0.5) / 8
+            ar = math.radians(a)
+            p = Vector((R0 * math.sin(ar), yy, CZ + R0 * math.cos(ar))) + Vector((-math.sin(ar), 0, -math.cos(ar))) * 0.002
+            k.box('Lilac', tuple(p), (0.05, 0.012, 0.006), 0.0, rot=(0, a, 0))
+    for i in range(9):                                                         # 발치 촛불 9 (초 = 몸체, 불 = Window 부품)
+        a = math.radians(TH0 + (TH1 - TH0) * (i + 0.5) / 9)
+        x, z = 0.232 * math.sin(a), CZ + 0.232 * math.cos(a)
+        k.cyl('White', (x, -0.046, z), 0.008, 0.022, axis='y', verts=8, bevel=0.0)
+        WINDOWS.append(((x, -0.031, z), (0.009, 0.012, 0.009)))
+    # 별 비석 (이름 벽 가운데 뒤)
+    OZ = CZ - 0.33
+    k.tube('HullDark', (0, -0.045, OZ), 0.07, 0.07, 0.025, axis='y', verts=4, spin=45)
+    k.tube('Hull', (0, 0.11, OZ), 0.055, 0.038, 0.34, axis='y', verts=4, spin=45)
+    k.tube('HullDark', (0, 0.305, OZ), 0.04, 0.003, 0.05, axis='y', verts=4, spin=45)
+    sb = poly_bm(star_pts(0, 0, 0.026, 0.011, 5), 0.0, 0.004)
+    # 비석 앞면 (y 0.21): 반지름 0.055 → 0.038 (길이 0.34) → 앞면 거리 = r × cos 45
+    r_at = 0.055 - (0.055 - 0.038) * ((0.21 - (0.11 - 0.17)) / 0.34)
+    place_basis(sk, 'FX_FluorPurple', sb, (0, 0.21, OZ + r_at * math.cos(math.radians(45)) - 0.0012), (1, 0, 0), (0, 1, 0), (0, 0, 1))
+
+    # ---- 앞 등 2 · 꽃 화분 2 ----
+    for sx in (-1, 1):
+        k.box('HullDark', (sx * 0.29, -0.05, 0.29), (0.03, 0.012, 0.03), 0.2)
+        k.cyl('HullDark', (sx * 0.29, 0.0, 0.29), 0.007, 0.1, axis='y', verts=6, bevel=0.0)
+        k.box('HullDark', (sx * 0.29, 0.054, 0.29), (0.036, 0.01, 0.036), 0.2)
+        for cx_, cz_ in ((-1, -1), (-1, 1), (1, -1), (1, 1)):                   # 등 기둥 4 (빛 상자 모서리)
+            k.box('HullDark', (sx * 0.29 + cx_ * 0.0145, 0.075, 0.29 + cz_ * 0.0145), (0.005, 0.036, 0.005), 0.0)
+        WINDOWS.append(((sx * 0.29, 0.075, 0.29), (0.024, 0.03, 0.024)))
+        k.box('HullDark', (sx * 0.29, 0.094, 0.29), (0.042, 0.008, 0.042), 0.2)
+        k.box('Accent', (sx * 0.14, -0.035, 0.3), (0.13, 0.04, 0.05), 0.2)     # 꽃 화분 (연보라)
+        for j in range(5):
+            x = sx * 0.14 + (j - 2) * 0.024
+            k.cyl('Leaf', (x, -0.009, 0.3), 0.013, 0.02, axis='y', verts=6, bevel=0.4)
+            k.cyl('Petal' if j % 2 else 'Lilac', (x, 0.005, 0.3 + 0.008 * (j % 2)), 0.009, 0.01, axis='y', verts=6, bevel=0.4)
+
+    body = replace_object('SMN_' + KEY, COL, k, mats, LOC)
+    orient_parts(body)
+    w = window_part('Glow_MemorialWindows', COL, body, WINDOWS)
+    orient_parts(w)
+    f = part_object('Glow_MemorialFlame', COL, fk, [flat_mat('FX_FluorOrange', (1.0, 0.55, 0.12), 0.3, 0.0)], body, (0, 0, 0))
+    orient_parts(f)
+    for p in f.data.polygons:
+        p.use_smooth = True
+    s = part_object('Glow_MemorialStar', COL, sk, [flat_mat('FX_FluorPurple', (0.78, 0.45, 1.0), 0.3, 0.0)], body, (0, 0, 0))
+    orient_parts(s)
+    return body
 
 
-def sphere(name, radius, center, mat):
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=radius)
-    bmesh.ops.translate(bm, vec=center, verts=bm.verts)
-    return add(name, bm, mat, smooth=True)
-
-
-# ---------------- 모양 ----------------
-OCT = math.radians(22.5)  # 팔각의 평평한 면이 칸 면 (±x · ±y)을 봄
-R_HALL = 0.40
-APOTHEM = R_HALL * math.cos(OCT)
-
-box('Plinth', (-0.45, -0.45, -0.5), (0.45, 0.45, -0.32), 'HullDark')            # 받침 (칸 면에서 0.05 안)
-box('PlinthStep', (-0.43, -0.43, -0.325), (0.43, 0.43, -0.30), 'Hull')            # 받침 위 턱 (받침 속 5mm)
-prism('Hall', 8, R_HALL, -0.31, 0.0, 'Hull', rot=OCT)                             # 홀 (턱 속 1cm)
-for k in range(8):                                                                 # 따뜻한 빛 창 (면마다 하나, 1cm 묻고 4mm 나옴)
-    a = 2 * math.pi * k / 8
-    n = Vector((math.cos(a), math.sin(a), 0))
-    t = Vector((-math.sin(a), math.cos(a), 0))
-    c = n * (APOTHEM - 0.003)
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
-    m = Matrix.Translation((c.x, c.y, -0.15)) @ Matrix((
-        (n.x * 0.014, t.x * 0.065, 0, 0), (n.y * 0.014, t.y * 0.065, 0, 0), (0, 0, 0.17, 0), (0, 0, 0, 1)))
-    bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
-    add('Window%d' % k, bm, 'Window')
-prism('Band', 8, 0.418, -0.008, 0.032, 'Accent', rot=OCT)                          # 강조 띠 (홀 위를 1cm 감쌈)
-dome('Dome', 0.30, 0.03, 'Hull')                                                   # 낮은 돔 (띠 속 2mm)
-prism('LampBase', 12, 0.068, 0.315, 0.36, 'HullDark')                              # 등 받침 (돔 속 1.5cm)
-sphere('Flame', 0.042, (0, 0, 0.40), 'Window')                                     # 꺼지지 않는 등 (받침 속 2mm)
-for k in range(3):                                                                 # 등 기둥 셋 (받침 · 갓 속)
-    a = 2 * math.pi * k / 3 + 0.3
-    prism('Post%d' % k, 6, 0.007, 0.35, 0.462, 'HullDark', center=(0.056 * math.cos(a), 0.056 * math.sin(a)))
-prism('LampCap', 12, 0.072, 0.455, 0.47, 'HullDark')                               # 갓
-
-
-# ---------------- 합치기 · 검사 ----------------
-def build_object():
-    mesh = bpy.data.meshes.new('SM_Memorial')
-    bm_all = bmesh.new()
-    for name, bm in PARTS:
-        bm.normal_update()
-        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])  # n각형 (돔 밑 · 팔각 뚜껑)
-        tmp = bpy.data.meshes.new('tmp')
-        bm.to_mesh(tmp)
-        bm_all.from_mesh(tmp)
-        bpy.data.meshes.remove(tmp)
-    bm_all.to_mesh(mesh)
-    bm_all.free()
-    obj = bpy.data.objects.new('SM_Memorial', mesh)
-    bpy.context.scene.collection.objects.link(obj)
-    for m in MATS:
-        mesh.materials.append(m)
-    return obj
-
-
-def check(obj):
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    open_edges = sum(1 for e in bm.edges if e.is_boundary)
-    nonmanifold = sum(1 for e in bm.edges if len(e.link_faces) > 2)
+def check(o):
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    open_e = sum(1 for e in bm.edges if e.is_boundary)
+    nonman = sum(1 for e in bm.edges if len(e.link_faces) > 2)
+    zero = sum(1 for f in bm.faces if f.calc_area() < 1e-10)
     bm.free()
-    flipped = sum(1 for name, b in PARTS if signed_volume(b) < 0)
-    xs = [v.co for v in obj.data.vertices]
-    lo = Vector((min(v.x for v in xs), min(v.y for v in xs), min(v.z for v in xs)))
-    hi = Vector((max(v.x for v in xs), max(v.y for v in xs), max(v.z for v in xs)))
-    print('CHECK open=%d nonmanifold=%d flipped=%d parts=%d tris=%d bounds=%s..%s' % (
-        open_edges, nonmanifold, flipped, len(PARTS), sum(len(p.vertices) - 2 for p in obj.data.polygons), tuple(round(c, 3) for c in lo), tuple(round(c, 3) for c in hi)))
-    return open_edges == 0 and nonmanifold == 0 and flipped == 0 and max(abs(lo.x), abs(hi.x), abs(lo.y), abs(hi.y)) <= 0.5 and hi.z <= 0.5 and lo.z >= -0.5
+    vs = [v.co for v in o.data.vertices]
+    lo = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+    hi = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+    inside = max(abs(lo.x), abs(hi.x), abs(lo.y), abs(hi.y)) <= 0.5 and lo.z >= -0.5 and hi.z <= 0.5
+    print('CHECK %s open=%d nonmanifold=%d zeroarea=%d tris=%d inside=%s bounds=%s..%s' % (
+        o.name, open_e, nonman, zero, sum(len(p.vertices) - 2 for p in o.data.polygons), inside,
+        tuple(round(c, 3) for c in lo), tuple(round(c, 3) for c in hi)))
+    return open_e == 0 and nonman == 0 and zero == 0 and inside
 
 
-def export(obj):
-    os.makedirs(os.path.dirname(FBX), exist_ok=True)
-    bpy.ops.object.select_all(action='DESELECT')
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.export_scene.fbx(filepath=FBX, use_selection=True, object_types={'MESH'},
-                             axis_forward='-Z', axis_up='Y', bake_space_transform=True, apply_scale_options='FBX_SCALE_ALL',
-                             mesh_smooth_type='FACE', add_leaf_bones=False)
-    print('EXPORT', FBX)
+def triangulate(o):
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bm.normal_update()
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bm.to_mesh(o.data); bm.free()
 
 
-def preview(obj):
+body = build()
+objs = [body] + [c for c in body.children if c.type == 'MESH']
+ok = all([check(o) for o in objs])     # 몸체는 원점 0 기준으로 다시 잼 (location은 오브젝트 변환이라 정점엔 없음)
+print('ALLOK' if ok else 'CHECK FAILED')
+if '--export' in ARGS:
+    if not ok:
+        print('EXPORT SKIPPED')
+    else:
+        for o in objs:
+            triangulate(o)
+        ns['finish'](body, KEY, KEY)          # 색 굽기 → Textures/Memorial/T_Memorial_BaseColor · ORM, 슬롯 Tex_Memorial
+        ns['export'](body, KEY)               # SM_Memorial.fbx (몸체 + 빛 부품 자식)
+        print('EXPORTED', os.path.join(ns['UNITY_MODELS'], 'SM_%s.fbx' % KEY))
+
+if '--preview' in ARGS:
     os.makedirs(PREVIEW, exist_ok=True)
     scene = bpy.context.scene
-    try:
-        scene.render.engine = 'BLENDER_EEVEE_NEXT'
-    except TypeError:
-        scene.render.engine = 'BLENDER_EEVEE'
-    scene.render.resolution_x, scene.render.resolution_y = 900, 900
-    world = bpy.data.worlds.new('W')
-    world.use_nodes = True
-    bg = next(n for n in world.node_tree.nodes if n.type == 'BACKGROUND')
-    bg.inputs['Color'].default_value = (0.03, 0.035, 0.05, 1)
-    bg.inputs['Strength'].default_value = 0.6
+    for o in bpy.context.view_layer.objects:
+        o.hide_render = o not in objs
+    for eng in ('BLENDER_EEVEE_NEXT', 'BLENDER_EEVEE'):
+        try:
+            scene.render.engine = eng
+            break
+        except TypeError:
+            pass
+    scene.render.resolution_x, scene.render.resolution_y = 900, 760
+    scene.view_settings.view_transform = 'Standard'
+    for m, c, e in (('FX_FluorOrange', (1.0, 0.45, 0.1), 2.0), ('FX_FluorPurple', (0.78, 0.45, 1.0), 2.5), ('Window', (1.0, 0.82, 0.55), 2.0)):
+        mm = bpy.data.materials.get(m)
+        if mm and mm.node_tree:
+            b = next(n for n in mm.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+            b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = e
+    world = bpy.data.worlds.new('MemW'); world.use_nodes = True
+    bgn = next(n for n in world.node_tree.nodes if n.type == 'BACKGROUND')
+    bgn.inputs['Color'].default_value = (0.035, 0.03, 0.028, 1)
     scene.world = world
-    sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN'))
-    sun.data.energy = 3.0
-    sun.data.color = (1, 0.86, 0.66)  # 게임 해 (따뜻함, 앞 위)
-    sun.rotation_euler = (math.radians(58), 0, math.radians(15))
+    sun = bpy.data.objects.new('MemSun', bpy.data.lights.new('MemSun', 'SUN'))
+    sun.data.energy = 3.2; sun.data.color = (1, 0.86, 0.66)
+    sun.rotation_euler = U2B((0, -0.53, -0.85)).to_track_quat('-Z', 'Y').to_euler()
     scene.collection.objects.link(sun)
-    cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam'))
-    scene.collection.objects.link(cam)
-    scene.camera = cam
-    for label, yaw, pitch in (('front', 0, 18), ('turn90', 90, 18), ('top', 30, 60)):
-        d = 2.2
+    cam = bpy.data.objects.new('MemCam', bpy.data.cameras.new('MemCam')); cam.data.lens = 50
+    scene.collection.objects.link(cam); scene.camera = cam
+    for label, yaw, pitch, dist in (('front', 25, 28, 2.5), ('turn90', 110, 22, 2.5), ('close', 10, 38, 1.25)):
+        c = Vector(body.location) + U2B((0, -0.02, 0))
         y, p = math.radians(yaw), math.radians(pitch)
-        cam.location = (d * math.sin(y) * math.cos(p), -d * math.cos(y) * math.cos(p), d * math.sin(p) - 0.05)
-        cam.rotation_euler = (math.radians(90) - p, 0, y)
+        cam.location = c + U2B((dist * math.sin(y) * math.cos(p), dist * math.sin(p), dist * math.cos(y) * math.cos(p)))
+        cam.rotation_euler = (c - cam.location).to_track_quat('-Z', 'Y').to_euler()
         scene.render.filepath = os.path.join(PREVIEW, 'memorial_%s.png' % label)
         bpy.ops.render.render(write_still=True)
     print('PREVIEW', PREVIEW)
-
-
-obj = build_object()
-ok = check(obj)
-if '--export' in ARGS:
-    if ok:
-        export(obj)
-    else:
-        print('EXPORT SKIPPED (check failed)')
-if '--preview' in ARGS:
-    preview(obj)

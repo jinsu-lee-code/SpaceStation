@@ -2137,6 +2137,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5f7048b0b5ae6eb48b9d7fe7d76630dd, type: 2}
   - {fileID: 11400000, guid: d176290db5ff90646a91837eab3ec652, type: 2}
   - {fileID: 11400000, guid: 34ee62c60d60fa9408709546678a5e33, type: 2}
+  - {fileID: 11400000, guid: 86666aa64dd95d14c9a08ccdd6ce7f86, type: 2}
   _interactDistance: 2.6
   _hatchReach: 4
   _mood:

@@ -1791,7 +1791,8 @@ namespace SpaceStation.Editor
 
         /// <summary>
         /// 14-7c 추모관 (사용자 결정 2026-11-30): 3장부터 짓는 1칸 생활 모듈 — 자원 효과 없음 (상징), 처음 지을 때 한 번 코어 기억 쪽 작게 (<see cref="MemorialConfig"/>),
-        /// 안에 떠난 주민 이름 벽 · 꺼지지 않는 등 (<c>Interior.MemorialRoom</c>). 값은 가안 (금속 60 · 전력 0.5). 외형 모델은 Blender 작업 뒤 연결 (그전엔 그레이박스).
+        /// 안에 떠난 주민 이름 벽 · 꺼지지 않는 등 (<c>Interior.MemorialRoom</c>). 값은 가안 (금속 60 · 전력 0.5). 외형 = 시안 C (기본 모듈 키트 · 색 굽기),
+        /// 내부 = 템플릿 '기억의 불 광장' (<see cref="MemorialInterior"/>).
         /// </summary>
         private static ModuleData Memorial()
         {
@@ -1845,8 +1846,104 @@ namespace SpaceStation.Editor
             MemorialConfig(config);
             CoreLines();
             bool modeled = MemorialPrefab(memorial);
+            string inside = MemorialInterior();
             AssetDatabase.SaveAssets();
-            Debug.Log("[ChapterSetup] 추모관: MD_Memorial · 3장 해금 · 장 설정 · 프리팹 " + (modeled ? "(모델)" : "(그레이박스)"));
+            Debug.Log("[ChapterSetup] 추모관: MD_Memorial · 3장 해금 · 장 설정 · 프리팹 " + (modeled ? "(모델)" : "(그레이박스)") + " · 내부 " + inside);
+        }
+
+        /// <summary>14-7c 추모관 내부만 다시 (모델을 다시 내보낸 뒤): 템플릿 · 위아래 장치 자리 · 씬 연결.</summary>
+        [MenuItem("SpaceStation/Chapters/Build Memorial Interior (14-7c 추모관 내부)")]
+        public static void BuildMemorialInterior()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.LogError("[ChapterSetup] 플레이 모드를 끈 뒤 실행하세요.");
+                return;
+            }
+            Debug.Log("[ChapterSetup] 추모관 내부 " + MemorialInterior());
+        }
+
+        private const string MemorialTemplatePath = "Assets/_Project/Data/Interior/IT_Memorial.asset";
+
+        /// <summary>
+        /// 14-7c 추모관 내부 템플릿 '기억의 불 광장' (사용자 결정 2026-11-30, 기본 방 템플릿과 같은 틀 — <c>InteriorTemplateBuilder.Build</c>):
+        /// 모델 = `Art/Models/Interior/SM_Interior_Memorial.fbx` (BlenderWork/Memorial/memorial_interior_builder.py). 정문 = 앞 (+z),
+        /// 뒤 (−z) = 이름 벽이라 문 없는 닫힌 면, 들어오는 자리 = 앞 문 안에서 불 · 이름 벽을 봄. 글자 · 꺼지지 않는 빛 자리 = 빌더 ANCHORS
+        /// (<see cref="Interior.MemorialWallAnchors"/> — <c>Interior.MemorialRoom</c>이 채움). 위아래 이동 장치 자리는 이 템플릿만 찾음
+        /// (Set Transit Spots 전체를 돌리면 다른 방 자리도 다시 잡힘). 끝으로 씬 InteriorMode 템플릿 목록에 없으면 더함.
+        /// </summary>
+        private static string MemorialInterior()
+        {
+            const float F = InteriorTemplateBuilder.F;
+            var warm = new Color(1f, 0.9f, 0.78f);
+            var cool = new Color(0.92f, 0.94f, 1f);
+            var lights = new List<InteriorTemplateBuilder.LightSpec>
+            {
+                InteriorTemplateBuilder.LightSpec.Point(new Vector3(0f, F + 3.0f, -0.2f), 6f, 1.5f, warm),                    // 천창 둘레 등
+                InteriorTemplateBuilder.LightSpec.Point(new Vector3(0f, F + 2.6f, -2.1f), 4.5f, 0.9f, new Color(1f, 0.86f, 0.68f)), // 이름 벽 비춤
+                InteriorTemplateBuilder.LightSpec.Point(new Vector3(2.2f, F + 2.8f, 2.2f), 3.5f, 0.6f, cool),                  // 앞 구석 (위아래 장치)
+                InteriorTemplateBuilder.LightSpec.Point(new Vector3(-2.2f, F + 2.8f, 2.2f), 3.5f, 0.6f, cool),                 // 앞 구석 (방명록)
+            };
+            // memorial_interior_builder ANCHORS (돌린 뒤): 이름 판 다섯 (보는 쪽 왼쪽 = +x부터) · 머리 판 제목 · 총 수 · 불
+            var centers = new[]
+            {
+                new Vector3(2.1042f, 0.42f, -2.1446f), new Vector3(1.1517f, 0.42f, -2.8367f), new Vector3(0f, 0.42f, -3.0815f),
+                new Vector3(-1.1517f, 0.42f, -2.8367f), new Vector3(-2.1042f, 0.42f, -2.1446f),
+            };
+            var normals = new[]
+            {
+                new Vector3(-0.7431f, 0f, 0.6691f), new Vector3(-0.4067f, 0f, 0.9135f), new Vector3(0f, 0f, 1f),
+                new Vector3(0.4067f, 0f, 0.9135f), new Vector3(0.7431f, 0f, 0.6691f),
+            };
+            InteriorTemplateBuilder.Build("Memorial", "MD_Memorial",
+                InteriorTemplateBuilder.OneCellSockets(InteriorTemplateBuilder.Socket, new Vector3(2.25f, 0f, 2.25f), nz: false),
+                new Vector3(0f, F, 1.9f), 180f, lights,
+                configure: root => root.AddComponent<Interior.MemorialWallAnchors>().Configure(centers, normals, new Vector2(0.9f, 1.26f),
+                    new Vector3(0f, 1.9f, -2.9655f), new Vector3(0f, 1.765f, -2.9655f), Vector3.forward, new Vector2(2.3f, 0.14f), new Vector2(2.3f, 0.1f),
+                    new Vector3(0f, 0.01f, -0.2f)),
+                modulePath: MemorialPath);
+            var template = AssetDatabase.LoadAssetAtPath<InteriorTemplate>(MemorialTemplatePath);
+            if (template == null)
+                return "실패 (템플릿 없음, SM_Interior_Memorial.fbx 확인)";
+            var kit = AssetDatabase.LoadAssetAtPath<InteriorKit>("Assets/_Project/Data/Interior/InteriorKit.asset");
+            string transit;
+            if (InteriorTransitSpots.TryFind(template, kit, out var spot, out float yaw, out float scale, out bool wall, out string why))
+            {
+                template.EditorSetTransitSpot(true, spot, yaw, scale, wall);
+                transit = $"장치 {spot.x:0.00}, {spot.y:0.00}, {spot.z:0.00} · {yaw:0}° · ×{scale:0.00}{(wall ? " (벽)" : "")} ({why})";
+            }
+            else
+            {
+                template.EditorSetTransitSpot(false, Vector3.zero);
+                transit = "[장치 자리 없음] " + why;
+            }
+            EditorUtility.SetDirty(template);
+            AssetDatabase.SaveAssets();
+            return transit + " · " + RegisterTemplate();
+        }
+
+        /// <summary>게임 씬 InteriorMode 템플릿 목록에 IT_Memorial (없으면). 씬을 연 뒤에 에셋을 다시 읽음 (연 뒤엔 앞서 잡은 참조가 null로 저장됨).</summary>
+        private static string RegisterTemplate()
+        {
+            if (Object.FindFirstObjectByType<Interior.InteriorMode>() == null)
+                EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            var mode = Object.FindFirstObjectByType<Interior.InteriorMode>();
+            var template = AssetDatabase.LoadAssetAtPath<InteriorTemplate>(MemorialTemplatePath);
+            if (mode == null || template == null)
+                return "씬 연결 실패";
+            var so = new SerializedObject(mode);
+            var list = so.FindProperty("_templates");
+            for (int i = 0; i < list.arraySize; i++)
+            {
+                if (list.GetArrayElementAtIndex(i).objectReferenceValue == template)
+                    return "씬 연결 그대로";
+            }
+            list.arraySize++;
+            list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = template;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorSceneManager.MarkSceneDirty(mode.gameObject.scene);
+            EditorSceneManager.SaveScene(mode.gameObject.scene);
+            return "씬 템플릿 목록에 더함";
         }
 
         private const string MemorialPrefabPath = "Assets/_Project/Prefabs/Modules/PF_Memorial.prefab";
