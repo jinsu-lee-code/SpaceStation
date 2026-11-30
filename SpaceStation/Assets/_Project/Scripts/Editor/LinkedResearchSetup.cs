@@ -22,9 +22,11 @@ namespace SpaceStation.Editor
     /// - 연구 화면 ⑩ 새 기능 무료 몫 등급 (설계 2-6 Q11 "기본형 = 등급 무료", U1 "얻는 법은 판마다"): ⑩-1 연구소가 쉬면 알림 칩 = 소형 (<see cref="IdleLabNoticeGrade"/>, 2026-11-30),
     ///   ⑩-2 방 상태 화면 "사고 잦음" 칩 = 중형 (<see cref="IncidentNoticeGrade"/>, 2026-11-30 — 기준 무게 · 예고 깜빡임 초는 설정 기본값 그대로),
     ///   ⑩-3 HUD 파손 목록 = 중형 (<see cref="RepairListGrade"/>, 2026-11-30 — 깜빡임 초 · 줄 수는 설정 기본값 그대로),
-    ///   ⑩-4 전력이 모자랄 때 끄는 차례 카드 = 중형 (<see cref="PowerOrderGrade"/>, 2026-11-30 — 판단 값은 설정 기본값 그대로).
+    ///   ⑩-4 전력이 모자랄 때 끄는 차례 카드 = 중형 (<see cref="PowerOrderGrade"/>, 2026-11-30 — 판단 값은 설정 기본값 그대로),
+    ///   ⑩-5 자원 창 인구 줄 끝 "다음 이민선 m:ss" = 도시 (<see cref="ImmigrationForecastGrade"/>, 2026-11-30 — 정시 운행 알림 초는 설정 기본값 그대로).
     /// - 연구 화면 ⑩ 새 기능 연계 (<see cref="FeatureDefs"/>, 2-3 표 "새 기능" 줄): ⑩-3 수리 순서 (유지보수 · 해 봄: 수리 사령부 드론 순서 기억하기 1회 · 구간 대륙 = Lv.7 줄 ·
-    ///   효과 = 수리 순서 규칙). 목록 자리 = 첫 묶음 다음 · 자동화 줄 셋 앞 (자동화 줄 셋은 늘 맨 뒤).
+    ///   효과 = 수리 순서 규칙), ⑩-5 정시 운행 (건설 · 해 봄: 궤도 도시 궤도열차 멈추기 1회 · 구간 대륙 = Lv.7 줄 · 효과 = 이민선 예보에 승객 수 · 특성 + 도착 전 알림).
+    ///   목록 자리 = 첫 묶음 다음 · 자동화 줄 셋 앞 (자동화 줄 셋은 늘 맨 뒤). 새 연계를 더하면 이 메뉴를 다시 돌려 목록 순서를 맞춤 (에셋 목록을 손으로 고치지 않음).
     /// </summary>
     public static class LinkedResearchSetup
     {
@@ -57,6 +59,12 @@ namespace SpaceStation.Editor
         /// 미리 보는 초 · 다시 켜는 기준 · 배터리 남김 · 추세 · 알림 간격은 설정 기본값 그대로.
         /// </summary>
         public const int PowerOrderGrade = Mid;
+
+        /// <summary>
+        /// ⑩-5 무료 몫: 자원 창 인구 줄 끝에 다음 이민선까지 남은 시간이 생기는 등급 (설계 2-6 표 "도시: 다음 이민선 남은 시간" — 4 = 도시, 설정 SO 값).
+        /// 정시 운행의 도착 전 알림 초는 설정 기본값 (30초) 그대로.
+        /// </summary>
+        public const int ImmigrationForecastGrade = City;
 
         /// <summary>구간 표 (2-3 "바깥 비용 가안 (구간별 고정)" + "구간 → 줄"). 산소 · 물 · 금속 · 전력 · 초.</summary>
         public static readonly (int Grade, int Row, float Oxygen, float Water, float Metal, float Power, float Duration)[] Brackets =
@@ -181,6 +189,8 @@ namespace SpaceStation.Editor
         /// <summary>
         /// 연구 화면 ⑩ 새 기능 연계 (2-3 표에서 "새 기능"인 것 — 기능이 생긴 차례대로 덧붙임): ⑩-3 수리 순서 = 유지보수 Lv.7 줄 (구간 대륙) · 해 봄 = 수리 사령부 미니게임
         /// "드론 순서 기억하기" 1회 (<c>InteriorDroneMemory</c>가 남기는 키 game:drone-memory) · 효과 = 수리 대기열 · 자동 수리가 고른 순서 규칙을 따름.
+        /// ⑩-5 정시 운행 = 건설 Lv.7 줄 (구간 대륙) · 해 봄 = 궤도 도시 미니게임 "궤도열차를 정지선에 맞춰 멈추기" 1회 (<c>InteriorOrbitTrain</c>이 남기는 키 game:orbit-train) ·
+        /// 효과 = 이민선 예보에 승객 수 · 특성까지 + 도착 전 알림 카드 (무료 몫 = 도시부터 남은 시간만).
         /// </summary>
         public static readonly Def[] FeatureDefs =
         {
@@ -190,6 +200,14 @@ namespace SpaceStation.Editor
                 Key = ExperienceKeys.Game("drone-memory"), Condition = "수리 사령부에서 드론 순서 기억하기 1회", Bracket = Continent,
                 Description = "수리 대기열 다음 차례 · 자동 수리가 고른 순서를 따름 (확산 임박 · 코어 가까움 · 거주 먼저 중 하나, 마친 뒤 이 카드나 파손 목록에서 고름)", // 글꼴에 U+2014 없음
                 Modifiers = new[] { M(ResearchStat.RepairPriorityRules, 1f) },
+            },
+            // ⑩-5 정시 운행 (2-3 표 "정시 운행 | 건설 (Lv.7) | 해 봄: 궤도열차 멈추기 1회 | 이민선 도착 예보 (승객 수 · 특성까지)") — InteriorOrbitTrain이 정지선 판정 때 남기는 키
+            new Def
+            {
+                File = "LR_OnTimeService", Name = "정시 운행", Category = ResearchCategory.Construction, Kind = LinkedResearchKind.Experience,
+                Key = ExperienceKeys.Game("orbit-train"), Condition = "궤도 도시에서 궤도열차를 정지선에 맞춰 멈추기 1회", Bracket = Continent,
+                Description = "이민선 예보에 승객 수 · 특성까지 (자원 창 인구 줄 끝 · 마우스를 올리면 승객마다) · 도착 30초 전 알림 카드", // 글꼴에 U+2014 없음
+                Modifiers = new[] { M(ResearchStat.ImmigrationForecast, 1f) },
             },
         };
 
@@ -227,7 +245,7 @@ namespace SpaceStation.Editor
                 if (l != null && !IsFirstBatch(l.name) && !IsAutomationRow(l.name) && !IsFeature(l.name))
                     list.Add(l); // 기존 셋 (Setup Expansion) · 다른 것은 앞에 그대로
             var defs = new List<Def>(Defs);
-            defs.AddRange(FeatureDefs); // ⑩ 새 기능 연계 (수리 순서 …) — 첫 묶음 다음
+            defs.AddRange(FeatureDefs); // ⑩ 새 기능 연계 (수리 순서 · 정시 운행 …) — 첫 묶음 다음
             defs.AddRange(AutomationDefs); // ⑨ 자동화 줄 셋은 맨 뒤 (줄 칸 순서 = 이 순서)
             foreach (var def in defs)
             {
@@ -258,6 +276,7 @@ namespace SpaceStation.Editor
             config.EditorSetIncidentNotice(IncidentNoticeGrade); // ⑩-2 무료 몫 등급 ("사고 잦음" 칩)
             config.EditorSetRepairList(RepairListGrade); // ⑩-3 무료 몫 등급 (HUD 파손 목록)
             config.EditorSetPowerOrder(PowerOrderGrade); // ⑩-4 무료 몫 등급 (전력이 모자랄 때 끄는 차례 카드)
+            config.EditorSetImmigrationForecast(ImmigrationForecastGrade); // ⑩-5 무료 몫 등급 (자원 창 인구 줄 끝 다음 이민선)
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
             Debug.Log($"[LinkedResearchSetup] 연계 연구 첫 묶음 {Defs.Length}개 + 새 기능 {FeatureDefs.Length}개 + 자동화 줄 {AutomationDefs.Length}개 · 구간 표 {Brackets.Length}줄 · 목록 {list.Count}개 완료");

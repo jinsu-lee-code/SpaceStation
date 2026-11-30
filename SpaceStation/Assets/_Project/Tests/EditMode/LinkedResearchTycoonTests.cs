@@ -160,16 +160,17 @@ namespace SpaceStation.Tests
         }
 
         /// <summary>
-        /// ⑩-3 수리 순서 (설계 2-3 표 "수리 순서 | 유지보수 (Lv.7) | 해 봄: 드론 순서 기억하기 1회 | 수리 자동 우선순위 규칙"): 목록 자리 = 첫 묶음 다음 · 자동화 줄 셋 앞,
-        /// 값 = 메뉴 · 구간 대륙 (줄 = Lv.7, 봇 기준선이 사지 않음) · 해 봄 키 = 수리 사령부 미니게임이 남기는 키 · 효과 = 수리 순서 규칙 (레벨 표가 정하지 않음) ·
-        /// 무료 몫 등급 = 중형 (HUD 파손 목록) · 깜빡임 · 줄 수 = 설정 기본값.
+        /// ⑩-3 수리 순서 (설계 2-3 표 "수리 순서 | 유지보수 (Lv.7) | 해 봄: 드론 순서 기억하기 1회 | 수리 자동 우선순위 규칙") · ⑩-5 정시 운행 ("정시 운행 | 건설 (Lv.7) |
+        /// 해 봄: 궤도열차 멈추기 1회 | 이민선 도착 예보 (승객 수 · 특성까지)"): 목록 자리 = 첫 묶음 다음 · 자동화 줄 셋 앞 (메뉴 Setup Linked 순서),
+        /// 값 = 메뉴 · 구간 대륙 (줄 = Lv.7, 봇 기준선이 사지 않음) · 해 봄 키 = 내부 미니게임이 남기는 키 · 효과 = 레벨 표가 정하지 않는 새 값 ·
+        /// 무료 몫 등급 = 중형 (HUD 파손 목록) · 도시 (이민선 남은 시간) · 깜빡임 · 줄 수 · 알림 초 = 설정 기본값.
         /// </summary>
         [Test]
         public void FeatureRow_RepairOrder_ValuesSameAsMenu()
         {
             var config = Config();
             var defs = LinkedResearchSetup.FeatureDefs;
-            Assert.AreEqual(1, defs.Length, "⑩-3 수리 순서");
+            Assert.AreEqual(2, defs.Length, "⑩-3 수리 순서 · ⑩-5 정시 운행");
             int start = OldThree.Length + LinkedResearchSetup.Defs.Length;
             for (int i = 0; i < defs.Length; i++)
             {
@@ -207,6 +208,20 @@ namespace SpaceStation.Tests
             Assert.AreEqual(ResearchStat.RepairPriorityRules, order.Modifiers[0].Stat);
             Assert.IsTrue(SpaceStation.UI.RepairPriorityUi.IsGiver(Find(config, order.File)), "카드 · HUD가 알아봄");
 
+            var onTime = defs[1];
+            Assert.AreEqual("LR_OnTimeService", onTime.File);
+            Assert.AreEqual(ResearchCategory.Construction, onTime.Category, "건설");
+            Assert.AreEqual(LinkedResearchKind.Experience, onTime.Kind, "해 봄형");
+            Assert.AreEqual(ExperienceKeys.Game("orbit-train"), onTime.Key, "궤도 도시 궤도열차 멈추기 (InteriorOrbitTrain이 정지선 판정 때 남기는 키)");
+            Assert.AreEqual(LinkedResearchSetup.Continent, onTime.Bracket, "구간 대륙");
+            Assert.AreEqual(7, config.BracketFor(onTime.Bracket).Row, "대륙 줄 = Lv.7 (설계 2-3 표)");
+            Assert.AreEqual(ResearchStat.ImmigrationForecast, onTime.Modifiers[0].Stat);
+            Assert.IsTrue(SpaceStation.UI.ImmigrationForecastUi.IsGiver(Find(config, onTime.File)), "HUD 마우스 설명 · 개발 메뉴가 알아봄");
+            Assert.AreEqual(LinkedResearchSetup.ImmigrationForecastGrade, config.ImmigrationForecastGrade, "⑩-5 무료 몫 등급 = 메뉴 값");
+            Assert.AreEqual(LinkedResearchSetup.City, config.ImmigrationForecastGrade, "이민선 남은 시간 = 도시부터 (설계 2-6 표)");
+            Assert.AreEqual(30f, config.ImmigrationNoticeSeconds, 1e-5f, "정시 운행 도착 30초 전 알림 (설정 기본값 · 연구 설명 글과 같은 초)");
+            StringAssert.Contains("30초 전", onTime.Description, "설명 글의 초 = 설정 값");
+
             Assert.AreEqual(LinkedResearchSetup.RepairListGrade, config.RepairListGrade, "⑩-3 무료 몫 등급 = 메뉴 값");
             Assert.AreEqual(LinkedResearchSetup.Mid, config.RepairListGrade, "파손 목록 = 중형부터 (설계 2-6 표)");
             Assert.AreEqual(30f, config.RepairListBlinkSeconds, 1e-5f, "급함 깜빡임 30초 (설정 기본값)");
@@ -225,7 +240,10 @@ namespace SpaceStation.Tests
                     continue;
                 foreach (var level in c.Levels)
                     foreach (var m in level.Modifiers)
+                    {
                         Assert.AreNotEqual(ResearchStat.RepairPriorityRules, m.Stat, $"{c.name}이 수리 순서 값을 정함");
+                        Assert.AreNotEqual(ResearchStat.ImmigrationForecast, m.Stat, $"{c.name}이 이민선 예보 값을 정함");
+                    }
             }
         }
 

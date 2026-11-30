@@ -851,21 +851,74 @@ namespace SpaceStation.Simulation
 
         // ---------------- 새 주민 ----------------
 
+        /// <summary>
+        /// 연구 화면 ⑩-5 이민선 예보: 이 명단의 난수가 복사할 수 있는 것이면 (시뮬레이션이 만든 난수 · 설정의 <c>ResidentRng</c>) 그 난수. null = 미리 굴릴 수 없음
+        /// (밸런스 봇처럼 설정이 난수 함수만 준 판 — 예보는 승객 수까지).
+        /// </summary>
+        internal CopyableRandom RandomSource;
+        private CopyableRandom _previewRng;
+        private Func<float> _previewRandom01;
+        private readonly HashSet<string> _previewNames = new HashSet<string>();
+
+        /// <summary>새 주민의 특성을 미리 굴릴 수 있는지 (<see cref="PreviewArrivals"/>).</summary>
+        public bool CanPreview => RandomSource != null;
+
+        /// <summary>
+        /// 연구 화면 ⑩-5 이민선 예보 (정시 운행): 다음에 새로 올 주민 count명의 특성을 지금 난수 상태의 <b>복사본</b>으로 미리 굴림 — 새 주민을 만들 때와 같은 순서로
+        /// 뽑음 (특성 → 둘째 특성 → 이름 고르기까지 — 이름은 버리지만 뽑는 수가 같아야 뒤 사람도 맞음). 명단 · 난수 · 쓴 이름 목록은 하나도 바꾸지 않아
+        /// 예보를 켜든 끄든 결과가 같음 (⑩-2 사고 예고와 같은 방식). result[i] = i번째 새 주민의 특성 (목록을 다시 씀, 모자라면 늘림).
+        /// "지금 그대로면": 그 전에 자연 증가로 주민이 늘거나 (같은 난수를 먼저 씀) 정책 (불평꾼 무게)이 바뀌면 달라짐, 귀환 허가로 떠났던 주민이 대신 오는 자리는 모름.
+        /// 미리 굴릴 수 없으면 (<see cref="CanPreview"/>) false.
+        /// </summary>
+        public bool PreviewArrivals(int count, List<List<ResidentTrait>> result)
+        {
+            if (RandomSource == null || result == null)
+                return false;
+            if (_previewRng == null)
+            {
+                _previewRng = new CopyableRandom(0);
+                _previewRandom01 = () => (float)_previewRng.NextDouble();
+            }
+            _previewRng.CopyFrom(RandomSource);
+            _previewNames.Clear();
+            int nextId = _nextId;
+            for (int i = 0; i < count; i++)
+            {
+                while (result.Count <= i)
+                    result.Add(new List<ResidentTrait>(2));
+                var traits = result[i];
+                traits.Clear();
+                RollTraits(_previewRandom01, traits);
+                nextId++; // CreateResident와 같이 번호를 먼저 올린 뒤 이름 (이름이 모자라면 번호를 붙임)
+                string name = RollName(_previewRandom01, nextId, preview: true, out bool record);
+                if (record)
+                    _previewNames.Add(name);
+            }
+            _previewNames.Clear();
+            return true;
+        }
+
         private Resident CreateResident()
         {
             var traits = new List<ResidentTrait>(2);
-            var first = PickTrait(traits);
+            RollTraits(_random01, traits);
+            return new Resident(_nextId++, PickName(), traits); // 번호 먼저 (_nextId++) → 이름 (PickName이 올린 번호를 씀) — 순서 그대로
+        }
+
+        /// <summary>특성 하나 + 확률로 둘째 (뽑는 순서 = 첫 특성 → 둘째 여부 → 둘째 특성). random01 = 명단 난수 또는 예보의 복사본.</summary>
+        private void RollTraits(Func<float> random01, List<ResidentTrait> traits)
+        {
+            var first = PickTrait(traits, random01);
             if (first != null)
             {
                 traits.Add(first.Trait);
-                if (_random01() < _config.SecondTraitChance)
+                if (random01() < _config.SecondTraitChance)
                 {
-                    var second = PickTrait(traits);
+                    var second = PickTrait(traits, random01);
                     if (second != null)
                         traits.Add(second.Trait);
                 }
             }
-            return new Resident(_nextId++, PickName(), traits);
         }
 
         private Resident FromTemplate(ResidentTemplate t)
@@ -874,7 +927,7 @@ namespace SpaceStation.Simulation
             return new Resident(_nextId++, t.Name, t.Traits ?? new List<ResidentTrait>());
         }
 
-        private TraitDefinition PickTrait(List<ResidentTrait> already)
+        private TraitDefinition PickTrait(List<ResidentTrait> already, Func<float> random01)
         {
             _pool.Clear();
             float total = 0f;
@@ -887,7 +940,7 @@ namespace SpaceStation.Simulation
             }
             if (_pool.Count == 0)
                 return null;
-            float roll = _random01() * total;
+            float roll = random01() * total;
             foreach (var t in _pool)
             {
                 float w = WeightOf(t);
@@ -922,25 +975,40 @@ namespace SpaceStation.Simulation
 
         private string PickName()
         {
+            string name = RollName(_random01, _nextId, preview: false, out bool record);
+            if (record)
+                _usedNames.Add(name);
+            return name;
+        }
+
+        /// <summary>
+        /// 이름 고르기 (뽑는 수 = 겹치지 않을 때까지 최대 8번). id = 이름이 모자랄 때 붙이는 번호. preview = 예보의 복사본 (이번 예보에서 앞사람이 고른 이름도 쓴 것으로).
+        /// record = 쓴 이름 목록에 넣을 이름인지 (이름 목록이 비어 "주민 N"이면 넣지 않음 — 옛 코드 그대로).
+        /// </summary>
+        private string RollName(Func<float> random01, int id, bool preview, out bool record)
+        {
             var given = _config.GivenNames;
             var sur = _config.Surnames;
+            record = false;
             if (given.Count == 0)
-                return $"주민 {_nextId}";
+                return $"주민 {id}";
             string name = null;
             for (int attempt = 0; attempt < 8; attempt++)
             {
                 // 성 목록이 비면 이름만 (11-11d 동물 주민: "두부" + 직함은 표시할 때)
-                name = sur.Count == 0 ? given[Index(given.Count)] : $"{given[Index(given.Count)]} {sur[Index(sur.Count)]}";
-                if (!_usedNames.Contains(name))
+                name = sur.Count == 0 ? given[Index(given.Count, random01)] : $"{given[Index(given.Count, random01)]} {sur[Index(sur.Count, random01)]}";
+                if (!NameTaken(name, preview))
                     break;
             }
-            if (_usedNames.Contains(name))
-                name += $" {_nextId}";
-            _usedNames.Add(name);
+            if (NameTaken(name, preview))
+                name += $" {id}";
+            record = true;
             return name;
         }
 
-        private int Index(int count) => Math.Min(count - 1, (int)(_random01() * count));
+        private bool NameTaken(string name, bool preview) => _usedNames.Contains(name) || (preview && _previewNames.Contains(name));
+
+        private static int Index(int count, Func<float> random01) => Math.Min(count - 1, (int)(random01() * count));
 
         // ---------------- 세이브 ----------------
 

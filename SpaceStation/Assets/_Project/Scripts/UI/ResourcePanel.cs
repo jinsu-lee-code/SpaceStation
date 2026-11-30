@@ -42,6 +42,8 @@ namespace SpaceStation.UI
         private PopulationSimulation _population;
         private bool _dirty = true;
         private PowerPriorityCard _powerCard; // 연구 화면 ⑩-4 전력 줄을 누르면 왼쪽에 뜨는 끄는 차례 카드 (처음 누를 때 만듦)
+        private readonly ImmigrationOutlook _immigration = new ImmigrationOutlook(); // 연구 화면 ⑩-5 이민선 예보 (다시 쓰는 그릇)
+        private int _immigrationSecond = -1; // 보이는 남은 초 (바뀌면 다시 그림 — 1초마다)
 
         private void Start()
         {
@@ -69,6 +71,12 @@ namespace SpaceStation.UI
 
         private void LateUpdate()
         {
+            int second = ImmigrationForecastUi.ShownSecond(_station != null ? _station.Simulation : null); // ⑩-5 이민선 예보 남은 초 (안 보이면 -1 = 지금 그대로)
+            if (second != _immigrationSecond)
+            {
+                _immigrationSecond = second;
+                _dirty = true;
+            }
             if (_dirty)
                 Refresh();
             UpdateHover();
@@ -185,6 +193,8 @@ namespace SpaceStation.UI
                     return $"<b>{HudTheme.Icon("pause")} 입력 자원 부족으로 정지</b> {_sim.StoppedModuleCount}개";
                 case "warn.shed": // 연구 화면 ⑩-4 전력 배분으로 꺼 둔 모듈
                     return PowerPriorityUi.ChipHover(_station.Simulation);
+                case ImmigrationForecastUi.Link: // 연구 화면 ⑩-5 이민선 예보 (포트 · 내릴 조건 · 정시 운행이면 승객마다 특성)
+                    return ImmigrationForecastUi.Hover(_station.Simulation, _immigration);
                 case "warn.unlink":
                     return $"<b>{HudTheme.Icon("unlink")} 코어와 분리된 모듈</b> {_station.Grid.ModuleCount - _station.Connectivity.ActiveCount}개 (비활성)" + GraceLine();
                 case "warn.worn":
@@ -552,7 +562,12 @@ namespace SpaceStation.UI
                 _popSb.Append("<color=").Append(HudText.Orange).Append('>').Append(HudTheme.Icon("growth")).Append(" ▲ ").Append(HudTheme.Icon("need_medical")).Append(HudTheme.Icon("need_fun")).Append("</color>");
             else
                 _popSb.Append("<color=").Append(HudText.Orange).Append('>').Append(HudTheme.Icon("growth")).Append(" ▲ ").Append(HudTheme.Icon("satisfaction")).Append("</color>");
-            _popSb.Append("</link></size>");
+            _popSb.Append("</link>");
+            // 연구 화면 ⑩-5 이민선 예보 (판 데이터 등급부터 · 정시 운행이면 승객 수까지): 같은 줄 끝 — 묶음을 접어도 보임, 안 보이면 빈 글 (= 지금 그대로)
+            string immigration = ImmigrationForecastUi.HudItem(_station != null ? _station.Simulation : null, _immigration);
+            if (immigration.Length > 0)
+                _popSb.Append("<pos=52%>").Append(immigration);
+            _popSb.Append("</size>");
 
             _populationText.SetText(_popSb);
         }

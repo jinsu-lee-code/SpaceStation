@@ -89,6 +89,8 @@ namespace SpaceStation.Data
         ResearchQueueSlots,      // 연구 대기열 칸 수 (학습 경로 — 새 기능 ⑩, 준비 중), 기본 0
         // 연구 화면 ⑩-3 수리 자동 우선순위 (2026-11-30, 설계 2-6 · 2-7) — 읽는 곳 = AutomationSystem (RepairOrder · 수리 대기열 다음 차례 · 자동 수리 순서)
         RepairPriorityRules,     // 1이면 수리 순서 규칙 (확산 임박 · 코어 가까움 · 거주 먼저 중 고름 — 수리 순서), 기본 0 (대기열 = 들어온 순서 · 자동 수리 = 파괴까지 남은 시간 순)
+        // 연구 화면 ⑩-5 이민선 예보 (2026-11-30, 설계 2-6 · 2-7) — 읽는 곳 = ImmigrationForecast (자원 창 인구 줄 · 마우스 설명) · ImmigrationSystem (도착 전 알림)
+        ImmigrationForecast,     // 1이면 이민선 예보에 승객 수 · 특성까지 + 도착 전 알림 카드 (정시 운행), 기본 0 (무료 몫 = 남은 시간만 — 등급 = 판 데이터)
     }
 
     [Serializable]
