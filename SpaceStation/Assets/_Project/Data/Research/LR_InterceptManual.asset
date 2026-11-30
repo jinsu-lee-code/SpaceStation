@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb62ba3c3de152d4ea51cf1d8227dae1, type: 3}
+  m_Name: LR_InterceptManual
+  m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.LinkedResearchData
+  _displayName: "\uC694\uACA9 \uAD50\uBC94"
+  _category: 1
+  _requiredModule: {fileID: 0}
+  _level:
+    StartCost: []
+    PowerDemand: 0
+    Duration: 1
+    Description: "\uD3EC\uD0D1 \xB7 \uBC29\uC5B4\uB9DD\uC774 \uB178\uB9AC\uB294 \uCC28\uB840\uB97C
+      \uADDC\uCE59\uC73C\uB85C (\uD070 \uAC83 \uBA3C\uC800 \xB7 \uAC70\uC8FC \uCABD
+      \uBA3C\uC800 \xB7 \uAE30\uD568 \uD30C\uCE20 \uBA3C\uC800 \uC911 \uD558\uB098,
+      \uB9C8\uCE5C \uB4A4 \uC774 \uCE74\uB4DC\uC5D0\uC11C \uACE0\uB984)"
+    Modifiers:
+    - Stat: 53
+      Value: 1
+  _kind: 1
+  _experienceKey: game:starfall
+  _experienceCount: 1
+  _experienceText: "\uADA4\uB3C4 \uBC29\uC5B4\uB9DD\uC5D0\uC11C \uBCC4\uB625\uBCC4
+    \uB9C9\uAE30 1\uD68C"
+  _row: 0
+  _comingSoon: 0
+  _bracket: 6

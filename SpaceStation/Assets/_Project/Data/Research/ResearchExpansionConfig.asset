@@ -67,6 +67,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1e72898506db4eaaaef59dce3320c1ac, type: 2}
   - {fileID: 11400000, guid: a31a243c5a98400f9755b155a6f406ee, type: 2}
   - {fileID: 11400000, guid: d15bea8eaf9b4d7eadbc8a7c3105e3b2, type: 2}
+  - {fileID: 11400000, guid: 85aac64f2c16454080a1dde50e976b34, type: 2}
   - {fileID: 11400000, guid: 07c3f07b356b4a04a764f6bd4923acd2, type: 2}
   - {fileID: 11400000, guid: 58cfba96d1144ec9a1b6fc358432ff46, type: 2}
   - {fileID: 11400000, guid: afbea0a7adca4b6bb070c0fca9290552, type: 2}
@@ -132,6 +133,7 @@ MonoBehaviour:
   _repairListGrade: 2
   _powerOrderGrade: 2
   _immigrationForecastGrade: 4
+  _defenseTargetGrade: 6
   _incidentFrequentWeight: 2
   _incidentForecastBlinkSeconds: 10
   _repairListBlinkSeconds: 30

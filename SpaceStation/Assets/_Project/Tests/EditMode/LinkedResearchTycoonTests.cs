@@ -168,13 +168,14 @@ namespace SpaceStation.Tests
         /// 해 봄: 궤도열차 멈추기 1회 | 이민선 도착 예보 (승객 수 · 특성까지)"): 목록 자리 = 첫 묶음 다음 · 자동화 줄 셋 앞 (메뉴 Setup Linked 순서),
         /// 값 = 메뉴 · 구간 대륙 (줄 = Lv.7, 봇 기준선이 사지 않음) · 해 봄 키 = 내부 미니게임이 남기는 키 · 효과 = 레벨 표가 정하지 않는 새 값 ·
         /// 무료 몫 등급 = 중형 (HUD 파손 목록) · 도시 (이민선 남은 시간) · 깜빡임 · 줄 수 · 알림 초 = 설정 기본값.
+        /// ⑩-7 요격 교범 ("요격 교범 | 방어 (Lv.7) | 해 봄: 별똥별 막기 1회 | 방어 목표 우선순위 규칙") · 무료 몫 = 대륙 (지금 노리는 대상) — 메뉴를 다시 돌려야 목록 자리가 맞음.
         /// </summary>
         [Test]
         public void FeatureRow_RepairOrder_ValuesSameAsMenu()
         {
             var config = Config();
             var defs = LinkedResearchSetup.FeatureDefs;
-            Assert.AreEqual(2, defs.Length, "⑩-3 수리 순서 · ⑩-5 정시 운행");
+            Assert.AreEqual(3, defs.Length, "⑩-3 수리 순서 · ⑩-5 정시 운행 · ⑩-7 요격 교범");
             int start = OldThree.Length + LinkedResearchSetup.Defs.Length;
             for (int i = 0; i < defs.Length; i++)
             {
@@ -226,6 +227,21 @@ namespace SpaceStation.Tests
             Assert.AreEqual(30f, config.ImmigrationNoticeSeconds, 1e-5f, "정시 운행 도착 30초 전 알림 (설정 기본값 · 연구 설명 글과 같은 초)");
             StringAssert.Contains("30초 전", onTime.Description, "설명 글의 초 = 설정 값");
 
+            var intercept = defs[2];
+            Assert.AreEqual("LR_InterceptManual", intercept.File);
+            Assert.AreEqual("요격 교범", intercept.Name);
+            Assert.AreEqual(ResearchCategory.Defense, intercept.Category, "방어");
+            Assert.AreEqual(LinkedResearchKind.Experience, intercept.Kind, "해 봄형");
+            Assert.AreEqual(ExperienceKeys.Game("starfall"), intercept.Key, "궤도 방어망 별똥별 막기 (InteriorStarfall이 한 판을 마칠 때 남기는 키)");
+            Assert.AreEqual(LinkedResearchSetup.Continent, intercept.Bracket, "구간 대륙");
+            Assert.AreEqual(7, config.BracketFor(intercept.Bracket).Row, "대륙 줄 = Lv.7 (설계 2-3 표)");
+            Assert.AreEqual(ResearchStat.DefensePriorityRules, intercept.Modifiers[0].Stat);
+            Assert.IsTrue(SpaceStation.UI.DefensePriorityUi.IsGiver(Find(config, intercept.File)), "연구 카드 · 개발 메뉴가 알아봄");
+            foreach (var rule in new[] { "큰 것 먼저", "거주 쪽 먼저", "기함 파츠 먼저" })
+                StringAssert.Contains(rule, intercept.Description, "설명 글 = 고를 수 있는 규칙 셋");
+            Assert.AreEqual(LinkedResearchSetup.DefenseTargetGrade, config.DefenseTargetGrade, "⑩-7 무료 몫 등급 = 메뉴 값");
+            Assert.AreEqual(LinkedResearchSetup.Continent, config.DefenseTargetGrade, "지금 노리는 대상 = 대륙부터 (설계 2-6 표)");
+
             Assert.AreEqual(LinkedResearchSetup.RepairListGrade, config.RepairListGrade, "⑩-3 무료 몫 등급 = 메뉴 값");
             Assert.AreEqual(LinkedResearchSetup.Mid, config.RepairListGrade, "파손 목록 = 중형부터 (설계 2-6 표)");
             Assert.AreEqual(30f, config.RepairListBlinkSeconds, 1e-5f, "급함 깜빡임 30초 (설정 기본값)");
@@ -247,6 +263,7 @@ namespace SpaceStation.Tests
                     {
                         Assert.AreNotEqual(ResearchStat.RepairPriorityRules, m.Stat, $"{c.name}이 수리 순서 값을 정함");
                         Assert.AreNotEqual(ResearchStat.ImmigrationForecast, m.Stat, $"{c.name}이 이민선 예보 값을 정함");
+                        Assert.AreNotEqual(ResearchStat.DefensePriorityRules, m.Stat, $"{c.name}이 방어 목표 규칙 값을 정함");
                     }
             }
         }

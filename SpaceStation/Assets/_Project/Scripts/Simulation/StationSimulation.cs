@@ -259,6 +259,8 @@ namespace SpaceStation.Simulation
         public PowerPrioritySystem PowerPriority { get; }
         /// <summary>연구 화면 ⑩-6 원격 현장 수리 (연구 확장 설정이 없으면 null — 현장 교범을 익히지 않았으면 아무것도 안 함 = 지금 그대로, 저장 칸 없음).</summary>
         public RemoteRepairSystem RemoteRepair { get; }
+        /// <summary>연구 화면 ⑩-7 방어 목표 규칙 (연구 확장 설정이 없으면 null — 요격 교범을 익히지 않았으면 아무것도 안 함 = 지금 그대로, 저장 칸 없음).</summary>
+        public DefensePrioritySystem DefensePriority { get; }
 
         public StationSimulation(StationSimulationSettings settings)
         {
@@ -398,6 +400,8 @@ namespace SpaceStation.Simulation
             }
             if (ResearchExpansion != null) // 연구 화면 ⑩-6 원격 현장 수리: 틱 = 다시 쓰기까지 줄이기만 (맨 뒤 — 쓰기 전엔 아무것도 안 함)
                 RemoteRepair = AddSystem(new RemoteRepairSystem(), null);
+            if (ResearchExpansion != null) // 연구 화면 ⑩-7 방어 목표: 고른 규칙만 (틱 없음 · 맨 뒤) — 요격 교범 전엔 아무것도 안 함
+                DefensePriority = AddSystem(new DefensePrioritySystem(), null);
             if (settings.Contact != null)
                 Contact = AddSystem(new ContactSystem(settings.Contact, settings.HazardRandom01), HeatSystem.SystemKey); // 지구급 전에는 아무것도 안 함
             if (Contact != null && settings.Contact.Fleet != null) // REVIEW_1115 6번 단계형 습격 (규칙 '함대 습격'이 열려야 넘겨받음)

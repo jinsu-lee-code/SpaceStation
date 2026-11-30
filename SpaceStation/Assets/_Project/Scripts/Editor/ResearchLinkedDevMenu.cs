@@ -457,5 +457,127 @@ namespace SpaceStation.Editor
 
         [MenuItem(DevRemoteReady, true)]
         private static bool ValidateRemote() => PlaySim() != null;
+
+        // ---------------- ⑩-7 방어 목표 우선순위 (2026-11-30) ----------------
+
+        private const string DevIntercept = "SpaceStation/Research/Dev - Intercept Manual: Mark Experience";
+        private const string DevFleetNow = "SpaceStation/Research/Dev - Raid: Fleet Now";
+        private const string DevFlagshipNow = "SpaceStation/Research/Dev - Raid: Flagship Now";
+        private const string DevMeteorNow = "SpaceStation/Research/Dev - Defense: Meteor Now";
+        private const string DevDefenseLog = "SpaceStation/Research/Dev - Defense Target: Log";
+
+        /// <summary>
+        /// ⑩-7 확인용: 효과가 방어 목표 규칙 (<see cref="SpaceStation.Data.ResearchStat.DefensePriorityRules"/>)인 해 봄형 연계 연구 (요격 교범 = 궤도 방어망 별똥별 막기 1회)의
+        /// 해 봄 기록을 채움 (위 메뉴와 같은 길 — 기록만 넣고 연구 확장이 듣고 켬). 해 봄 대기가 켜진 판 (tycoon)은 방어가 줄 레벨 (대륙 줄 = Lv.7)에 닿아야 켜짐.
+        /// </summary>
+        [MenuItem(DevIntercept)]
+        private static void MarkIntercept()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.Experience == null || sim.ResearchExpansion == null)
+                return;
+            int marked = 0, found = 0;
+            foreach (var l in sim.ResearchExpansion.Linked)
+            {
+                if (l == null || !l.IsExperience || !DefensePriorityUi.IsGiver(l))
+                    continue;
+                found++;
+                if (sim.ResearchExpansion.IsDone(l))
+                    continue;
+                foreach (var key in l.ExperienceKeyList)
+                {
+                    int missing = l.ExperienceCount - sim.Experience.Count(key);
+                    if (missing <= 0)
+                        continue;
+                    sim.Experience.Mark(key, missing);
+                    marked++;
+                }
+            }
+            UnityEngine.Debug.Log(found == 0 ? "[ResearchScreen] 개발: 이 판에 요격 교범 연구가 없음 (tycoon = 메뉴 Setup Linked를 돌려 연계 목록에 넣을 것)"
+                : marked > 0 ? "[ResearchScreen] 개발: 요격 교범 해 봄 기록을 채움 (켜지려면 방어가 그 줄 레벨에 닿아야 할 수 있음 — 연구 화면 방어 연계 가지)"
+                : "[ResearchScreen] 개발: 요격 교범은 이미 켜졌거나 기록이 다 있음");
+        }
+
+        /// <summary>⑩-7 확인용: 함대 습격 (호위함 넷)을 바로 시작 — 포탑이 포격을 격추할 때마다 반격, 습격 창 "포탑 반격 노림" 줄 · 포탑 정보 창 "노림" 줄.</summary>
+        [MenuItem(DevFleetNow)]
+        private static void FleetNow() => StartRaid(SpaceStation.Simulation.RaidStage.Fleet);
+
+        /// <summary>⑩-7 확인용: 기함 습격을 바로 시작 (세부 전투면 파츠 여섯) — 규칙마다 반격이 노리는 파츠가 다름 (큰 것 먼저 = 방패 발생기 → 함교 · 기함 파츠 먼저 = 주포부터).</summary>
+        [MenuItem(DevFlagshipNow)]
+        private static void FlagshipNow() => StartRaid(SpaceStation.Simulation.RaidStage.Flagship);
+
+        private static void StartRaid(SpaceStation.Simulation.RaidStage stage)
+        {
+            var sim = PlaySim();
+            var raid = sim != null ? sim.RaidFleet : null;
+            if (raid == null)
+            {
+                UnityEngine.Debug.Log("[Defense] 개발: 이 판에 함대 습격 없음 (외부 접촉 · 함대 설정 없음)");
+                return;
+            }
+            if (raid.Active || raid.Pending)
+            {
+                UnityEngine.Debug.Log($"[Defense] 개발: 이미 습격 중 ({raid.Stage})");
+                return;
+            }
+            raid.Start(stage, SpaceStation.Data.ContactFaction.Outlaw, "");
+            UnityEngine.Debug.Log($"[Defense] 개발: {stage} 습격 {(raid.Active ? "시작" : "대기 (유성우 · 다른 포격이 끝나면)")} · 노림 표시 {(SpaceStation.Simulation.DefensePriority.Shown(sim) ? "보임" : "안 보임 (판 데이터 등급 전 · 요격 교범 전)")}");
+        }
+
+        /// <summary>⑩-7 확인용: 이벤트 목록의 운석 하나를 바로 떨어뜨림 (조기 경보 없이) — 격추 · 빗겨냄 · 튕김 결과는 알림 줄, "거주 쪽 먼저"면 튕김이 거주 모듈을 피함.</summary>
+        [MenuItem(DevMeteorNow)]
+        private static void MeteorNow()
+        {
+            var sim = PlaySim();
+            if (sim == null)
+                return;
+            foreach (var e in sim.EventPool)
+            {
+                if (e is SpaceStation.Data.MeteorEventData)
+                {
+                    bool ok = sim.Events.Trigger(e);
+                    UnityEngine.Debug.Log(ok ? $"[Defense] 개발: 운석 {e.name} 바로 · 규칙 {RuleText(sim)}" : "[Defense] 개발: 운석이 이미 진행 중");
+                    return;
+                }
+            }
+            UnityEngine.Debug.Log("[Defense] 개발: 이벤트 목록에 운석 없음");
+        }
+
+        /// <summary>⑩-7 확인용: 보이는지 (등급 · 요격 교범) · 규칙 · 습격 반격 대상 · 포탑마다 노림 글을 콘솔에.</summary>
+        [MenuItem(DevDefenseLog)]
+        private static void LogDefense()
+        {
+            var sim = PlaySim();
+            if (sim == null)
+                return;
+            var sb = new System.Text.StringBuilder();
+            sb.Append($"[Defense] 개발: 보임 {SpaceStation.Simulation.DefensePriority.Shown(sim)} (등급 {SpaceStation.Simulation.DefensePriority.FreeUnlocked(sim)} · 요격 교범 {SpaceStation.Simulation.DefensePriority.RulesOn(sim)}) · 규칙 {RuleText(sim)}");
+            if (sim.RaidFleet != null && sim.RaidFleet.Active)
+                sb.Append("\n  습격 반격: ").Append(DefensePriorityUi.CounterText(sim.RaidFleet, sim.RaidFleet.CounterTargetNow));
+            int turrets = 0;
+            foreach (var m in sim.Grid.Modules)
+            {
+                if (m.Data == null || !m.Data.IsTurret)
+                    continue;
+                turrets++;
+                if (turrets <= 8)
+                    sb.Append("\n  ").Append(m.Data.DisplayName).Append(' ').Append(m.Origin).Append(": ").Append(DefensePriorityUi.Threat(sim, m));
+            }
+            sb.Append($"\n  포탑 계통 {turrets}곳");
+            UnityEngine.Debug.Log(sb.ToString());
+        }
+
+        private static string RuleText(SpaceStation.Simulation.StationSimulation sim)
+        {
+            var rule = SpaceStation.Simulation.DefensePriority.ActiveRule(sim);
+            return rule.HasValue ? SpaceStation.Simulation.DefensePriority.Name(rule.Value) : "없음 (기본 순서)";
+        }
+
+        [MenuItem(DevIntercept, true)]
+        [MenuItem(DevFleetNow, true)]
+        [MenuItem(DevFlagshipNow, true)]
+        [MenuItem(DevMeteorNow, true)]
+        [MenuItem(DevDefenseLog, true)]
+        private static bool ValidateDefense() => PlaySim() != null;
     }
 }

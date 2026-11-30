@@ -55,6 +55,7 @@ namespace SpaceStation.Data
     ///   ⑩-5 자원 창 인구 줄 끝 "다음 이민선 m:ss" (<see cref="ImmigrationForecastGrade"/>, 기본 -1 = 없음) + 정시 운행 연구의 도착 전 알림 카드 초 (<see cref="ImmigrationNoticeSeconds"/>)
     ///   — 읽는 곳 = ImmigrationForecast · ImmigrationSystem (승객 수 · 특성 = 정시 운행 연구).
     ///   ⑩-6 원격 현장 수리 (무료 몫 없음 — 1인칭 현장 수리가 기본, 연구 = 현장 교범): 다시 쓰기까지 초 (<see cref="RemoteRepairCooldown"/>, 기본 90 = 두 판 공통) — 읽는 곳 = RemoteRepairSystem.
+    ///   ⑩-7 포탑 · 방어망이 지금 노리는 대상 표시 (<see cref="DefenseTargetGrade"/>, 기본 -1 = 없음) — 읽는 곳 = DefensePriority (규칙 = 요격 교범 연구).
     /// 메뉴 SpaceStation/Research/Setup Expansion이 만든다 (구간 표 · 새 연계 연구는 판의 Setup Linked 메뉴).
     /// </summary>
     [CreateAssetMenu(menuName = "SpaceStation/Research Expansion Config", fileName = "ResearchExpansionConfig")]
@@ -90,6 +91,8 @@ namespace SpaceStation.Data
         [SerializeField, Min(-1)] private int _powerOrderGrade = -1;
         [Tooltip("⑩-5 이민선 예보: 자원 창 인구 줄 끝에 다음 이민선까지 남은 시간 (마우스 = 포트 · 내릴 조건)이 생기는 등급 인덱스 (한 번 닿은 가장 높은 등급 기준 — 4 = 도시). -1 = 없음 (기본 — 지금처럼 1인칭 도착 안내판만, 정시 운행 연구를 익히면 열림)")]
         [SerializeField, Min(-1)] private int _immigrationForecastGrade = -1;
+        [Tooltip("⑩-7 방어 목표: 포탑 · 방어망이 지금 노리는 대상 (포탑 정보 창 \"노림\" 줄 · 습격 창 \"포탑 반격 노림\" 줄)이 생기는 등급 인덱스 (한 번 닿은 가장 높은 등급 기준 — 6 = 대륙). -1 = 없음 (기본 — 지금 그대로, 요격 교범 연구를 익히면 열림)")]
+        [SerializeField, Min(-1)] private int _defenseTargetGrade = -1;
 
         [Header("연구 화면 ⑩-2 다음 위험 예고 (2026-11-30, 설계 2-6 · 2-3 사고 대응 훈련)")]
         [Tooltip("\"사고 잦음\" 기준: 그 방에서 사고 종류가 뽑힐 무게가 이 값 이상인 종류가 있으면 칩 (보통 = 1, 환기 경보가 잦은 방 · 과열 방 화재 · 배전 범위 밖 차단기 = 2)")]
@@ -164,6 +167,8 @@ namespace SpaceStation.Data
         public float PowerNoticeSeconds => Mathf.Max(0f, _powerNoticeSeconds);
         /// <summary>⑩-5 무료 몫: 자원 창 인구 줄 끝 "다음 이민선 m:ss"가 생기는 등급 인덱스 (-1 = 없음).</summary>
         public int ImmigrationForecastGrade => _immigrationForecastGrade;
+        /// <summary>⑩-7 무료 몫: 포탑 · 방어망이 지금 노리는 대상 표시가 생기는 등급 인덱스 (-1 = 없음).</summary>
+        public int DefenseTargetGrade => _defenseTargetGrade;
         /// <summary>⑩-5 정시 운행: 도착 이 초 전에 알림 카드 한 번 (0 = 알림 없음).</summary>
         public float ImmigrationNoticeSeconds => Mathf.Max(0f, _immigrationNoticeSeconds);
         /// <summary>⑩-6 현장 교범: 원격 현장 수리를 다시 쓰기까지 (초, 0 = 기다림 없음).</summary>
@@ -279,6 +284,12 @@ namespace SpaceStation.Data
         public void EditorSetImmigrationNotice(float seconds)
         {
             _immigrationNoticeSeconds = Mathf.Max(0f, seconds);
+        }
+
+        /// <summary>연구 화면 ⑩-7 방어 목표 (지금 노리는 대상 표시) 등급만 바꿈 (-1 = 없음).</summary>
+        public void EditorSetDefenseTarget(int grade)
+        {
+            _defenseTargetGrade = Mathf.Max(-1, grade);
         }
 
         /// <summary>연구 화면 ⑩-6 원격 현장 수리 다시 쓰기까지 초 (시험 · 판 메뉴용, 0 = 기다림 없음).</summary>
