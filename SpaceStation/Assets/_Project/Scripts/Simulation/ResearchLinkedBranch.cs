@@ -58,6 +58,8 @@ namespace SpaceStation.Simulation
         public bool RowReached;
         /// <summary>모듈 가동형: 필요한 모듈이 가동 중 (해 봄형 = false, ⑨ 처리 모듈을 정해 둔 해 봄형 = 그 모듈 — <see cref="ResearchExpansionSystem.NeedsModule"/>).</summary>
         public bool ModuleActive;
+        /// <summary>⑩-8 선행 연계 연구 (<see cref="SpaceStation.Data.LinkedResearchData.AfterLinked"/>)를 마쳤는지 (선행이 없으면 true).</summary>
+        public bool AfterDone = true;
         /// <summary>진행률 (0 ~ 1), 켜짐 · 효과 꺼짐 = 1.</summary>
         public float Progress;
         public float RemainingSeconds = float.PositiveInfinity;
@@ -192,6 +194,7 @@ namespace SpaceStation.Simulation
             node.RowReached = fieldLevel >= node.RowLevel;
             ex.ExperienceProgress(l, out node.ExperienceHave, out node.ExperienceNeed);
             node.ModuleActive = ResearchExpansionSystem.NeedsModule(l) && ex.HasModule(l);
+            node.AfterDone = l.AfterLinked == null || ex.IsDone(l.AfterLinked); // ⑩-8 선행 칩
             if (node.CostFor != l)
             {
                 node.CostFor = l;

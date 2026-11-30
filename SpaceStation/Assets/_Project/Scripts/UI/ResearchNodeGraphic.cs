@@ -229,7 +229,7 @@ namespace SpaceStation.UI
             ("준비 중", Empty),
             ("모듈 필요", LockedCondition),
             ("줄 레벨 전", Locked),
-            ("해 봄 완료 · 레벨 대기", LinkedWaiting),
+            ("체험 완료 · 레벨 대기", LinkedWaiting),
             ("시작 가능", Startable),
             ("시작 가능 · 지금은 못 함", StartableWaiting),
             ("연구 중", Researching),
@@ -346,6 +346,11 @@ namespace SpaceStation.UI
                 case ResearchStat.AutomationRuleSlots: return "adj_wrench";
                 case ResearchStat.AutoRepair: return "repair";
                 case ResearchStat.ResearchQueueSlots: return "research";
+                case ResearchStat.RepairPriorityRules: return "repair"; // ⑩-3 수리 순서 (2026-11-30)
+                case ResearchStat.ImmigrationForecast: return "adj_ship"; // ⑩-5 정시 운행 (방 상태 화면 "이민선" 칩과 같은 그림)
+                case ResearchStat.DefensePriorityRules: return "adj_crosshair"; // ⑩-7 요격 교범 (포탑 격추 확률 · 노림 줄과 같은 그림)
+                case ResearchStat.StationEvents: return "need_fun"; // ⑩-8 정거장 행사 (주민 요구 "여가" 칩과 같은 그림)
+                case ResearchStat.ImmigrantPerRide: return "adj_ship"; // ⑩-8 명소 등록 (이민선 예보 · 방 상태 화면 "이민선" 칩과 같은 그림)
                 default: return fallback;
             }
         }

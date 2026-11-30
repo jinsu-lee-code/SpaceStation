@@ -78,6 +78,13 @@ namespace SpaceStation.Building
         [SerializeField] private float _showSize = 1.2f;
         [Tooltip("수정 불꽃 (3단계 궤도 방어망): 별이 일곱 빛깔, 터질 때 무지개 수정 조각이 흩어지고 별자리가 더 반짝임")]
         [SerializeField] private bool _rainbow;
+        [Header("연구 화면 ⑩-8 정거장 행사 (행사 중인 명소 — 있는 연출을 세게, 새 연출 X)")]
+        [Tooltip("행사 중 박격포대 간격 배율 (0.3 = 세 배 남짓 자주)")]
+        [SerializeField] private float _festivalIntervalScale = 0.3f;
+        [Tooltip("행사 중 양쪽 포구 연발 확률")]
+        [SerializeField] private float _festivalSalvoChance = 0.6f;
+        [Tooltip("행사 중 박격포대 별자리 폭 배율")]
+        [SerializeField] private float _festivalShowScale = 1.35f;
 
         private const float Total = 2.3f;   // 별자리 불꽃 길이
         private const float Arrive = 0.38f; // 별이 자리에 닿는 시간
@@ -114,6 +121,28 @@ namespace SpaceStation.Building
         private ModuleView _view;
         private bool _live;
         private float _timer;
+        private bool _festival;
+
+        /// <summary>
+        /// 연구 화면 ⑩-8 정거장 행사 중 (StationController가 행사 중인 명소에만 켬 · 끝나면 끔): 박격포대 불꽃이 잦고 (간격 배율) 연발이 늘고 별자리가 커짐.
+        /// 켜는 순간 곧 한 발. 꺼지면 원래대로.
+        /// </summary>
+        public bool Festival
+        {
+            get => _festival;
+            set
+            {
+                if (_festival == value)
+                    return;
+                _festival = value;
+                if (value)
+                    _timer = Mathf.Min(_timer, 0.4f);
+            }
+        }
+
+        /// <summary>⑩-8 박격포대 평균 간격: 행사 중이면 배율 (0.05 ~ 1), 아니면 그대로 (순수 — 시험 LandmarkEventTests).</summary>
+        public static float FestivalInterval(float baseInterval, bool festival, float scale)
+            => festival ? baseInterval * Mathf.Clamp(scale, 0.05f, 1f) : baseInterval;
         private int _last = -1;
         private int _nextMortar;
 
@@ -143,9 +172,9 @@ namespace SpaceStation.Building
             _timer -= Dt;
             if (_timer > 0f)
                 return;
-            _timer = _showInterval * Random.Range(0.6f, 1.4f);
+            _timer = FestivalInterval(_showInterval, _festival, _festivalIntervalScale) * Random.Range(0.6f, 1.4f); // ⑩-8 행사 중이면 잦게 (아니면 그대로)
             Launch();
-            if (_mortars.Length > 1 && Random.value < _salvoChance)
+            if (_mortars.Length > 1 && Random.value < (_festival ? _festivalSalvoChance : _salvoChance))
                 StartCoroutine(Salvo());
         }
 
@@ -289,7 +318,7 @@ namespace SpaceStation.Building
                 shell.Clear();
             float kind = Random.value;
             if (kind < 0.25f)
-                yield return ConstellationBurst(apex, _showSize, Pick());
+                yield return ConstellationBurst(apex, _festival ? _showSize * _festivalShowScale : _showSize, Pick()); // ⑩-8 행사 중이면 크게
             else if (kind < 0.5f)
                 RoundBurst(apex);
             else if (kind < 0.75f)

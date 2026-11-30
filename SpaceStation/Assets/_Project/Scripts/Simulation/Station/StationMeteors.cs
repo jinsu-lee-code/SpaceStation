@@ -34,6 +34,13 @@ namespace SpaceStation.Simulation
         }
 
         public IReadOnlyList<ModuleInstance> PlannedTargets => _plannedTargets;
+
+        private readonly List<int> _decoyOrder = new List<int>();
+
+        /// <summary>연구 화면 ⑩-7 요격 교범 "거주 쪽 먼저": 장갑 격벽이 거주 모듈로 오던 운석부터 끌어옴. 그 밖 (연구 전 포함) = null = 목록 순서 그대로.</summary>
+        private IReadOnlyList<int> DecoyOrder(IReadOnlyList<ModuleInstance> targets)
+            => DefensePriority.HomesFirst(_sim) ? DefensePriority.HomeFirstOrder(targets, _decoyOrder) : null;
+
         public int PlannedHits => _plannedHits;
 
         public void ForceNextHits(int hits) => _forcedHits = Math.Max(0, hits);
@@ -49,7 +56,7 @@ namespace SpaceStation.Simulation
             {
                 _plannedHits = RollHits();
                 _sim.Damage.PickMeteorTargets(_sim.Grid, _sim.Core, _plannedHits, _random01, _plannedTargets);
-                _sim.Defense.RedirectToDecoys(_sim.Grid, _plannedTargets, _random01); // 8-5 장갑 격벽 (예정 표시에도 반영)
+                _sim.Defense.RedirectToDecoys(_sim.Grid, _plannedTargets, _random01, DecoyOrder(_plannedTargets)); // 8-5 장갑 격벽 (예정 표시에도 반영)
             }
             if (had || _plannedHits > 0)
                 MeteorPlanChanged?.Invoke();
@@ -132,7 +139,7 @@ namespace SpaceStation.Simulation
                 int hits = _forcedHits > 0 ? _forcedHits : RollHits(); // 11-18 튜토리얼 운석은 1개
                 _forcedHits = 0;
                 damage.PickMeteorTargets(grid, _sim.Core, hits, _random01, _candidates);
-                _sim.Defense.RedirectToDecoys(grid, _candidates, _random01); // 8-5 장갑 격벽 끌어오기
+                _sim.Defense.RedirectToDecoys(grid, _candidates, _random01, DecoyOrder(_candidates)); // 8-5 장갑 격벽 끌어오기
             }
             if (_candidates.Count == 0)
             {
@@ -261,6 +268,8 @@ namespace SpaceStation.Simulation
                 if (defense.IsInShieldRange(shieldModule, c) || _targetsCopy.Contains(c) || _candidates.Contains(c))
                     _ricochetCandidates.RemoveAt(i);
             }
+            if (DefensePriority.HomesFirst(_sim)) // 연구 화면 ⑩-7 요격 교범 "거주 쪽 먼저": 거주 모듈로는 튕기지 않음 (다른 곳이 있을 때만 — 주사위는 그대로 한 번)
+                DefensePriority.PreferAwayFromHomes(_ricochetCandidates);
             var next = _sim.Damage.PickWeighted(grid, _ricochetCandidates, random01);
             if (next == null)
                 return null; // 튕길 곳 없음 → 우주로

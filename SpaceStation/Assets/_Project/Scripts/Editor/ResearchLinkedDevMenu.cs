@@ -180,5 +180,519 @@ namespace SpaceStation.Editor
         [MenuItem(DevSoon, true)]
         [MenuItem(DevLog, true)]
         private static bool ValidateIncidents() => PlaySim() != null && SpaceStation.Interior.InteriorIncidents.Current != null;
+
+        // ---------------- ⑩-3 수리 자동 우선순위 (2026-11-30) ----------------
+
+        private const string DevRepairOrder = "SpaceStation/Research/Dev - Repair Order: Mark Experience";
+        private const string DevBreak = "SpaceStation/Research/Dev - Damage: Break 3 Modules";
+
+        /// <summary>
+        /// ⑩-3 확인용: 효과가 수리 순서 규칙 (<see cref="SpaceStation.Data.ResearchStat.RepairPriorityRules"/>)인 해 봄형 연계 연구 (수리 순서 = 수리 사령부 드론 순서 기억하기 1회)의
+        /// 해 봄 기록을 채움 (위 메뉴와 같은 길 — 기록만 넣고 연구 확장이 듣고 켬). 해 봄 대기가 켜진 판 (tycoon)은 유지보수가 줄 레벨 (대륙 줄 = Lv.7)에 닿아야 켜짐
+        /// (⑥ 개발 메뉴로 레벨을 올리거나 바깥 비용 연구).
+        /// </summary>
+        [MenuItem(DevRepairOrder)]
+        private static void MarkRepairOrder()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.Experience == null || sim.ResearchExpansion == null)
+                return;
+            int marked = 0, found = 0;
+            foreach (var l in sim.ResearchExpansion.Linked)
+            {
+                if (l == null || !l.IsExperience || l.ComingSoon || !RepairPriorityUi.IsGiver(l))
+                    continue;
+                found++;
+                if (sim.ResearchExpansion.IsDone(l))
+                    continue;
+                foreach (var key in l.ExperienceKeyList)
+                {
+                    int missing = l.ExperienceCount - sim.Experience.Count(key);
+                    if (missing <= 0)
+                        continue;
+                    sim.Experience.Mark(key, missing);
+                    marked++;
+                }
+            }
+            UnityEngine.Debug.Log(found == 0 ? "[ResearchScreen] 개발: 이 판에 수리 순서 연구가 없음"
+                : marked > 0 ? "[ResearchScreen] 개발: 수리 순서 해 봄 기록을 채움 (켜지려면 유지보수가 그 줄 레벨에 닿아야 할 수 있음 — 연구 화면 유지보수 연계 가지)"
+                : "[ResearchScreen] 개발: 수리 순서는 이미 켜졌거나 기록이 다 있음");
+        }
+
+        /// <summary>
+        /// ⑩-3 확인용: 코어가 아닌 파손 안 된 모듈 셋을 파손시킴 (그리드를 넷으로 나눈 자리 — 코어 가까운 것 · 먼 것 · 거주가 섞이게). 파손 목록 칩 · 수리 순서 규칙을 볼 때.
+        /// HUD 파손 목록은 판 데이터 등급 (tycoon = 중형)에 닿았거나 수리 순서를 마쳤을 때만 보임.
+        /// </summary>
+        [MenuItem(DevBreak)]
+        private static void BreakThree()
+        {
+            var sim = PlaySim();
+            if (sim == null)
+                return;
+            var modules = sim.Grid.Modules;
+            int broken = 0;
+            for (int part = 1; part <= 3 && modules.Count > 0; part++)
+            {
+                int start = modules.Count * part / 4;
+                for (int k = 0; k < modules.Count; k++)
+                {
+                    var m = modules[(start + k) % modules.Count];
+                    if (m == sim.Core || sim.Damage.IsDamaged(m))
+                        continue;
+                    if (sim.Damage.Damage(m))
+                    {
+                        broken++;
+                        break;
+                    }
+                }
+            }
+            UnityEngine.Debug.Log($"[ResearchScreen] 개발: 모듈 {broken}개 파손 · 파손 목록 {(SpaceStation.Simulation.RepairPriority.ListShown(sim) ? "보임 (왼쪽 위 추적기 아래 칩)" : "안 보임 (판 데이터 등급 전 · 수리 순서 전)")}");
+        }
+
+        [MenuItem(DevRepairOrder, true)]
+        [MenuItem(DevBreak, true)]
+        private static bool ValidateRepair() => PlaySim() != null;
+
+        // ---------------- ⑩-4 전력 배분 우선순위 (2026-11-30) ----------------
+
+        private const string DevShortage = "SpaceStation/Research/Dev - Power: Shortage On-Off (Supply 40%)";
+        private const string DevBalancing = "SpaceStation/Research/Dev - Load Balancing: Learn Tier 1";
+        private const string DevPowerLog = "SpaceStation/Research/Dev - Power Order: Log";
+
+        /// <summary>
+        /// ⑩-4 확인용: 전력 부족 만들기 — 모든 발전 배율 (태양 폭풍과 같은 칸 <see cref="SpaceStation.Simulation.ResourceSimulation.PowerSupplyMultiplier"/>)을 40% ↔ 100%로.
+        /// 배터리가 있으면 비어야 모자람 (부하 분산을 익혔으면 그 전에 미리 끔). 태양 폭풍이 지나가면 그 끝이 100%로 되돌림.
+        /// </summary>
+        [MenuItem(DevShortage)]
+        private static void ToggleShortage()
+        {
+            var sim = PlaySim();
+            if (sim == null)
+                return;
+            var res = sim.Resources;
+            res.PowerSupplyMultiplier = res.PowerSupplyMultiplier > 0.5f ? 0.4f : 1f;
+            var p = sim.PowerPriority;
+            UnityEngine.Debug.Log($"[PowerPriority] 개발: 발전 배율 {res.PowerSupplyMultiplier * 100f:0}% · 배터리 {res.BatteryCharge:0}/{res.BatteryCapacity:0} · "
+                                  + (p == null ? "전력 배분 없음 (연구 확장 설정이 없는 판)"
+                                      : !p.Unlocked ? "끄는 차례 카드 잠김 (무료 몫 등급 전 · 부하 분산 전 — 아래 메뉴로 1차를 익히면 열림)"
+                                      : $"방식 {SpaceStation.UI.PowerPriorityUi.ModeName(p.Mode)} (자원 창 전력 줄을 눌러 카드)"));
+        }
+
+        /// <summary>⑩-4 확인용: 효과에 끄는 순서 자동 (<see cref="SpaceStation.Data.ResearchStat.PowerPriorityAuto"/>)이 있는 다리 (부하 분산)의 1차를 마친 것으로 (배전 범위 +1도 함께).</summary>
+        [MenuItem(DevBalancing)]
+        private static void LearnBalancing()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.ResearchExpansion == null)
+                return;
+            foreach (var bridge in sim.ResearchExpansion.Bridges)
+            {
+                if (bridge == null || !GivesPowerAuto(bridge))
+                    continue;
+                if (sim.ResearchExpansion.StageOf(bridge) < 1)
+                    sim.ResearchExpansion.SetStage(bridge, 1);
+                UnityEngine.Debug.Log($"[PowerPriority] 개발: {bridge.DisplayName} 1차 완료 · 미리 끄기 {(sim.Effects.PowerPriorityAuto ? "켜짐" : "꺼짐")} (차례대로 끄기를 고른 판에서 돎)");
+                return;
+            }
+            UnityEngine.Debug.Log("[PowerPriority] 개발: 이 판에 끄는 순서 자동 다리가 없음");
+        }
+
+        private static bool GivesPowerAuto(SpaceStation.Data.BridgeResearchData bridge)
+        {
+            for (int tier = 1; tier <= bridge.TierCount; tier++)
+            {
+                var t = bridge.GetTier(tier);
+                if (t == null || t.Modifiers == null)
+                    continue;
+                foreach (var m in t.Modifiers)
+                    if (m.Stat == SpaceStation.Data.ResearchStat.PowerPriorityAuto && m.Value > 0.5f)
+                        return true;
+            }
+            return false;
+        }
+
+        /// <summary>⑩-4 확인용: 지금 방식 · 차례 · 꺼 둔 모듈 · 발전 추세 · 배터리를 콘솔에.</summary>
+        [MenuItem(DevPowerLog)]
+        private static void LogPowerOrder()
+        {
+            var sim = PlaySim();
+            var p = sim?.PowerPriority;
+            if (p == null)
+            {
+                UnityEngine.Debug.Log("[PowerPriority] 개발: 전력 배분 없음 (연구 확장 설정이 없는 판)");
+                return;
+            }
+            var res = sim.Resources;
+            var order = new System.Text.StringBuilder();
+            foreach (var c in p.Order)
+                order.Append(order.Length > 0 ? " → " : "").Append(SpaceStation.Data.ModuleCategoryExtensions.DisplayName(c));
+            UnityEngine.Debug.Log($"[PowerPriority] 개발: 열림 {p.Unlocked} (등급 {p.FreeUnlocked} · 부하 분산 {p.Researched}) · 방식 {SpaceStation.UI.PowerPriorityUi.ModeName(p.Mode)} · 차례 {order} · "
+                                  + $"꺼 둠 {p.ShedCount} ({p.ShedSummary()}) · 아낀 전력 {p.ShedPower:0.#} · 발전 {res.PowerSupply:0.#} (추세 {p.SupplySlope:+0.##;-0.##;0}/s) · 수요 {res.PowerDemand:0.#} · "
+                                  + $"배터리 {res.BatteryCharge:0}/{res.BatteryCapacity:0} · 효율 {res.PowerEfficiency * 100f:0}%");
+        }
+
+        [MenuItem(DevShortage, true)]
+        [MenuItem(DevBalancing, true)]
+        [MenuItem(DevPowerLog, true)]
+        private static bool ValidatePower() => PlaySim() != null;
+
+        // ---------------- ⑩-5 이민선 예보 (2026-11-30) ----------------
+
+        private const string DevOnTime = "SpaceStation/Research/Dev - On-Time Service: Mark Experience";
+        private const string DevShipSoon = "SpaceStation/Research/Dev - Immigration: Next Ship In 35 Seconds";
+        private const string DevShipLog = "SpaceStation/Research/Dev - Immigration: Log Forecast";
+
+        /// <summary>
+        /// ⑩-5 확인용: 효과가 이민선 예보 (<see cref="SpaceStation.Data.ResearchStat.ImmigrationForecast"/>)인 해 봄형 연계 연구 (정시 운행 = 궤도 도시 궤도열차 멈추기 1회)의
+        /// 해 봄 기록을 채움 (위 메뉴와 같은 길 — 기록만 넣고 연구 확장이 듣고 켬). 해 봄 대기가 켜진 판 (tycoon)은 건설이 줄 레벨 (대륙 줄 = Lv.7)에 닿아야 켜짐.
+        /// </summary>
+        [MenuItem(DevOnTime)]
+        private static void MarkOnTime()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.Experience == null || sim.ResearchExpansion == null)
+                return;
+            int marked = 0, found = 0;
+            foreach (var l in sim.ResearchExpansion.Linked)
+            {
+                if (l == null || !l.IsExperience || !ImmigrationForecastUi.IsGiver(l))
+                    continue;
+                found++;
+                if (sim.ResearchExpansion.IsDone(l))
+                    continue;
+                foreach (var key in l.ExperienceKeyList)
+                {
+                    int missing = l.ExperienceCount - sim.Experience.Count(key);
+                    if (missing <= 0)
+                        continue;
+                    sim.Experience.Mark(key, missing);
+                    marked++;
+                }
+            }
+            UnityEngine.Debug.Log(found == 0 ? "[ResearchScreen] 개발: 이 판에 정시 운행 연구가 없음"
+                : marked > 0 ? "[ResearchScreen] 개발: 정시 운행 해 봄 기록을 채움 (켜지려면 건설이 그 줄 레벨에 닿아야 할 수 있음 — 연구 화면 건설 연계 가지)"
+                : "[ResearchScreen] 개발: 정시 운행은 이미 켜졌거나 기록이 다 있음");
+        }
+
+        /// <summary>
+        /// ⑩-5 확인용: 다음 이민선까지 35초로 (여객 도킹 포트가 가동 중일 때만). 정시 운행을 익혔으면 5초 뒤 (30초 전) 알림 카드, 35초 뒤 실제 도착 → 예보와 견줌.
+        /// </summary>
+        [MenuItem(DevShipSoon)]
+        private static void ShipSoon()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.Immigration == null)
+                return;
+            sim.Immigration.DevSetTimeLeft(35f);
+            UnityEngine.Debug.Log(sim.Immigration.TimeLeft < 0f
+                ? "[Immigration] 개발: 포트 시계가 안 돎 (가동 중인 여객 도킹 포트 없음 · 서사판 시계)"
+                : $"[Immigration] 개발: 다음 이민선 {sim.Immigration.TimeLeft:0.#}초 · 예보 {(SpaceStation.Simulation.ImmigrationForecast.Shown(sim) ? "보임 (자원 창 인구 줄 끝)" : "안 보임 (판 데이터 등급 전 · 정시 운행 전)")}");
+        }
+
+        /// <summary>⑩-5 확인용: 지금 예보 (남은 시간 · 승객 · 내림 · 승객마다 특성)를 콘솔에 — 보이는지와 상관없이 (정시 운행 전이면 남은 시간까지).</summary>
+        [MenuItem(DevShipLog)]
+        private static void LogShip()
+        {
+            var sim = PlaySim();
+            if (sim == null)
+                return;
+            var o = new SpaceStation.Simulation.ImmigrationOutlook();
+            if (!SpaceStation.Simulation.ImmigrationForecast.TryGet(sim, o))
+            {
+                UnityEngine.Debug.Log("[Immigration] 개발: 예보 없음 (포트 시계가 안 돎)");
+                return;
+            }
+            var config = sim.Residents != null ? sim.Residents.Config : null;
+            var sb = new System.Text.StringBuilder();
+            sb.Append($"[Immigration] 개발: 보임 {SpaceStation.Simulation.ImmigrationForecast.Shown(sim)} (등급 {SpaceStation.Simulation.ImmigrationForecast.FreeUnlocked(sim)} · 정시 운행 {o.Detailed}) · ")
+              .Append($"다음 {o.TimeLeft:0.#}초 · 포트 {o.Ports} · 간격 {o.Interval:0.#}초 · 빈 집 {o.Room} · 만족도 {o.Satisfaction:0.#}/{o.MinSatisfaction:0}");
+            if (o.Detailed)
+            {
+                sb.Append($" · 승객 {o.Passengers} · 내림 {o.Landing} · 특성 미리 {o.TraitsKnown} · 귀환 가능 {o.ReturnPossible}");
+                if (o.TraitsKnown)
+                    for (int i = 0; i < o.Passengers; i++)
+                    {
+                        sb.Append("\n  ").Append(i + 1).Append(". ");
+                        var traits = o.TraitsOf(i);
+                        for (int k = 0; k < traits.Count; k++)
+                            sb.Append(k > 0 ? " · " : "").Append(SpaceStation.Simulation.ImmigrationForecast.TraitName(config, traits[k]));
+                        if (traits.Count == 0)
+                            sb.Append("특성 없음");
+                    }
+                sb.Append("\n  알림 글: ").Append(SpaceStation.Simulation.ImmigrationForecast.NoticeText(o, config));
+            }
+            UnityEngine.Debug.Log(sb.ToString());
+        }
+
+        [MenuItem(DevOnTime, true)]
+        [MenuItem(DevShipSoon, true)]
+        [MenuItem(DevShipLog, true)]
+        private static bool ValidateImmigration() => PlaySim() != null;
+
+        // ---------------- ⑩-6 원격 현장 수리 (2026-11-30) ----------------
+
+        private const string DevRemoteReady = "SpaceStation/Research/Dev - Remote Field Repair: Ready Now (Log)";
+
+        /// <summary>
+        /// ⑩-6 확인용: 원격 현장 수리 다시 쓰기까지를 0으로 + 지금 형편 (현장 교범 익힘 · 남은 초 · 설정 초 · 파손 수)을 콘솔에.
+        /// 현장 교범 해 봄 기록 = ⑧ 메뉴 (연구 화면 유지보수 분야를 연 채 Dev - Linked: Mark All Experience — tycoon은 유지보수 Lv.3 줄에 닿아야 켜짐:
+        /// ⑥ 개발 메뉴 All Fields Lv.3), 파손 = Dev - Damage: Break 3 Modules → 파손 모듈을 고르면 정보 창 수리 줄 아래 [원격 현장 수리].
+        /// </summary>
+        [MenuItem(DevRemoteReady)]
+        private static void RemoteReady()
+        {
+            var sim = PlaySim();
+            if (sim == null)
+                return;
+            var remote = sim.RemoteRepair;
+            if (remote == null)
+            {
+                UnityEngine.Debug.Log("[Repair] 개발: 이 판에 원격 현장 수리 없음 (연구 확장 설정 없음)");
+                return;
+            }
+            float left = remote.CooldownLeft;
+            remote.DevClearCooldown();
+            UnityEngine.Debug.Log($"[Repair] 개발: 원격 현장 수리 · 현장 교범 {(remote.Unlocked ? "익힘" : "전 (단추 없음)")} · 다시 쓰기까지 {left:0.#}초 → 0 (설정 {remote.CooldownSeconds:0.#}초) · 파손 {sim.Damage.DamagedCount}곳");
+        }
+
+        [MenuItem(DevRemoteReady, true)]
+        private static bool ValidateRemote() => PlaySim() != null;
+
+        // ---------------- ⑩-7 방어 목표 우선순위 (2026-11-30) ----------------
+
+        private const string DevIntercept = "SpaceStation/Research/Dev - Intercept Manual: Mark Experience";
+        private const string DevFleetNow = "SpaceStation/Research/Dev - Raid: Fleet Now";
+        private const string DevFlagshipNow = "SpaceStation/Research/Dev - Raid: Flagship Now";
+        private const string DevMeteorNow = "SpaceStation/Research/Dev - Defense: Meteor Now";
+        private const string DevDefenseLog = "SpaceStation/Research/Dev - Defense Target: Log";
+
+        /// <summary>
+        /// ⑩-7 확인용: 효과가 방어 목표 규칙 (<see cref="SpaceStation.Data.ResearchStat.DefensePriorityRules"/>)인 해 봄형 연계 연구 (요격 교범 = 궤도 방어망 별똥별 막기 1회)의
+        /// 해 봄 기록을 채움 (위 메뉴와 같은 길 — 기록만 넣고 연구 확장이 듣고 켬). 해 봄 대기가 켜진 판 (tycoon)은 방어가 줄 레벨 (대륙 줄 = Lv.7)에 닿아야 켜짐.
+        /// </summary>
+        [MenuItem(DevIntercept)]
+        private static void MarkIntercept()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.Experience == null || sim.ResearchExpansion == null)
+                return;
+            int marked = 0, found = 0;
+            foreach (var l in sim.ResearchExpansion.Linked)
+            {
+                if (l == null || !l.IsExperience || !DefensePriorityUi.IsGiver(l))
+                    continue;
+                found++;
+                if (sim.ResearchExpansion.IsDone(l))
+                    continue;
+                foreach (var key in l.ExperienceKeyList)
+                {
+                    int missing = l.ExperienceCount - sim.Experience.Count(key);
+                    if (missing <= 0)
+                        continue;
+                    sim.Experience.Mark(key, missing);
+                    marked++;
+                }
+            }
+            UnityEngine.Debug.Log(found == 0 ? "[ResearchScreen] 개발: 이 판에 요격 교범 연구가 없음 (tycoon = 메뉴 Setup Linked를 돌려 연계 목록에 넣을 것)"
+                : marked > 0 ? "[ResearchScreen] 개발: 요격 교범 해 봄 기록을 채움 (켜지려면 방어가 그 줄 레벨에 닿아야 할 수 있음 — 연구 화면 방어 연계 가지)"
+                : "[ResearchScreen] 개발: 요격 교범은 이미 켜졌거나 기록이 다 있음");
+        }
+
+        /// <summary>⑩-7 확인용: 함대 습격 (호위함 넷)을 바로 시작 — 포탑이 포격을 격추할 때마다 반격, 습격 창 "포탑 반격 노림" 줄 · 포탑 정보 창 "노림" 줄.</summary>
+        [MenuItem(DevFleetNow)]
+        private static void FleetNow() => StartRaid(SpaceStation.Simulation.RaidStage.Fleet);
+
+        /// <summary>⑩-7 확인용: 기함 습격을 바로 시작 (세부 전투면 파츠 여섯) — 규칙마다 반격이 노리는 파츠가 다름 (큰 것 먼저 = 방패 발생기 → 함교 · 기함 파츠 먼저 = 주포부터).</summary>
+        [MenuItem(DevFlagshipNow)]
+        private static void FlagshipNow() => StartRaid(SpaceStation.Simulation.RaidStage.Flagship);
+
+        private static void StartRaid(SpaceStation.Simulation.RaidStage stage)
+        {
+            var sim = PlaySim();
+            var raid = sim != null ? sim.RaidFleet : null;
+            if (raid == null)
+            {
+                UnityEngine.Debug.Log("[Defense] 개발: 이 판에 함대 습격 없음 (외부 접촉 · 함대 설정 없음)");
+                return;
+            }
+            if (raid.Active || raid.Pending)
+            {
+                UnityEngine.Debug.Log($"[Defense] 개발: 이미 습격 중 ({raid.Stage})");
+                return;
+            }
+            raid.Start(stage, SpaceStation.Data.ContactFaction.Outlaw, "");
+            UnityEngine.Debug.Log($"[Defense] 개발: {stage} 습격 {(raid.Active ? "시작" : "대기 (유성우 · 다른 포격이 끝나면)")} · 노림 표시 {(SpaceStation.Simulation.DefensePriority.Shown(sim) ? "보임" : "안 보임 (판 데이터 등급 전 · 요격 교범 전)")}");
+        }
+
+        /// <summary>⑩-7 확인용: 이벤트 목록의 운석 하나를 바로 떨어뜨림 (조기 경보 없이) — 격추 · 빗겨냄 · 튕김 결과는 알림 줄, "거주 쪽 먼저"면 튕김이 거주 모듈을 피함.</summary>
+        [MenuItem(DevMeteorNow)]
+        private static void MeteorNow()
+        {
+            var sim = PlaySim();
+            if (sim == null)
+                return;
+            foreach (var e in sim.EventPool)
+            {
+                if (e is SpaceStation.Data.MeteorEventData)
+                {
+                    bool ok = sim.Events.Trigger(e);
+                    UnityEngine.Debug.Log(ok ? $"[Defense] 개발: 운석 {e.name} 바로 · 규칙 {RuleText(sim)}" : "[Defense] 개발: 운석이 이미 진행 중");
+                    return;
+                }
+            }
+            UnityEngine.Debug.Log("[Defense] 개발: 이벤트 목록에 운석 없음");
+        }
+
+        /// <summary>⑩-7 확인용: 보이는지 (등급 · 요격 교범) · 규칙 · 습격 반격 대상 · 포탑마다 노림 글을 콘솔에.</summary>
+        [MenuItem(DevDefenseLog)]
+        private static void LogDefense()
+        {
+            var sim = PlaySim();
+            if (sim == null)
+                return;
+            var sb = new System.Text.StringBuilder();
+            sb.Append($"[Defense] 개발: 보임 {SpaceStation.Simulation.DefensePriority.Shown(sim)} (등급 {SpaceStation.Simulation.DefensePriority.FreeUnlocked(sim)} · 요격 교범 {SpaceStation.Simulation.DefensePriority.RulesOn(sim)}) · 규칙 {RuleText(sim)}");
+            if (sim.RaidFleet != null && sim.RaidFleet.Active)
+            {
+                sb.Append("\n  습격 반격: ").Append(DefensePriorityUi.CounterText(sim.RaidFleet, sim.RaidFleet.CounterTargetNow));
+                var rings = SpaceStation.Building.RaidFleetView.RingTargetsFor(sim, new System.Collections.Generic.List<SpaceStation.Building.RaidFleetView.RingTarget>());
+                var view = UnityEngine.Object.FindFirstObjectByType<SpaceStation.Building.RaidFleetView>();
+                sb.Append("\n  조준 테 (3D): ");
+                if (rings.Count == 0)
+                    sb.Append(SpaceStation.Simulation.DefensePriority.CanCounter(sim) ? "숨김" : "숨김 (반격할 포탑 없음)");
+                for (int i = 0; i < rings.Count; i++)
+                    sb.Append(i > 0 ? ", " : "").Append($"함선 {rings[i].Ship}{(rings[i].OnPart ? " " + SpaceStation.Simulation.RaidFleetSystem.PartName(rings[i].Part) : " 전체")}{(rings[i].Faint ? " (옅음)" : "")}");
+                sb.Append(" · 화면 ").Append(view != null ? view.RingDebug : "바깥 함대 그림 없음");
+            }
+            int turrets = 0;
+            foreach (var m in sim.Grid.Modules)
+            {
+                if (m.Data == null || !m.Data.IsTurret)
+                    continue;
+                turrets++;
+                if (turrets <= 8)
+                    sb.Append("\n  ").Append(m.Data.DisplayName).Append(' ').Append(m.Origin).Append(": ").Append(DefensePriorityUi.Threat(sim, m));
+            }
+            sb.Append($"\n  포탑 계통 {turrets}곳");
+            UnityEngine.Debug.Log(sb.ToString());
+        }
+
+        private static string RuleText(SpaceStation.Simulation.StationSimulation sim)
+        {
+            var rule = SpaceStation.Simulation.DefensePriority.ActiveRule(sim);
+            return rule.HasValue ? SpaceStation.Simulation.DefensePriority.Name(rule.Value) : "없음 (기본 순서)";
+        }
+
+        [MenuItem(DevIntercept, true)]
+        [MenuItem(DevFleetNow, true)]
+        [MenuItem(DevFlagshipNow, true)]
+        [MenuItem(DevMeteorNow, true)]
+        [MenuItem(DevDefenseLog, true)]
+        private static bool ValidateDefense() => PlaySim() != null;
+
+        // ---------------- ⑩-8 정거장 행사 (2026-11-30) ----------------
+
+        private const string DevLandmark = "SpaceStation/Research/Dev - Landmark Registry: Mark Experience";
+        private const string DevRides = "SpaceStation/Research/Dev - Landmark Registry: Mark Rides (Ride Modules On Station)";
+        private const string DevEventReady = "SpaceStation/Research/Dev - Station Event: Ready Now (Log)";
+
+        /// <summary>2단계 탑승 체험이 있는 모듈 (관람차 · 회전목마 · 후룸 · 은하철도 — 내부 모드가 탑승을 탈것 종류로 남기는 모듈, 개발 메뉴만 씀).</summary>
+        private static readonly string[] RideModules = { "MD_Evo_FoodFactory", "MD_Evo_StorageComplex", "MD_Evo_CargoTransfer", "MD_Evo_GrandTorus" };
+
+        /// <summary>
+        /// ⑩-8 확인용: 효과가 탈것 승객 (<see cref="SpaceStation.Data.ResearchStat.ImmigrantPerRide"/>)인 해 봄형 연계 연구 (명소 등록 = 2단계 탑승 체험 1회)의
+        /// 해 봄 기록을 채움 (위 메뉴와 같은 길 — 기록만 넣고 연구 확장이 듣고 켬). 해 봄 대기가 켜진 판 (tycoon)은 거주환경이 줄 레벨 (도시 줄 = Lv.5)에 닿아야 켜짐.
+        /// 그 뒤 정거장 행사 (모듈 가동형 · 문화 센터 계통 가동)는 연구 화면 거주환경 연계 가지에서 보통 연구로 시작.
+        /// </summary>
+        [MenuItem(DevLandmark)]
+        private static void MarkLandmark()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.Experience == null || sim.ResearchExpansion == null)
+                return;
+            int marked = 0, found = 0;
+            foreach (var l in sim.ResearchExpansion.Linked)
+            {
+                if (l == null || !l.IsExperience || !LandmarkEventUi.IsRideGiver(l))
+                    continue;
+                found++;
+                if (sim.ResearchExpansion.IsDone(l))
+                    continue;
+                foreach (var key in l.ExperienceKeyList)
+                {
+                    int missing = l.ExperienceCount - sim.Experience.Count(key);
+                    if (missing <= 0)
+                        continue;
+                    sim.Experience.Mark(key, missing);
+                    marked++;
+                }
+            }
+            UnityEngine.Debug.Log(found == 0 ? "[ResearchScreen] 개발: 이 판에 명소 등록 연구가 없음 (tycoon = 메뉴 Setup Linked를 돌려 연계 목록에 넣을 것)"
+                : marked > 0 ? "[ResearchScreen] 개발: 명소 등록 해 봄 기록을 채움 (켜지려면 거주환경이 그 줄 레벨에 닿아야 할 수 있음 — 연구 화면 거주환경 연계 가지)"
+                : "[ResearchScreen] 개발: 명소 등록은 이미 켜졌거나 기록이 다 있음");
+        }
+
+        /// <summary>
+        /// ⑩-8 확인용: 정거장에 있는 탈것 모듈 (관람차 · 회전목마 · 후룸 · 은하철도) 종류마다 "타 봄" 기록 (내부에서 앉는 것과 같은 길 — LandmarkEventSystem.MarkRide) +
+        /// 지금 명소 등록 승객 (다음 이민선 승객 수 · 마우스 설명 "(명소 +N)")을 콘솔에.
+        /// </summary>
+        [MenuItem(DevRides)]
+        private static void MarkRides()
+        {
+            var sim = PlaySim();
+            var events = sim != null ? sim.LandmarkEvents : null;
+            if (events == null)
+                return;
+            var done = new System.Collections.Generic.HashSet<SpaceStation.Data.ModuleData>();
+            foreach (var m in sim.Grid.Modules)
+                if (m.Data != null && System.Array.IndexOf(RideModules, m.Data.name) >= 0 && done.Add(m.Data))
+                    events.MarkRide(m.Data);
+            UnityEngine.Debug.Log(!events.RecordsRides ? "[StationEvent] 개발: 이 판에 명소 등록 (탈것 승객) 연구가 없어 기록하지 않음"
+                : $"[StationEvent] 개발: 탈것 {done.Count}종 타 봄 기록 · 가동 중인 탄 탈것 {events.RiddenKindsRunning()}종 · 승객 +{events.RidePassengers} (다음 이민선 {sim.Immigration.NextPassengers}명)");
+        }
+
+        /// <summary>
+        /// ⑩-8 확인용: 정거장 행사 다시 열기까지를 0으로 + 지금 형편 (명소 등록 · 행사 중 · 예보 · 축제 정책 · 정거장의 명소마다 열 수 있는지)을 콘솔에.
+        /// 명소 (드론 정비창 · 요새 포대)를 고르면 정보 창 수리 줄 아래 [정거장 행사 열기].
+        /// </summary>
+        [MenuItem(DevEventReady)]
+        private static void EventReady()
+        {
+            var sim = PlaySim();
+            if (sim == null)
+                return;
+            var events = sim.LandmarkEvents;
+            if (events == null)
+            {
+                UnityEngine.Debug.Log("[StationEvent] 개발: 이 판에 정거장 행사 없음 (연구 확장 설정 없음)");
+                return;
+            }
+            float left = events.CooldownLeft;
+            events.DevClearCooldown();
+            var sb = new System.Text.StringBuilder();
+            sb.Append($"[StationEvent] 개발: 정거장 행사 연구 {(events.Unlocked ? "켜짐" : events.Learned ? "마침 · 효과 꺼짐 (문화 센터 계통 가동 아님)" : "전 (단추 없음)")} · 명소 등록 승객 +{events.RidePassengers} · 다시 열기까지 {left:0.#}초 → 0 (지금 열면 {events.CooldownSeconds:0.#}초")
+              .Append(events.FestivalActive ? " · 축제 정책 시행 중)" : ")");
+            sb.Append(events.Active ? $" · 행사 중 {events.Venue.Data.DisplayName} 남은 {events.TimeLeft:0.#}초 · 상한 +{events.CapBonus:0}" : " · 행사 없음");
+            string threat = SpaceStation.Simulation.LandmarkEventSystem.ThreatName(sim);
+            sb.Append(threat != null ? $" · 예보 {threat}" : " · 예보 없음");
+            sb.Append($" · 명소 종류 {LandmarkEventUi.VenueNames(events.Config)}");
+            int venues = 0;
+            foreach (var m in sim.Grid.Modules)
+            {
+                if (!events.IsVenue(m))
+                    continue;
+                venues++;
+                if (venues <= 8)
+                    sb.Append("\n  ").Append(m.Data.DisplayName).Append(' ').Append(m.Origin).Append(": ").Append(events.Check(m))
+                      .Append(" · ").Append(LandmarkEventUi.ButtonText(sim, m).Replace("\n", " / "));
+            }
+            sb.Append($"\n  정거장의 명소 {venues}곳");
+            UnityEngine.Debug.Log(sb.ToString());
+        }
+
+        [MenuItem(DevLandmark, true)]
+        [MenuItem(DevRides, true)]
+        [MenuItem(DevEventReady, true)]
+        private static bool ValidateStationEvent() => PlaySim() != null;
     }
 }

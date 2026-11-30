@@ -74,19 +74,28 @@ namespace SpaceStation.Data
         FrameExposureScale,      // 구조 프레임 · 장갑 격벽 노출 면의 위협 규모 무게 배율, 기본 1
         PowerPriorityAuto,       // 1이면 전력 부족 예측 때 끄는 순서를 저절로 (부하 분산 1차), 기본 0
         // 연구 화면 ⑧ 연계 연구 첫 묶음 (중형 열, 사용자 결정 2026-11-29 Q10 · 2026-11-30) — 레벨이 정하는 값을 가리지 않게 연계만 정하는 새 값 (2-7 "연계 (더하기 전용)").
-        // 읽는 곳 = ResearchEffects의 ⑧ 묶음 (2026-11-30 효과 단계 — 탐광 · 비상 연결 · 자재 회수 · 궤도 감시 · 상담 창구), 원격 현장 수리는 새 기능 ⑩까지 값만 (다음 사고 예고 = ⑩-2 방 상태 화면)
+        // 읽는 곳 = ResearchEffects의 ⑧ 묶음 (2026-11-30 효과 단계 — 탐광 · 비상 연결 · 자재 회수 · 궤도 감시 · 상담 창구), 새 기능 = 원격 현장 수리 ⑩-6 · 다음 사고 예고 ⑩-2 (방 상태 화면)
         VeinRespawnDelay,        // 광맥을 다 캔 뒤 새 신호까지 (초, 탐광), 기본 = 판 설정 OreVeinConfig.RespawnDelay (그보다 늘리지 않음)
         DisconnectGrace,         // 가지가 끊겨도 끊긴 쪽이 가동을 이어 가는 시간 (초, 비상 연결), 기본 0
         DemolishRefundExtra,     // 철거 환급률에 더함 (0.1 = +10%p, 비율 상한은 읽는 쪽 데이터, 자재 회수), 기본 0
         RebuildCostExtra,        // 재건축 순비용 배율에 더함 (-0.1 = 원래 비용의 10%p 덜, 0 아래로 내리지 않음, 자재 회수), 기본 0
         EarlyWarningExtra,       // 운석 · 태양 폭풍 조기 경보에 더하는 초 (궤도 감시), 기본 0
-        RemoteFieldRepair,       // 1이면 바깥에서 원격 현장 수리 (현장 교범 — 새 기능 ⑩, 준비 중), 기본 0
+        RemoteFieldRepair,       // 1이면 바깥에서 원격 현장 수리 (현장 교범 — 새 기능 ⑩-6, 읽는 곳 = RemoteRepairSystem · 모듈 정보 창 단추), 기본 0
         IncidentForecast,        // 1이면 방 상태 화면에 다음 사고 종류 + 남은 시간 (사고 대응 훈련 — 새 기능 ⑩-2, 읽는 곳 = InteriorStatusScreens), 기본 0
         ResidentComplaintCause,  // 1이면 주민 명단에 불만 원인 아이콘 (상담 창구 — 표시), 기본 0
         // 연구 화면 ⑨ 자동화 줄 (2026-11-30, docs/DESIGN_research_screen.md 2-5) — 자동화 줄 연계 연구만 정하는 값. 읽는 곳 = AutomationSystem (학습 경로는 새 기능 ⑩까지 값만)
         AutomationRuleSlots,     // 정비 규칙 칸 +N (정비 규칙 확장 = +2 → 칸 1 → 3, 모듈 분류마다 다른 기준), 기본 0
         AutoRepair,              // 1이면 파손을 수리 대기열에 저절로 등록 (자동 수리, 자원 보호선 지킴), 기본 0
         ResearchQueueSlots,      // 연구 대기열 칸 수 (학습 경로 — 새 기능 ⑩, 준비 중), 기본 0
+        // 연구 화면 ⑩-3 수리 자동 우선순위 (2026-11-30, 설계 2-6 · 2-7) — 읽는 곳 = AutomationSystem (RepairOrder · 수리 대기열 다음 차례 · 자동 수리 순서)
+        RepairPriorityRules,     // 1이면 수리 순서 규칙 (확산 임박 · 코어 가까움 · 거주 먼저 중 고름 — 수리 순서), 기본 0 (대기열 = 들어온 순서 · 자동 수리 = 파괴까지 남은 시간 순)
+        // 연구 화면 ⑩-5 이민선 예보 (2026-11-30, 설계 2-6 · 2-7) — 읽는 곳 = ImmigrationForecast (자원 창 인구 줄 · 마우스 설명) · ImmigrationSystem (도착 전 알림)
+        ImmigrationForecast,     // 1이면 이민선 예보에 승객 수 · 특성까지 + 도착 전 알림 카드 (정시 운행), 기본 0 (무료 몫 = 남은 시간만 — 등급 = 판 데이터)
+        // 연구 화면 ⑩-7 방어 목표 우선순위 (2026-11-30, 설계 2-6 · 2-7) — 읽는 곳 = DefensePriority (습격 반격 대상 · 튕김 · 장갑 격벽 끌어오기 차례) · DefensePrioritySystem (고른 규칙)
+        DefensePriorityRules,    // 1이면 방어 목표 규칙 (큰 것 먼저 · 거주 쪽 먼저 · 기함 파츠 먼저 중 고름 — 요격 교범), 기본 0 (반격 = 첫 함선 · 기함 파츠 무작위, 튕김 · 끌어오기 = 지금 그대로)
+        // 연구 화면 ⑩-8 정거장 행사 (2026-11-30, 설계 2-6 · 2-7 · CONNECT R14) — 읽는 곳 = LandmarkEventSystem (명소 모듈 정보 창 [정거장 행사] 단추 · 연계 카드)
+        StationEvents,           // 1이면 명소 모듈 (판 데이터 목록)에서 정거장 행사를 열 수 있음 (정거장 행사 연계 — 문화 센터 계통 가동형), 기본 0 (행사 없음 = 지금 그대로)
+        ImmigrantPerRide,        // 타 본 탈것 모듈 종류마다 이민선 승객 +N (명소 등록 — 그 모듈이 가동 중일 때, 최대 = 판 데이터), 기본 0 (읽는 곳 = LandmarkEventSystem.RidePassengers · ImmigrationSystem.PassengersFor)
     }
 
     [Serializable]

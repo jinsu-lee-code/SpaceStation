@@ -4376,3 +4376,110 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
   - 2026-11-30 서사판: 두 줄 넣음. 플레이 확인 메뉴 4 (3장 위기 15초 전)에서 위기 시작 알림 카드 ("대이주: 토끼 6명 · 0:20 뒤 도착")가 장 카드 바로 아래에 붙음 (겹치지 않음). '바로 맞이하기' 단추는 장 카드 안이라 따로 등록 안 함 · 오른쪽 위에 붙는 서사판 칸은 장 카드 하나뿐. 시험 17 (HudNotices · 장 · 글꼴) 통과
 
 **확인 (tycoon)**: 시험 15 통과 (HudNoticesTests · ModuleIconTests · ResearchQueueTests). main = port8 (3 복사) + csc 컴파일.
+
+
+## M-415. 연구 화면 ⑩-3 — 수리 자동 우선순위 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30, 모두 추천안): 확산 임박 = 파괴까지 남은 시간 · 규칙 고르는 곳 = 연구 카드 + HUD 목록 머리 · 목록은 눌러서 펼침 · 우선 수리 (R · [우선])는 규칙이 있어도 맨 앞 고정.
+
+- 새 파일 `Simulation/RepairPriority` (규칙 셋 = 확산 임박 · 코어 가까움 · 거주 먼저, 무료 목록 판정) · `UI/RepairPriorityUi` · `UI/DamageListView` (왼쪽 위 파손 칩 → 펼친 목록, 연구 추적기 아래 · `TrackerHeight`에 들어감) · 시험 `RepairPriorityTests` 8
+- `ResearchStat.RepairPriorityRules` = **51** (끝에 덧붙임 — main 열거도 51), `DamageSystem` 대기열 줄 세우기 (규칙 없음 = 들어온 순서 그대로 · 우선 수리 고정 `Pinned` · 세이브 칸은 규칙이 기본이고 고정이 없으면 없음), `AutomationSystem` 자동 수리 순서가 규칙을 따름
+- 무료 몫 등급 = `ResearchExpansionConfig._repairListGrade` (**main 기본 −1 = 없음**, 서사판이 쓰려면 값만). 연구 몫 = main에 이 효과를 주는 연계 에셋 없음 (tycoon `LR_RepairOrder`) → 화면 · 결과 그대로
+- 개발 메뉴: Damage: Break 3 Modules · Repair Order: Mark Experience
+- 끈 상태 = 결과 · 세이브 그대로 (`Off_SameTimeseries_NoSaveState` · `AutoRepairSort_OffKey_SameAsOldComparison`)
+
+**확인 (tycoon)**: EditMode 1011 통과, 3번 슬롯 플레이 (칩 · 목록 · [수리] · 수리 순서 카드). main = port8 (17 복사 + `ResearchCategoryData` · `ResearchEffects` 3-way) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `LR_RepairOrder` · `_repairListGrade` = 2 (중형) · `LinkedResearchSetup.FeatureDefs` · `LinkedResearchTycoonTests`.
+
+
+## M-416. 연구 화면 ⑩-4 — 전력 배분 우선순위 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30, 모두 추천안): 카드에서 "차례대로 끄기"를 골라야 돎 (기본 = 지금 고르게 낮춤) · 끄지 않음 = 코어 · 발전 · 배터리 · 생명 유지 (산소 · 물 · 식량 생산) · 기본 차례 = 산업 → 방어 → 생활 → 생산 · 부하 분산 미리 끄기 = 차례대로 끄기를 고른 판에서만.
+
+- 새 파일 `Simulation/PowerPriority` (순수 판정 — 끄기 · 다시 켜기 · 예측) · `Simulation/PowerPrioritySystem` · `UI/PowerPriorityUi` · `UI/PowerPriorityCard` (자원 창 전력 줄 · 경고 칩을 누르면 자원 창 왼쪽 카드, 꽉 찬 단색 바탕 · 폭 388) · 시험 `PowerPriorityTests` 13
+- `ResourceSimulation` 자원 틱 고리 (꺼짐 = 부르지 않음), `StationModuleStats` · `StationSimulation` (꺼진 모듈 = 전력 · 생산 · 소비 · 슬롯 0, 연결 · 수용 · 저장 그대로), `ModuleView` (기존 멈춤 모습), `SelectionActionsPanel` 정보 창 "꺼짐 · 전력 배분", `ResourcePanel` 칩 "끔 N"
+- 무료 몫 등급 = `ResearchExpansionConfig._powerOrderGrade` (**main 기본 −1 = 없음**). 연구 몫 = ⑦ 부하 분산 1차 `PowerPriorityAuto` (20초 앞 예측으로 미리 끔, 배터리 10 % 남김) — 서사판은 다리를 숨겨 (M-408 뒤 서사판 몫) 그대로
+- `BR_LoadBalancing` 1차 글 "배전 범위 3 → 4칸 · 끄는 순서 자동" ("(준비 중)" 뗌, `BridgeResearchSetup` 같은 글)
+- 끈 상태 = 결과 · 세이브 그대로 (`Off_SameTimeseries_NoSaveState`, 세이브 칸 `power-priority`는 고른 판만)
+
+**확인 (tycoon)**: EditMode 1024 통과, 3번 슬롯 플레이 (카드 · 차례대로 끄기 → 부족 때 산업 21 · 방어 5 꺼짐 · 다시 차오름). main = port8 (17 복사 + 4 3-way, 충돌 0) + `BR_LoadBalancing` (main 판 = 바꾸기 전 판) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `_powerOrderGrade` = 2 (중형) · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.
+
+
+## M-417. 연구 화면 ⑩-5 — 이민선 예보 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30, 모두 추천안): 자리 = 자원 창 인구 줄 끝 · 더 일찍 = 도착 30초 전 알림 카드 · 어긋나면 "지금 그대로면" 예보 (결과 그대로) · 못 내리면 "▲ 2/4명" + 경고 카드.
+
+- 새 파일 `Simulation/ImmigrationForecast` · `UI/ImmigrationForecastUi` · 시험 `ImmigrationForecastTests` 5
+- `ResearchStat.ImmigrationForecast` = **52** (끝에 덧붙임 — main 열거도 52), `ImmigrationSystem` (main의 `IArrivalSchedule` 그대로 3-way) · `ResidentRoster` 명단 난수 = `CopyableRandom` (씨앗 없음 = System.Random()과 같은 수열, 봇은 `ResidentRandom01` 그대로) → 복사본으로 새 주민 특성을 미리 굴림 (결과 · 세이브 그대로)
+- 무료 몫 등급 = `ResearchExpansionConfig._immigrationForecastGrade` (**main 기본 −1 = 없음**), 알림 초 `_immigrationNoticeSeconds`. 연구 몫 = tycoon `LR_OnTimeService` (main에 없음 → 화면 그대로). 서사판 도착 일정 (`IArrivalSchedule`)을 쓰는 판에서 예보가 맞는지는 서사판 확인 몫.
+- 개발 메뉴: On-Time Service: Mark Experience · Immigration: Next Ship In 35 Seconds · Immigration: Log Forecast
+
+**확인 (tycoon)**: EditMode 1029 통과, 3번 슬롯 플레이 (인구 줄 끝 "0:35 · ▲ 0/4명"). main = port8 (12 복사 + 5 3-way, 충돌 0) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `LR_OnTimeService` · `_immigrationForecastGrade` = 4 (도시) · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.
+
+
+## M-418. 연구 화면 ⑩-6 — 원격 현장 수리 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30, 모두 추천안): 단추 = 정보 창 수리 줄 아래 · 다시 쓰기 = 게임 시간 · 키 없음 (단추만) · 원격은 해 봄으로 세지 않음.
+
+- 새 파일 `Simulation/RemoteRepairSystem` · `UI/RemoteRepairUi` · 시험 `RemoteFieldRepairTests` 5
+- `ResearchStat.RemoteFieldRepair` (45, ⑧부터 있음) → `StationSimulation.TryRemoteFieldRepair` = 1인칭 현장 수리 완료와 같은 함수 (수리비 × 현장 비율 · 무료 수리권 · 바로 복구), `StationRepairs` 해 봄 기록 인자 (기본 = 지금 그대로), 다시 쓰기 `ResearchExpansionConfig._remoteRepairCooldown` 90초, 세이브 칸 `remote-repair`는 기다리는 중일 때만
+- `SelectionActionsPanel` 수리 줄 아래 한 줄 (실행할 때 코드로 만듦 — 씬 작업 없음), `ResearchNodeCard` 현장 교범 카드 두 줄. main에는 현장 교범 연계 에셋이 없어 (tycoon `LR_FieldManual`) 화면 그대로.
+
+**확인 (tycoon)**: EditMode 1034 통과, 3번 슬롯 플레이 (정보 창 [원격 현장 수리 · 비용 · 바로 복구]). main = port8 (11 복사 + 3 3-way, 충돌 0) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `LR_FieldManual` "(준비 중)" 뗌 · `_remoteRepairCooldown` 값 · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.
+
+
+## M-419. 연구 화면 ⑩-7 — 방어 목표 우선순위 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30): 운석 쪽은 차례만 (격추 확률 그대로) · 큰 것 먼저 = 방패 발생기 → 함교 · 기함 파츠 = 주포 → 방패 → 격납고 → 엔진 → 함교 · 노림 표시 = 정보 창 + 습격 창 줄 **+ 3D 조준 테 (다음 M에서)**.
+
+- 새 파일 `Simulation/DefensePriority` · `Simulation/DefensePrioritySystem` · `UI/DefensePriorityUi` · 시험 `DefensePriorityTests` 6
+- `ResearchStat.DefensePriorityRules` = **53** (main 열거도 53), `RaidFleetSystem` 반격 대상 (규칙 없음 = 옛 길 · 난수 순서 그대로) · `StationMeteors` · `DefenseSystem` 튕김 · 격벽 차례, `SelectionActionsPanel` · `RaidFleetPanel` "노림" 줄, 무료 몫 등급 `_defenseTargetGrade` (**main 기본 −1 = 없음**). main에는 요격 교범 에셋이 없어 (tycoon `LR_InterceptManual`) 규칙 그대로.
+
+**확인 (tycoon)**: EditMode 1040 통과, 3번 슬롯 플레이 (기함 습격 → 습격 창 · 포탑 정보 창 노림 줄). main = port8 (18 복사 + 4 3-way, 충돌 0) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `LR_InterceptManual` · `_defenseTargetGrade` = 6 (대륙) · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.
+
+
+## M-420. 연구 화면 ⑩-7 후속 — 3D 조준 테 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30): 노림 표시에 3D 조준 테 · 기본 기함 (파츠 무작위) = 살아 있는 파츠마다 옅은 작은 테 · 반격할 포탑 없음 = 테 숨김 + 습격 창 · 포탑 정보 창 "반격할 포탑 없음".
+
+- `Building/RaidFleetView` 조준 테 (빌보드 고리 · 호 넷 · 돎 · 밝기 숨쉬기 — 기존 `_flashMaterial` + MaterialPropertyBlock, 새 셰이더 · 에셋 · 씬 변경 없음, 바깥 궤도 카메라에서만), 대상 = `RingTargetsFor` = 노림 줄과 같음, `DefensePriority.CanCounter` · `TurretCount`, `DefensePriorityUi` 두 줄 글, 개발 메뉴 로그. 무료 몫 등급 (`_defenseTargetGrade`, main 기본 −1) 전이면 테 없음 → main 화면 그대로.
+
+**확인 (tycoon)**: EditMode 1041 통과 (DefensePriorityTests 7). main = port8 (5 복사, 모두 같은 판) + csc 컴파일. 테 크기 · 굵기 · 밝기 화면 확인은 남음.
+
+## M-421. 연구 화면 ⑩-8 — 명소 등록 · 정거장 행사 + 고른 모듈 정보 글 줄바꿈 (2026-12-01, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30): 연구 둘로 나눔 (명소 등록 = 해 봄형 · 탄 탈것 종류마다 이민선 승객 +1 / 정거장 행사 = 문화 센터 계통 모듈 가동형 · 명소 등록 뒤), 명소 = 드론 정비창 · 요새 포대, 행사 중 예보가 뜨면 바로 끝, 바깥 연출 = 있는 불꽃 · 드론 쇼를 세게 (소리 없음).
+
+- 새 `ResearchStat` 둘 (끝에 덧붙임): `StationEvents` = 54 · `ImmigrantPerRide` = 55. 새 파일 `Simulation/LandmarkEventSystem` (판정 · 명령 · 틱 · 세이브 + 탈것 기록 · 승객) · `UI/LandmarkEventUi` · 시험 `LandmarkEventTests` 10.
+- 연계 연구 공통 칸 둘: `LinkedResearchData._lineModules` (계통 — 이 중 하나가 가동이면 가동으로 셈) · `_afterLinked` (선행 — 끝나기 전 = `PreviousTierMissing` · 대기열은 조건 기다림). 옛 에셋은 둘 다 비어 있어 판정 그대로.
+- 탈것 기록: 탑승 순간 `InteriorMode`가 그 방 모듈을 `ride:2:<모듈 에셋 이름>` 키로 남김 (명소 등록 연구가 있는 판에서만). 승객 + = `ImmigrationSystem.PassengersFor` 끝에 정수로 (예보 ⑩-5와 실제 도착이 같은 값).
+- 정보 창: 명소 정보 창 수리 줄 아래 (파손이면 원격 현장 수리 줄 아래) [정거장 행사 열기] 한 줄, 행사 중 = 상태 줄 + 흐린 단추, 쉬는 명소 = 가동률 · 생산 · 수리 슬롯 0. 연출 = `FireworkFx.Festival` · `DroneShowFx.Festival` (켜고 끄기 = `StationController`, 새 셰이더 · 에셋 없음).
+- **고른 모듈 정보 글 줄바꿈** (`SelectionActionsPanel` 시작 때 `_title` = 줄바꿈): 화면 확인에서 ⑩-4 "꺼짐 · 전력 배분 (… 다시 켜져요)" 줄이 창 오른쪽 밖으로 넘쳐 자원 창을 덮었음. 세로 레이아웃 그룹이 글 높이를 정하므로 긴 줄은 두 줄 + 창이 아래로 늘어남 (장갑 파손 · 비상 연결 같은 옛 긴 줄도 함께). 서사판 화면에도 같은 효과.
+- main = 판 데이터 (`ResearchExpansionConfig` 명소 목록 · 연계 에셋)가 없어 명소 등록 · 정거장 행사가 꺼진 채 → 결과 · 세이브 · 봇 그대로 (끈 상태 시험 `Off_SameTimeseries_NoSaveState`).
+
+**확인 (tycoon 72786785)**: EditMode 1052 통과. 3번 슬롯 화면 확인 (연구 카드 둘 · 행사 단추 · 행사 중 상태 · 드론 쇼 세게 · 이민선 승객 "(명소 +N)"). 화면 확인에서 정거장 행사 줄을 5로 고정 (tycoon 메뉴 데이터만 — main 영향 없음). main = port18 (고친 공통 24 + 새 3, 3-way 6) + csc 컴파일 (main_rt · Editor · Tests 오류 0).
+
+## M-422. ⑩ 화면 확인 답 반영 — 연구 카드 · 건설 바 · 탭 진한 판, 조준 테 조준점, "해 봄" → "체험" (2026-12-01, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-12-01, ⑩-8 화면 확인 뒤): 연구 화면 카드 = 꽉 찬 진한 바탕 · 조준 테 = "크기를 줄이더라도 조준점을 가져가야 하는 위치를 알려주는 느낌으로" 굵고 밝게 · 기함 실드가 아래 UI를 덮은 듯 보인 것 = 건설 바 · 탭만 진하게 · "해 봄" 표기가 어색 → "체험 완료" 식으로.
+
+- `UI/ResearchNodeCard` `AddSolidBack`: 고정 · 안내 카드 틀 안쪽 (8 px 들임)에 단색 판 (틀 선 아래) — 테크 틀 채움 그림 가운데가 반투명이라 카드 아래 노드 표시가 글 위로 비쳤음.
+- 새 `UI/SolidBacking` (대상 단추의 형제 판 — 바로 앞 순서라 대상 뒤에 그려짐, 자리 · 크기를 따라감, 레이아웃 그룹에서 빠짐) + `UI/BuildMenu` `AddSolidBacks` (바 안쪽 맨 앞 진한 판 · 탭마다 뒤 판). HUD는 화면 덮개라 그리는 순서는 맞았고, 건설 바 바탕 (알파 0.82) · 홀로 단추 그림이 반투명해 밝은 3D가 비쳤던 것. 고른 탭의 밝은 채움은 판 위에 그대로. 나머지 HUD 판 (자원 창 · 추적기 칩 · 알림 카드)은 그대로 (사용자 고른 범위). **서사판 화면에도 같은 효과.**
+- `Building/RaidFleetView` 조준 테: 반지름 = 대상 구 × `RingReach` 0.55 (전 1.08) · 화면 하한 4.5 % (옅은 테 3 %) · 굵기 반지름 14 % (전 6 %) · 밝기 × `RingBoost` 1.4 · 숨쉬기 바닥 0.6 · 호 가운데마다 안쪽 눈금 넷 (`RingTickLength`). 몸체 위에 그리기는 안 함.
+- 연계 연구 화면 글 "해 봄" → "체험": 체험 완료 · 체험 n/m · 체험형 · "직접 체험하면 무료로 켜짐" · 알림 "체험 완료: ○○ 켜짐" / "체험 완료: ○○ · 분야 Lv.N에 닿으면 켜짐" (`ResearchExpansionSystem` · `ResearchActions` · `ResearchNodeCard` · `ResearchNodeGraphic` 범례 · 옛 창 `ResearchView`). 코드 이름 · 주석 · 개발 메뉴 로그는 그대로. 시험 3개 파일 기대 글 함께 (`LinkedEffectsTests` — 켜짐 알림과 대기 알림이 둘 다 "체험 완료:"로 시작해 "닿으면"으로 가름). **서사판이 "해 봄" 글을 따로 쓰는 곳이 있으면 맞출 것.**
+
+**확인 (tycoon b17c0550)**: EditMode 1052 통과. 3번 슬롯 화면 확인 (정거장 행사 카드 "조건" 줄 깨끗 · 조준 테 작은 조준점 · 기함 실드 앞 건설 바 · 탭 안 비침). main = port8 (복사 10 · 3-way 2 · 충돌 0) + csc 컴파일 (main_rt · Editor · Tests 오류 0).

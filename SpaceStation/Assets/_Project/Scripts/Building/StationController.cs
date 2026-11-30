@@ -58,6 +58,8 @@ namespace SpaceStation.Building
             _sim.Resources.Ticked += RefreshWornVisuals;
             _sim.Durability.Maintained += HandleMaintained;
             _sim.ShieldDeflected += HandleShieldDeflected;
+            if (_sim.PowerPriority != null)
+                _sim.PowerPriority.ShedChanged += HandleShedChanged; // 연구 화면 ⑩-4 전력 배분으로 꺼짐 · 다시 켜짐 = 멈춤 모습 (끊김과 같음)
             // 12-3b: 합성 중인 재료의 모습은 SynthesisFx(비행 고리 · 기계팔 · 잘라내기)가 맡음 — 모듈 뷰 자체 표시는 없음 (사용자 결정)
         }
 
@@ -79,6 +81,8 @@ namespace SpaceStation.Building
             _sim.Resources.Ticked -= RefreshWornVisuals;
             _sim.Durability.Maintained -= HandleMaintained;
             _sim.ShieldDeflected -= HandleShieldDeflected;
+            if (_sim.PowerPriority != null)
+                _sim.PowerPriority.ShedChanged -= HandleShedChanged;
         }
 
         /// <summary>
@@ -117,8 +121,38 @@ namespace SpaceStation.Building
                 SetDamageVisual(module, info.IsRepairing ? ModuleDamageVisual.Repairing : ModuleDamageVisual.Damaged);
         }
 
+        // 연구 화면 ⑩-8 정거장 행사: 행사 중인 명소의 바깥 연출 (박격포대 불꽃 · 드론 쇼)을 세게 — 명소가 바뀔 때만 컴포넌트를 찾음 (매 프레임은 참조 비교만)
+        private ModuleInstance _festivalVenue;
+        private ModuleView _festivalView;
+
+        private void UpdateFestival()
+        {
+            var venue = _sim != null && _sim.LandmarkEvents != null ? _sim.LandmarkEvents.Venue : null;
+            if (venue == _festivalVenue && (venue == null || _festivalView != null))
+                return; // 그대로 (뷰가 다시 만들어지면 _festivalView가 null이 되어 다시 붙임)
+            SetFestival(_festivalView, false);
+            _festivalVenue = venue;
+            _festivalView = null;
+            if (venue != null && TryGetView(venue, out var view) && view != null)
+            {
+                _festivalView = view;
+                SetFestival(view, true);
+            }
+        }
+
+        private static void SetFestival(ModuleView view, bool on)
+        {
+            if (view == null)
+                return;
+            foreach (var fw in view.GetComponentsInChildren<FireworkFx>(true))
+                fw.Festival = on;
+            foreach (var ds in view.GetComponentsInChildren<DroneShowFx>(true))
+                ds.Festival = on;
+        }
+
         private void Update()
         {
+            UpdateFestival(); // 연구 화면 ⑩-8 정거장 행사 (행사가 없으면 참조 비교만)
             UpdateBlinking(); // 연구 화면 ⑧ 비상 연결 (유예 중인 모듈이 없으면 바로 돌아옴)
             if (_damageHold.Count == 0)
                 return;
@@ -255,6 +289,12 @@ namespace SpaceStation.Building
         {
             if (_views.TryGetValue(module, out var view))
                 ApplyPowerLook(module, view); // 유예 끝 = 지금처럼 비활성 모습 (깜빡임 끝)
+        }
+
+        private void HandleShedChanged(ModuleInstance module, bool shed)
+        {
+            if (_views.TryGetValue(module, out var view) && view != null)
+                ApplyPowerLook(module, view); // ⑩-4 꺼짐 = 멈춤 모습, 다시 켜짐 = 평소 (정보 창은 "꺼짐 · 전력 배분"으로 구분)
         }
 
         // ---------------- 연구 화면 ⑧ 비상 연결 깜빡임 (사용자 결정 2026-11-30 "3D 모듈 밝기 깜빡임") ----------------

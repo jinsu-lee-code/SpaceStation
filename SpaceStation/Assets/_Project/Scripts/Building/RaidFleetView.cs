@@ -14,7 +14,10 @@ namespace SpaceStation.Building
     /// - 정찰선 = 꺾이면 바로 부서짐 (앞뒤 토막 · 날개가 흩어짐) / 호위함 = 손상 1단계 연기 → 2단계 불 + 날개 하나가 떨어져 나감 → 꺾이면 폭발 · 토막 /
     ///   기함 = 파츠가 꺾이면 그 자리 폭발 · 불 · 연기 · 어두워짐 (방패 발생기가 살아 있는 동안 방패 막), 함교가 꺾이면 잇따른 폭발 뒤 토막이 흩어짐.
     /// - 포격탄이 날아오면 함선 포구 섬광 + 궤적, 함선이 깎이면 맞은 자리 불꽃.
-    /// 판정은 바꾸지 않음 (<see cref="RaidFleetSystem"/>을 읽기만). 시간은 게임 시간.
+    /// - 포탑 노림 조준 테 (연구 화면 ⑩-7 후속, 사용자 결정 2026-11-30): 노림 글이 보이는 판 (무료 등급 · 요격 교범)에서 습격 중 포탑 반격이 지금 노리는 함선 · 기함 파츠에
+    ///   화면을 향하는 고리 (틈 넷이 천천히 돎 + 밝기 숨쉬기 — 색만으로 구분하지 않음), 대상이 바뀌면 미끄러져 옮겨 감 · 습격이 끝나면 사라짐 (<see cref="RingTargetsFor"/>).
+    ///   기본 기함 "파츠 무작위" = 살아 있는 파츠마다 옅은 작은 테 (꺾이면 그 테가 사라짐) · 반격할 포탑 (가동률 &gt; 0)이 없으면 숨김 (사용자 결정 2026-11-30).
+    /// 판정은 바꾸지 않음 (<see cref="RaidFleetSystem"/>을 읽기만). 시간은 게임 시간 (조준 테만 화면 시간 — 배속 · 멈춤과 상관없이 같은 빠르기).
     /// </summary>
     public sealed class RaidFleetView : MonoBehaviour
     {
@@ -40,6 +43,10 @@ namespace SpaceStation.Building
         [SerializeField, Min(2f)] private float _escortRatio = 5f;
         [SerializeField, Min(2f)] private float _scoutRatio = 12f;
         [SerializeField, Min(0f)] private float _standOff = 8f;
+        [Header("포탑 노림 조준 테 (⑩-7 — 재질 = 위 섬광 재질 재사용, 밝기 = MaterialPropertyBlock)")]
+        [SerializeField, ColorUsage(false, true)] private Color _ringColor = new Color(1.7f, 1.95f, 2.3f, 1f);
+        [SerializeField, Min(0f)] private float _ringSpinDegrees = 24f;
+        [SerializeField, Min(0.2f)] private float _ringBreathSeconds = 1.6f;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
@@ -49,6 +56,8 @@ namespace SpaceStation.Building
             public RaidShip Ship;
             public int Index;
             public GameObject Root;
+            /// <summary>가져온 모델 (받침 아래 — 방패 거품 · 연기 · 불은 받침에 붙으므로 모델만 재면 함선 크기).</summary>
+            public Transform Model;
             public readonly Dictionary<string, Transform> Parts = new Dictionary<string, Transform>();
             public float Length;
             public Vector3 Home;
@@ -73,6 +82,30 @@ namespace SpaceStation.Building
         private MaterialPropertyBlock _block;
         private OrbitCameraController _camera;
         private float _cameraMax = -1f;
+
+        // 조준 테 (⑩-7)
+        private const int RingArcs = 4;
+        private const int RingSteps = 14;
+        private const float RingGapDegrees = 26f;
+        /// <summary>테 반지름 = 대상을 감싸는 구 × 이 값 (2026-12-01 1.08 → 0.55: 대상을 다 감싸는 큰 테 대신 노릴 자리를 짚는 조준점).</summary>
+        public const float RingReach = 0.55f;
+        /// <summary>테 밝기 배율 (2026-12-01: 실드 돔 안에서 옅었음 — 직렬화된 색 값은 그대로 두고 곱함).</summary>
+        public const float RingBoost = 1.4f;
+        /// <summary>조준 눈금: 호 가운데마다 안쪽으로 뻗는 짧은 눈금 (반지름 대비 길이) — 가운데가 노릴 자리라는 것을 모양으로.</summary>
+        public const float RingTickLength = 0.42f;
+        private Camera _viewCam;
+        private readonly List<RingVis> _rings = new List<RingVis>();
+        private readonly List<RingTarget> _ringWant = new List<RingTarget>();
+        private readonly List<Transform> _ringAnchors = new List<Transform>();
+        private readonly List<bool> _ringAnchorFaint = new List<bool>();
+        private readonly List<bool> _ringUsed = new List<bool>();
+        private readonly List<bool> _ringTaken = new List<bool>();
+        private MaterialPropertyBlock _ringBlock;
+        private readonly List<Vector3> _ringVerts = new List<Vector3>();
+        private readonly List<Color> _ringColors = new List<Color>();
+        private readonly List<Vector2> _ringUv = new List<Vector2>();
+        private readonly List<int> _ringTris = new List<int>();
+        private float _ringSpin, _ringNextPick;
 
         /// <summary>지금 떠 있는 함선 루트 (포수 의자 조준 · 확인용, 꺾인 것 제외).</summary>
         public IEnumerable<(RaidShip Ship, int Index, Transform Root)> LiveShips
@@ -120,11 +153,14 @@ namespace SpaceStation.Building
             }
             _block = new MaterialPropertyBlock();
             _camera = FindFirstObjectByType<OrbitCameraController>();
+            _viewCam = _camera != null ? _camera.GetComponent<Camera>() : null;
             _raid.PartDestroyed += HandlePart;
             _raid.Ended += HandleEnded;
             _meteorFx = FindFirstObjectByType<MeteorFx>();
             if (_meteorFx != null)
                 _meteorFx.Launched += HandleLaunched;
+            RenderPipelineManager.beginCameraRendering += HandleBeginCamera;
+            RenderPipelineManager.endCameraRendering += HandleEndCamera;
         }
 
         private void OnDestroy()
@@ -136,6 +172,11 @@ namespace SpaceStation.Building
             }
             if (_meteorFx != null)
                 _meteorFx.Launched -= HandleLaunched;
+            RenderPipelineManager.beginCameraRendering -= HandleBeginCamera;
+            RenderPipelineManager.endCameraRendering -= HandleEndCamera;
+            foreach (var r in _rings)
+                if (r.Mesh != null)
+                    Destroy(r.Mesh);
         }
 
         private void Update()
@@ -164,6 +205,9 @@ namespace SpaceStation.Building
                 TrackDamage(s);
             }
         }
+
+        /// <summary>조준 테는 함선이 움직인 뒤 (같은 프레임) 따라감 — 화면 시간 (배속 · 멈춤과 상관없이 같은 빠르기로 돌고 숨쉼).</summary>
+        private void LateUpdate() => UpdateRing(Time.unscaledDeltaTime);
 
         /// <summary>습격 중에는 카메라가 함대까지 물러날 수 있게 (끝나면 원래 최대 거리).</summary>
         private void FitCamera(bool raid)
@@ -202,7 +246,7 @@ namespace SpaceStation.Building
                 model.name = prefab.name;
                 model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * model.transform.localRotation;
                 model.transform.position += root.transform.position - RenderCenter(model);
-                var vis = new ShipVis { Ship = ship, Index = i, Root = root, LastHp = ship.Hp, Stage = ship.DamageStage, Phase = i * 1.7f };
+                var vis = new ShipVis { Ship = ship, Index = i, Root = root, Model = model.transform, LastHp = ship.Hp, Stage = ship.DamageStage, Phase = i * 1.7f };
                 foreach (Transform t in model.GetComponentsInChildren<Transform>(true))
                     if (t.name.StartsWith("Part_"))
                     {
@@ -556,6 +600,414 @@ namespace SpaceStation.Building
                     }
                 r.SetPropertyBlock(_block);
             }
+        }
+
+        // ---------------- 포탑 노림 조준 테 (⑩-7 후속, 사용자 결정 2026-11-30) ----------------
+
+        /// <summary>
+        /// 조준 테 하나가 붙을 곳: 함선 번호 (<see cref="RaidFleetSystem.Ships"/>) + 기함 파츠 (OnPart 아니면 함선 전체).
+        /// Faint = 옅은 작은 테 (기본 기함 "파츠 무작위" — 맞을 수 있는 살아 있는 파츠마다 하나), 아니면 큰 테 하나 (규칙 · 함교 · 함선 전체).
+        /// </summary>
+        public struct RingTarget
+        {
+            public int Ship;
+            public bool OnPart;
+            public RaidPartKind Part;
+            public bool Faint;
+        }
+
+        /// <summary>
+        /// 조준 테 대상 (순수 — 시험 DefensePriorityTests, into를 비우고 채워 돌려줌): 습격 중 · 노림 글이 보이는 판 (<see cref="DefensePriority.Shown"/> = 무료 등급 또는 요격 교범) ·
+        /// 반격할 포탑이 있음 (<see cref="DefensePriority.CanCounter"/>)이면 포탑 반격이 지금 노리는 대상 (<see cref="RaidFleetSystem.CounterTargetNow"/> — 습격 창 · 포탑 정보 창 노림 줄과 같은 것):
+        /// 기본 기함 "파츠 무작위" = 살아 있는 파츠마다 옅은 테 (파츠 차례), 그 밖 = 큰 테 하나. 그 밖 = 비어 있음 (숨김). 읽기만 (난수 · 상태 그대로).
+        /// </summary>
+        public static List<RingTarget> RingTargetsFor(StationSimulation sim, List<RingTarget> into)
+        {
+            into.Clear();
+            var raid = sim != null ? sim.RaidFleet : null;
+            if (raid == null || !raid.Active || !DefensePriority.Shown(sim) || !DefensePriority.CanCounter(sim))
+                return into;
+            var t = raid.CounterTargetNow;
+            if (!t.Valid || t.Ship >= raid.Ships.Count)
+                return into;
+            if (t.RandomPart)
+            {
+                foreach (var p in raid.Ships[t.Ship].Parts)
+                    if (p.Alive)
+                        into.Add(new RingTarget { Ship = t.Ship, OnPart = true, Part = p.Kind, Faint = true });
+                return into;
+            }
+            into.Add(new RingTarget { Ship = t.Ship, OnPart = t.HasPart, Part = t.HasPart ? t.Part : RaidPartKind.Bridge });
+            return into;
+        }
+
+        /// <summary>테 하나 (붙은 대상 · 가운데 · 크기 · 나타남 · 큰 테 / 옅은 테 사이).</summary>
+        private sealed class RingVis
+        {
+            public GameObject Go;
+            public MeshRenderer Renderer;
+            public Mesh Mesh;
+            public Transform On;
+            public bool Faint;
+            public bool Shown;
+            public readonly List<Renderer> Meshes = new List<Renderer>();
+            public Vector3 Center;
+            public float Radius, Reach, MeshWidth = -1f, Fade;
+            /// <summary>1 = 큰 테, 0 = 옅은 작은 테 (바뀔 때 부드럽게).</summary>
+            public float Weight = 1f;
+        }
+
+        /// <summary>지금 테 (개발 메뉴 기록용): 붙은 대상 이름 · 반지름 · 옅음, 없으면 "없음".</summary>
+        public string RingDebug
+        {
+            get
+            {
+                var sb = new System.Text.StringBuilder();
+                foreach (var r in _rings)
+                {
+                    if (!r.Shown || r.On == null)
+                        continue;
+                    if (sb.Length > 0)
+                        sb.Append(" · ");
+                    sb.Append($"{r.On.name} (반지름 {r.Radius:0.0}{(r.Faint ? " · 옅음" : "")} · 나타남 {r.Fade:0.00})");
+                }
+                return sb.Length > 0 ? sb.ToString() : "없음";
+            }
+        }
+
+        /// <summary>대상 고르기 (0.2초마다 — 반격할 포탑 판정이 모듈 전체를 훑으므로 매 프레임 X) · 테마다 따라가기 · 돌기 · 숨쉬기.</summary>
+        private void UpdateRing(float dt)
+        {
+            if (_viewCam == null)
+                _viewCam = Camera.main;
+            if (Time.unscaledTime >= _ringNextPick)
+            {
+                _ringNextPick = Time.unscaledTime + 0.2f;
+                PickRings();
+            }
+            bool any = false;
+            foreach (var r in _rings)
+                any |= StepRing(r, dt);
+            if (!any)
+                return;
+            _ringSpin = Mathf.Repeat(_ringSpin + _ringSpinDegrees * dt, 360f);
+            float breath = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f / Mathf.Max(0.2f, _ringBreathSeconds));
+            foreach (var r in _rings)
+            {
+                if (!r.Shown || r.Renderer == null)
+                    continue;
+                // 숨쉬기 = 모든 테가 같은 박자, 옅은 테 = 큰 테 밝기의 45 % (2026-12-01 더 밝게: 바닥 0.4 → 0.6 · 전체 × RingBoost — 실드 돔 안에서도 보이게)
+                float glow = Mathf.Lerp(0.6f, 1f, breath) * r.Fade * Mathf.Lerp(0.45f, 1f, r.Weight) * RingBoost;
+                _ringBlock.SetColor(BaseColorId, new Color(_ringColor.r * glow, _ringColor.g * glow, _ringColor.b * glow, 1f));
+                r.Renderer.SetPropertyBlock(_ringBlock);
+                if (_viewCam != null)
+                    PoseRing(r, _viewCam);
+            }
+        }
+
+        /// <summary>
+        /// 대상마다 테를 맞춤: ① 같은 대상에 이미 붙은 테는 그대로 (큰 테 ↔ 옅은 테만 바뀜) ② 남은 대상 = 대상을 잃은 (아직 보이는) 테가 미끄러져 옮겨 감 (1.3배 벌어졌다 조여 듦),
+        /// 없으면 새 테 (1.8배에서 조여 듦) ③ 대상이 없어진 테 (꺾인 파츠 · 습격 끝 · 등급 전 · 반격할 포탑 없음) = 0.25초에 사라짐.
+        /// </summary>
+        private void PickRings()
+        {
+            RingTargetsFor(_station != null ? _station.Simulation : null, _ringWant);
+            _ringAnchors.Clear();
+            _ringAnchorFaint.Clear();
+            foreach (var w in _ringWant)
+            {
+                var a = RingAnchor(w);
+                if (a != null && !_ringAnchors.Contains(a))
+                {
+                    _ringAnchors.Add(a);
+                    _ringAnchorFaint.Add(w.Faint);
+                }
+            }
+            _ringUsed.Clear();
+            for (int i = 0; i < _rings.Count; i++)
+                _ringUsed.Add(false);
+            _ringTaken.Clear();
+            for (int i = 0; i < _ringAnchors.Count; i++)
+            {
+                int found = -1;
+                for (int j = 0; j < _rings.Count && found < 0; j++)
+                    if (!_ringUsed[j] && _rings[j].On != null && _rings[j].On == _ringAnchors[i])
+                        found = j;
+                if (found >= 0)
+                {
+                    _ringUsed[found] = true;
+                    _rings[found].Faint = _ringAnchorFaint[i];
+                }
+                _ringTaken.Add(found >= 0);
+            }
+            for (int i = 0; i < _ringAnchors.Count; i++)
+            {
+                if (_ringTaken[i])
+                    continue;
+                int pick = -1;
+                for (int j = 0; j < _rings.Count && pick < 0; j++) // 대상을 잃은 (보이는) 테부터 — 미끄러져 옮겨 감
+                    if (!_ringUsed[j] && _rings[j].Shown)
+                        pick = j;
+                for (int j = 0; j < _rings.Count && pick < 0; j++) // 쉬는 테
+                    if (!_ringUsed[j])
+                        pick = j;
+                if (pick < 0)
+                {
+                    _rings.Add(new RingVis());
+                    _ringUsed.Add(false);
+                    pick = _rings.Count - 1;
+                }
+                _ringUsed[pick] = true;
+                Attach(_rings[pick], _ringAnchors[i], _ringAnchorFaint[i]);
+            }
+            for (int j = 0; j < _rings.Count; j++)
+                if (!_ringUsed[j])
+                    _rings[j].On = null;
+        }
+
+        private static void Attach(RingVis r, Transform anchor, bool faint)
+        {
+            bool glide = r.Shown && r.Fade > 0f;
+            r.On = anchor;
+            r.Faint = faint;
+            r.Meshes.Clear();
+            foreach (var m in anchor.GetComponentsInChildren<Renderer>())
+                if (m is MeshRenderer || m is SkinnedMeshRenderer)
+                    r.Meshes.Add(m);
+            if (glide)
+                r.Radius *= 1.3f; // 옮겨 갈 때 한 번 벌어졌다 조여 듦 (다시 겨눔 — 색 대신 움직임으로)
+            else
+                r.Shown = false; // 새로 나타남 (StepRing이 처음 자리 · 크기를 잡음)
+        }
+
+        /// <summary>테 하나 따라가기 (대상 가운데 · 크기 · 굵기) · 나타남 / 사라짐. 보이면 true.</summary>
+        private bool StepRing(RingVis r, float dt)
+        {
+            if (r.On != null && TargetBounds(r, out var b) && EnsureRing(r))
+            {
+                float reach = b.extents.magnitude; // 대상을 감싸는 구
+                float screen = ScreenUnit(_viewCam, b.center);
+                // 조준점 (2026-12-01 사용자: "크기를 줄이더라도 조준점을 가져가야 하는 위치를 알려주는 느낌") = 대상 가운데에 작게 —
+                // 대상을 다 감싸지 않음 (구의 RingReach배). 작은 파츠도 멀리서 보이게 화면 높이 반의 4.5 % · 옅은 테 3 % 아래로 안 작아짐
+                float radius = Mathf.Max(reach * RingReach, screen * (r.Faint ? 0.03f : 0.045f));
+                if (!r.Shown)
+                {
+                    r.Center = b.center;
+                    r.Radius = radius * 1.8f; // 처음 = 크게 시작해 조여 듦
+                    r.Reach = reach;
+                    r.Fade = 0f;
+                    r.Weight = r.Faint ? 0f : 1f;
+                }
+                r.Shown = true;
+                float k = 1f - Mathf.Exp(-9f * dt);
+                r.Center = Vector3.Lerp(r.Center, b.center, k);
+                r.Radius = Mathf.Lerp(r.Radius, radius, k);
+                r.Reach = Mathf.Lerp(r.Reach, reach, k);
+                r.Fade = Mathf.MoveTowards(r.Fade, 1f, dt * 4f);
+                r.Weight = Mathf.MoveTowards(r.Weight, r.Faint ? 0f : 1f, dt * 3f);
+                // 굵기 (2026-12-01 더 굵게): 큰 테 = 반지름 14 % · 화면 높이 반 1.3 % 아래로 안 가늘어짐, 옅은 테 = 8 % · 0.7 % (가늘지만 가는 선 X)
+                float width = Mathf.Lerp(Mathf.Max(r.Radius * 0.08f, screen * 0.007f), Mathf.Max(r.Radius * 0.14f, screen * 0.013f), r.Weight);
+                float ratio = Mathf.Clamp(width / Mathf.Max(1e-3f, r.Radius), 0.03f, 0.35f);
+                if (Mathf.Abs(ratio - r.MeshWidth) > 0.004f)
+                    BuildRingMesh(r, ratio);
+            }
+            else if (r.Shown)
+            {
+                r.Fade = Mathf.MoveTowards(r.Fade, 0f, dt * 4f);
+                if (r.Fade <= 0f)
+                {
+                    r.Shown = false;
+                    r.On = null;
+                }
+            }
+            return r.Shown;
+        }
+
+        /// <summary>테를 붙일 곳: 파츠면 그 파츠 (모델에 없으면 큰 테 = 함선 · 옅은 테 = 건너뜀), 아니면 함선 모델.</summary>
+        private Transform RingAnchor(RingTarget want)
+        {
+            foreach (var s in _ships)
+            {
+                if (s.Index != want.Ship || s.Dead || s.Root == null)
+                    continue;
+                if (want.OnPart && s.Parts.TryGetValue(PartName(want.Part), out var part) && part != null)
+                    return part;
+                if (want.Faint)
+                    return null;
+                return s.Model != null ? s.Model : s.Root.transform;
+            }
+            return null;
+        }
+
+        /// <summary>대상 겉 (모델 메시만 — 연기 · 불 · 방패 거품 · 떨어져 나간 날개는 뺌).</summary>
+        private static bool TargetBounds(RingVis r, out Bounds bounds)
+        {
+            bounds = default;
+            bool any = false;
+            foreach (var m in r.Meshes)
+            {
+                if (m == null || !m.transform.IsChildOf(r.On))
+                    continue;
+                if (any)
+                    bounds.Encapsulate(m.bounds);
+                else
+                {
+                    bounds = m.bounds;
+                    any = true;
+                }
+            }
+            return any;
+        }
+
+        /// <summary>그 거리에서 화면 높이 반이 몇 단위인지 (원근 = 거리 × tan(시야각 / 2)).</summary>
+        private static float ScreenUnit(Camera cam, Vector3 at)
+        {
+            if (cam == null)
+                return 0f;
+            if (cam.orthographic)
+                return cam.orthographicSize;
+            float d = Vector3.Dot(at - cam.transform.position, cam.transform.forward);
+            return Mathf.Max(0f, d) * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+        }
+
+        private bool EnsureRing(RingVis r)
+        {
+            if (r.Go != null)
+                return true;
+            var mat = _flashMaterial != null ? _flashMaterial : _trailMaterial; // 새 셰이더 · 재질 없음 (섬광 = URP 입자 Unlit 더하기)
+            if (mat == null)
+                return false;
+            r.Go = new GameObject("RaidTargetRing");
+            r.Go.transform.SetParent(transform, false);
+            r.Mesh = new Mesh { name = "RaidTargetRing" };
+            r.Mesh.MarkDynamic();
+            r.Go.AddComponent<MeshFilter>().sharedMesh = r.Mesh;
+            r.Renderer = r.Go.AddComponent<MeshRenderer>();
+            r.Renderer.sharedMaterial = mat;
+            r.Renderer.shadowCastingMode = ShadowCastingMode.Off;
+            r.Renderer.receiveShadows = false;
+            r.Renderer.lightProbeUsage = LightProbeUsage.Off;
+            r.Renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            r.Renderer.forceRenderingOff = true; // 바깥 궤도 카메라가 그릴 때만 켬 (HandleBeginCamera)
+            r.MeshWidth = -1f;
+            if (_ringBlock == null)
+                _ringBlock = new MaterialPropertyBlock();
+            return true;
+        }
+
+        /// <summary>
+        /// 반지름 1 고리 (가운데 선 기준, 굵기 = ratio): 호 넷 + 틈 넷, 호 끝은 가늘고 옅게 (정점 알파) — 앞뒤 두 면 (재질이 뒷면을 버리므로 어느 쪽에서 봐도 보이게).
+        /// </summary>
+        private void BuildRingMesh(RingVis r, float ratio)
+        {
+            r.MeshWidth = ratio;
+            _ringVerts.Clear();
+            _ringColors.Clear();
+            _ringUv.Clear();
+            _ringTris.Clear();
+            float half = ratio * 0.5f;
+            float span = 360f / RingArcs - RingGapDegrees;
+            for (int a = 0; a < RingArcs; a++)
+            {
+                float start = a * 360f / RingArcs + RingGapDegrees * 0.5f;
+                int first = _ringVerts.Count;
+                for (int i = 0; i <= RingSteps; i++)
+                {
+                    float u = (float)i / RingSteps;
+                    float angle = (start + span * u) * Mathf.Deg2Rad;
+                    var dir = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+                    float taper = Mathf.SmoothStep(0f, 1f, Mathf.Min(u, 1f - u) / 0.22f);
+                    float w = half * Mathf.Lerp(0.35f, 1f, taper);
+                    _ringVerts.Add(dir * (1f - w));
+                    _ringVerts.Add(dir * (1f + w));
+                    var c = new Color(1f, 1f, 1f, taper);
+                    _ringColors.Add(c);
+                    _ringColors.Add(c);
+                    _ringUv.Add(new Vector2(u, 0f));
+                    _ringUv.Add(new Vector2(u, 1f));
+                }
+                for (int i = 0; i < RingSteps; i++)
+                {
+                    int p = first + i * 2;
+                    _ringTris.Add(p); _ringTris.Add(p + 1); _ringTris.Add(p + 2);
+                    _ringTris.Add(p + 1); _ringTris.Add(p + 3); _ringTris.Add(p + 2);
+                    _ringTris.Add(p); _ringTris.Add(p + 2); _ringTris.Add(p + 1);
+                    _ringTris.Add(p + 1); _ringTris.Add(p + 2); _ringTris.Add(p + 3);
+                }
+            }
+            // 조준 눈금 (2026-12-01): 호 가운데마다 안쪽으로 짧은 눈금 — 바깥 = 굵고 밝게, 안쪽 끝 = 가늘고 옅게 (가운데가 노릴 자리)
+            for (int a = 0; a < RingArcs; a++)
+            {
+                float angle = (a * 360f / RingArcs + 180f / RingArcs) * Mathf.Deg2Rad;
+                var dir = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+                var side = new Vector3(-dir.y, dir.x, 0f);
+                var outer = dir * (1f - half * 0.5f);
+                var inner = dir * Mathf.Max(0.12f, 1f - half - RingTickLength);
+                float wOut = half * 0.9f, wIn = half * 0.35f;
+                int p = _ringVerts.Count;
+                _ringVerts.Add(outer - side * wOut);
+                _ringVerts.Add(outer + side * wOut);
+                _ringVerts.Add(inner - side * wIn);
+                _ringVerts.Add(inner + side * wIn);
+                var cOut = new Color(1f, 1f, 1f, 1f);
+                var cIn = new Color(1f, 1f, 1f, 0.55f);
+                _ringColors.Add(cOut);
+                _ringColors.Add(cOut);
+                _ringColors.Add(cIn);
+                _ringColors.Add(cIn);
+                _ringUv.Add(new Vector2(0.5f, 0f));
+                _ringUv.Add(new Vector2(0.5f, 1f));
+                _ringUv.Add(new Vector2(0.5f, 0f));
+                _ringUv.Add(new Vector2(0.5f, 1f));
+                _ringTris.Add(p); _ringTris.Add(p + 1); _ringTris.Add(p + 2);
+                _ringTris.Add(p + 1); _ringTris.Add(p + 3); _ringTris.Add(p + 2);
+                _ringTris.Add(p); _ringTris.Add(p + 2); _ringTris.Add(p + 1);
+                _ringTris.Add(p + 1); _ringTris.Add(p + 2); _ringTris.Add(p + 3);
+            }
+            r.Mesh.Clear();
+            r.Mesh.SetVertices(_ringVerts);
+            r.Mesh.SetColors(_ringColors);
+            r.Mesh.SetUVs(0, _ringUv);
+            r.Mesh.SetTriangles(_ringTris, 0);
+            r.Mesh.RecalculateBounds();
+        }
+
+        /// <summary>
+        /// 화면을 향하게 (카메라와 같은 회전 = 화면에서 늘 동그라미) + 틈이 돎 (모든 테가 같이). 대상 앞 (카메라 쪽 감싸는 구 겉)으로 당겨 선체에 가리지 않게 하고,
+        /// 당긴 만큼 줄여 화면 크기는 그대로.
+        /// </summary>
+        private void PoseRing(RingVis r, Camera cam)
+        {
+            var eye = cam.transform.position;
+            var to = eye - r.Center;
+            float d = to.magnitude;
+            float off = d > 1e-3f ? Mathf.Min(r.Reach, d * 0.5f) : 0f;
+            float shrink = !cam.orthographic && d > 1e-3f ? (d - off) / d : 1f;
+            var pos = d > 1e-3f ? r.Center + to * (off / d) : r.Center;
+            r.Go.transform.SetPositionAndRotation(pos, cam.transform.rotation * Quaternion.Euler(0f, 0f, _ringSpin));
+            r.Go.transform.localScale = Vector3.one * (r.Radius * shrink / Mathf.Max(1e-4f, transform.lossyScale.x));
+        }
+
+        /// <summary>바깥 궤도 카메라 (+ 편집기 씬 뷰)가 그릴 때만 테를 켬 — 창 너머 · 포수 의자 화면은 사람이 겨누는 곳이라 안 그림 (1인칭 화면엔 노림 글도 없음).</summary>
+        private void HandleBeginCamera(ScriptableRenderContext context, Camera cam)
+        {
+            bool mine = cam != null && (cam == _viewCam || cam.cameraType == CameraType.SceneView);
+            foreach (var r in _rings)
+            {
+                if (r.Renderer == null)
+                    continue;
+                bool show = mine && r.Shown;
+                if (show)
+                    PoseRing(r, cam);
+                r.Renderer.forceRenderingOff = !show;
+            }
+        }
+
+        private void HandleEndCamera(ScriptableRenderContext context, Camera cam)
+        {
+            foreach (var r in _rings)
+                if (r.Renderer != null)
+                    r.Renderer.forceRenderingOff = true;
         }
 
         // ---------------- 포수 의자 (X1d) ----------------

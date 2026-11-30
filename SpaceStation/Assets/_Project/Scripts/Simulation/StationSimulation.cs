@@ -24,6 +24,11 @@ namespace SpaceStation.Simulation
         public ResidentConfig Residents;
         /// <summary>주민 이름·특성 난수 [0, 1). null이면 시스템 난수 (이벤트 난수 순서와 분리).</summary>
         public Func<float> ResidentRandom01;
+        /// <summary>
+        /// 연구 화면 ⑩-5: 주민 이름·특성 난수를 복사할 수 있는 난수로 (시험이 씨앗을 줄 때 — 있으면 <see cref="ResidentRandom01"/>보다 먼저, 명단에만).
+        /// 둘 다 null이면 시뮬레이션이 씨앗 없는 <see cref="CopyableRandom"/>을 만듦 (System.Random과 같은 수열) → 이민선 예보가 복사본으로 승객 특성을 미리 굴림.
+        /// </summary>
+        public CopyableRandom ResidentRng;
         /// <summary>12-3 합성 레시피 (null이면 합성 시스템 없음 = 이전과 같은 결과).</summary>
         public IReadOnlyList<RecipeData> Recipes;
         /// <summary>12-3c 등급 위기(유성우 등) 전용 난수 [0, 1). null이면 시스템 난수 (이벤트 난수 순서와 분리, 봇은 시드 고정).</summary>
@@ -269,6 +274,14 @@ namespace SpaceStation.Simulation
         public ResearchExpansionSystem ResearchExpansion { get; }
         /// <summary>연구 화면 ⑦ 대피 훈련 (다리 — 연구 확장 설정이 없으면 null, 마치지 않았으면 아무것도 안 함).</summary>
         public EvacuationSystem Evacuation { get; }
+        /// <summary>연구 화면 ⑩-4 전력 배분 우선순위 (연구 확장 설정이 없으면 null — 차례대로 끄기를 고르지 않았으면 아무것도 안 함 = 지금 그대로).</summary>
+        public PowerPrioritySystem PowerPriority { get; }
+        /// <summary>연구 화면 ⑩-6 원격 현장 수리 (연구 확장 설정이 없으면 null — 현장 교범을 익히지 않았으면 아무것도 안 함 = 지금 그대로, 저장 칸 없음).</summary>
+        public RemoteRepairSystem RemoteRepair { get; }
+        /// <summary>연구 화면 ⑩-7 방어 목표 규칙 (연구 확장 설정이 없으면 null — 요격 교범을 익히지 않았으면 아무것도 안 함 = 지금 그대로, 저장 칸 없음).</summary>
+        public DefensePrioritySystem DefensePriority { get; }
+        /// <summary>연구 화면 ⑩-8 정거장 행사 (연구 확장 설정이 없으면 null — 정거장 행사를 익히지 않았거나 열지 않았으면 아무것도 안 함 = 지금 그대로, 저장 칸 없음 · 명소 등록 탈것 승객도 여기서 셈).</summary>
+        public LandmarkEventSystem LandmarkEvents { get; }
 
         public StationSimulation(StationSimulationSettings settings)
         {
@@ -356,13 +369,17 @@ namespace SpaceStation.Simulation
             if (settings.Residents != null)
             {
                 Func<float> residentRandom = settings.ResidentRandom01;
-                if (residentRandom == null)
+                CopyableRandom residentRng = settings.ResidentRng;
+                if (residentRng == null && residentRandom == null)
+                    residentRng = new CopyableRandom(); // ⑩-5: System.Random()과 같은 수열 (씨앗 = 시각) + 복사 가능 — 이민선 예보가 복사본으로 미리 굴림
+                if (residentRng != null)
                 {
-                    var rng = new Random();
+                    var rng = residentRng;
                     residentRandom = () => (float)rng.NextDouble();
                 }
                 Residents = new ResidentRoster(settings.Residents, residentRandom)
                 {
+                    RandomSource = residentRng, // ⑩-5 이민선 예보 (설정이 난수 함수만 주면 null = 승객 수까지만)
                     Grid = Grid,
                     Connectivity = Connectivity,
                     Running = IsRunning, // 연구 화면 ⑧ 비상 연결 유예 중인 집 · 환경 모듈도 가동
@@ -404,6 +421,17 @@ namespace SpaceStation.Simulation
                 ResearchExpansion = AddSystem(new ResearchExpansionSystem(settings.ResearchExpansion), TickStepNames.Research); // 레벨 연구 바로 뒤
             if (ResearchExpansion != null) // ⑦ 대피 훈련 (다리는 연구 확장에 있음): 인구 계산 전에 임시 거처 — 다리를 마치지 않았으면 아무것도 안 함
                 Evacuation = AddSystem(new EvacuationSystem(_stats.EffectiveHousing), TickStepNames.Needs);
+            if (ResearchExpansion != null) // 연구 화면 ⑩-4 전력 배분: 끄는 판단은 자원 틱 안 (고리), 시스템 틱 = 자원 바로 뒤 알림만 — 차례대로 끄기를 고르지 않았으면 아무것도 안 함
+            {
+                PowerPriority = AddSystem(new PowerPrioritySystem(), TickStepNames.Resources);
+                Resources.PowerShedding = PowerPriority;
+            }
+            if (ResearchExpansion != null) // 연구 화면 ⑩-6 원격 현장 수리: 틱 = 다시 쓰기까지 줄이기만 (맨 뒤 — 쓰기 전엔 아무것도 안 함)
+                RemoteRepair = AddSystem(new RemoteRepairSystem(), null);
+            if (ResearchExpansion != null) // 연구 화면 ⑩-7 방어 목표: 고른 규칙만 (틱 없음 · 맨 뒤) — 요격 교범 전엔 아무것도 안 함
+                DefensePriority = AddSystem(new DefensePrioritySystem(), null);
+            if (ResearchExpansion != null) // 연구 화면 ⑩-8 정거장 행사: 틱 = 행사 남은 시간 · 다시 열기까지 · 예보가 뜨면 일찍 끝 (맨 뒤 — 열기 전엔 아무것도 안 함)
+                LandmarkEvents = AddSystem(new LandmarkEventSystem(), null);
             if (settings.Contact != null)
                 Contact = AddSystem(new ContactSystem(settings.Contact, settings.HazardRandom01), HeatSystem.SystemKey); // 지구급 전에는 아무것도 안 함
             if (Contact != null && settings.Contact.Fleet != null) // REVIEW_1115 6번 단계형 습격 (규칙 '함대 습격'이 열려야 넘겨받음)
@@ -413,6 +441,21 @@ namespace SpaceStation.Simulation
 
         /// <summary>12-3: 합성 중이라 가동이 멈춘 재료인지 (수리 중과 같은 처리).</summary>
         public bool IsHalted(ModuleInstance module) => Synthesis != null && Synthesis.IsHalted(module);
+
+        /// <summary>
+        /// 연구 화면 ⑩-4: 전력 배분 (끄는 차례)으로 꺼 둔 모듈인지 — 전력 · 생산 · 소비 · 가동률 0. 가동 판정 (<see cref="IsRunning"/> — 연결 · 수용 · 저장)은 그대로.
+        /// 차례대로 끄기를 고르지 않았으면 늘 false.
+        /// </summary>
+        public bool IsPowerShed(ModuleInstance module) => PowerPriority != null && PowerPriority.IsShed(module);
+
+        /// <summary>
+        /// 연구 화면 ⑩-8: 정거장 행사로 본래 일을 쉬는 명소 모듈인지 — 가동률 · 생산 · 수리 슬롯 · 연구소 · 센서 0 (전력 · 소비 · 수용 · 저장 · 3D 모습은 그대로).
+        /// 행사를 열지 않았으면 늘 false.
+        /// </summary>
+        public bool IsEventResting(ModuleInstance module) => LandmarkEvents != null && LandmarkEvents.IsResting(module);
+
+        /// <summary>⑩-4 활성 모듈 (자원 틱 목록과 같은 순서 — 전력 배분이 번호로 모듈을 찾음).</summary>
+        internal IReadOnlyList<ModuleInstance> ActiveModuleInstances => _stats.ActiveInstances;
 
         /// <summary>세이브 · 전시용 모듈 정의 찾기: 등급 해금 목록 → 12-3 레시피 결과(진화 모듈). 없으면 null.</summary>
         public ModuleData FindModuleData(string assetName)
@@ -844,6 +887,18 @@ namespace SpaceStation.Simulation
 
         /// <summary>11-17 내부 현장 수리 완료: 비용을 내고 수리 슬롯 · 시간 없이 바로 복구 (손상 지점을 다 고친 뒤 부름).</summary>
         public RepairResult TryFieldRepair(ModuleInstance module) => _repairs.TryFieldRepair(module);
+
+        /// <summary>연구 화면 ⑩-6: 현장 수리 완료와 같은 결과 (<see cref="TryFieldRepair"/>) — markExperience = false면 해 봄 기록만 남기지 않음 (원격 현장 수리).</summary>
+        internal RepairResult CompleteFieldRepair(ModuleInstance module, bool markExperience) => _repairs.TryFieldRepair(module, markExperience);
+
+        /// <summary>
+        /// 연구 화면 ⑩-6 원격 현장 수리 (현장 교범): 바깥에서 현장 수리 완료와 같은 결과 + 다시 쓰기까지 판 데이터 초 (<see cref="RemoteRepairSystem"/>).
+        /// 연구 확장 설정이 없는 판 = <see cref="RemoteRepairStatus.Locked"/>.
+        /// </summary>
+        public RemoteRepairStatus TryRemoteFieldRepair(ModuleInstance module) => RemoteRepair != null ? RemoteRepair.TryRepair(module) : RemoteRepairStatus.Locked;
+
+        /// <summary>연구 화면 ⑩-8 명소에서 정거장 행사를 엶 (모듈 정보 창 단추, 정거장 행사 연구 전 · 연구 확장이 없는 판 = 막힘).</summary>
+        public LandmarkEventStatus TryOpenStationEvent(ModuleInstance module) => LandmarkEvents != null ? LandmarkEvents.TryOpen(module) : LandmarkEventStatus.Locked;
 
         /// <summary>대기 중인 수리를 맨 앞으로 (4-6).</summary>
         public bool TryPrioritizeRepair(ModuleInstance module) => _repairs.TryPrioritizeRepair(module);

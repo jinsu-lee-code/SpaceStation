@@ -47,7 +47,8 @@ namespace SpaceStation.Simulation
         public bool FieldRepairUsesFreeRepair(ModuleInstance module)
             => _sim.Supply.FreeRepairs > 0 && _sim.Damage.TryGetInfo(module, out var info) && !info.IsQueued && !info.IsRepairing;
 
-        public RepairResult TryFieldRepair(ModuleInstance module)
+        /// <summary>현장 수리 완료 (markExperience = 해 봄 기록 — 연구 화면 ⑩-6 원격 현장 수리는 false, 결과는 그 밖에 모두 같음).</summary>
+        public RepairResult TryFieldRepair(ModuleInstance module, bool markExperience = true)
         {
             if (!_sim.Damage.TryGetInfo(module, out var info))
                 return RepairResult.NotDamaged;
@@ -58,7 +59,8 @@ namespace SpaceStation.Simulation
                 return RepairResult.InsufficientResources;
             _sim.Damage.CompleteNow(module);
             _stats.RefreshRepairCapacity();
-            _sim.Experience.Mark(ExperienceKeys.FieldRepair); // 연구 화면 ⑧ 해 봄 기록 (현장 교범)
+            if (markExperience)
+                _sim.Experience.Mark(ExperienceKeys.FieldRepair); // 연구 화면 ⑧ 해 봄 기록 (현장 교범) — ⑩-6 원격은 남기지 않음 (1인칭으로 해 본 것만)
             return RepairResult.Completed;
         }
 

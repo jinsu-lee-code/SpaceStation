@@ -155,6 +155,11 @@ namespace SpaceStation.Simulation
         public bool ResidentComplaintCause => Get(ResearchStat.ResidentComplaintCause, 0f) > 0.5f;
         /// <summary>방 상태 화면에 다음 사고 종류 + 남은 시간을 보이는지 (사고 대응 훈련 — ⑩-2 2026-11-30 읽는 곳 = InteriorStatusScreens · InteriorIncidentRules.ForecastOn, 보이기만).</summary>
         public bool IncidentForecast => Get(ResearchStat.IncidentForecast, 0f) > 0.5f;
+        /// <summary>
+        /// 바깥에서 원격 현장 수리를 쓸 수 있는지 (현장 교범 — ⑩-6 2026-11-30, 해 봄형 연계라 익히면 늘 켜짐). 읽는 곳 = RemoteRepairSystem (모듈 정보 창 단추 · 연계 카드).
+        /// 꺼짐 = 1인칭 현장 수리만 (지금 그대로).
+        /// </summary>
+        public bool RemoteFieldRepair => Get(ResearchStat.RemoteFieldRepair, 0f) > 0.5f;
 
         // 연구 화면 ⑨ 자동화 줄 (2026-11-30, 설계 2-5) — 자동화 줄 연계 연구만 정하는 새 값 (모듈 가동형이라 그 모듈이 가동 중일 때만 들어옴).
         // 읽는 곳 = AutomationSystem (규칙 칸 · 자동 수리). 켜지지 않으면 모두 0 = 지금 그대로 (정비 규칙 하나 · 자동 수리 없음).
@@ -164,11 +169,36 @@ namespace SpaceStation.Simulation
         public bool AutoRepair => Get(ResearchStat.AutoRepair, 0f) > 0.5f;
         /// <summary>연구 대기열 칸 수 (학습 경로 — ⑩-1 2026-11-30 읽는 곳 = AutomationSystem.ResearchQueue, AI 중추 가동 중일 때만 들어옴).</summary>
         public int ResearchQueueSlots => Math.Max(0, (int)Math.Round(Get(ResearchStat.ResearchQueueSlots, 0f)));
+        /// <summary>
+        /// 수리 순서 규칙을 쓰는지 (수리 순서 — ⑩-3 2026-11-30, 해 봄형 연계라 익히면 늘 켜짐). 읽는 곳 = AutomationSystem (수리 대기열 다음 차례 · 자동 수리 순서).
+        /// 꺼짐 = 대기열은 들어온 순서 · 자동 수리는 파괴까지 남은 시간 순 (지금 그대로).
+        /// </summary>
+        public bool RepairPriorityRules => Get(ResearchStat.RepairPriorityRules, 0f) > 0.5f;
+        /// <summary>
+        /// 이민선 예보에 승객 수 · 특성까지 + 도착 전 알림 카드 (정시 운행 — ⑩-5 2026-11-30, 해 봄형 연계라 익히면 늘 켜짐). 읽는 곳 = ImmigrationForecast · ImmigrationSystem (알림).
+        /// 꺼짐 = 무료 몫 (판 데이터 등급부터 남은 시간만) 또는 없음 (지금 그대로).
+        /// </summary>
+        public bool ImmigrationForecast => Get(ResearchStat.ImmigrationForecast, 0f) > 0.5f;
+        /// <summary>
+        /// 방어 목표 규칙을 쓰는지 (요격 교범 — ⑩-7 2026-11-30, 해 봄형 연계라 익히면 늘 켜짐). 읽는 곳 = DefensePriority (습격 반격 대상 · 튕김 · 장갑 격벽 끌어오기 차례) · DefensePrioritySystem.
+        /// 꺼짐 = 반격은 살아 있는 첫 함선 · 기함은 파츠 무작위, 튕김 · 끌어오기는 지금 그대로.
+        /// </summary>
+        public bool DefensePriorityRules => Get(ResearchStat.DefensePriorityRules, 0f) > 0.5f;
+        /// <summary>
+        /// 명소 모듈에서 정거장 행사를 열 수 있는지 (명소 등록 — ⑩-8 2026-11-30, 해 봄형 연계라 익히면 늘 켜짐). 읽는 곳 = LandmarkEventSystem (정보 창 단추 · 연계 카드).
+        /// 꺼짐 = 행사 없음 (지금 그대로).
+        /// </summary>
+        public bool StationEvents => Get(ResearchStat.StationEvents, 0f) > 0.5f;
+        /// <summary>
+        /// 타 본 탈것 모듈 종류마다 이민선 승객 +N (명소 등록 — ⑩-8 2026-11-30, 해 봄형 연계라 익히면 늘 켜짐). 읽는 곳 = LandmarkEventSystem.RidePassengers (ImmigrationSystem.PassengersFor).
+        /// 0 = 지금 그대로.
+        /// </summary>
+        public float ImmigrantPerRide => Math.Max(0f, Get(ResearchStat.ImmigrantPerRide, 0f));
 
         // 연구 화면 ① 통합 연구 (다리) 층: 다리만 정하는 새 값을 따로 읽는다 (Get과 달리 레벨 · 연계 값에 가려지지 않음).
         // ⑥ 읽는 곳: 원거리 채굴 = OreVeinSystem (타이쿤) · 열 회수 = HeatSystem.WarmMax · 피해 통제 = DamageSystem.Damage · StationEventEffects.HandleSpreadDue.
         // ⑦ 읽는 곳: 부하 분산 = HeatSystem.GridRange · 대피 훈련 = EvacuationSystem (+ PopulationSimulation.OvercrowdingAllowance) · 구역 계획 = NeedsSystem (ServiceRelay) ·
-        //   외곽 설계 = GrowthThreatSystem.Refresh (타이쿤). 전력 배분 자동 (PowerPriorityAuto)은 기능이 아직 없어 값만 — ⑩ 전력 배분에서 읽음.
+        //   외곽 설계 = GrowthThreatSystem.Refresh (타이쿤). 전력 배분 자동 (PowerPriorityAuto) = PowerPrioritySystem (⑩-4 — 차례대로 끄기를 고른 판에서 미리 끔).
         // 그 값을 준 다리의 효과 규칙 (BridgeResearchData.RequiredRule)이 닫혀 있으면 읽는 그 순간 지금 값 (GetBridge). 다리가 없으면 모두 지금 값 그대로.
         /// <summary>채굴 도킹이 광맥에 닿는 거리 +칸 (원거리 채굴, 0 = 면으로 맞닿아야 함).</summary>
         public int OreVeinReach => Math.Max(0, (int)Math.Round(GetBridge(ResearchStat.OreVeinReach, 0f)));
@@ -176,7 +206,7 @@ namespace SpaceStation.Simulation
         public float WarmRangeMax(float baseMax) => Math.Max(baseMax, GetBridge(ResearchStat.WarmRangeMax, baseMax));
         /// <summary>배전 범위 +칸 (부하 분산).</summary>
         public int GridRangeBonus => Math.Max(0, (int)Math.Round(GetBridge(ResearchStat.GridRangeBonus, 0f)));
-        /// <summary>전력 부족 예측 때 끄는 순서를 저절로 정하는지 (부하 분산 1차). ⑦ 기준 아직 읽는 곳 없음 — 전력 배분 우선순위 기능 (⑩)이 생기면 그쪽이 읽음.</summary>
+        /// <summary>전력 부족 예측 때 끄는 차례대로 미리 끄는지 (부하 분산 1차). 읽는 곳 = PowerPrioritySystem (⑩-4 — 차례대로 끄기를 고른 판만, 등급 전이라도 카드가 열림).</summary>
         public bool PowerPriorityAuto => GetBridge(ResearchStat.PowerPriorityAuto, 0f) > 0.5f;
         /// <summary>파손 확산까지 (초, 피해 통제). 밸런스 값이 0(확산 없음)이면 그대로 0, 다리는 늘리기만 함.</summary>
         public float SpreadAfterSeconds => _config.SpreadAfterSeconds <= 0f ? 0f : Math.Max(_config.SpreadAfterSeconds, GetBridge(ResearchStat.SpreadDelaySeconds, 0f));

@@ -13,6 +13,7 @@ namespace SpaceStation.Simulation
     {
         private readonly StationSimulation _sim;
         private readonly List<ModuleData> _activeModules = new List<ModuleData>();
+        private readonly List<ModuleInstance> _activeInstances = new List<ModuleInstance>(); // 연구 화면 ⑩-4 전력 배분이 번호로 모듈을 찾음 (같은 순서)
         private readonly List<float> _productionMultipliers = new List<float>();
         private readonly List<float> _consumptionMultipliers = new List<float>();
         private readonly List<float> _powerMultipliers = new List<float>();
@@ -21,6 +22,8 @@ namespace SpaceStation.Simulation
         public StationModuleStats(StationSimulation sim) => _sim = sim;
 
         public IReadOnlyList<ModuleData> ActiveModules => _activeModules;
+        /// <summary>활성 모듈 (<see cref="ActiveModules"/>와 같은 순서 · 길이) — ⑩-4 전력 배분.</summary>
+        public IReadOnlyList<ModuleInstance> ActiveInstances => _activeInstances;
         public IReadOnlyList<float> ProductionMultipliers => _productionMultipliers;
         public IReadOnlyList<float> ConsumptionMultipliers => _consumptionMultipliers;
         /// <summary>CONNECT A10 모듈별 전력 소비 배율 (온기 = 난방 전력 ↓).</summary>
@@ -55,6 +58,8 @@ namespace SpaceStation.Simulation
             float mood = _sim.Residents != null ? _sim.Residents.MoodTotal : 0f;
             float policy = _sim.Effects.Policy(PolicyStat.SatisfactionCap) // 12-3c 정책 · 사회 위기
                            + (_sim.SatisfactionCapBonus != null ? _sim.SatisfactionCapBonus() : 0f); // CONNECT_1121 7번 ④ 판이 더하는 상한 (엔드리스 상징 모듈)
+            if (_sim.LandmarkEvents != null && _sim.LandmarkEvents.CapBonus > 0f)
+                policy += _sim.LandmarkEvents.CapBonus; // 연구 화면 ⑩-8 정거장 행사 동안 상한 + (행사가 없으면 더하지 않음 = 지금 계산 그대로)
             _sim.Population.SatisfactionCap = Math.Max(0f, Math.Min(PopulationSimulation.MaxSatisfaction, _sim.Needs.SatisfactionCap + mood + policy));
             _sim.Population.GrowthIntervalMultiplier = GrowthIntervalMultiplier() * _sim.Effects.Policy(PolicyStat.GrowthInterval) * _sim.GrowthIntervalScale;
         }
@@ -86,8 +91,9 @@ namespace SpaceStation.Simulation
         /// </summary>
         public float Strength(ModuleInstance defender)
         {
-            if (defender.Data == null || !_sim.IsRunning(defender) || _sim.Damage.IsDamaged(defender) || _sim.IsHalted(defender))
-                return 0f; // 12-3: 합성 중 재료도 가동 정지
+            if (defender.Data == null || !_sim.IsRunning(defender) || _sim.Damage.IsDamaged(defender) || _sim.IsHalted(defender) || _sim.IsPowerShed(defender)
+                || _sim.IsEventResting(defender))
+                return 0f; // 12-3: 합성 중 재료도 가동 정지 · 연구 화면 ⑩-4 전력 배분으로 꺼짐 · ⑩-8 정거장 행사로 쉼
             float power = 1f;
             foreach (var c in defender.Data.Consumption)
             {
@@ -109,7 +115,7 @@ namespace SpaceStation.Simulation
                 return 0f;
             if (module.Data.IsDefense || module.Data.IsService)
                 return Strength(module);
-            if (_sim.IsHalted(module))
+            if (_sim.IsHalted(module) || _sim.IsPowerShed(module) || _sim.IsEventResting(module)) // ⑩-4 전력 배분으로 꺼짐 · ⑩-8 정거장 행사로 쉼 = 0
                 return 0f;
             float power = 1f;
             foreach (var c in module.Data.Consumption)
@@ -146,6 +152,7 @@ namespace SpaceStation.Simulation
         public void CollectActiveModules()
         {
             _activeModules.Clear();
+            _activeInstances.Clear();
             _productionMultipliers.Clear();
             _consumptionMultipliers.Clear();
             _powerMultipliers.Clear();
@@ -162,15 +169,18 @@ namespace SpaceStation.Simulation
                 if (module.Data == null || !_sim.IsRunning(module))
                     continue;
                 _activeModules.Add(module.Data);
+                _activeInstances.Add(module);
                 bool halted = _sim.IsHalted(module); // 12-3 합성 중: 수리 중처럼 생산 0 (소비 · 수용 · 저장은 유지)
+                bool resting = _sim.IsEventResting(module); // 연구 화면 ⑩-8 정거장 행사로 쉼: 합성 중과 같이 생산 0 (소비 · 수용 · 저장은 유지)
+                bool off = halted || resting || _sim.IsPowerShed(module); // ⑩-4 전력 배분으로 꺼짐 (지난 틱 판단 — 생산 · 소비는 자원 틱이 이번 판단으로 뺌): 연구소 · 센서 · 포트 등도 멈춤
                 // 파손 배율 × 내구도 효율 × 인접 효과 × 생산 연구 (BALANCE 1번: 곱셈)
-                _productionMultipliers.Add(halted ? 0f : _sim.Damage.GetProductionMultiplier(module) * _sim.Durability.GetEfficiency(module) * _sim.Incidents.ProductionMultiplier(module)
+                _productionMultipliers.Add(halted || resting ? 0f : _sim.Damage.GetProductionMultiplier(module) * _sim.Durability.GetEfficiency(module) * _sim.Incidents.ProductionMultiplier(module)
                                            * _sim.Adjacency.GetProductionMultiplier(module) * _sim.Effects.ProductionMultiplier(module.Data)
                                            * _sim.HeatMultiplier(module) // 12-3c 과열
                                            * _sim.ProductionScaleOf(module)); // CONNECT_1121 M3 판이 정하는 배율 (엔드리스 광맥)
-                if (module.Data.ResearchSlots > 0 && !_sim.Damage.IsDamaged(module) && !halted)
+                if (module.Data.ResearchSlots > 0 && !_sim.Damage.IsDamaged(module) && !off)
                     labSlots += module.Data.ResearchSlots; // 연결되고 파손되지 않은 연구소만
-                if (!_sim.Damage.IsDamaged(module) && !halted)
+                if (!_sim.Damage.IsDamaged(module) && !off)
                 {
                     sensor += module.Data.WarningBonus;            // 12-5 센서 어레이
                     dataCenter += module.Data.ResearchSpeedBonus * _sim.StrengthScaleOf(module);  // 12-5 데이터 센터 (7번 ③ 공급 사슬 가동률)
@@ -215,7 +225,8 @@ namespace SpaceStation.Simulation
             {
                 if (module.Data == null || module.Data.RepairSlots <= 0)
                     continue;
-                if (_sim.IsRunning(module) && !_sim.Damage.IsDamaged(module) && !_sim.IsHalted(module))
+                if (_sim.IsRunning(module) && !_sim.Damage.IsDamaged(module) && !_sim.IsHalted(module) && !_sim.IsPowerShed(module)
+                    && !_sim.IsEventResting(module)) // ⑩-4 꺼진 정비 베이 · ⑩-8 정거장 행사로 쉬는 드론 정비창 = 슬롯 없음
                     slots += (int)Math.Floor(module.Data.RepairSlots * _sim.StrengthScaleOf(module) + 1e-4f); // 7번 ③ 공급 사슬 가동률 (판이 안 정하면 1)
             }
             return slots;
