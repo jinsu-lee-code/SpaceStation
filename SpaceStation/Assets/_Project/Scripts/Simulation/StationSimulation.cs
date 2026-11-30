@@ -271,6 +271,8 @@ namespace SpaceStation.Simulation
         public EvacuationSystem Evacuation { get; }
         /// <summary>연구 화면 ⑩-4 전력 배분 우선순위 (연구 확장 설정이 없으면 null — 차례대로 끄기를 고르지 않았으면 아무것도 안 함 = 지금 그대로).</summary>
         public PowerPrioritySystem PowerPriority { get; }
+        /// <summary>연구 화면 ⑩-6 원격 현장 수리 (연구 확장 설정이 없으면 null — 현장 교범을 익히지 않았으면 아무것도 안 함 = 지금 그대로, 저장 칸 없음).</summary>
+        public RemoteRepairSystem RemoteRepair { get; }
 
         public StationSimulation(StationSimulationSettings settings)
         {
@@ -408,6 +410,8 @@ namespace SpaceStation.Simulation
                 PowerPriority = AddSystem(new PowerPrioritySystem(), TickStepNames.Resources);
                 Resources.PowerShedding = PowerPriority;
             }
+            if (ResearchExpansion != null) // 연구 화면 ⑩-6 원격 현장 수리: 틱 = 다시 쓰기까지 줄이기만 (맨 뒤 — 쓰기 전엔 아무것도 안 함)
+                RemoteRepair = AddSystem(new RemoteRepairSystem(), null);
             if (settings.Contact != null)
                 Contact = AddSystem(new ContactSystem(settings.Contact, settings.HazardRandom01), HeatSystem.SystemKey); // 지구급 전에는 아무것도 안 함
             if (Contact != null && settings.Contact.Fleet != null) // REVIEW_1115 6번 단계형 습격 (규칙 '함대 습격'이 열려야 넘겨받음)
@@ -854,6 +858,15 @@ namespace SpaceStation.Simulation
 
         /// <summary>11-17 내부 현장 수리 완료: 비용을 내고 수리 슬롯 · 시간 없이 바로 복구 (손상 지점을 다 고친 뒤 부름).</summary>
         public RepairResult TryFieldRepair(ModuleInstance module) => _repairs.TryFieldRepair(module);
+
+        /// <summary>연구 화면 ⑩-6: 현장 수리 완료와 같은 결과 (<see cref="TryFieldRepair"/>) — markExperience = false면 해 봄 기록만 남기지 않음 (원격 현장 수리).</summary>
+        internal RepairResult CompleteFieldRepair(ModuleInstance module, bool markExperience) => _repairs.TryFieldRepair(module, markExperience);
+
+        /// <summary>
+        /// 연구 화면 ⑩-6 원격 현장 수리 (현장 교범): 바깥에서 현장 수리 완료와 같은 결과 + 다시 쓰기까지 판 데이터 초 (<see cref="RemoteRepairSystem"/>).
+        /// 연구 확장 설정이 없는 판 = <see cref="RemoteRepairStatus.Locked"/>.
+        /// </summary>
+        public RemoteRepairStatus TryRemoteFieldRepair(ModuleInstance module) => RemoteRepair != null ? RemoteRepair.TryRepair(module) : RemoteRepairStatus.Locked;
 
         /// <summary>대기 중인 수리를 맨 앞으로 (4-6).</summary>
         public bool TryPrioritizeRepair(ModuleInstance module) => _repairs.TryPrioritizeRepair(module);

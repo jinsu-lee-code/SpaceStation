@@ -428,5 +428,34 @@ namespace SpaceStation.Editor
         [MenuItem(DevShipSoon, true)]
         [MenuItem(DevShipLog, true)]
         private static bool ValidateImmigration() => PlaySim() != null;
+
+        // ---------------- ⑩-6 원격 현장 수리 (2026-11-30) ----------------
+
+        private const string DevRemoteReady = "SpaceStation/Research/Dev - Remote Field Repair: Ready Now (Log)";
+
+        /// <summary>
+        /// ⑩-6 확인용: 원격 현장 수리 다시 쓰기까지를 0으로 + 지금 형편 (현장 교범 익힘 · 남은 초 · 설정 초 · 파손 수)을 콘솔에.
+        /// 현장 교범 해 봄 기록 = ⑧ 메뉴 (연구 화면 유지보수 분야를 연 채 Dev - Linked: Mark All Experience — tycoon은 유지보수 Lv.3 줄에 닿아야 켜짐:
+        /// ⑥ 개발 메뉴 All Fields Lv.3), 파손 = Dev - Damage: Break 3 Modules → 파손 모듈을 고르면 정보 창 수리 줄 아래 [원격 현장 수리].
+        /// </summary>
+        [MenuItem(DevRemoteReady)]
+        private static void RemoteReady()
+        {
+            var sim = PlaySim();
+            if (sim == null)
+                return;
+            var remote = sim.RemoteRepair;
+            if (remote == null)
+            {
+                UnityEngine.Debug.Log("[Repair] 개발: 이 판에 원격 현장 수리 없음 (연구 확장 설정 없음)");
+                return;
+            }
+            float left = remote.CooldownLeft;
+            remote.DevClearCooldown();
+            UnityEngine.Debug.Log($"[Repair] 개발: 원격 현장 수리 · 현장 교범 {(remote.Unlocked ? "익힘" : "전 (단추 없음)")} · 다시 쓰기까지 {left:0.#}초 → 0 (설정 {remote.CooldownSeconds:0.#}초) · 파손 {sim.Damage.DamagedCount}곳");
+        }
+
+        [MenuItem(DevRemoteReady, true)]
+        private static bool ValidateRemote() => PlaySim() != null;
     }
 }

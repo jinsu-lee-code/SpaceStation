@@ -153,6 +153,11 @@ namespace SpaceStation.Simulation
         public bool ResidentComplaintCause => Get(ResearchStat.ResidentComplaintCause, 0f) > 0.5f;
         /// <summary>방 상태 화면에 다음 사고 종류 + 남은 시간을 보이는지 (사고 대응 훈련 — ⑩-2 2026-11-30 읽는 곳 = InteriorStatusScreens · InteriorIncidentRules.ForecastOn, 보이기만).</summary>
         public bool IncidentForecast => Get(ResearchStat.IncidentForecast, 0f) > 0.5f;
+        /// <summary>
+        /// 바깥에서 원격 현장 수리를 쓸 수 있는지 (현장 교범 — ⑩-6 2026-11-30, 해 봄형 연계라 익히면 늘 켜짐). 읽는 곳 = RemoteRepairSystem (모듈 정보 창 단추 · 연계 카드).
+        /// 꺼짐 = 1인칭 현장 수리만 (지금 그대로).
+        /// </summary>
+        public bool RemoteFieldRepair => Get(ResearchStat.RemoteFieldRepair, 0f) > 0.5f;
 
         // 연구 화면 ⑨ 자동화 줄 (2026-11-30, 설계 2-5) — 자동화 줄 연계 연구만 정하는 새 값 (모듈 가동형이라 그 모듈이 가동 중일 때만 들어옴).
         // 읽는 곳 = AutomationSystem (규칙 칸 · 자동 수리). 켜지지 않으면 모두 0 = 지금 그대로 (정비 규칙 하나 · 자동 수리 없음).

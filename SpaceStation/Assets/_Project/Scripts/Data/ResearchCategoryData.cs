@@ -74,13 +74,13 @@ namespace SpaceStation.Data
         FrameExposureScale,      // 구조 프레임 · 장갑 격벽 노출 면의 위협 규모 무게 배율, 기본 1
         PowerPriorityAuto,       // 1이면 전력 부족 예측 때 끄는 순서를 저절로 (부하 분산 1차), 기본 0
         // 연구 화면 ⑧ 연계 연구 첫 묶음 (중형 열, 사용자 결정 2026-11-29 Q10 · 2026-11-30) — 레벨이 정하는 값을 가리지 않게 연계만 정하는 새 값 (2-7 "연계 (더하기 전용)").
-        // 읽는 곳 = ResearchEffects의 ⑧ 묶음 (2026-11-30 효과 단계 — 탐광 · 비상 연결 · 자재 회수 · 궤도 감시 · 상담 창구), 원격 현장 수리는 새 기능 ⑩까지 값만 (다음 사고 예고 = ⑩-2 방 상태 화면)
+        // 읽는 곳 = ResearchEffects의 ⑧ 묶음 (2026-11-30 효과 단계 — 탐광 · 비상 연결 · 자재 회수 · 궤도 감시 · 상담 창구), 새 기능 = 원격 현장 수리 ⑩-6 · 다음 사고 예고 ⑩-2 (방 상태 화면)
         VeinRespawnDelay,        // 광맥을 다 캔 뒤 새 신호까지 (초, 탐광), 기본 = 판 설정 OreVeinConfig.RespawnDelay (그보다 늘리지 않음)
         DisconnectGrace,         // 가지가 끊겨도 끊긴 쪽이 가동을 이어 가는 시간 (초, 비상 연결), 기본 0
         DemolishRefundExtra,     // 철거 환급률에 더함 (0.1 = +10%p, 비율 상한은 읽는 쪽 데이터, 자재 회수), 기본 0
         RebuildCostExtra,        // 재건축 순비용 배율에 더함 (-0.1 = 원래 비용의 10%p 덜, 0 아래로 내리지 않음, 자재 회수), 기본 0
         EarlyWarningExtra,       // 운석 · 태양 폭풍 조기 경보에 더하는 초 (궤도 감시), 기본 0
-        RemoteFieldRepair,       // 1이면 바깥에서 원격 현장 수리 (현장 교범 — 새 기능 ⑩, 준비 중), 기본 0
+        RemoteFieldRepair,       // 1이면 바깥에서 원격 현장 수리 (현장 교범 — 새 기능 ⑩-6, 읽는 곳 = RemoteRepairSystem · 모듈 정보 창 단추), 기본 0
         IncidentForecast,        // 1이면 방 상태 화면에 다음 사고 종류 + 남은 시간 (사고 대응 훈련 — 새 기능 ⑩-2, 읽는 곳 = InteriorStatusScreens), 기본 0
         ResidentComplaintCause,  // 1이면 주민 명단에 불만 원인 아이콘 (상담 창구 — 표시), 기본 0
         // 연구 화면 ⑨ 자동화 줄 (2026-11-30, docs/DESIGN_research_screen.md 2-5) — 자동화 줄 연계 연구만 정하는 값. 읽는 곳 = AutomationSystem (학습 경로는 새 기능 ⑩까지 값만)

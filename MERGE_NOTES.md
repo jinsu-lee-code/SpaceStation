@@ -4416,3 +4416,17 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `tycoon` 합칠 때
 - [x] 2026-11-30 같은 코드. tycoon만: `LR_OnTimeService` · `_immigrationForecastGrade` = 4 (도시) · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.
+
+
+## M-418. 연구 화면 ⑩-6 — 원격 현장 수리 (2026-11-30, `main` — tycoon과 같은 코드)
+
+사용자 결정 (2026-11-30, 모두 추천안): 단추 = 정보 창 수리 줄 아래 · 다시 쓰기 = 게임 시간 · 키 없음 (단추만) · 원격은 해 봄으로 세지 않음.
+
+- 새 파일 `Simulation/RemoteRepairSystem` · `UI/RemoteRepairUi` · 시험 `RemoteFieldRepairTests` 5
+- `ResearchStat.RemoteFieldRepair` (45, ⑧부터 있음) → `StationSimulation.TryRemoteFieldRepair` = 1인칭 현장 수리 완료와 같은 함수 (수리비 × 현장 비율 · 무료 수리권 · 바로 복구), `StationRepairs` 해 봄 기록 인자 (기본 = 지금 그대로), 다시 쓰기 `ResearchExpansionConfig._remoteRepairCooldown` 90초, 세이브 칸 `remote-repair`는 기다리는 중일 때만
+- `SelectionActionsPanel` 수리 줄 아래 한 줄 (실행할 때 코드로 만듦 — 씬 작업 없음), `ResearchNodeCard` 현장 교범 카드 두 줄. main에는 현장 교범 연계 에셋이 없어 (tycoon `LR_FieldManual`) 화면 그대로.
+
+**확인 (tycoon)**: EditMode 1034 통과, 3번 슬롯 플레이 (정보 창 [원격 현장 수리 · 비용 · 바로 복구]). main = port8 (11 복사 + 3 3-way, 충돌 0) + csc 컴파일.
+
+### `tycoon` 합칠 때
+- [x] 2026-11-30 같은 코드. tycoon만: `LR_FieldManual` "(준비 중)" 뗌 · `_remoteRepairCooldown` 값 · `LinkedResearchSetup` · `LinkedResearchTycoonTests`.

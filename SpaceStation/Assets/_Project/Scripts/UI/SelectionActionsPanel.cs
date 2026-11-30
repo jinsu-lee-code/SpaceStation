@@ -46,6 +46,13 @@ namespace SpaceStation.UI
         [SerializeField] private TMP_Text _branchLabel;
         private readonly List<ModuleInstance> _branch = new List<ModuleInstance>();
 
+        // 연구 화면 ⑩-6 원격 현장 수리 (현장 교범, 2026-11-30): 수리 줄 바로 아래 단추 한 줄 — 실행할 때 만듦 (씬 작업 없음),
+        // 현장 교범을 익혔고 고른 모듈이 파손일 때만 보임 (아니면 꺼진 줄 = 레이아웃에서 빠짐 → 지금 창 그대로)
+        private RectTransform _remoteRow;
+        private Button _remoteButton;
+        private TMP_Text _remoteLabel;
+        private string _remoteShown;
+
         private bool _dirty = true;
 
         // 8번 HUD H3 (사용자 2026-11-29): 왼쪽 아래 고정 → 고른 모듈 옆에 뜨는 설명 창 (등장 효과 = 다른 창과 같은 UiTween 지지직)
@@ -128,8 +135,45 @@ namespace SpaceStation.UI
             _group != null && _group.alpha > 0.5f && _maintainButton.gameObject.activeInHierarchy && _maintainButton.interactable
                 ? (RectTransform)_maintainButton.transform : null;
 
+        /// <summary>
+        /// ⑩-6 원격 현장 수리 단추 줄을 만듦: 수리 단추가 든 줄 (Row1) 바로 아래, 줄 높이 · 단추 바탕 · 글꼴 · 글 칸 = 수리 단추 그대로 (테크 단추 꾸밈은 같은 HoloArt).
+        /// 꺼 둔 채 시작 (꺼진 자식은 세로 레이아웃 · 크기 맞춤에서 빠짐). 씬 구조가 다르면 (수리 단추가 창 바로 아래 줄에 없음) 만들지 않음 = 단추 없음.
+        /// </summary>
+        private void SetupRemoteRepair()
+        {
+            var row = _repairButton != null ? _repairButton.transform.parent as RectTransform : null;
+            if (row == null || _group == null || row.parent != _group.transform || _repairLabel == null)
+                return;
+            var skin = _repairButton.GetComponent<HoloSkin>();
+            var ui = new HoloUi(skin != null ? skin.Art : null, tech: true);
+            _remoteRow = HoloUi.Rect("RemoteRepairRow", _group.transform);
+            _remoteRow.SetSiblingIndex(row.GetSiblingIndex() + 1);
+            var layout = _remoteRow.gameObject.AddComponent<LayoutElement>();
+            layout.minHeight = layout.preferredHeight = row.rect.height > 1f ? row.rect.height : 52f;
+            layout.flexibleHeight = 0f;
+            _remoteButton = ui.TechButton(_remoteRow, RemoteRepairUi.Title, _repairLabel.fontSize, RemoteRepairSelected);
+            HoloUi.Stretch((RectTransform)_remoteButton.transform);
+            if (_repairButton.targetGraphic is Image from && _remoteButton.targetGraphic is Image to)
+            {
+                to.sprite = from.sprite;
+                to.type = from.type;
+                to.color = from.color;
+            }
+            _remoteButton.colors = _repairButton.colors;
+            _remoteLabel = _remoteButton.GetComponentInChildren<TMP_Text>(true);
+            if (_remoteLabel != null)
+            {
+                _remoteLabel.font = _repairLabel.font;
+                _remoteLabel.fontSharedMaterial = _repairLabel.fontSharedMaterial; // 글자 발광 재질도 수리 단추와 같게
+                _remoteLabel.rectTransform.offsetMin = _repairLabel.rectTransform.offsetMin;
+                _remoteLabel.rectTransform.offsetMax = _repairLabel.rectTransform.offsetMax;
+            }
+            _remoteRow.gameObject.SetActive(false);
+        }
+
         private void Start()
         {
+            SetupRemoteRepair(); // 등장 효과 (SetupFollow)보다 먼저 — 창의 자식으로 함께 움직임
             SetupFollow();
             _repairButton.onClick.AddListener(RepairSelected);
             if (_cancelRepairButton != null)
@@ -307,6 +351,50 @@ namespace SpaceStation.UI
                 ActionFailed?.Invoke("이미 수리 중입니다");
             else if (result == RepairResult.NotDamaged)
                 ActionFailed?.Invoke("파손된 모듈이 아닙니다");
+        }
+
+        /// <summary>
+        /// 연구 화면 ⑩-6 원격 현장 수리 (단추): 1인칭 현장 수리 완료와 같은 결과 (현장 수리 비용 · 무료 수리권 · 이미 낸 수리비) + 다시 쓰기까지 판 데이터 초.
+        /// 수리 튜토리얼 단계 판정은 수리 단추와 같음. 결과 = 알림 한 줄 (못 하면 오류음 — 실패 알림).
+        /// </summary>
+        public void RemoteRepairSelected()
+        {
+            var module = _selection.Selected;
+            if (module == null || !TutorialGate.Check(TutorialAction.Repair))
+                return;
+            if (_selection.IsGroup)
+            {
+                ActionFailed?.Invoke(OneOnly);
+                return;
+            }
+            var sim = _station.Simulation;
+            string name = Name(module);
+            var status = sim.TryRemoteFieldRepair(module);
+            if (status == RemoteRepairStatus.Done)
+                ActionDone?.Invoke(RemoteRepairUi.DoneText(name, sim.RemoteRepair.CooldownLeft));
+            else
+                ActionFailed?.Invoke(RemoteRepairUi.FailText(sim, module, status));
+            _dirty = true;
+        }
+
+        /// <summary>⑩-6 단추 줄: 현장 교범 + 파손 모듈 하나를 골랐을 때만 보임, 글은 바뀔 때만 다시 씀 (다시 쓰기까지 = 틱마다 자원 변화로 다시 그림).</summary>
+        private void RefreshRemoteRepair(ModuleInstance module, bool group)
+        {
+            if (_remoteRow == null)
+                return;
+            var sim = _station.Simulation;
+            bool shown = !group && RemoteRepairUi.Shown(sim, module);
+            if (_remoteRow.gameObject.activeSelf != shown)
+                _remoteRow.gameObject.SetActive(shown);
+            if (!shown)
+                return;
+            _remoteButton.interactable = RemoteRepairUi.CanUse(sim, module) && TutorialGate.IsAllowed(TutorialAction.Repair);
+            string text = RemoteRepairUi.ButtonText(sim, module);
+            if (text != _remoteShown && _remoteLabel != null)
+            {
+                _remoteShown = text;
+                _remoteLabel.SetText(text);
+            }
         }
 
         /// <summary>철거 (11-18 튜토리얼 중엔 막음).</summary>
@@ -701,6 +789,7 @@ namespace SpaceStation.UI
             _blinking = false;
             if (!visible)
                 return;
+            RefreshRemoteRepair(module, _selection.IsGroup); // ⑩-6 (묶음 = 숨김)
             if (_selection.IsGroup)
             {
                 RefreshGroup(module);

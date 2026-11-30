@@ -952,6 +952,8 @@ namespace SpaceStation.UI
                 AppendLinkedModule(sb, node);
             if (RepairPriorityUi.CanCycle(sim, node)) // ⑩-3 수리 순서 (끝남): 고른 규칙 · 설명 (고르기 = 셋째 단추 [순서 바꾸기])
                 sb.Append(RepairPriorityUi.CardLines(sim));
+            if (RemoteRepairUi.CardShown(sim, node)) // ⑩-6 현장 교범 (끝남): 원격 현장 수리를 지금 쓸 수 있는지 / 다시 쓰기까지 · 쓰는 곳
+                sb.Append(RemoteRepairUi.CardLines(sim));
             bool free = node.State == LinkedNodeState.ExperienceWaiting;
             if (!done && !free)
                 AppendLinkedCost(sb, sim, node);

@@ -54,6 +54,7 @@ namespace SpaceStation.Data
     ///   — 읽는 곳 = PowerPrioritySystem (미리 끄기 = 부하 분산 다리).
     ///   ⑩-5 자원 창 인구 줄 끝 "다음 이민선 m:ss" (<see cref="ImmigrationForecastGrade"/>, 기본 -1 = 없음) + 정시 운행 연구의 도착 전 알림 카드 초 (<see cref="ImmigrationNoticeSeconds"/>)
     ///   — 읽는 곳 = ImmigrationForecast · ImmigrationSystem (승객 수 · 특성 = 정시 운행 연구).
+    ///   ⑩-6 원격 현장 수리 (무료 몫 없음 — 1인칭 현장 수리가 기본, 연구 = 현장 교범): 다시 쓰기까지 초 (<see cref="RemoteRepairCooldown"/>, 기본 90 = 두 판 공통) — 읽는 곳 = RemoteRepairSystem.
     /// 메뉴 SpaceStation/Research/Setup Expansion이 만든다 (구간 표 · 새 연계 연구는 판의 Setup Linked 메뉴).
     /// </summary>
     [CreateAssetMenu(menuName = "SpaceStation/Research Expansion Config", fileName = "ResearchExpansionConfig")]
@@ -120,6 +121,10 @@ namespace SpaceStation.Data
         [Tooltip("정시 운행 연구 (\"더 일찍\"): 이민선이 이 초 안으로 다가오면 알림 카드 한 번 (승객 수 · 특성 · 내릴 수 있는지). 0 = 알림 없음")]
         [SerializeField, Min(0f)] private float _immigrationNoticeSeconds = 30f;
 
+        [Header("연구 화면 ⑩-6 원격 현장 수리 (2026-11-30, 설계 2-6 · 2-3 현장 교범)")]
+        [Tooltip("현장 교범 연구: 원격 현장 수리를 한 번 쓴 뒤 다시 쓰기까지 (초, 게임 시간 — 일시 정지 · 배속을 따름). 0 = 기다림 없음")]
+        [SerializeField, Min(0f)] private float _remoteRepairCooldown = 90f;
+
         public IReadOnlyList<LinkedResearchData> Linked => _linked;
         public IReadOnlyList<BridgeResearchData> Bridges => _bridges;
         public int ShadowLevelOffset => _shadowLevelOffset;
@@ -161,6 +166,8 @@ namespace SpaceStation.Data
         public int ImmigrationForecastGrade => _immigrationForecastGrade;
         /// <summary>⑩-5 정시 운행: 도착 이 초 전에 알림 카드 한 번 (0 = 알림 없음).</summary>
         public float ImmigrationNoticeSeconds => Mathf.Max(0f, _immigrationNoticeSeconds);
+        /// <summary>⑩-6 현장 교범: 원격 현장 수리를 다시 쓰기까지 (초, 0 = 기다림 없음).</summary>
+        public float RemoteRepairCooldown => Mathf.Max(0f, _remoteRepairCooldown);
 
         /// <summary>그 구간 (정거장 등급 인덱스)의 표 한 줄. 없거나 0이면 null.</summary>
         public LinkedBracket BracketFor(int grade)
@@ -272,6 +279,12 @@ namespace SpaceStation.Data
         public void EditorSetImmigrationNotice(float seconds)
         {
             _immigrationNoticeSeconds = Mathf.Max(0f, seconds);
+        }
+
+        /// <summary>연구 화면 ⑩-6 원격 현장 수리 다시 쓰기까지 초 (시험 · 판 메뉴용, 0 = 기다림 없음).</summary>
+        public void EditorSetRemoteRepairCooldown(float seconds)
+        {
+            _remoteRepairCooldown = Mathf.Max(0f, seconds);
         }
 #endif
     }
