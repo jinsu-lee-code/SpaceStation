@@ -678,13 +678,13 @@ namespace SpaceStation.Teaser
         // 13 휴대 패드
         private IEnumerator Pad()
         {
-            Caption("13  휴대 패드", "정거장 지도 · 다른 방으로 이동 · 건설 · 연구 · 주민 관리를 손 안에서");
+            Caption("13  휴대 패드", "정거장 지도 · 다른 방으로 이동 · 건설 · 관리 창 바로가기를 손 안에서");
             yield return Tap(Key.G);
             yield return Wait(1.0f);
             yield return Tap(Key.Tab); // 든 채 배속 순환 키 = 화면 확대
             yield return Wait(1.2f);
             _showCursor = true;
-            foreach (var tab in new[] { "건설", "연구", "주민", "관리" })
+            foreach (var tab in new[] { "건설", "관리" }) // main M-437: 연구 · 주민 탭은 없어지고 [관리] 탭 아래 바로가기 줄 (바깥 [관리] 메뉴 칸 그대로)
             {
                 var rt = PadTab(tab);
                 if (rt == null)
@@ -693,6 +693,14 @@ namespace SpaceStation.Teaser
                 yield return Wait(1.6f);
                 if (tab == "건설")
                     Still("13_pad");
+            }
+            var shortcut = PadShortcut("주민"); // 바로가기로 바깥 주민 창을 띄움 → Esc = 그 창만 닫힘 (패드 확대 그대로)
+            if (shortcut != null)
+            {
+                yield return ClickUi(shortcut);
+                yield return Wait(1.8f);
+                yield return Tap(Key.Escape);
+                yield return Wait(0.8f);
             }
             yield return MoveCursor(new Vector2(Screen.width * 0.5f, Screen.height * 0.78f), 0.8f); // 홀로그램 지도 위
             yield return Wait(1.5f);
@@ -1333,6 +1341,20 @@ namespace SpaceStation.Teaser
             foreach (var b in FindObjectsByType<Button>(FindObjectsSortMode.None))
             {
                 if (b != null && b.isActiveAndEnabled && b.name == name && HasAncestor(b.transform, "PadScreen"))
+                    return (RectTransform)b.transform;
+            }
+            return null;
+        }
+
+        /// <summary>패드 바로가기 줄 (main M-437 `Shortcuts`)에서 글에 이 낱말이 든 칸.</summary>
+        private static RectTransform PadShortcut(string word)
+        {
+            foreach (var b in FindObjectsByType<Button>(FindObjectsSortMode.None))
+            {
+                if (b == null || !b.isActiveAndEnabled || !HasAncestor(b.transform, "Shortcuts") || !HasAncestor(b.transform, "PadScreen"))
+                    continue;
+                var label = b.GetComponentInChildren<TMP_Text>();
+                if (label != null && label.text.Contains(word))
                     return (RectTransform)b.transform;
             }
             return null;

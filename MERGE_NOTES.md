@@ -4669,6 +4669,7 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 지움: 패드 전용 연구 몸체 — `UI/ResearchView` = 정적 도우미 셋 (`FormatTime` · `WaitText` · `Reason`)만, `UI/ResearchPadLists` · 시험 `ResearchPadTests`. **main 판 패드 정비 자동화의 [자동 수리] 단추도 몸체와 함께 없어짐** (새 화면 자동화 카드의 [자동 수리]는 규칙이 열렸을 때만 — 사용자 결정 대기, tycoon `docs/DESIGN_research_screen.md` "패드 바로가기 정할 것" 3).
 - 확인 중 고친 공통 버그: 내부에서 모듈 창이 패드 위에 겹쳐 뜸 (11-29 H3부터 모듈 창이 `SelectionAnchor` 아래라 `InteriorMode` 숨김 목록이 못 찾음) → 한 단계 아래까지 찾음.
 - **서사판 세션 할 일**: 서사판 전용 `CoreLogPanel`의 Esc 검사가 `InputGate.Blocked`라 1인칭에서 바로가기로 연 코어 기록이 Esc로 닫히지 않음 (닫기 단추 · 바로가기는 됨) → 그 줄을 `InputGate.WindowKeysBlocked`로 바꿀 것. `PlayTourDirector`의 패드 장면이 연구 · 주민 탭을 쓰면 [관리] 탭 + 바로가기로 바꿀 것.
+  - [x] 2026-12-01 서사판에서 함: `CoreLogPanel` Esc = `InputGate.WindowKeysBlocked` (+ 칸 `Owner`) · `PlayTourDirector` 패드 장면 = [건설] → [관리] + 바로가기 '주민'을 열고 Esc. 1인칭 화면 확인 (3장 지점): 바로가기 줄 = 기록 복원 · 주민 · 정책 · 코어 기록, 코어 기록을 열면 패드가 치워지고 어두운 판 → Esc = 코어 기록만 닫힘 (패드 확대 그대로). 서사판 [관리] 메뉴 칸은 코어 기록 하나뿐 (탐사는 main 쪽에서 고침). EditMode 1114 통과.
 - 씬 · 프리팹 수동 작업 없음.
 
 **확인 (tycoon)**: EditMode 1075 통과 (새 `PadShortcutTests` 10). 1인칭 화면: 바로가기 줄 → 연구 화면 화면 가득 · Esc = 패드 확대 그대로 · 주민 창 + 어두운 판. main = port21 (복사 14 · 3-way 4 · 새 2 · 지움 2, 충돌 0) + csc 컴파일 오류 0.
@@ -4679,6 +4680,7 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - **사용자 지적**: 패드 홀로그램 · X-레이 지도에서 기본 모듈 말고는 제대로 안 보임 — 홀로그램 메시 묶음 `Art/Models/Interior/PadHoloSet.asset`이 11-13에 22종만 구워져 있었음 (그 뒤 진화 49 · 기본 14 = 패드에서 안 보임 · X-레이 지도에서 칸마다 상자).
 - 새 `Interior/HoloDecimate` (순수 로직: 정점을 격자로 묶어 삼각형 한도 아래로 — 6000 + 칸마다 200 · 최대 1만, 진화 1 ~ 15만 → 4 ~ 9천) · `Editor/InteriorPadSetup.BakeHoloSet` (꺼진 부품 뺌 · 줄인 면에서 선 · Color32 · 노멀 · 탄젠트 없음) · 시험 `HoloDecimateTests` 4. 에셋 22 MB 그대로.
 - 에셋은 tycoon에서 구운 것 그대로: 타이쿤 전용 `MD_Evo_StellarPrism` 칸은 main에서 빈 참조라 건너뜀 (영향 없음). **서사판 전용 모듈이 생기면 main에서 메뉴 SpaceStation/Interior/Wire Pad를 다시 돌릴 것** (지금 main 모듈 = tycoon과 같음, 항성 프리즘만 없음).
+  - [x] 2026-12-01 서사판 확인: `Data/Modules` 안의 서사판 전용 모듈 없음 (서사판 전용 = 추모관 `MD_Memorial` 하나, `Data/Chapters`에 있어 굽기 메뉴가 읽지 않는 자리 — 패드 · X-레이 지도에서 예전처럼 칸 상자) → 다시 굽지 않음.
 - 씬 · 프리팹 손 작업 없음.
 
 **확인 (tycoon)**: 시험 통과, 3번 슬롯 (진화 48종) 궤도 도시 안 패드 홀로그램 · X-레이 지도에 진화 모듈 모양. main = 파일 복사 + csc 컴파일 오류 0.
