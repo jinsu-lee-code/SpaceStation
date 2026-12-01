@@ -167,6 +167,10 @@ namespace SpaceStation.UI
         /// </summary>
         private void HandleInsideChanged(bool inside)
         {
+            // 2026-12-01 사용자 결정: 1인칭 안에서는 장 카드를 숨김 — 작은 X-레이 지도 (main M-385, 자원 창 바로 아래)와 같은 자리라 겹쳤음.
+            // 담는 칸째 끄므로 알림 카드 (HudNotices — 꺼진 칸은 셈하지 않음)는 자원 창 바로 아래로, 결과 · 사건 창 (모달)은 따로라 그대로 뜸.
+            if (_cardHolder != null && _cardHolder.gameObject.activeSelf == inside)
+                _cardHolder.gameObject.SetActive(!inside);
             if (!inside)
             {
                 if (_guide != null && _guide.Active)
