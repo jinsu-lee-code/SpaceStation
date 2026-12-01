@@ -277,6 +277,11 @@ namespace SpaceStation.Simulation
         public DefensePrioritySystem DefensePriority { get; }
         /// <summary>연구 화면 ⑩-8 정거장 행사 (연구 확장 설정이 없으면 null — 정거장 행사를 익히지 않았거나 열지 않았으면 아무것도 안 함 = 지금 그대로, 저장 칸 없음 · 명소 등록 탈것 승객도 여기서 셈).</summary>
         public LandmarkEventSystem LandmarkEvents { get; }
+        /// <summary>
+        /// 연구 화면 ⑪-1 전문가 조합: 직함 있는 직업 주민의 집과 맞닿은 모듈이 더 받는 직업 효과 (늘 있음 — 연구 전 · 명단이 없는 판 = 비어 있어 모든 배율 1).
+        /// 인구 틱마다 다시 셈 (<see cref="ApplyResidentEffects"/>).
+        /// </summary>
+        public SpecialistGuild Specialists { get; } = new SpecialistGuild();
 
         public StationSimulation(StationSimulationSettings settings)
         {
@@ -323,6 +328,9 @@ namespace SpaceStation.Simulation
             Defense.AdjacencyLookup = adjacency;
             Needs.AdjacencyLookup = adjacency;
             Cargo.AdjacencyLookup = adjacency;
+            Cargo.IntervalMultiplier = () => Effects.CargoIntervalMultiplier; // 연구 화면 ⑪-1 항로 개설 (연구 전 = 1 → 지금 그대로)
+            Damage.RepairTimeScale = Specialists.RepairScale; // 연구 화면 ⑪-1 전문가 조합: 기술자 이웃 (연구 전 = 1)
+            Durability.DecayScale = Specialists.DecayScale; // 연구 화면 ⑪-1 전문가 조합: 정비공 이웃 (연구 전 = 1)
             Defense.Effects = Effects;
             Needs.Effects = Effects;
             Research = new ResearchSystem(settings.ResearchCategories, settings.ResearchCaps, Effects);
@@ -470,6 +478,7 @@ namespace SpaceStation.Simulation
         {
             if (Residents == null)
                 return;
+            Specialists.Refresh(Grid, Residents, Effects.SpecialistAdjacentShare); // 연구 화면 ⑪-1 전문가 조합 (연구 전 = 비우기만)
             Effects.TraitRepairMultiplier = 1f - Residents.Ability(ResidentTrait.Technician);
             Effects.TraitDecayMultiplier = 1f - Residents.Ability(ResidentTrait.Mechanic);
             Effects.TraitFoodProductionMultiplier = 1f + Residents.Ability(ResidentTrait.Gardener);

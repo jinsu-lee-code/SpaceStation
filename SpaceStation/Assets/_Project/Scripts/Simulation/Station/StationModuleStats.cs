@@ -123,7 +123,8 @@ namespace SpaceStation.Simulation
             }
             return power * _sim.Damage.GetProductionMultiplier(module) * _sim.Durability.GetEfficiency(module) * _sim.Incidents.ProductionMultiplier(module)
                    * _sim.Adjacency.GetProductionMultiplier(module) * _sim.Effects.ProductionMultiplier(module.Data) * _sim.HeatMultiplier(module)
-                   * _sim.ProductionScaleOf(module); // CONNECT_1121 M3 판이 정하는 배율 (엔드리스 광맥)
+                   * _sim.ProductionScaleOf(module) // CONNECT_1121 M3 판이 정하는 배율 (엔드리스 광맥)
+                   * _sim.Specialists.FoodScale(module); // 연구 화면 ⑪-1 전문가 조합 (원예가 이웃 식량 모듈, 없으면 1)
         }
 
         public void RefreshCapacities()
@@ -175,7 +176,8 @@ namespace SpaceStation.Simulation
                 _productionMultipliers.Add(halted || resting ? 0f : _sim.Damage.GetProductionMultiplier(module) * _sim.Durability.GetEfficiency(module) * _sim.Incidents.ProductionMultiplier(module)
                                            * _sim.Adjacency.GetProductionMultiplier(module) * _sim.Effects.ProductionMultiplier(module.Data)
                                            * _sim.HeatMultiplier(module) // 12-3c 과열
-                                           * _sim.ProductionScaleOf(module)); // CONNECT_1121 M3 판이 정하는 배율 (엔드리스 광맥)
+                                           * _sim.ProductionScaleOf(module) // CONNECT_1121 M3 판이 정하는 배율 (엔드리스 광맥)
+                                           * _sim.Specialists.FoodScale(module)); // 연구 화면 ⑪-1 전문가 조합 (원예가 이웃 식량 모듈, 없으면 1)
                 if (module.Data.ResearchSlots > 0 && !_sim.Damage.IsDamaged(module) && !off)
                     labSlots += module.Data.ResearchSlots; // 연결되고 파손되지 않은 연구소만
                 if (!_sim.Damage.IsDamaged(module) && !off)

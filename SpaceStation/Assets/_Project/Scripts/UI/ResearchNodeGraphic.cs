@@ -351,6 +351,8 @@ namespace SpaceStation.UI
                 case ResearchStat.DefensePriorityRules: return "adj_crosshair"; // ⑩-7 요격 교범 (포탑 격추 확률 · 노림 줄과 같은 그림)
                 case ResearchStat.StationEvents: return "need_fun"; // ⑩-8 정거장 행사 (주민 요구 "여가" 칩과 같은 그림)
                 case ResearchStat.ImmigrantPerRide: return "adj_ship"; // ⑩-8 명소 등록 (이민선 예보 · 방 상태 화면 "이민선" 칩과 같은 그림)
+                case ResearchStat.CargoIntervalMultiplier: return "adj_cargo"; // ⑪-1 항로 개설 (화물 · 저장 한도 칩과 같은 그림)
+                case ResearchStat.SpecialistAdjacentShare: return "population"; // ⑪-1 전문가 조합 (주민 · 수용 칩과 같은 그림)
                 default: return fallback;
             }
         }

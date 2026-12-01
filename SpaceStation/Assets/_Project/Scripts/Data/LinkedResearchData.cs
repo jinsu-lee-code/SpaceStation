@@ -22,6 +22,7 @@ namespace SpaceStation.Data
     /// - 구간 (<see cref="Bracket"/>)이 있으면 비용 · 전력 · 시간은 <see cref="ResearchExpansionConfig"/>의 구간 표 (모듈 가동형도 같은 표), 없으면 <see cref="Level"/> 그대로.
     /// - 준비 중 (<see cref="ComingSoon"/>) = 연구 · 효과 없음 (화면은 빈자리로 그림, 시작 불가).
     /// - 연구 화면 ⑩-8: 계통 모듈 (<see cref="LineModules"/> — 필요 모듈 대신 가동 중이어도 됨) · 선행 연계 연구 (<see cref="AfterLinked"/> — 마친 뒤 시작). 옛 에셋 = 비어 있음 (지금과 같음).
+    /// - 연구 화면 ⑪-1: 필요 모듈 가동 수 (<see cref="ModuleCount"/> — 필요 모듈 · 계통을 합쳐 그 수만큼 가동 중이어야 연구 · 효과). 옛 에셋 = 1 (지금과 같음).
     /// </summary>
     [CreateAssetMenu(menuName = "SpaceStation/Linked Research", fileName = "LR_New")]
     public sealed class LinkedResearchData : ScriptableObject
@@ -56,6 +57,10 @@ namespace SpaceStation.Data
         [Tooltip("선행: 이 연계 연구를 마친 뒤에 시작할 수 있음 (예 정거장 행사 = 명소 등록 뒤). 비면 없음 (옛 에셋 = 지금 그대로)")]
         [SerializeField] private LinkedResearchData _afterLinked;
 
+        [Header("연구 화면 ⑪-1 (2026-12-01, 설계 2-3 \"항로 개설 | 모듈: 통신 중계소 3개 가동\")")]
+        [Tooltip("필요 모듈 (계통 포함)이 몇 개 가동 중이어야 하는지. 1 = 하나라도 (옛 에셋 = 지금 그대로)")]
+        [SerializeField, Min(1)] private int _moduleCount = 1;
+
         [NonSerialized] private string _parsedFrom;
         [NonSerialized] private readonly List<string> _parsedKeys = new List<string>();
 
@@ -78,6 +83,8 @@ namespace SpaceStation.Data
         public IReadOnlyList<ModuleData> LineModules => _lineModules;
         /// <summary>⑩-8 선행 연계 연구 (마친 뒤에 시작, null = 없음).</summary>
         public LinkedResearchData AfterLinked => _afterLinked;
+        /// <summary>⑪-1 필요 모듈 (계통 포함) 가동 수 (1 = 하나라도 — 옛 에셋 그대로, 항로 개설 = 통신 중계소 3).</summary>
+        public int ModuleCount => Math.Max(1, _moduleCount);
 
         /// <summary>그 모듈 종류가 필요 모듈 (또는 계통)인지.</summary>
         public bool AcceptsModule(ModuleData data)
@@ -141,6 +148,12 @@ namespace SpaceStation.Data
         {
             _lineModules = lineModules ?? new List<ModuleData>();
             _afterLinked = afterLinked;
+        }
+
+        /// <summary>연구 화면 ⑪-1 칸 (필요 모듈 가동 수, 1 아래는 1).</summary>
+        public void EditorSetModuleCount(int count)
+        {
+            _moduleCount = Math.Max(1, count);
         }
 #endif
     }

@@ -535,6 +535,8 @@ namespace SpaceStation.Tests
                 "DefensePriorityRules",
                 // 연구 화면 ⑩-8 정거장 행사 (54) · 명소 등록 (55)
                 "StationEvents", "ImmigrantPerRide",
+                // 연구 화면 ⑪-1 항로 개설 (56) · 전문가 조합 (57)
+                "CargoIntervalMultiplier", "SpecialistAdjacentShare",
             };
             var values = (ResearchStat[])Enum.GetValues(typeof(ResearchStat));
             Assert.GreaterOrEqual(values.Length, expected.Length, "값을 지우지 않음");
@@ -553,6 +555,8 @@ namespace SpaceStation.Tests
             Assert.AreEqual(53, (int)ResearchStat.DefensePriorityRules, "LR_InterceptManual 에셋 값 (⑩-7)");
             Assert.AreEqual(54, (int)ResearchStat.StationEvents, "LR_StationEvents 에셋 값 (⑩-8)");
             Assert.AreEqual(55, (int)ResearchStat.ImmigrantPerRide, "LR_LandmarkRegistry 에셋 값 (⑩-8)");
+            Assert.AreEqual(56, (int)ResearchStat.CargoIntervalMultiplier, "LR_TradeRoute 에셋 값 (⑪-1)");
+            Assert.AreEqual(57, (int)ResearchStat.SpecialistAdjacentShare, "LR_SpecialistGuild 에셋 값 (⑪-1)");
         }
 
         // ---------------- 도우미 ----------------
