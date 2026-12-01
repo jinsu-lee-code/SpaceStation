@@ -53,7 +53,8 @@ namespace SpaceStation.Interior
                 return;
             }
             float now = Time.unscaledTime;
-            string every = $"<size=80%>{Module.Data.CargoInterval:0}초마다 · 가장 부족한 자원</size>";
+            float interval = sim.Cargo.IntervalOf(Module); // 연구 화면 ⑪-1 항로 개설이면 짧아짐 (없으면 데이터 값 그대로)
+            string every = $"<size=80%>{interval:0}초마다 · 가장 부족한 자원</size>";
             if (now < _flashUntil)
             {
                 bool on = Mathf.Repeat(now, 1f) < 0.6f;
@@ -66,7 +67,7 @@ namespace SpaceStation.Interior
                 Show(ScreenText, $"화물선 대기 중지 <size=80%>(가동률 0)</size>\n{every}", ScreenDim);
                 return;
             }
-            float left = (1f - sim.Cargo.GetProgress(Module)) * Module.Data.CargoInterval / strength;
+            float left = (1f - sim.Cargo.GetProgress(Module)) * interval / strength;
             Show(ScreenText, $"다음 화물선  <b>{Clock(left)}</b> 후\n{every}", ScreenText);
         }
 

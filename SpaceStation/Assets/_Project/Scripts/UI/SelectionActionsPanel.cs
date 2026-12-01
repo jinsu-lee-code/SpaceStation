@@ -740,9 +740,9 @@ namespace SpaceStation.UI
             else if (module.Data != null && module.Data.IsCargoTerminal) // 8-5 화물 터미널
             {
                 float strength = _station.Simulation.Defense.GetStrength(module);
-                float left = (1f - _station.Simulation.Cargo.GetProgress(module)) * module.Data.CargoInterval / Mathf.Max(0.01f, strength);
+                float left = (1f - _station.Simulation.Cargo.GetProgress(module)) * _station.Simulation.Cargo.IntervalOf(module) / Mathf.Max(0.01f, strength); // ⑪-1 항로 개설이면 짧은 간격
                 state = strength > 0.01f
-                    ? $"다음 화물선 {SpaceStation.Core.TimeText.Clock(left)} <color={HudText.Muted}>(가장 부족한 자원 · 가동률 {strength * 100f:0}%)</color>"
+                    ? $"다음 화물선 {SpaceStation.Core.TimeText.Clock(left)} <color={HudText.Muted}>(가장 부족한 자원 · 가동률 {strength * 100f:0}%{CargoRouteUi.InfoNote(_station.Simulation)})</color>"
                     : $"<color={HudText.Orange}>화물선 대기 중지 (가동률 0)</color>";
             }
             else if (_resources.Simulation.PowerEfficiency < 1f && UsesPower(module.Data))
@@ -769,6 +769,9 @@ namespace SpaceStation.UI
             var applied = _resources.Adjacency.GetApplied(module);
             if (applied.Count > 0)
                 adjacencyLine = "\n<size=85%>" + AdjacencyIcons(applied) + "</size>";
+            string guildText = SpecialistGuildUi.InfoLine(_station.Simulation, module); // 연구 화면 ⑪-1 전문가 조합: 전문가 일터 자신 · 일터 옆에서 더 받는 직업 효과 (없으면 줄 없음)
+            if (!string.IsNullOrEmpty(guildText))
+                adjacencyLine += $"\n<size=85%>{guildText}</size>";
             string modeText = _station.Simulation.ModuleInfoText?.Invoke(module); // 판이 더하는 한 줄 (엔드리스 광맥 = 채굴 도킹 생산 비율)
             string modeLine = string.IsNullOrEmpty(modeText) ? string.Empty : $"\n<size=85%>{modeText}</size>";
             string heatText = _station.Simulation.Heat?.StateText(module); // CONNECT A10 열 · 온기 · 과열

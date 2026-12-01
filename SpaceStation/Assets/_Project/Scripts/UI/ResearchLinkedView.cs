@@ -383,17 +383,29 @@ namespace SpaceStation.UI
                     var module = node.Linked.RequiredModule;
                     var sprite = module != null ? module.Icon : null;
                     int moduleOn = node.ModuleActive ? 1 : 0;
-                    if (kindChanged || sprite != s.ShownSprite || moduleOn != s.ShownModuleOn)
+                    int need = node.Linked.ModuleCount; // ⑪-1 가동 수가 정해졌으면 (항로 개설 = 3) 그림 옆에 "n/3" (색만으로 X)
+                    int running = need > 1 ? Mathf.Min(node.ModuleRunning, need) : -1;
+                    if (kindChanged || sprite != s.ShownSprite || moduleOn != s.ShownModuleOn || running != s.ShownHave)
                     {
                         s.ShownSprite = sprite;
                         s.ShownModuleOn = moduleOn;
+                        s.ShownHave = running;
                         s.Module.sprite = sprite;
                         s.Module.enabled = sprite != null;
                         s.ModuleIcon.enabled = sprite == null;
                         float a = moduleOn == 1 ? 1f : 0.35f; // 가동 중 = 또렷, 아니면 흐림 (방패에는 자물쇠 배지)
                         s.Module.color = new Color(1f, 1f, 1f, a);
                         s.ModuleIcon.color = new Color(1f, 1f, 1f, a);
-                        ArrangePill(s, PillPad + ModuleSize + PillPad, 0f);
+                        s.Digits.enabled = need > 1;
+                        if (need > 1)
+                        {
+                            string text = $"{running}/{need}";
+                            s.Digits.SetText(text);
+                            float w = Mathf.Ceil(s.Digits.GetPreferredValues(text, 200f, 0f).x);
+                            ArrangeModuleCount(s, w);
+                        }
+                        else
+                            ArrangePill(s, PillPad + ModuleSize + PillPad, 0f);
                     }
                     break;
             }
@@ -412,6 +424,17 @@ namespace SpaceStation.UI
             s.Check.rectTransform.anchoredPosition = new Vector2(after + CheckSize * 0.5f, 0f);
             s.Module.rectTransform.anchoredPosition = Vector2.zero;
             s.ModuleIcon.rectTransform.anchoredPosition = Vector2.zero;
+        }
+
+        /// <summary>⑪-1 가동 수가 정해진 모듈 가동형 알약: 왼쪽 모듈 그림 → 숫자 "n/3".</summary>
+        private static void ArrangeModuleCount(Slot s, float digits)
+        {
+            ArrangePill(s, PillPad + ModuleSize + PillGap + digits + PillPad, digits);
+            float width = s.Pill.sizeDelta.x;
+            float x = -width * 0.5f + PillPad;
+            s.Module.rectTransform.anchoredPosition = new Vector2(x + ModuleSize * 0.5f, 0f);
+            s.ModuleIcon.rectTransform.anchoredPosition = s.Module.rectTransform.anchoredPosition;
+            s.Digits.rectTransform.anchoredPosition = new Vector2(x + ModuleSize + PillGap, 0f);
         }
 
         // ---------------- 완료 연출 ----------------

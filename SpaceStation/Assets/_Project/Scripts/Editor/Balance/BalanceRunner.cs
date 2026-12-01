@@ -86,6 +86,8 @@ namespace SpaceStation.Editor.Balance
         /// <summary>Phase 6: 카테고리별 최종 연구 레벨 (ResearchCategory 순서), 시작한 연구 수.</summary>
         public int[] ResearchLevels = new int[Enum.GetValues(typeof(ResearchCategory)).Length];
         public int ResearchStarted;
+        /// <summary>연구 화면 ⑦ · ⑧ (2026-12-01 봇 측정): 끝에 마친 연계 연구 수 (그중 체험형) · 다리 단계 합 · 봇이 시작한 연계 · 다리 연구 수 (연구 확장이 없으면 0).</summary>
+        public int LinkedDone, LinkedDoneExperience, BridgeStages, LinkedStarted, BridgesStarted;
         public float MetalSpentOnUpkeep;
         /// <summary>산소·물·식량·금속 최저 재고 (첫 등급 이후 전체 구간).</summary>
         public float[] MinStock = new float[4];
@@ -347,6 +349,8 @@ namespace SpaceStation.Editor.Balance
             sb.AppendLine($"최종 인구 평균 {Avg(results, r => r.FinalPopulation):0.0}, 최대 인구 평균 {Avg(results, r => r.MaxPopulation):0.0}, 최종 모듈 평균 {Avg(results, r => r.FinalModules):0.0}");
             sb.AppendLine($"이벤트 평균 {Avg(results, r => r.Events):0.0}, 파손 {Avg(results, r => r.ModulesDamaged):0.0}, 파괴 {Avg(results, r => r.ModulesDestroyed):0.00}, 확산 {Avg(results, r => r.DamageSpreads):0.00}, 격추 {Avg(results, r => r.MeteorsIntercepted):0.00}, 실드 빗겨냄 {Avg(results, r => r.MeteorsBlocked):0.00} (튕겨 명중 {Avg(results, r => r.Ricochets):0.00})");
             sb.AppendLine($"수리 금속 평균 {Avg(results, r => r.MetalSpentOnRepairs):0}, 정비 {Avg(results, r => r.Maintenances):0.0}회, 재건축 {Avg(results, r => r.Rebuilds):0.0}회, 유지비 금속 {Avg(results, r => r.MetalSpentOnUpkeep):0}");
+            if (Avg(results, r => r.LinkedDone) > 0f || Avg(results, r => r.BridgeStages) > 0f)
+                sb.AppendLine($"연구 화면 (끝): 연계 연구 완료 {Avg(results, r => r.LinkedDone):0.0} (체험형 {Avg(results, r => r.LinkedDoneExperience):0.0}) · 봇이 시작한 연계 {Avg(results, r => r.LinkedStarted):0.0} · 다리 단계 합 {Avg(results, r => r.BridgeStages):0.0} (봇이 시작 {Avg(results, r => r.BridgesStarted):0.0})");
             sb.AppendLine($"최저 재고 평균  산소 {Avg(results, r => r.MinStock[0]):0}  물 {Avg(results, r => r.MinStock[1]):0}  식량 {Avg(results, r => r.MinStock[2]):0}  금속 {Avg(results, r => r.MinStock[3]):0}");
             sb.AppendLine($"고갈 시간 평균(초)  산소 {Avg(results, r => r.DepletedSeconds[0]):0}  물 {Avg(results, r => r.DepletedSeconds[1]):0}  식량 {Avg(results, r => r.DepletedSeconds[2]):0}  · 고갈 횟수 {Avg(results, r => r.DepletionEvents):0.0}회");
             sb.AppendLine($"전력 효율<100% 시간 평균 {Avg(results, r => r.LowPowerSeconds):0}초, 평균 효율 {Avg(results, r => r.AverageEfficiency) * 100f:0.0}%");

@@ -4613,3 +4613,79 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - BALANCE: 새 공통 값 없음 (요격 눈 배율 값 = 서사판 종족 데이터, 정전 기준 = 씬 값 기본 0)
 
 **확인**: main 워크트리 스크립트를 이 PC Unity의 컴파일 명령 (rsp)으로 — 게임 467 · 편집기 71 · 시험 128 파일, 세 어셈블리 오류 0. 같은 코드의 시험은 서사판에서 EditMode 1089 통과. main에서 Unity 시험 · 봇은 못 돌림 (이 PC Unity = narrative) → 엔드리스 PC가 받을 때 EditMode · 봇 기준선 확인 (위 각 항목 `tycoon` 합칠 때).
+
+## M-432. 봇 측정 도구 — 다리 구매 스위치 · 요약에 연계 연구 · 다리 단계 한 줄 (2026-12-01, `main` — tycoon c59d32c9와 같은 내용)
+
+- `BalanceBot.UseBridges` (기본 false = 기준선 그대로): 두 분야가 단계 레벨에 닿고 일반 슬롯이 비면 다리 다음 단계를 삼 (레벨 연구와 같은 비용 · 전력 보호선, 결정마다 하나).
+- 한 판 결과에 끝 연계 연구 완료 (그중 체험형) · 다리 단계 합 · 봇이 시작한 연계 · 다리 수 → summary.txt 한 줄 "연구 화면 (끝): …" (연구 확장이 없거나 0이면 줄 없음, timeseries · summary.csv 그대로).
+- main판은 측정 도구 모양이 달라 (이어 재기 `_carry` · tycoon 전용 광맥 · 공급 칸 없음) 손으로 같은 내용만 넣음 (`BalanceBotExpansion`은 3-way 그대로).
+- 측정 결과는 tycoon BALANCE 55번: 연구 화면 작업 직전 커밋 (bd706ef1)과 지금 코드 (체험형 연계 뺌 · 봇이 구간 연계 · 다리 안 삼)의 120분 × 12판 timeseries가 바이트 같음 = 연구 화면 ① ~ ⑩ 코드는 안 쓰면 결과 그대로. **서사판 봇 기준선도 같은 이유로 그대로일 것** (서사판 측정은 서사판 세션 몫).
+
+## M-433. 연구 화면 ⑪-1 — 남은 연계 연구 넷 (전문가 조합 · 항로 개설 · 방어 편대 · 근접 방어 준비 중) (2026-12-01, `main` — tycoon 4b9e4ece와 같은 코드)
+
+설계 2-3 표 그대로 (정할 것은 답 기다림 — 지금 코드 = 각 A).
+
+- 새 `ResearchStat` 둘 (끝에 덧붙임): `CargoIntervalMultiplier` = 56 · `SpecialistAdjacentShare` = 57. 새 파일 `Simulation/SpecialistGuild` · `UI/SpecialistGuildUi` · `UI/CargoRouteUi` · 시험 `LinkedRemainderTests` 6.
+- 연계 연구 공통 칸 `LinkedResearchData._moduleCount` (필요 모듈이 몇 개 가동해야 하는지, 옛 에셋 = 1 = 판정 그대로).
+- **전문가 조합**: 직함 (선임 · 수석)이 있는 기술자 · 원예가 · 정비공의 집과 면이 맞닿은 모듈이 그 직업의 정거장 전체 효과 (`StationSimulation.ApplyResidentEffects` — 수리 시간 · 식량 생산 · 노후 속도)를 50 % 더 받음 (집 자신은 빼고 · 모듈마다 직업당 한 번). 정보 창 "전문가 이웃: …" 줄. 체험 키 = 승진 기록 (`ExperienceKeys.Promotion`) 3회.
+- **항로 개설**: 통신 중계소 3개 가동 중일 때만 연구 · 효과, 화물선 간격 × 0.8 · 금속 차례 양 × 0.8 (시간당 그대로, R11), 보급선은 그대로. 화물 터미널 정보 창 · 1인칭 화물 안내판 글.
+- **방어 편대 · 근접 방어**: 기존 `_comingSoon` 빈자리 (그리기만).
+- main = 판 데이터 (연계 에셋)가 없어 넷 다 꺼진 채 → 결과 · 세이브 · 봇 그대로 (끈 상태 시험 둘).
+
+**확인 (tycoon)**: EditMode 1059 통과 (새 7). 3번 슬롯 화면 확인 (거주환경 Lv.5 방패 셋 · 전문가 조합 카드 · 항로 개설 카드 "통신 중계소 3개 가동 필요 (지금 1)" · 방어 Lv.8 빈자리 둘 · 정보 창 "전문가 이웃"). main = port19 (복사 · 3-way 4 · 새 4, 충돌 0) + csc 컴파일 오류 0.
+
+## M-434. 연구 화면 ⑪-1 사용자 결정 반영 — 전문가 조합 = 집에서 가장 가까운 일터와 그 둘레 (2026-12-01, `main` — tycoon 39818786과 같은 코드)
+
+사용자 결정 (2026-12-01): 맞닿음 기준 = 일터 둘레, 일터 = 집에서 가장 가까운 맞는 모듈 · 승진 3회 · 화물선만 · 시간당 금속 그대로 · 모듈마다 직업당 한 번 · 선임 · 수석 · 과학자 제외.
+
+- `Simulation/SpecialistGuild`: 직함 있는 직업 주민마다 맞는 **가동 중** 모듈 가운데 집에서 가장 가까운 것 (모듈 칸 사이 가장 짧은 맨해튼 거리, 같으면 그리드 목록 앞)이 일터. 일터 자신 + 면이 맞닿은 모듈이 그 직업 효과 50 % 더 (집 기준은 버림). 계통 판정 = 물려받은 기능: 원예가 = 식량 생산 모듈 · 정비공 = 수리 슬롯이 있는 모듈 · 기술자 = 손상 통제 범위가 있는 모듈. 일터가 파손 · 끊김 · 합성 중이면 다음 인구 틱에 다음으로 가까운 곳으로.
+- 정보 창 "전문가 일터 (원예가): 식량 생산 +x%" / "전문가 일터 옆: …", 연구 카드 "전문가 일터 n곳".
+- main = 연계 에셋이 없어 그대로 (끈 상태 시험).
+
+**확인 (tycoon)**: EditMode 1059 통과. 3번 슬롯 수경 농장 정보 창 확인 (일터 10곳). main = port8 (복사 8 · 3-way 3 · 충돌 0) + csc 컴파일 오류 0.
+
+## M-435. 연구 화면 ⑪-2 — 연구 포인트 출처별 기록 (얻음 · 씀 알림) (2026-12-01, `main` — tycoon 2a4c9111의 공통 몫)
+
+- `Simulation/SupplyCrateSystem`: 출처 `ResearchPointSource` (상자 줍기 · 상자 자동 회수 · 중간 등급 · 난파선 · 등급 보상 · 주민 요청 · 그 밖) · 쓴 곳 `ResearchPointUse` (레벨 할인 · 레시피 해금 · 그 밖), 알림 `ResearchPointsGained` · `ResearchPointsSpent`, 함수 `GainResearchPoints` · `SpendResearchPoints` (안에서 `SetCounts` 한 번 — 값 · `Changed` 횟수는 예전과 같음, 실제로 바뀐 양만 알림, 세이브 칸 없음). `SetCounts`를 직접 부르면 기록 없음 (세이브 복원 · 수리권만).
+- 얻는 자리: `StationInteriorOutcomes` (상자 줍기 · 주민 부탁 · 자동 회수) · `ExplorationSystem` (난파선), 쓰는 자리: `StationResearchCommands` (레벨 할인) · `ResearchExpansionSystem` (레시피 해금) — 모두 한 줄씩, 같은 값.
+- 시험 `ResearchPointLedgerTests` 3 (공통 몫 — tycoon에는 등급 보상 · 중간 등급 시험이 partial 파일로 하나 더).
+- 측정 도구의 출처별 요약 줄은 tycoon만 (main 측정 도구는 모양이 달라 옮기지 않음 — 서사판이 쓰려면 `BalanceRun`에서 두 알림을 들으면 됨).
+
+**확인**: tycoon EditMode 1063 통과. main = port8 (복사 · 3-way 1) + 측정 도구 두 파일은 main 판 그대로 + csc 컴파일 오류 0.
+
+## M-436. 연구 화면 ⑪-3 패드 연구 탭에 다리 · 연계 줄 + ⑪-4 옛 연구 창 정리 (2026-12-01, `main` — tycoon e602e337과 같은 코드)
+
+- **⑪-3**: 1인칭 패드 연구 탭 (`UI/ResearchView` = 패드 전용 몸체)에 분야 목록 끝 "통합 연구" 줄 → 다리 7줄 (단계 · 진행 · [N차 시작] / [취소], 판정 = 새 화면과 같은 `ResearchBridgeModel.FillBridge`) · 분야 칸 [레벨] [연계 n] → 연계 줄 (상태 · 체험 n/m · [연구 시작] / [취소], `ResearchLinkedBranch`). 판 고리: 연계 = `ShowLinked` 끄면 숨김, 다리 = `ex.Bridges`를 그대로 써서 판 고리가 숨기면 (M-430) 줄 없음. 새 `UI/ResearchPadLists` · 시험 `ResearchPadTests` 3. 13px 미만 · 저절로 작아지던 글 고침.
+- **⑪-4**: 옛 창 몫 지움 — `ResearchPanel.UseNewScreen` · `NewScreenKey` (PlayerPrefs `research.screen2` · `research.newScreen`은 이제 아무도 안 읽음) · 설정 게임 탭 "연구 화면" 줄 · 개발 메뉴 New Research Screen. T · [관리] · K · 알림 칩은 모두 새 연구 화면. `ResearchView`는 패드 탭으로 남고 `FormatTime` · `WaitText` · `Reason`은 공통 코드 (RecipePanel · StatusBar · 추적기 · 시험)가 계속 씀. **서사판 전용 파일에는 옛 창 스위치 사용처가 없음** (서사판 ChapterSetup은 ResearchPanel 글꼴 · 스프라이트 칸만 읽음) — 서사판 화면도 새 연구 화면만.
+- 씬 · 프리팹 수동 작업 없음 (옛 창은 실행 중에 코드로만 만들었음).
+
+**확인 (tycoon)**: EditMode 1066 통과. 1인칭 패드 연구 탭 화면 확인 (통합 연구 "단계 0/14 · 시작 가능 7" → 다리 7줄 [1차 시작] · 유지보수 연계 줄 "체험형 · Lv.3 줄 · 체험 0/1"). main = port20 (복사 · 3-way 2 · 새 2, 충돌 0) + csc 컴파일 오류 0.
+
+## M-437. 패드 바로가기 — [관리] 메뉴 각 창을 1인칭 패드에서 바로 · 패드 연구 = 새 연구 화면 (화면 가득) (2026-12-01, `main` — tycoon 4c76eaee의 공통 몫)
+
+- **사용자 결정**: 패드에서 연구 = 새 연구 화면을 화면 가득 (패드 안에 작게 넣지 않음) · 패드에서 [관리] 메뉴 창이 모두 조작되고 각 창에 바로 들어가게.
+- 패드 탭 = [관리] [건설] (연구 · 주민 탭 지움) + 바로가기 줄 (`Interior/PadShortcuts` 새): 칸 = 바깥 [관리] 메뉴에 등록된 것 그대로 (`HudLauncher.Entries`, 하드코딩 없음 — main · 서사판은 탐사 · 코어 기록이 메뉴에 있으면 그대로 줄에 나옴), 확대 중 창 키 (연구 T · 주민 Y · 합성 K · 정책 O · 외부 접촉 U).
+- 여는 길 하나 `HudLauncher.Open(entry)` (`Opening` = 1인칭에서 숨긴 창 패널을 잠깐 켬 → 칸의 `Click`) · 덮임 판정 하나 `HudLauncher.AnyOpen`: 덮은 동안 패드 치움 · 걷기 · 시점 멈춤 · 커서 풀림 · 1인칭 화면 글 · 지도 숨김 · 뒤의 3D를 어둡게 (`InteriorWindowDim`), Esc = 그 창만 닫음. 창 키 검사 = `InputGate.WindowKeysBlocked` (`WindowFocus`).
+- 지움: 패드 전용 연구 몸체 — `UI/ResearchView` = 정적 도우미 셋 (`FormatTime` · `WaitText` · `Reason`)만, `UI/ResearchPadLists` · 시험 `ResearchPadTests`. **main 판 패드 정비 자동화의 [자동 수리] 단추도 몸체와 함께 없어짐** (새 화면 자동화 카드의 [자동 수리]는 규칙이 열렸을 때만 — 사용자 결정 대기, tycoon `docs/DESIGN_research_screen.md` "패드 바로가기 정할 것" 3).
+- 확인 중 고친 공통 버그: 내부에서 모듈 창이 패드 위에 겹쳐 뜸 (11-29 H3부터 모듈 창이 `SelectionAnchor` 아래라 `InteriorMode` 숨김 목록이 못 찾음) → 한 단계 아래까지 찾음.
+- **서사판 세션 할 일**: 서사판 전용 `CoreLogPanel`의 Esc 검사가 `InputGate.Blocked`라 1인칭에서 바로가기로 연 코어 기록이 Esc로 닫히지 않음 (닫기 단추 · 바로가기는 됨) → 그 줄을 `InputGate.WindowKeysBlocked`로 바꿀 것. `PlayTourDirector`의 패드 장면이 연구 · 주민 탭을 쓰면 [관리] 탭 + 바로가기로 바꿀 것.
+- 씬 · 프리팹 수동 작업 없음.
+
+**확인 (tycoon)**: EditMode 1075 통과 (새 `PadShortcutTests` 10). 1인칭 화면: 바로가기 줄 → 연구 화면 화면 가득 · Esc = 패드 확대 그대로 · 주민 창 + 어두운 판. main = port21 (복사 14 · 3-way 4 · 새 2 · 지움 2, 충돌 0) + csc 컴파일 오류 0.
+- **사용자 결정 (2026-12-01, M-437 뒤)**: 안에서도 바깥 [관리] 단추 그대로 · 창 키는 패드 확대 중에만 · main [자동 수리] 단추 = 없어진 채 (서사판 확인). 지운 것은 `ResearchView`의 단추와 자동 처리 안내 줄뿐 — 판이 연구 없이 여는 길 (`AutomationSystem.AutoRepairGranted` · `MaintenanceAutomation.AutoRepair` 설정)과 세이브 저장 · 복원 (`StationStateSerializer` Automation.AutoRepair)은 그대로 있어 서사판 `ChapterSystem`이 캠페인 시작 때 자동 수리를 여는 길은 바뀌지 않음.
+
+## M-438. 진화 모듈 홀로그램 — 패드 · X-레이 지도에 모듈 85종 모두 (격자로 줄여 굽기) (2026-12-01, `main` — tycoon 5a83481b와 같은 코드 · 에셋)
+
+- **사용자 지적**: 패드 홀로그램 · X-레이 지도에서 기본 모듈 말고는 제대로 안 보임 — 홀로그램 메시 묶음 `Art/Models/Interior/PadHoloSet.asset`이 11-13에 22종만 구워져 있었음 (그 뒤 진화 49 · 기본 14 = 패드에서 안 보임 · X-레이 지도에서 칸마다 상자).
+- 새 `Interior/HoloDecimate` (순수 로직: 정점을 격자로 묶어 삼각형 한도 아래로 — 6000 + 칸마다 200 · 최대 1만, 진화 1 ~ 15만 → 4 ~ 9천) · `Editor/InteriorPadSetup.BakeHoloSet` (꺼진 부품 뺌 · 줄인 면에서 선 · Color32 · 노멀 · 탄젠트 없음) · 시험 `HoloDecimateTests` 4. 에셋 22 MB 그대로.
+- 에셋은 tycoon에서 구운 것 그대로: 타이쿤 전용 `MD_Evo_StellarPrism` 칸은 main에서 빈 참조라 건너뜀 (영향 없음). **서사판 전용 모듈이 생기면 main에서 메뉴 SpaceStation/Interior/Wire Pad를 다시 돌릴 것** (지금 main 모듈 = tycoon과 같음, 항성 프리즘만 없음).
+- 씬 · 프리팹 손 작업 없음.
+
+**확인 (tycoon)**: 시험 통과, 3번 슬롯 (진화 48종) 궤도 도시 안 패드 홀로그램 · X-레이 지도에 진화 모듈 모양. main = 파일 복사 + csc 컴파일 오류 0.
+
+## M-439. 패드 홀로그램 위로 방 폭포가 회색 판처럼 덮이던 것 — 홀로그램 재질 그리는 순서 되살림 (2026-12-01, `main` — tycoon 5ff94bb9와 같은 재질 · 코드)
+
+- 사용자 지적: 궤도 도시 안 패드 홀로그램 가운데 회색 판. 원인 = 방의 폭포 (`SpaceStation/WaterFalls`, Transparent+10)가 홀로그램 (3000)보다 나중에 그려져 뒤 배경 · 모형 위를 덮음. 홀로그램 재질은 11-13부터 Transparent+50을 뜻했지만 renderQueue만 적어 URP 재질 정리가 Transparent + `_QueueOffset` (0)으로 되돌렸었음.
+- `Art/Materials/Interior/M_PadHoloFill` · `M_PadHoloLine` = `_QueueOffset` 50 (3050, 패드 글자 3100보다 앞) · `Editor/InteriorPadSetup.HoloMaterial`도 오프셋으로. 물 · 유리 등 다른 방 투명 재질이 홀로그램 위에 덮이던 경우도 같이 풀림.
+
+**확인 (tycoon)**: 3번 슬롯 궤도 도시 안 패드 — 회색 판 사라지고 가려졌던 가운데 모듈 보임. main = 파일 복사 (에디터 코드 + 재질 두 개).

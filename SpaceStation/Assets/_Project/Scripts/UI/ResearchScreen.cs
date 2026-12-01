@@ -91,7 +91,7 @@ namespace SpaceStation.UI
     /// - 열린 동안 시간: 설정 "연구 화면이 열린 동안" (<see cref="GameSettings.ResearchPause"/>, 기본 = 그대로 흐름), 우리가 멈춘 경우에만 닫을 때 되돌림
     /// - ⑩-1 연구 대기열 (2026-11-30, 학습 경로를 익힌 뒤): 고정 카드 셋째 단추 자리 = [대기열에 넣기] · [대기열에서 빼기] (지금 시작할 수 없을 때 Enter도), 노드 배지 = 차례,
     ///   ④ 학습 경로 칸 = 담은 수 / 칸 수 배지 · 카드 = 목록 + [대기열 비우기] (<see cref="ResearchQueueUi"/>). 새 칸 · 새 자리는 없음 (노드 · 카드 안).
-    /// 씬에 놓지 않음: <see cref="ResearchPanel"/>이 처음 열 때 만든다 (⑨부터 기본 = 이 화면 — 설정 "연구 화면"에서 옛 창을 고르면 옛 창, PlayerPrefs research.screen2).
+    /// 씬에 놓지 않음: <see cref="ResearchPanel"/>이 처음 열 때 만든다 (⑪-4부터 연구를 여는 곳은 이 화면 하나 — 옛 연구 창 · 그 스위치는 지움).
     /// 공통 코드 (main): 판 전용 시스템을 부르지 않음.
     /// </summary>
     [DefaultExecutionOrder(-250)]
@@ -351,7 +351,7 @@ namespace SpaceStation.UI
             }
             if (tab == ResearchScreenTab.Research && !CanResearch(notice: true))
                 return;
-            HudWindows.NotifyOpened(this); // 다른 창 (옛 연구 창 · 합성 · 주민 …)은 닫힘
+            HudWindows.NotifyOpened(this); // 다른 창 (합성 · 주민 …)은 닫힘
             _open = true;
             HudWindows.FullScreen = true;
             _group.blocksRaycasts = true;
@@ -808,7 +808,7 @@ namespace SpaceStation.UI
             }
             var keyboard = Keyboard.current;
             bool covered = _row != null && _row.Covering; // ⑤ 줄이 띄운 창 (해금 고르기)이 위에 떠 있음 — 키 (Esc 포함)는 그 창 몫
-            if (keyboard != null && !InputGate.Blocked && !covered)
+            if (keyboard != null && !InputGate.WindowKeysBlocked && !covered) // 패드 바로가기: 1인칭 내부에서 띄운 동안도 Esc · 돌리기 · 숫자
             {
                 if (keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame)
                 {

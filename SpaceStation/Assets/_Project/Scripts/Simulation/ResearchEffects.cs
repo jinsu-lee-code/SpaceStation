@@ -194,6 +194,16 @@ namespace SpaceStation.Simulation
         /// 0 = 지금 그대로.
         /// </summary>
         public float ImmigrantPerRide => Math.Max(0f, Get(ResearchStat.ImmigrantPerRide, 0f));
+        /// <summary>
+        /// 화물 터미널 화물선 간격 배율 (항로 개설 — ⑪-1 2026-12-01, 모듈 가동형이라 통신 중계소가 그 수만큼 가동 중일 때만 들어옴). 읽는 곳 = CargoSystem (간격 · 금속 차례의 양).
+        /// 줄이기만 함 (0.1 ~ 1). 1 = 지금 그대로.
+        /// </summary>
+        public float CargoIntervalMultiplier => Math.Max(0.1f, Math.Min(1f, Get(ResearchStat.CargoIntervalMultiplier, 1f)));
+        /// <summary>
+        /// 전문가 조합 (⑪-1 2026-12-01, 체험형 연계라 익히면 늘 켜짐): 직함이 있는 직업 주민의 일터 (집에서 가장 가까운 맞는 모듈) 자신과 면이 맞닿은 모듈이 그 직업 효과를 이 비율만큼 더 받음 (0.5 = 50 %). 읽는 곳 = SpecialistGuild.
+        /// 0 = 지금 그대로.
+        /// </summary>
+        public float SpecialistAdjacentShare => Math.Max(0f, Get(ResearchStat.SpecialistAdjacentShare, 0f));
 
         // 연구 화면 ① 통합 연구 (다리) 층: 다리만 정하는 새 값을 따로 읽는다 (Get과 달리 레벨 · 연계 값에 가려지지 않음).
         // ⑥ 읽는 곳: 원거리 채굴 = OreVeinSystem (타이쿤) · 열 회수 = HeatSystem.WarmMax · 피해 통제 = DamageSystem.Damage · StationEventEffects.HandleSpreadDue.

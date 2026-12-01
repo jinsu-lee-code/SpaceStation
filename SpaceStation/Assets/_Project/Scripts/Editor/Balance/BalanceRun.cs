@@ -409,6 +409,22 @@ namespace SpaceStation.Editor.Balance
             result.Maintenances = bot.Maintenances + _carry.Maintenances;
             result.Rebuilds = bot.Rebuilds + _carry.Rebuilds;
             result.ResearchStarted = bot.ResearchStarted + _carry.ResearchStarted;
+            var ex = sim.ResearchExpansion; // 연구 화면 ⑦ · ⑧ (2026-12-01 봇 측정)
+            if (ex != null)
+            {
+                foreach (var l in ex.Linked)
+                    if (l != null && ex.IsDone(l))
+                    {
+                        result.LinkedDone++;
+                        if (l.IsExperience)
+                            result.LinkedDoneExperience++;
+                    }
+                foreach (var b in ex.Bridges)
+                    if (b != null)
+                        result.BridgeStages += ex.StageOf(b);
+            }
+            result.LinkedStarted = bot.LinkedResearched;
+            result.BridgesStarted = bot.BridgesResearched;
             foreach (var c in sim.Research.Categories)
                 result.ResearchLevels[(int)c.Category] = sim.Research.GetLevel(c);
             result.MetalSpentOnUpkeep = bot.MetalSpentOnUpkeep + _carry.MetalSpentOnUpkeep;

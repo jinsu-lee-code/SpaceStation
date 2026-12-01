@@ -9,8 +9,8 @@ namespace SpaceStation.Simulation
     /// 순수 함수 (시험: ResearchBridgeTests). 튜토리얼 판정은 화면 쪽 (TutorialGate)이 넘김.
     /// - 연구 화면 ⑧ (2026-11-30): 해 봄형 연계 연구도 <see cref="ResearchExpansionSystem.CanStart(SpaceStation.Data.LinkedResearchData)"/> 그대로 — 그 분야가 줄 레벨 전 · 준비 중 · 해 봐서 이미 켜진 것은 빠짐
     ///   (시험: ResearchExperienceTests.ComingSoon_CannotStart_NoEffect_EvenWithRecord)
-    /// - 다리는 <paramref name="includeBridges"/>일 때 (⑥ 2026-11-30: 새 화면에 다리 마름모가 생겨 기본 = 셈. 옛 창에는 다리를 시작할 곳이 없어 [관리] 배지 · 추적기는
-    ///   새 화면 스위치가 켜졌을 때만 다리를 셈 — <c>ResearchPanel</c>이 넘김)
+    /// - 다리는 <paramref name="includeBridges"/>일 때 (⑥ 2026-11-30: 새 화면에 다리 마름모가 생겨 기본 = 셈. ⑪-4 2026-12-01: 옛 창 · 그 스위치를 지워
+    ///   [관리] 배지 · 추적기 (<c>ResearchPanel</c>)도 늘 셈 — 2026-12-01부터 1인칭 패드도 같은 새 화면을 엶. 끄는 값은 시험 · 비교용)
     /// 공통 코드 (main): 판 전용 시스템을 부르지 않음.
     /// </summary>
     public static class ResearchStartable

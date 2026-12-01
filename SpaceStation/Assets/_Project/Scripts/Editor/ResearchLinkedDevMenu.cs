@@ -694,5 +694,99 @@ namespace SpaceStation.Editor
         [MenuItem(DevRides, true)]
         [MenuItem(DevEventReady, true)]
         private static bool ValidateStationEvent() => PlaySim() != null;
+
+        // ---------------- ⑪-1 전문가 조합 · 항로 개설 (2026-12-01) ----------------
+
+        private const string DevGuild = "SpaceStation/Research/Dev - Specialist Guild: Mark Promotions (Log)";
+        private const string DevRoute = "SpaceStation/Research/Dev - Trade Route: Log";
+
+        /// <summary>
+        /// ⑪-1 확인용: 효과가 전문가 조합 (<see cref="SpaceStation.Data.ResearchStat.SpecialistAdjacentShare"/>)인 해 봄형 연계 연구의 기록 (직함 승진 횟수)을 채움
+        /// (위 메뉴와 같은 길 — 기록만 넣고 연구 확장이 듣고 켬, 해 봄 대기 판 = 거주환경이 도시 줄 Lv.5에 닿아야 켜짐) + 지금 형편 (전문가 일터 · 직업마다 몫 받는 모듈 · 값 · 일터 자리)을 콘솔에.
+        /// </summary>
+        [MenuItem(DevGuild)]
+        private static void MarkGuild()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.Experience == null || sim.ResearchExpansion == null)
+                return;
+            int marked = 0, found = 0;
+            foreach (var l in sim.ResearchExpansion.Linked)
+            {
+                if (l == null || !l.IsExperience || l.ComingSoon || !SpecialistGuildUi.IsGiver(l))
+                    continue;
+                found++;
+                if (sim.ResearchExpansion.IsDone(l))
+                    continue;
+                foreach (var key in l.ExperienceKeyList)
+                {
+                    int missing = l.ExperienceCount - sim.Experience.Count(key);
+                    if (missing <= 0)
+                        continue;
+                    sim.Experience.Mark(key, missing);
+                    marked++;
+                }
+            }
+            var guild = sim.Specialists;
+            var sb = new System.Text.StringBuilder();
+            sb.Append(found == 0 ? "[ResearchScreen] 개발: 이 판에 전문가 조합 연구가 없음 (tycoon = 메뉴 Setup Linked를 돌려 연계 목록에 넣을 것)"
+                : marked > 0 ? "[ResearchScreen] 개발: 전문가 조합 체험 기록 (직함 승진)을 채움 (켜지려면 거주환경이 그 줄 레벨에 닿아야 할 수 있음)"
+                : "[ResearchScreen] 개발: 전문가 조합은 이미 켜졌거나 기록이 다 있음");
+            sb.Append($"\n  비율 {guild.Share * 100f:0.#}% (다음 인구 틱에 다시 셈) · 전문가 일터 {guild.Workplaces}곳");
+            foreach (var job in SpaceStation.Simulation.SpecialistGuild.Jobs)
+            {
+                sb.Append($"\n  {SpecialistGuildUi.JobName(sim, job)}: 정거장 효과 {guild.AbilityOf(job) * 100f:0.#}% · 몫 받는 모듈 {guild.CountModules(job)}곳 · {SpecialistGuildUi.EffectText(job, guild.Share * guild.AbilityOf(job))} · 일터");
+                int shown = 0;
+                foreach (var m in sim.Grid.Modules)
+                    if (guild.IsWorkplace(m, job) && shown++ < 6)
+                        sb.Append(' ').Append(m.Data.DisplayName).Append(m.Origin);
+                if (shown == 0)
+                    sb.Append(" 없음 (맞는 가동 중 모듈 없음 · 직함 있는 주민 없음)");
+            }
+            int ranked = 0;
+            if (sim.Residents != null)
+                foreach (var r in sim.Residents.Residents)
+                    if (r != null && r.Rank >= 0)
+                        ranked++;
+            sb.Append($"\n  직함 있는 주민 {ranked}명 · 승진 기록 {sim.Experience.Count(SpaceStation.Simulation.ExperienceKeys.Promotion)}회");
+            UnityEngine.Debug.Log(sb.ToString());
+        }
+
+        /// <summary>⑪-1 확인용: 항로 개설 형편 (연구 상태 · 통신 중계소 가동 수 / 필요 수 · 화물선 간격 배율 · 터미널마다 지금 간격)을 콘솔에.</summary>
+        [MenuItem(DevRoute)]
+        private static void LogRoute()
+        {
+            var sim = PlaySim();
+            if (sim == null || sim.ResearchExpansion == null)
+                return;
+            var ex = sim.ResearchExpansion;
+            var sb = new System.Text.StringBuilder("[ResearchScreen] 개발: 항로 개설");
+            bool found = false;
+            foreach (var l in ex.Linked)
+            {
+                if (l == null || !CargoRouteUi.IsGiver(l))
+                    continue;
+                found = true;
+                sb.Append($" · {l.DisplayName} {ex.StateOf(l)} · {ResearchActions.ModuleName(l)} 가동 {ex.RunningModuleCount(l)}/{l.ModuleCount}");
+            }
+            if (!found)
+                sb.Append(" 연구가 이 판에 없음 (tycoon = 메뉴 Setup Linked를 돌려 연계 목록에 넣을 것)");
+            sb.Append($" · 화물선 간격 배율 {sim.Cargo.IntervalScale:0.###}");
+            int terminals = 0;
+            foreach (var m in sim.Grid.Modules)
+            {
+                if (m.Data == null || !m.Data.IsCargoTerminal)
+                    continue;
+                terminals++;
+                if (terminals <= 8)
+                    sb.Append($"\n  {m.Data.DisplayName} {m.Origin}: 간격 {sim.Cargo.IntervalOf(m):0.#}초 (데이터 {m.Data.CargoInterval:0.#}초) · 진행 {sim.Cargo.GetProgress(m) * 100f:0}%");
+            }
+            sb.Append($"\n  화물 터미널 {terminals}곳");
+            UnityEngine.Debug.Log(sb.ToString());
+        }
+
+        [MenuItem(DevGuild, true)]
+        [MenuItem(DevRoute, true)]
+        private static bool ValidateRemainder() => PlaySim() != null;
     }
 }

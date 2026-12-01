@@ -250,10 +250,11 @@ namespace SpaceStation.UI
 
         private static readonly string[] LinkedWaitText = new string[10];
 
-        /// <summary>필요 모듈 이름 (⑩-8 계통 모듈이 있으면 "문화 센터 계통").</summary>
+        /// <summary>필요 모듈 이름 (⑩-8 계통 모듈이 있으면 "문화 센터 계통", ⑪-1 가동 수가 2 이상이면 "통신 중계소 3개").</summary>
         public static string ModuleName(LinkedResearchData linked)
             => linked != null && linked.RequiredModule != null
                 ? linked.RequiredModule.DisplayName + (linked.LineModules != null && linked.LineModules.Count > 0 ? " 계통" : "")
+                  + (linked.ModuleCount > 1 ? $" {linked.ModuleCount}개" : "")
                 : "?";
 
         /// <summary>효과 규칙이 닫힌 다리 한 줄 ("'칸 단위 열' 시스템이 열리면 효과가 켜집니다").</summary>

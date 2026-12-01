@@ -125,6 +125,9 @@ namespace SpaceStation.UI
                 // ⑩-8 정거장 행사 (2026-11-30)
                 case ResearchStat.StationEvents: label = "정거장 행사"; kind = Kind.Flag; return;
                 case ResearchStat.ImmigrantPerRide: label = "탈것마다 이민선 승객"; kind = Kind.Count; return;
+                // ⑪-1 남은 연계 연구 (2026-12-01)
+                case ResearchStat.CargoIntervalMultiplier: label = "화물선 간격"; kind = Kind.Multiplier; return;
+                case ResearchStat.SpecialistAdjacentShare: label = "맞닿은 모듈 직업 효과"; kind = Kind.Percent; return;
                 default: label = stat.ToString(); kind = Kind.Plain; return;
             }
         }
@@ -990,6 +993,10 @@ namespace SpaceStation.UI
                 sb.Append(LandmarkEventUi.CardLines(sim));
             if (LandmarkEventUi.RideCardShown(sim, node)) // ⑩-8 명소 등록 (켜짐): 지금 더하는 이민선 승객 · 가동 중인 탄 탈것 종류
                 sb.Append(LandmarkEventUi.RideCardLines(sim));
+            if (SpecialistGuildUi.CardShown(sim, node)) // ⑪-1 전문가 조합 (켜짐): 직업마다 맞닿은 모듈 수 · 더 받는 값
+                sb.Append(SpecialistGuildUi.CardLines(sim));
+            if (CargoRouteUi.CardShown(sim, node)) // ⑪-1 항로 개설 (끝남): 지금 화물선 간격 배율 · 터미널 수 (효과 꺼짐이면 까닭 줄이 따로)
+                sb.Append(CargoRouteUi.CardLines(sim));
             bool free = node.State == LinkedNodeState.ExperienceWaiting;
             if (!done && !free)
                 AppendLinkedCost(sb, sim, node);
@@ -1152,10 +1159,11 @@ namespace SpaceStation.UI
 
         private static void AppendModuleChip(StringBuilder sb, ResearchLinkedNode node)
         {
-            string name = ResearchActions.ModuleName(node.Linked); // ⑩-8 계통 모듈이 있으면 "문화 센터 계통"
+            string name = ResearchActions.ModuleName(node.Linked); // ⑩-8 계통 모듈이 있으면 "문화 센터 계통", ⑪-1 가동 수가 정해졌으면 "통신 중계소 3개"
+            string now = node.Linked.ModuleCount > 1 && !node.ModuleActive ? $" (지금 {node.ModuleRunning})" : ""; // ⑪-1 모자란 수를 글로 (색만으로 X)
             sb.Append(node.ModuleActive
                 ? $"<nobr><color={HudText.Muted}>{HudTheme.Icon("module")} {name} 가동 중</color></nobr>"
-                : $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{HudTheme.Icon("module")} {name} 가동 필요</color></nobr>");
+                : $"<nobr>{HudTheme.Icon("warning")}<color={HudText.Orange}>{HudTheme.Icon("module")} {name} 가동 필요{now}</color></nobr>");
         }
 
         /// <summary>비용 칩: 구간 비용 (모자라면 경고 아이콘) · 전력 · 시간 (옛 창 · 시스템과 같은 값 — <see cref="ResearchExpansionSystem.StartCost(LinkedResearchData)"/>).</summary>
