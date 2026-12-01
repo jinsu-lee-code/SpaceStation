@@ -4653,3 +4653,15 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 씬 · 프리팹 수동 작업 없음 (옛 창은 실행 중에 코드로만 만들었음).
 
 **확인 (tycoon)**: EditMode 1066 통과. 1인칭 패드 연구 탭 화면 확인 (통합 연구 "단계 0/14 · 시작 가능 7" → 다리 7줄 [1차 시작] · 유지보수 연계 줄 "체험형 · Lv.3 줄 · 체험 0/1"). main = port20 (복사 · 3-way 2 · 새 2, 충돌 0) + csc 컴파일 오류 0.
+
+## M-437. 패드 바로가기 — [관리] 메뉴 각 창을 1인칭 패드에서 바로 · 패드 연구 = 새 연구 화면 (화면 가득) (2026-12-01, `main` — tycoon 4c76eaee의 공통 몫)
+
+- **사용자 결정**: 패드에서 연구 = 새 연구 화면을 화면 가득 (패드 안에 작게 넣지 않음) · 패드에서 [관리] 메뉴 창이 모두 조작되고 각 창에 바로 들어가게.
+- 패드 탭 = [관리] [건설] (연구 · 주민 탭 지움) + 바로가기 줄 (`Interior/PadShortcuts` 새): 칸 = 바깥 [관리] 메뉴에 등록된 것 그대로 (`HudLauncher.Entries`, 하드코딩 없음 — main · 서사판은 탐사 · 코어 기록이 메뉴에 있으면 그대로 줄에 나옴), 확대 중 창 키 (연구 T · 주민 Y · 합성 K · 정책 O · 외부 접촉 U).
+- 여는 길 하나 `HudLauncher.Open(entry)` (`Opening` = 1인칭에서 숨긴 창 패널을 잠깐 켬 → 칸의 `Click`) · 덮임 판정 하나 `HudLauncher.AnyOpen`: 덮은 동안 패드 치움 · 걷기 · 시점 멈춤 · 커서 풀림 · 1인칭 화면 글 · 지도 숨김 · 뒤의 3D를 어둡게 (`InteriorWindowDim`), Esc = 그 창만 닫음. 창 키 검사 = `InputGate.WindowKeysBlocked` (`WindowFocus`).
+- 지움: 패드 전용 연구 몸체 — `UI/ResearchView` = 정적 도우미 셋 (`FormatTime` · `WaitText` · `Reason`)만, `UI/ResearchPadLists` · 시험 `ResearchPadTests`. **main 판 패드 정비 자동화의 [자동 수리] 단추도 몸체와 함께 없어짐** (새 화면 자동화 카드의 [자동 수리]는 규칙이 열렸을 때만 — 사용자 결정 대기, tycoon `docs/DESIGN_research_screen.md` "패드 바로가기 정할 것" 3).
+- 확인 중 고친 공통 버그: 내부에서 모듈 창이 패드 위에 겹쳐 뜸 (11-29 H3부터 모듈 창이 `SelectionAnchor` 아래라 `InteriorMode` 숨김 목록이 못 찾음) → 한 단계 아래까지 찾음.
+- **서사판 세션 할 일**: 서사판 전용 `CoreLogPanel`의 Esc 검사가 `InputGate.Blocked`라 1인칭에서 바로가기로 연 코어 기록이 Esc로 닫히지 않음 (닫기 단추 · 바로가기는 됨) → 그 줄을 `InputGate.WindowKeysBlocked`로 바꿀 것. `PlayTourDirector`의 패드 장면이 연구 · 주민 탭을 쓰면 [관리] 탭 + 바로가기로 바꿀 것.
+- 씬 · 프리팹 수동 작업 없음.
+
+**확인 (tycoon)**: EditMode 1075 통과 (새 `PadShortcutTests` 10). 1인칭 화면: 바로가기 줄 → 연구 화면 화면 가득 · Esc = 패드 확대 그대로 · 주민 창 + 어두운 판. main = port21 (복사 14 · 3-way 4 · 새 2 · 지움 2, 충돌 0) + csc 컴파일 오류 0.

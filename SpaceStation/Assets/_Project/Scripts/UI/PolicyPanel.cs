@@ -91,7 +91,7 @@ namespace SpaceStation.UI
                 return;
             _tween.Update();
             var keyboard = Keyboard.current;
-            if (keyboard != null && !InputGate.Blocked)
+            if (keyboard != null && !InputGate.WindowKeysBlocked) // 패드 바로가기: 1인칭 내부에서 띄운 동안도
             {
                 if (KeyBindings.WasPressed(GameAction.Policies))
                     Toggle();
@@ -191,6 +191,7 @@ namespace SpaceStation.UI
             {
                 Key = "policies", Order = HudLauncher.Order.Policies, Name = "정책",
                 KeyLabel = () => KeyBindings.Label(GameAction.Policies), IsOpen = () => _open, Click = Toggle,
+                Owner = this, Shortcut = GameAction.Policies, // 패드 바로가기 (2026-12-01)
                 Visible = () => _policies.SlotCount > 0,
             });
         }

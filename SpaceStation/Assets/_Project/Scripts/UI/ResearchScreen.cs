@@ -808,7 +808,7 @@ namespace SpaceStation.UI
             }
             var keyboard = Keyboard.current;
             bool covered = _row != null && _row.Covering; // ⑤ 줄이 띄운 창 (해금 고르기)이 위에 떠 있음 — 키 (Esc 포함)는 그 창 몫
-            if (keyboard != null && !InputGate.Blocked && !covered)
+            if (keyboard != null && !InputGate.WindowKeysBlocked && !covered) // 패드 바로가기: 1인칭 내부에서 띄운 동안도 Esc · 돌리기 · 숫자
             {
                 if (keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame)
                 {
