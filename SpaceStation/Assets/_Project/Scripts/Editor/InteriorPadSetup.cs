@@ -22,6 +22,7 @@ namespace SpaceStation.Editor
         private const string MaterialFolder = "Assets/_Project/Art/Materials/Interior";
         private const float SharpAngle = 38f;
         private const float MinEdge = 0.035f; // 칸 = 1 기준. 볼트 · 작은 홈은 작은 모형에서 잡음
+        private const int HoloQueueOffset = 50; // 홀로그램 재질 = Transparent+50 (URP 오프셋 최대, 글자 재질 3100보다 앞)
 
         [MenuItem("SpaceStation/Interior/Wire Pad")]
         public static void Wire()
@@ -235,7 +236,10 @@ namespace SpaceStation.Editor
             m.SetFloat("_ZWrite", 0f);
             m.SetFloat("_Cull", (float)CullMode.Off);
             m.SetKeyword(new LocalKeyword(m.shader, "_SURFACE_TYPE_TRANSPARENT"), true);
-            m.renderQueue = (int)RenderQueue.Transparent + 50; // 방 유리 · 연기보다 나중 (패드 위에 뜸)
+            // 방 유리 · 연기 · 폭포 (WaterFalls = Transparent+10)보다 나중 (패드 위에 뜸). 2026-12-01: renderQueue만 바꾸면 URP 재질 정리가
+            // Transparent + _QueueOffset (0)으로 되돌려 3000이 되어, 궤도 도시 폭포가 홀로그램 위에 회색 판처럼 덮였음 → 오프셋으로 줌
+            m.SetFloat("_QueueOffset", HoloQueueOffset);
+            m.renderQueue = (int)RenderQueue.Transparent + HoloQueueOffset;
             m.SetOverrideTag("RenderType", "Transparent");
             m.SetColor("_BaseColor", new Color(0.31f, 0.85f, 1f, 0.5f));
             EditorUtility.SetDirty(m);

@@ -4675,3 +4675,10 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 씬 · 프리팹 손 작업 없음.
 
 **확인 (tycoon)**: 시험 통과, 3번 슬롯 (진화 48종) 궤도 도시 안 패드 홀로그램 · X-레이 지도에 진화 모듈 모양. main = 파일 복사 + csc 컴파일 오류 0.
+
+## M-439. 패드 홀로그램 위로 방 폭포가 회색 판처럼 덮이던 것 — 홀로그램 재질 그리는 순서 되살림 (2026-12-01, `main` — tycoon 5ff94bb9와 같은 재질 · 코드)
+
+- 사용자 지적: 궤도 도시 안 패드 홀로그램 가운데 회색 판. 원인 = 방의 폭포 (`SpaceStation/WaterFalls`, Transparent+10)가 홀로그램 (3000)보다 나중에 그려져 뒤 배경 · 모형 위를 덮음. 홀로그램 재질은 11-13부터 Transparent+50을 뜻했지만 renderQueue만 적어 URP 재질 정리가 Transparent + `_QueueOffset` (0)으로 되돌렸었음.
+- `Art/Materials/Interior/M_PadHoloFill` · `M_PadHoloLine` = `_QueueOffset` 50 (3050, 패드 글자 3100보다 앞) · `Editor/InteriorPadSetup.HoloMaterial`도 오프셋으로. 물 · 유리 등 다른 방 투명 재질이 홀로그램 위에 덮이던 경우도 같이 풀림.
+
+**확인 (tycoon)**: 3번 슬롯 궤도 도시 안 패드 — 회색 판 사라지고 가려졌던 가운데 모듈 보임. main = 파일 복사 (에디터 코드 + 재질 두 개).
