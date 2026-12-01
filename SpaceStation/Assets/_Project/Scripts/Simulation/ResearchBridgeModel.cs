@@ -146,9 +146,28 @@ namespace SpaceStation.Simulation
 
         private void Fill(ResearchBridgeNode node, StationSimulation sim, ResearchExpansionSystem ex, ResearchCategory center, ResearchCategory neighbor)
         {
+            FillState(node, sim, ex, center, neighbor, ex != null ? Find(ex.Bridges, center, neighbor) : null);
+            FillCross(node, ex);
+        }
+
+        /// <summary>
+        /// 연구 화면 ⑪-3 패드 연구 탭 (<see cref="SpaceStation.UI.ResearchView"/>): 다리 하나 (가운데 = 분야 A, 이웃 = 분야 B)를 화면 마름모와 같은 판정으로 채움
+        /// (단계 상태 · 까닭 · 비용 · 효과 규칙). 지나는 레시피는 채우지 않음 (패드는 그리지 않음). 연구 확장이 없는 판 = 빈자리.
+        /// </summary>
+        public static void FillBridge(ResearchBridgeNode node, StationSimulation sim, BridgeResearchData bridge)
+        {
+            if (node == null)
+                return;
+            var ex = sim?.ResearchExpansion;
+            FillState(node, sim, ex, bridge != null ? bridge.A : default, bridge != null ? bridge.B : default, ex != null ? bridge : null);
+        }
+
+        private static void FillState(ResearchBridgeNode node, StationSimulation sim, ResearchExpansionSystem ex, ResearchCategory center, ResearchCategory neighbor,
+            BridgeResearchData bridge)
+        {
             node.Center = center;
             node.Neighbor = neighbor;
-            node.Bridge = ex != null ? Find(ex.Bridges, center, neighbor) : null;
+            node.Bridge = bridge;
             var research = sim?.Research;
             var a = research?.Find(center);
             var b = research?.Find(neighbor);
@@ -165,7 +184,6 @@ namespace SpaceStation.Simulation
             var queue = sim?.AutomationRules?.ResearchQueue; // ⑩-1
             node.QueuedTier = queue != null && node.Bridge != null ? queue.QueuedTier(node.Bridge) : 0;
             node.Queued = node.QueuedTier > 0 ? queue.IndexOf(ResearchQueueEntry.ForBridge(node.Bridge, node.QueuedTier)) + 1 : 0;
-            FillCross(node, ex);
         }
 
         private static void FillTier(ResearchBridgeTier t, ResearchBridgeNode node, StationSimulation sim, ResearchExpansionSystem ex, ExpansionProject project)

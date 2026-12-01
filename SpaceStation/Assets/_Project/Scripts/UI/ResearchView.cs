@@ -10,9 +10,15 @@ using UnityEngine.UI;
 namespace SpaceStation.UI
 {
     /// <summary>
-    /// 연구 화면 구성 (11-13 패드 연구 탭 → 11-15 ② 바깥 연구 창과 공용): 왼쪽 = 분야 목록(레벨 · 진행 · 잠김), 오른쪽 = 고른 분야 상세
+    /// 1인칭 휴대 패드 연구 탭 (11-13, <see cref="SpaceStation.Interior.InteriorPad"/>): 왼쪽 = 분야 목록(레벨 · 진행 · 잠김), 오른쪽 = 고른 분야 상세
     /// (현재 · 다음 효과, 시작 비용 · 전력 · 시간, 진행 막대, 시작 · 취소). 정비 자동화는 완료 후 설정(자동 정비 · 재건축, 기준 · 보호선, 일괄 정비).
-    /// 패드는 탭 안에, 바깥 <see cref="ResearchPanel"/>은 창 안에 조금 크게(배율) 넣는다. 크기: 너비 width, 높이 <see cref="Height"/>.
+    /// 패드 화면 (너비 width) 탭 줄 아래 (<see cref="Top"/>)에 넣는다.
+    /// 연구 화면 ⑪-3 (docs/DESIGN_research_screen.md 1-10 "패드 연구 탭 = 다리 · 연계 줄만 목록에 더함", 2026-12-01): 왼쪽 목록 맨 아래 "통합 연구" 줄 (다리가 있는 판만)
+    /// → 오른쪽 칸 = 다리 줄 목록 (이름 · 두 분야 · 단계 · 진행 · [N차 시작] / [취소]), 분야를 고르면 오른쪽 칸 위 [레벨] [연계 n] (그 분야 연계 연구가 있을 때만 —
+    /// 판 고리가 연계 칸을 숨기면 없음) → 연계 줄 목록 (상태 · 체험 n/m · [연구 시작] / [취소]). 글 · 단추 = <see cref="ResearchPadText"/> · <see cref="ResearchPadRows"/>,
+    /// 시작 · 취소 = 새 화면과 같은 <see cref="ResearchActions"/>.
+    /// ⑪-4 (2026-12-01): 옛 바깥 연구 창 (11-15 ② — 이 보기를 <see cref="ResearchPanel"/> 창 안에 크게 넣던 것)을 지워 이제 패드 몫만 (창 몫 매개변수 top · linked · 높이 지움).
+    /// 정적 도우미 <see cref="Reason"/> · <see cref="FormatTime"/> · <see cref="WaitText"/>는 main · 서사판 공통 코드 (합성 창 · 상태 줄 · 진행 추적기 · 시험)가 이 이름으로 불러 그대로 둠.
     /// </summary>
     public sealed class ResearchView
     {
@@ -30,50 +36,48 @@ namespace SpaceStation.UI
         private readonly TMP_Text _threshold, _reserve, _autoStatus;
         private ResearchCategoryData _selected;
 
-        /// <summary>맨 위(연구소 사용 줄)부터 목록 · 상세 아래 끝까지의 높이 (연계 연구 칸을 숨기면 그만큼 줄어듦, M-21).</summary>
-        public float Height => LinkedShown ? _heightLinked : _heightBase;
+        /// <summary>맨 위 줄 (연구소 사용 줄)의 y — 패드 탭 줄 아래.</summary>
+        public const float Top = 72f;
 
-        private readonly float _heightBase, _heightLinked;
-        private bool LinkedShown => _linkedHeader != null && _sim.Research.ShowLinked;
+        // ⑪-3 통합 연구 (다리) 줄 · 연계 연구 줄
+        private const float TabsWidth = 236f; // [레벨] [연계 n] 단추 둘 + 틈 (제목이 그만큼 좁아짐)
+        private readonly float _panelWidth;
+        private readonly Button _bridgeRow, _levelTab, _linkedTab;
+        private readonly TMP_Text _bridgeTitle, _bridgeSub, _levelTabLabel, _linkedTabLabel;
+        private readonly ResearchPadRows _list;
+        private readonly ResearchLinkedBranch _branch = new ResearchLinkedBranch();
+        private readonly List<ResearchBridgeNode> _bridgeNodes = new List<ResearchBridgeNode>();
+        private int _bridgeCount;
+        private bool _bridgesSelected; // 왼쪽 목록에서 "통합 연구" 줄을 고름
+        private bool _linkedMode;      // 분야 칸에서 [연계]를 고름
 
-        private TMP_Text _linkedHeader;
-        private readonly List<(Button Button, TMP_Text Label)> _linkedRows = new List<(Button, TMP_Text)>();
-        private readonly List<LinkedResearchData> _linkedShown = new List<LinkedResearchData>();
-
-        /// <param name="top">맨 위 줄의 y (패드는 탭 줄 아래 72)</param>
-        /// <param name="linked">12-4 연계 연구 칸 (바깥 연구 창)</param>
-        public ResearchView(HoloUi ui, RectTransform root, float width, StationSimulation sim, float top = 72f, bool linked = false)
+        public ResearchView(HoloUi ui, RectTransform root, float width, StationSimulation sim)
         {
             _root = root;
             _sim = sim;
             var accent = HudTheme.Accent;
 
             _labs = ui.Label(root, "", 14f, TextAlignmentOptions.MidlineLeft);
-            HoloUi.Place(_labs.rectTransform, new Vector2(18f, -top), new Vector2(width - 36f, 24f));
+            HoloUi.Place(_labs.rectTransform, new Vector2(18f, -Top), new Vector2(width - 36f, 24f));
 
-            // 왼쪽: 분야 목록
-            const float x0 = 16f, listW = 290f, rowH = 46f; // 분야 7개가 아래 알림줄 위에 들어가게
-            float listTop = -top - 28f;
+            // 왼쪽: 분야 목록 + ⑪-3 맨 아래 "통합 연구" 줄 (다리가 있는 판만 보임) — 8줄이 아래 알림줄 위에 들어가게 줄 높이 42
+            const float x0 = 16f, listW = 290f, rowH = 42f, rowGap = 4f;
+            float listTop = -Top - 28f;
             float y = listTop;
             foreach (var category in sim.Research.Categories)
             {
                 var c = category;
-                var b = ui.TechButton(root, "", 14f, () => Select(c));
-                HoloUi.Place((RectTransform)b.transform, new Vector2(x0, y), new Vector2(listW, rowH));
-                b.GetComponentInChildren<TMP_Text>().gameObject.SetActive(false); // 두 줄 글은 따로
-                var title = ui.Label(b.transform, "", 16f, TextAlignmentOptions.MidlineLeft);
-                HoloUi.Place(title.rectTransform, new Vector2(14f, -3f), new Vector2(listW - 28f, 22f));
-                HoloUi.Glow(title, 0.35f);
-                var sub = ui.Label(b.transform, "", 12f, TextAlignmentOptions.MidlineLeft);
-                HoloUi.Place(sub.rectTransform, new Vector2(14f, -23f), new Vector2(listW - 28f, 18f));
-                sub.overflowMode = TextOverflowModes.Ellipsis;
+                var (b, title, sub) = ListRow(ui, root, new Vector2(x0, y), new Vector2(listW, rowH), () => Select(c));
                 _rows.Add((c, b, title, sub));
-                y -= rowH + 5f;
+                y -= rowH + rowGap;
             }
+            (_bridgeRow, _bridgeTitle, _bridgeSub) = ListRow(ui, root, new Vector2(x0, y), new Vector2(listW, rowH), SelectBridges);
+            _bridgeRow.gameObject.SetActive(false);
 
             // 오른쪽: 상세
-            const float panelH = 336f;
+            const float panelH = 364f;
             float px = x0 + listW + 14f, pw = width - px - 16f;
+            _panelWidth = pw;
             var panel = HoloUi.Rect("ResearchPanel", root);
             HoloUi.Place(panel, new Vector2(px, listTop), new Vector2(pw, panelH));
             ui.TechPanel(panel.gameObject, new Color(0.03f, 0.1f, 0.15f, 0.88f), new Color(accent.r, accent.g, accent.b, 0.7f), "RESEARCH", 0.2f);
@@ -94,6 +98,17 @@ namespace SpaceStation.UI
             _cancel = ui.TechButton(panel, "취소", 16f, CancelSelected);
             HoloUi.Place((RectTransform)_cancel.transform, new Vector2(pw - 176f, -276f), new Vector2(160f, 46f));
 
+            // ⑪-3 분야 칸 위 [레벨] [연계 n] (그 분야 연계 연구가 있을 때만) + 다리 · 연계 줄 목록 (제목 아래 ~ 칸 아래 끝)
+            _levelTab = ui.TechButton(panel, "레벨", 14f, () => SetLinkedMode(false));
+            HoloUi.Place((RectTransform)_levelTab.transform, new Vector2(pw - 16f - TabsWidth, -22f), new Vector2(92f, 32f));
+            _linkedTab = ui.TechButton(panel, "연계", 14f, () => SetLinkedMode(true));
+            HoloUi.Place((RectTransform)_linkedTab.transform, new Vector2(pw - 16f - TabsWidth + 98f, -22f), new Vector2(TabsWidth - 98f, 32f));
+            _levelTabLabel = _levelTab.GetComponentInChildren<TMP_Text>();
+            _linkedTabLabel = _linkedTab.GetComponentInChildren<TMP_Text>();
+            _levelTab.gameObject.SetActive(false);
+            _linkedTab.gameObject.SetActive(false);
+            _list = new ResearchPadRows(ui, panel, pw, 60f, panelH - 12f, ClickRow, Refresh);
+
             // 정비 자동화 설정 (연구 완료 후)
             _auto = HoloUi.Rect("Automation", panel);
             HoloUi.Stretch(_auto);
@@ -108,41 +123,16 @@ namespace SpaceStation.UI
             _threshold = ui.Label(_auto, "", 14f, TextAlignmentOptions.MidlineLeft);
             HoloUi.Place(_threshold.rectTransform, new Vector2(16f, -112f), new Vector2(pw - 140f, 34f));
             Stepper(ui, _auto, new Vector2(pw - 108f, -112f), () => auto.Threshold -= 5f, () => auto.Threshold += 5f);
-            _reserve = ui.Label(_auto, "", 14f, TextAlignmentOptions.MidlineLeft);
-            HoloUi.Place(_reserve.rectTransform, new Vector2(16f, -154f), new Vector2(pw - 140f, 34f));
-            _reserve.enableAutoSizing = true; // 자원별 개수가 붙어 길어질 수 있음
-            _reserve.fontSizeMin = 10f;
-            _reserve.fontSizeMax = 14f;
+            _reserve = ui.Label(_auto, "", ResearchPadText.Small, TextAlignmentOptions.MidlineLeft, wrap: true);
+            HoloUi.Place(_reserve.rectTransform, new Vector2(16f, -150f), new Vector2(pw - 140f, 40f));
+            _reserve.overflowMode = TextOverflowModes.Ellipsis; // 자원별 개수가 붙어 길어질 수 있음 → 두 줄 · 넘치면 "…" (⑪-3: 저절로 작아지는 글 없음, 최소 13)
             Stepper(ui, _auto, new Vector2(pw - 108f, -154f), () => auto.ReserveRatio -= 0.1f, () => auto.ReserveRatio += 0.1f);
             _autoStatus = ui.Label(_auto, "", 13f, TextAlignmentOptions.TopLeft, wrap: true);
             HoloUi.Place(_autoStatus.rectTransform, new Vector2(16f, -196f), new Vector2(pw - 32f, 70f));
             _batch = ui.TechButton(_auto, "지금 일괄 정비", 15f, RunBatch, clickSound: false);
             HoloUi.Place((RectTransform)_batch.transform, new Vector2(pw - 196f, -276f), new Vector2(180f, 46f));
 
-            // 12-4 연계 연구 (상위 모듈이 가동 중일 때만 연구 · 효과) — 바깥 연구 창만 (패드 탭은 높이가 모자람)
-            float right = -listTop + panelH;
-            if (linked && sim.ResearchExpansion != null)
-            {
-                float ly = listTop - panelH - 10f;
-                _linkedHeader = ui.Label(root, "", 15f, TextAlignmentOptions.MidlineLeft);
-                HoloUi.Place(_linkedHeader.rectTransform, new Vector2(px, ly), new Vector2(pw, 24f));
-                ly -= 28f;
-                for (int i = 0; i < 2; i++)
-                {
-                    int index = i;
-                    var b = ui.TechButton(root, "", 14f, () => StartLinked(index));
-                    HoloUi.Place((RectTransform)b.transform, new Vector2(px, ly), new Vector2(pw, 58f));
-                    var label = b.GetComponentInChildren<TMP_Text>();
-                    label.alignment = TextAlignmentOptions.MidlineLeft;
-                    label.margin = new Vector4(14f, 2f, 10f, 2f);
-                    label.textWrappingMode = TextWrappingModes.Normal;
-                    _linkedRows.Add((b, label));
-                    ly -= 62f;
-                }
-                right = -ly;
-            }
-            _heightBase = Mathf.Max(-listTop + panelH, -y) - top;
-            _heightLinked = Mathf.Max(right, -y) - top;
+            // 12-4 연계 연구 (상위 모듈이 가동 중일 때만 연구 · 효과): ⑪-3부터 상세 칸 [연계] 줄 목록
             if (sim.Research.Categories.Count > 0)
                 _selected = sim.Research.Categories[0];
             root.gameObject.SetActive(false);
@@ -165,9 +155,77 @@ namespace SpaceStation.UI
             HoloUi.Place((RectTransform)plus.transform, topLeft + new Vector2(48f, 0f), new Vector2(42f, 34f));
         }
 
+        /// <summary>왼쪽 목록 한 줄 (제목 16 + 상태 13 — 두 줄 글은 단추 글과 따로).</summary>
+        private static (Button Button, TMP_Text Title, TMP_Text Sub) ListRow(HoloUi ui, RectTransform root, Vector2 at, Vector2 size, System.Action click)
+        {
+            var b = ui.TechButton(root, "", 14f, click);
+            HoloUi.Place((RectTransform)b.transform, at, size);
+            b.GetComponentInChildren<TMP_Text>().gameObject.SetActive(false); // 두 줄 글은 따로
+            var title = ui.Label(b.transform, "", 16f, TextAlignmentOptions.MidlineLeft);
+            HoloUi.Place(title.rectTransform, new Vector2(14f, -2f), new Vector2(size.x - 28f, 21f));
+            HoloUi.Glow(title, 0.35f);
+            var sub = ui.Label(b.transform, "", ResearchPadText.Small, TextAlignmentOptions.MidlineLeft);
+            HoloUi.Place(sub.rectTransform, new Vector2(14f, -22f), new Vector2(size.x - 28f, 18f));
+            sub.overflowMode = TextOverflowModes.Ellipsis;
+            return (b, title, sub);
+        }
+
         private void Select(ResearchCategoryData category)
         {
+            if (category != _selected || _bridgesSelected)
+                _list.ResetPage();
+            _bridgesSelected = false;
             _selected = category;
+            Refresh();
+        }
+
+        /// <summary>⑪-3 왼쪽 목록 "통합 연구" 줄.</summary>
+        private void SelectBridges()
+        {
+            if (!_bridgesSelected)
+                _list.ResetPage();
+            _bridgesSelected = true;
+            Refresh();
+        }
+
+        /// <summary>⑪-3 분야 칸 [레벨] · [연계].</summary>
+        private void SetLinkedMode(bool on)
+        {
+            if (on != _linkedMode)
+                _list.ResetPage();
+            _linkedMode = on;
+            Refresh();
+        }
+
+        /// <summary>
+        /// ⑪-3 줄 단추 (다리 · 연계): 진행 중이면 취소, 아니면 시작 — 새 화면과 같은 명령 (<see cref="ResearchActions"/> → <see cref="ResearchExpansionSystem.TryStart(BridgeResearchData)"/> ·
+        /// <see cref="ResearchExpansionSystem.TryStart(LinkedResearchData)"/>, 소리 포함). 진행 중인지는 누른 때 다시 봄 (줄 글은 0.4초 전 것일 수 있음).
+        /// </summary>
+        private void ClickRow(int index)
+        {
+            var ex = _sim.ResearchExpansion;
+            if (ex == null)
+                return;
+            if (_bridgesSelected)
+            {
+                if (index < 0 || index >= _bridgeCount || _bridgeNodes[index].IsEmpty)
+                    return;
+                var bridge = _bridgeNodes[index].Bridge;
+                if (ex.ProjectOf(bridge) != null)
+                    ResearchActions.CancelBridge(_sim, bridge);
+                else
+                    ResearchActions.StartBridge(_sim, bridge);
+            }
+            else if (_linkedMode)
+            {
+                var node = _branch.Node(index);
+                if (node == null || node.Linked == null)
+                    return;
+                if (ex.ProjectOf(node.Linked) != null)
+                    ResearchActions.CancelLinked(_sim, node.Linked);
+                else
+                    ResearchActions.StartLinked(_sim, node.Linked);
+            }
             Refresh();
         }
 
@@ -188,75 +246,97 @@ namespace SpaceStation.UI
             Refresh();
         }
 
-        private void StartLinked(int index)
+        /// <summary>⑪-3 연계 줄 목록 (고른 분야 — 새 화면 연계 가지와 같은 모델 · 순서 = 줄 레벨 → 목록 순서, 준비 중도 흐린 줄로).</summary>
+        private void RefreshLinkedList()
         {
-            var ex = _sim.ResearchExpansion;
-            if (ex == null || index >= _linkedShown.Count)
-                return;
-            var l = _linkedShown[index];
-            // 시작 · 취소 · 소리는 새 화면 연계 가지와 같은 도우미 (ResearchActions, 연구 화면 ⑧)
-            if (ex.ProjectOf(l) != null)
-                ResearchActions.CancelLinked(_sim, l);
-            else
-                ResearchActions.StartLinked(_sim, l);
-            Refresh();
+            _list.SetActive(true);
+            int first = _list.Begin(_branch.Count, true, ResearchPadText.LinkedNote, out int shown);
+            for (int i = 0; i < shown; i++)
+            {
+                var node = _branch.Node(first + i);
+                string button = ResearchPadText.LinkedButton(node, out bool enabled);
+                _list.Set(i, ResearchPadText.LinkedTitle(node), ResearchPadText.LinkedState(node), ResearchPadText.LinkedDetail(node),
+                    button, enabled, node != null ? ResearchPadText.LinkedAlpha(node.State) : 1f);
+            }
         }
 
-        /// <summary>12-4 고른 분야의 연계 연구 (필요 모듈 · 비용 · 상태, 누르면 시작 / 진행 중이면 취소).</summary>
-        private void RefreshLinked()
+        /// <summary>⑪-3 다리 줄 목록 (설정의 다리 목록 순서).</summary>
+        private void RefreshBridgeList()
+        {
+            _list.SetActive(true);
+            int first = _list.Begin(_bridgeCount, true, ResearchPadText.BridgeNote, out int shown);
+            for (int i = 0; i < shown; i++)
+            {
+                var node = _bridgeNodes[first + i];
+                string button = ResearchPadText.BridgeButton(node, out bool enabled);
+                _list.Set(i, ResearchPadText.BridgeTitle(_sim, node), ResearchPadText.BridgeState(node), ResearchPadText.BridgeDetail(node),
+                    button, enabled, ResearchPadText.BridgeAlpha(node));
+            }
+        }
+
+        /// <summary>
+        /// ⑪-3 왼쪽 목록 "통합 연구" 줄: 다리마다 새 화면 마름모와 같은 판정으로 채움 (<see cref="ResearchBridgeModel.FillBridge"/>).
+        /// 다리 목록이 비면 (다리 데이터가 없는 판 · main의 판 고리가 다리를 숨김 — 서사판) 줄을 숨기고 고른 것도 풂.
+        /// </summary>
+        private void RefreshBridgeRow()
         {
             var ex = _sim.ResearchExpansion;
-            if (_linkedHeader == null || ex == null || _selected == null)
-                return;
-            _linkedShown.Clear();
-            bool show = LinkedShown; // M-21 판 고리가 숨김 (서사판: 합성이 열리는 장 전)
-            _linkedHeader.gameObject.SetActive(show);
+            var bridges = ex != null ? ex.Bridges : null;
+            int count = 0;
+            if (bridges != null)
+            {
+                for (int i = 0; i < bridges.Count; i++)
+                {
+                    var bridge = bridges[i];
+                    if (bridge == null || bridge.TierCount == 0)
+                        continue;
+                    if (count == _bridgeNodes.Count)
+                        _bridgeNodes.Add(new ResearchBridgeNode());
+                    ResearchBridgeModel.FillBridge(_bridgeNodes[count++], _sim, bridge);
+                }
+            }
+            _bridgeCount = count;
+            bool show = count > 0;
+            if (_bridgeRow.gameObject.activeSelf != show)
+                _bridgeRow.gameObject.SetActive(show);
             if (!show)
             {
-                foreach (var (button, _) in _linkedRows)
-                    button.gameObject.SetActive(false);
+                _bridgesSelected = false;
                 return;
             }
-            foreach (var l in ex.Linked)
-                if (l != null && l.Category == _selected.Category && !l.ComingSoon) // ⑧ 준비 중 자리는 옛 창에 그리지 않음 (새 화면이 빈자리로)
-                    _linkedShown.Add(l);
-            _linkedHeader.SetText(_linkedShown.Count > 0
-                ? $"<b>연계 연구</b>  <color={HudText.Muted}>상위 모듈이 가동 중일 때 · 또는 체험하면 켜지는 특화 연구 (연구소 슬롯을 씀)</color>"
-                : $"<b>연계 연구</b>  <color={HudText.Muted}>이 분야는 아직 없음 · 상위 모듈을 지으면 열리는 특화 연구</color>");
-            for (int i = 0; i < _linkedRows.Count; i++)
+            _bridgeTitle.SetText(ResearchPadText.BridgeListTitle(_bridgeNodes, count));
+            _bridgeSub.SetText(ResearchPadText.BridgeListSub(_bridgeNodes, count));
+            ((Image)_bridgeRow.targetGraphic).color = _bridgesSelected ? HudTheme.ButtonSelected : HudTheme.ButtonNormal;
+        }
+
+        /// <summary>⑪-3 분야 칸 위 [레벨] [연계 n] (고른 쪽 = 밝은 바탕 + 굵은 글).</summary>
+        private void ShowTabs(bool on)
+        {
+            if (_levelTab.gameObject.activeSelf != on)
             {
-                var (button, label) = _linkedRows[i];
-                bool on = i < _linkedShown.Count;
-                button.gameObject.SetActive(on);
-                if (!on)
-                    continue;
-                var l = _linkedShown[i];
-                string module = l.RequiredModule != null ? l.RequiredModule.DisplayName : "?";
-                string state;
-                var project = ex.ProjectOf(l);
-                var cost = ex.StartCost(l); // ⑧ 구간 표 (없으면 에셋 값 그대로)
-                if (ex.IsDone(l))
-                    state = ex.IsActive(l) ? $"<color={HudTheme.GreenHex}>완료 · 효과 켜짐</color>" : $"<color={HudText.Orange}>완료 · {module}이 없어 효과 꺼짐</color>";
-                else if (project != null)
-                    state = project.Paused ? $"<color={HudText.Orange}>연구 {project.Progress * 100f:0}% · 멈춤</color> (누르면 취소)" : $"<color={HudTheme.AccentHex}>연구 {project.Progress * 100f:0}% · {FormatTime(project.RemainingSeconds)}</color> (누르면 취소)";
-                else
-                {
-                    var check = ex.CanStart(l);
-                    string reason = ResearchActions.LinkedReason(_sim, check, l);
-                    state = check switch
-                    {
-                        ExpansionStartResult.Ok => $"<color={HudTheme.GreenHex}>누르면 시작</color> · {HudText.Cost(cost)} · 전력 +{ex.PowerDemandOf(l):0} · {ex.DurationOf(l):0}초",
-                        ExpansionStartResult.ModuleMissing => $"<color={HudText.Muted}>{reason}</color>",
-                        ExpansionStartResult.LevelTooLow => ex.HasExperience(l) ? "" : $"<color={HudText.Muted}>{reason}</color>", // ⑧ 해 봄 대기는 조건 줄이 이미 말함 ("해 봄 완료 · Lv.3에 닿으면 켜짐")
-                        ExpansionStartResult.NoFreeSlot => $"<color={HudText.Orange}>{reason}</color> · {HudText.Cost(cost)}",
-                        ExpansionStartResult.InsufficientResources => $"<color={HudText.Orange}>{reason}</color> · {HudText.Cost(cost)}",
-                        _ => "",
-                    };
-                }
-                button.interactable = ex.IsDone(l) ? false : project != null || ex.CanStart(l) == ExpansionStartResult.Ok;
-                // 조건 줄: 모듈 가동형 = "필요: ○○" (그대로), 해 봄형 = "해 봄 n/m: (조건 글)" (⑧)
-                label.SetText($"<b>{l.DisplayName}</b> <size=85%><color={HudText.Muted}>{ResearchActions.LinkedConditionText(_sim, l)}</color></size>  {state}\n<size=85%>{l.Level.Description}</size>");
+                _levelTab.gameObject.SetActive(on);
+                _linkedTab.gameObject.SetActive(on);
             }
+            _title.rectTransform.sizeDelta = new Vector2(on ? _panelWidth - 32f - TabsWidth - 8f : _panelWidth - 32f, 30f);
+            if (!on)
+                return;
+            _levelTabLabel.SetText(_linkedMode ? "레벨" : "<b>레벨</b>");
+            string linked = ResearchPadText.LinkedTab(_branch);
+            _linkedTabLabel.SetText(_linkedMode ? $"<b>{linked}</b>" : linked);
+            ((Image)_levelTab.targetGraphic).color = _linkedMode ? HudTheme.ButtonNormal : HudTheme.ButtonSelected;
+            ((Image)_linkedTab.targetGraphic).color = _linkedMode ? HudTheme.ButtonSelected : HudTheme.ButtonNormal;
+        }
+
+        /// <summary>⑪-3 다리 · 연계 줄 목록을 보일 때 레벨 연구 상세 (글 · 막대 · 단추 · 자동화 설정)를 숨김 — 레벨 칸으로 돌아오면 아래 RefreshDetail이 다시 켬.</summary>
+        private void HideLevelDetail()
+        {
+            _auto.gameObject.SetActive(false);
+            _body.gameObject.SetActive(false);
+            _status.gameObject.SetActive(false);
+            _bar.gameObject.SetActive(false);
+            _start.gameObject.SetActive(false);
+            _point.gameObject.SetActive(false);
+            _cancel.gameObject.SetActive(false);
         }
 
         private void RunBatch()
@@ -285,12 +365,13 @@ namespace SpaceStation.UI
                 ? $"<color={HudText.Orange}>연구소가 없습니다 · 건설 탭의 산업에서 연구소를 지으세요</color>{pointText}"
                 : $"연구소 {running} / {research.LabSlots} 사용 중  <color={HudText.Muted}>(연구소마다 동시에 하나씩)</color>{pointText}");
 
+            RefreshBridgeRow(); // ⑪-3 (다리 목록이 비면 고른 것을 풀어 아래 분야 줄 색이 맞게 먼저)
             foreach (var (category, button, title, sub) in _rows)
             {
                 int level = research.GetLevel(category);
                 var project = research.GetProject(category);
                 string lv = category.MaxLevel == 1 ? (level >= 1 ? "완료" : "단일") : $"Lv.{level}/{category.MaxLevel}";
-                title.SetText($"<b>{category.DisplayName}</b>  <size=80%><color={HudText.Muted}>{lv}</color></size>");
+                title.SetText($"<b>{category.DisplayName}</b>  <size={ResearchPadText.Small}><color={HudText.Muted}>{lv}</color></size>");
                 string state;
                 if (project != null)
                     state = project.Paused ? $"<color={HudText.Orange}>멈춤 {project.Progress * 100f:0}%</color>" : $"<color={HudTheme.AccentHex}>연구 중 {project.Progress * 100f:0}% · {FormatTime(project.RemainingSeconds)}</color>";
@@ -303,14 +384,21 @@ namespace SpaceStation.UI
                     state = reason != null ? $"<color={HudText.Muted}>{reason}</color>" : $"<color={HudTheme.GreenHex}>시작 가능</color>";
                 }
                 sub.SetText(state);
-                ((Image)button.targetGraphic).color = category == _selected ? HudTheme.ButtonSelected : HudTheme.ButtonNormal;
+                ((Image)button.targetGraphic).color = !_bridgesSelected && category == _selected ? HudTheme.ButtonSelected : HudTheme.ButtonNormal;
             }
             RefreshDetail();
-            RefreshLinked();
         }
 
         private void RefreshDetail()
         {
+            if (_bridgesSelected) // ⑪-3 통합 연구 줄 = 다리 줄 목록
+            {
+                ShowTabs(false);
+                HideLevelDetail();
+                _title.SetText(ResearchPadText.BridgePanelTitle(_bridgeNodes, _bridgeCount));
+                RefreshBridgeList();
+                return;
+            }
             var category = _selected;
             if (category == null)
                 return;
@@ -320,6 +408,20 @@ namespace SpaceStation.UI
             var project = research.GetProject(category);
             string progress = max == 1 ? (level >= 1 ? "완료" : "단일 연구") : $"Lv.{level} / {max}";
             _title.SetText($"<b>{category.DisplayName}</b>  <size=72%><color={HudText.Muted}>{progress}</color></size>");
+
+            // ⑪-3 [레벨] [연계 n]: 그 분야 연계 연구가 있을 때만 (판 고리가 연계 칸을 숨기면 가지가 비어 없음 — 새 화면과 같은 모델)
+            _branch.Refresh(_sim, category.Category);
+            bool tabs = _branch.Count > 0;
+            if (!tabs)
+                _linkedMode = false;
+            ShowTabs(tabs);
+            if (_linkedMode)
+            {
+                HideLevelDetail();
+                RefreshLinkedList();
+                return;
+            }
+            _list.SetActive(false);
 
             bool automationReady = category.Category == ResearchCategory.Automation && level >= max;
             _auto.gameObject.SetActive(automationReady);
@@ -342,7 +444,7 @@ namespace SpaceStation.UI
                 sb.Append(current != null ? $"<color={HudText.Muted}>현재</color> {current.Description}\n" : $"<color={HudText.Muted}>현재 효과 없음</color>\n");
             string currentNote = gate != null && level > 0 ? gate.Note(category, level) : null;
             if (!string.IsNullOrEmpty(currentNote))
-                sb.Append($"<size=90%>{currentNote}</size>\n");
+                sb.Append($"<size={ResearchPadText.Small}>{currentNote}</size>\n");
             var next = category.GetLevel(level + 1);
             if (next == null)
                 sb.Append($"<color={HudTheme.GreenHex}>최고 레벨 달성</color>");
@@ -351,7 +453,7 @@ namespace SpaceStation.UI
                 sb.Append(max == 1 ? next.Description : $"<color={HudTheme.AccentHex}>다음 Lv.{level + 1}</color> {next.Description}");
                 string nextNote = gate?.Note(category, level + 1);
                 if (!string.IsNullOrEmpty(nextNote))
-                    sb.Append($"\n<size=90%>{nextNote}</size>");
+                    sb.Append($"\n<size={ResearchPadText.Small}>{nextNote}</size>");
                 string discount = ResearchActions.DiscountNote(_sim, _usePoint);
                 sb.Append($"\n\n비용 {HudText.Cost(_sim.GetResearchStartCost(category, UsePoint))}{discount}  <color={HudText.Muted}>· 전력 +{next.PowerDemand:0} · {next.Duration:0}초</color>");
             }

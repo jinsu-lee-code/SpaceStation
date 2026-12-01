@@ -4645,3 +4645,11 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 측정 도구의 출처별 요약 줄은 tycoon만 (main 측정 도구는 모양이 달라 옮기지 않음 — 서사판이 쓰려면 `BalanceRun`에서 두 알림을 들으면 됨).
 
 **확인**: tycoon EditMode 1063 통과. main = port8 (복사 · 3-way 1) + 측정 도구 두 파일은 main 판 그대로 + csc 컴파일 오류 0.
+
+## M-436. 연구 화면 ⑪-3 패드 연구 탭에 다리 · 연계 줄 + ⑪-4 옛 연구 창 정리 (2026-12-01, `main` — tycoon e602e337과 같은 코드)
+
+- **⑪-3**: 1인칭 패드 연구 탭 (`UI/ResearchView` = 패드 전용 몸체)에 분야 목록 끝 "통합 연구" 줄 → 다리 7줄 (단계 · 진행 · [N차 시작] / [취소], 판정 = 새 화면과 같은 `ResearchBridgeModel.FillBridge`) · 분야 칸 [레벨] [연계 n] → 연계 줄 (상태 · 체험 n/m · [연구 시작] / [취소], `ResearchLinkedBranch`). 판 고리: 연계 = `ShowLinked` 끄면 숨김, 다리 = `ex.Bridges`를 그대로 써서 판 고리가 숨기면 (M-430) 줄 없음. 새 `UI/ResearchPadLists` · 시험 `ResearchPadTests` 3. 13px 미만 · 저절로 작아지던 글 고침.
+- **⑪-4**: 옛 창 몫 지움 — `ResearchPanel.UseNewScreen` · `NewScreenKey` (PlayerPrefs `research.screen2` · `research.newScreen`은 이제 아무도 안 읽음) · 설정 게임 탭 "연구 화면" 줄 · 개발 메뉴 New Research Screen. T · [관리] · K · 알림 칩은 모두 새 연구 화면. `ResearchView`는 패드 탭으로 남고 `FormatTime` · `WaitText` · `Reason`은 공통 코드 (RecipePanel · StatusBar · 추적기 · 시험)가 계속 씀. **서사판 전용 파일에는 옛 창 스위치 사용처가 없음** (서사판 ChapterSetup은 ResearchPanel 글꼴 · 스프라이트 칸만 읽음) — 서사판 화면도 새 연구 화면만.
+- 씬 · 프리팹 수동 작업 없음 (옛 창은 실행 중에 코드로만 만들었음).
+
+**확인 (tycoon)**: EditMode 1066 통과. 1인칭 패드 연구 탭 화면 확인 (통합 연구 "단계 0/14 · 시작 가능 7" → 다리 7줄 [1차 시작] · 유지보수 연계 줄 "체험형 · Lv.3 줄 · 체험 0/1"). main = port20 (복사 · 3-way 2 · 새 2, 충돌 0) + csc 컴파일 오류 0.
