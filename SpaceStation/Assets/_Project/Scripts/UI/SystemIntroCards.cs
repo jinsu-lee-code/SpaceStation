@@ -31,6 +31,15 @@ namespace SpaceStation.UI
         private SpaceStation.Interior.InteriorMode _interior;
         private SpaceStation.Core.SimulationClock _clock;
         private float _interiorLookup;
+        // 2026-12-01: 모듈 정보 창 (고른 모듈 옆을 따라다님)과 겹치면 비켜 섬 (IntroCardPlacement)
+        private static readonly Vector2 Preferred = new Vector2(0.5f, 0.64f);
+        private Canvas _canvas;
+        private SelectionActionsPanel _panel;
+        private CanvasGroup _panelGroup;
+        private float _panelLookup;
+        private Vector2 _center;
+        private Vector2 _placedScreen;
+        private readonly Vector3[] _corners = new Vector3[4];
 
         public static bool Seen(string id) => PlayerPrefs.GetInt(PrefPrefix + id, 0) == 1;
 
@@ -47,7 +56,7 @@ namespace SpaceStation.UI
 
         private void Awake()
         {
-            var canvas = gameObject.AddComponent<Canvas>();
+            var canvas = _canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 260;
             var scaler = gameObject.AddComponent<CanvasScaler>();
@@ -58,7 +67,7 @@ namespace SpaceStation.UI
 
             _box = new GameObject("Card", typeof(RectTransform)).GetComponent<RectTransform>();
             _box.SetParent(transform, false);
-            _box.anchorMin = _box.anchorMax = new Vector2(0.5f, 0.64f);
+            _box.anchorMin = _box.anchorMax = Vector2.zero; // 자리는 Place가 화면 픽셀로 (기본 = 가운데 위 Preferred)
             _box.pivot = new Vector2(0.5f, 0.5f);
             var back = _box.gameObject.AddComponent<Image>();
             back.color = HudTheme.PanelFill;
@@ -99,6 +108,8 @@ namespace SpaceStation.UI
             {
                 if (_box.gameObject.activeSelf == blocked)
                     _box.gameObject.SetActive(!blocked); // 내부에 들어가면 잠깐 숨기고, 나오면 다시 (닫힌 것은 아님)
+                if (!blocked)
+                    KeepClear(false);
                 return;
             }
             if (blocked || _queue.Count == 0 || Time.unscaledTime < _nextAt)
@@ -132,8 +143,41 @@ namespace SpaceStation.UI
             var size = _text.GetPreferredValues(text, Width - 56f, 0f);
             _text.rectTransform.sizeDelta = new Vector2(Width - 56f, size.y + 8f);
             _box.sizeDelta = new Vector2(Width, size.y + 64f); // 위아래 여백 (틀 테두리에 글이 걸리지 않게)
+            KeepClear(true);
             _box.gameObject.SetActive(true);
             _showing = true;
+        }
+
+        /// <summary>
+        /// 카드 자리: 처음 (또는 화면 크기가 바뀜) = 기본 자리에서 모듈 정보 창을 피해 고름, 그 뒤 = 지금 자리가 창과 겹칠 때만 다시 고름
+        /// (창이 카메라를 따라 움직여도 카드가 매번 튀지 않게).
+        /// </summary>
+        private void KeepClear(bool fresh)
+        {
+            var screen = new Vector2(Screen.width, Screen.height);
+            float scale = _canvas != null && _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
+            var card = _box.sizeDelta * scale;
+            var avoid = PanelRect();
+            if (!fresh && screen == _placedScreen && !IntroCardPlacement.Overlaps(_center, card, avoid))
+                return;
+            _center = IntroCardPlacement.Place(screen, card, Preferred, avoid);
+            _placedScreen = screen;
+            _box.anchoredPosition = _center / scale;
+        }
+
+        /// <summary>보이는 모듈 정보 창의 화면 사각형 (없거나 숨음 = 빈 사각형). HUD = 화면 덮개 캔버스라 월드 모서리 = 화면 픽셀.</summary>
+        private Rect PanelRect()
+        {
+            if (_panel == null && Time.unscaledTime >= _panelLookup)
+            {
+                _panelLookup = Time.unscaledTime + 2f;
+                _panel = FindFirstObjectByType<SelectionActionsPanel>();
+                _panelGroup = _panel != null ? _panel.GetComponent<CanvasGroup>() : null;
+            }
+            if (_panel == null || !_panel.isActiveAndEnabled || (_panelGroup != null && _panelGroup.alpha < 0.05f))
+                return default;
+            ((RectTransform)_panel.transform).GetWorldCorners(_corners);
+            return Rect.MinMaxRect(_corners[0].x, _corners[0].y, _corners[2].x, _corners[2].y);
         }
 
         private void Close()
