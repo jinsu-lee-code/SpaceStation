@@ -98,7 +98,7 @@ namespace SpaceStation.Data
         ImmigrantPerRide,        // 타 본 탈것 모듈 종류마다 이민선 승객 +N (명소 등록 — 그 모듈이 가동 중일 때, 최대 = 판 데이터), 기본 0 (읽는 곳 = LandmarkEventSystem.RidePassengers · ImmigrationSystem.PassengersFor)
         // 연구 화면 ⑪-1 남은 연계 연구 (2026-12-01, 설계 2-3 · 2-7) — 읽는 곳 = CargoSystem (항로 개설) · SpecialistGuild (전문가 조합)
         CargoIntervalMultiplier, // 화물 터미널 화물선 간격 배율 (항로 개설 = 0.8 — 금속을 가져오는 차례는 양도 같은 배율이라 시간당 금속 그대로, R11), 기본 1 (줄이기만 함)
-        SpecialistAdjacentShare, // 직함이 있는 직업 주민 (기술자 · 원예가 · 정비공)의 집과 면이 맞닿은 모듈이 그 직업 효과 (정거장 전체 값)를 이 비율만큼 더 받음 (전문가 조합 = 0.5), 기본 0
+        SpecialistAdjacentShare, // 직함이 있는 직업 주민 (기술자 · 원예가 · 정비공)의 일터 (집에서 가장 가까운 맞는 모듈) 자신과 면이 맞닿은 모듈이 그 직업 효과 (정거장 전체 값)를 이 비율만큼 더 받음 (전문가 조합 = 0.5), 기본 0
     }
 
     [Serializable]

@@ -230,7 +230,7 @@ namespace SpaceStation.Simulation
 
         private float Adj(ModuleInstance module, AdjacencyEffect effect) => AdjacencyLookup != null ? AdjacencyLookup(module, effect) : 1f;
 
-        /// <summary>연구 화면 ⑪-1 전문가 조합: 모듈별 수리 시간 배율 (기술자 전문가의 집과 맞닿은 모듈, 수리를 시작할 때 읽음). null · 1 = 지금 그대로.</summary>
+        /// <summary>연구 화면 ⑪-1 전문가 조합: 모듈별 수리 시간 배율 (기술자 전문가의 일터 자신과 맞닿은 모듈, 수리를 시작할 때 읽음). null · 1 = 지금 그대로.</summary>
         public Func<ModuleInstance, float> RepairTimeScale { get; set; }
 
         public bool IsDamaged(ModuleInstance module) => module != null && _damaged.ContainsKey(module);
@@ -420,7 +420,7 @@ namespace SpaceStation.Simulation
             info.IsRepairing = true;
             info.RepairRemaining = Effects.RepairDuration * (info.Module.Data != null ? info.Module.Data.RepairTimeMultiplier : 1f) // 8-5 장갑 격벽 절반
                                    * Adj(info.Module, AdjacencyEffect.RepairTime) // CONNECT A8 아무 방 ← 정비
-                                   * (RepairTimeScale != null ? RepairTimeScale(info.Module) : 1f); // ⑪-1 전문가 조합 (기술자 이웃, 없으면 1)
+                                   * (RepairTimeScale != null ? RepairTimeScale(info.Module) : 1f); // ⑪-1 전문가 조합 (기술자 일터 둘레, 없으면 1)
             RepairStarted?.Invoke(info);
         }
 

@@ -14,9 +14,9 @@ namespace SpaceStation.Tests
 {
     /// <summary>
     /// 연구 화면 ⑪-1 남은 연계 연구 넷 (docs/DESIGN_research_screen.md 2-3 표, 2026-12-01):
-    /// - 전문가 조합 (체험: 직함 승진 3회 · 직함 있는 직업 주민의 집과 맞닿은 모듈이 직업 효과 50 % 더 — SpecialistGuild):
-    ///   끈 상태 = 그대로 (연구 없음 · 체험했지만 줄 레벨 전 · 익혔지만 직함 있는 주민 없음 = 같은 시계열 · 세이브) · 맞닿은 모듈만 (원예가 = 식량 모듈 생산 · 정비공 = 노후 · 기술자 = 수리 시간) ·
-    ///   직함 없는 주민 · 먼 모듈 · 집 자신 = 안 셈 · 승진 3회로 저절로 켜짐 · 카드 · 정보 창 글.
+    /// - 전문가 조합 (체험: 직함 승진 3회 · 직함 있는 직업 주민마다 집에서 가장 가까운 일터 (맞는 가동 중 모듈) 자신과 맞닿은 모듈이 직업 효과 50 % 더 — SpecialistGuild, 사용자 결정 2026-12-01):
+    ///   끈 상태 = 그대로 (연구 없음 · 체험했지만 줄 레벨 전 · 익혔지만 직함 있는 주민 없음 = 같은 시계열 · 세이브) · 일터 = 가장 가까운 맞는 가동 중 모듈 (원예가 = 식량 · 정비공 = 정비 베이 계통 · 기술자 = 손상 통제실 계통) ·
+    ///   일터 자신 + 맞닿은 모듈만 (먼 맞는 모듈 · 집 옆 = 안 셈) · 직함 없는 주민 = 안 셈 · 일터가 파손되면 다음 가까운 곳으로 · 맞는 모듈이 없으면 몫 없음 · 승진 3회로 저절로 켜짐 · 카드 · 정보 창 글.
     /// - 항로 개설 (모듈: 통신 중계소 3개 가동 · 화물선 간격 × 0.8, 금속 차례는 양도 × 0.8):
     ///   끈 상태 = 그대로 (연구 없음 · 연구 전 · 익혔지만 중계소 2개 = 같은 시계열 · 세이브) · 가동 수 판정 (파손 = 안 셈 · 옛 에셋 = 하나라도) · 간격 · 시간당 금속 그대로 · 다른 자원은 그대로 양 · 카드 · 칩 글.
     /// - 방어 편대 · 근접 방어 = 준비 중 빈자리 (시작 · 효과 · 체험으로 켜짐 없음 · 카드 "준비 중").
@@ -29,7 +29,7 @@ namespace SpaceStation.Tests
         private BalanceConfig _config;
         private StationGradeConfig _grades;
         private ResidentConfig _residents;
-        private ModuleData _core, _farm, _block, _relay, _terminal, _shipyard;
+        private ModuleData _core, _farm, _block, _relay, _terminal, _shipyard, _bay, _control;
         private LinkedResearchData _guild, _route;
 
         [SetUp]
@@ -61,6 +61,8 @@ namespace SpaceStation.Tests
             _relay = Module("MD_TestRelay", "통신 중계소");
             _terminal = Module("MD_TestTerminal", "화물 터미널", cargoInterval: 20f, cargoFraction: 0.1f);
             _shipyard = Module("MD_TestShipyard", "조선소");
+            _bay = Module("MD_TestMaintenanceBay", "정비 베이", repairSlots: 1); // 정비 베이 계통 (수리 슬롯)
+            _control = Module("MD_TestDamageControl", "손상 통제실", controlRadius: 2); // 손상 통제실 계통 (손상 통제 범위)
 
             _grades = Create<StationGradeConfig>();
             var g = new SerializedObject(_grades);
@@ -88,7 +90,7 @@ namespace SpaceStation.Tests
                 StartCost = new List<ResourceAmount> { R(ResourceType.Metal, 10) },
                 PowerDemand = 0f,
                 Duration = 5f,
-                Description = "직함 있는 직업 주민의 집과 맞닿은 모듈이 직업 효과 50% 더",
+                Description = "직함 있는 직업 주민의 일터 (집에서 가장 가까운 맞는 모듈)와 그 옆 모듈이 직업 효과 50% 더",
                 Modifiers = new List<ResearchModifier> { M(ResearchStat.SpecialistAdjacentShare, 0.5f) },
             });
             _guild.EditorSetLinkKind(LinkedResearchKind.Experience, ExperienceKeys.Promotion, 3, "주민 직함 승진 3회", 0, false, 0);
@@ -118,10 +120,35 @@ namespace SpaceStation.Tests
 
         // ================= 전문가 조합 =================
 
+        /// <summary>
+        /// 시험 정거장 (y = 0, 코어 = 전문가 셋의 집): 원예가 일터 = 농장 (1,0,0) (가장 가까운 식량 모듈 — 옆 농장 (1,0,1) · 먼 농장 (3,0,0)은 더 멂),
+        /// 정비공 일터 = 정비 베이 (-1,0,0) (먼 정비 베이 (-3,0,0)은 거리 3), 기술자 일터 = 손상 통제실 (0,0,-1).
+        /// 일터 옆: 블록 (2,0,0) · 농장 (1,0,1) (원예가) · 블록 (-2,0,0) (정비공) · 블록 (0,0,-2) (기술자). 먼 블록 (2,0,1) · 먼 정비 베이 옆 블록 (-4,0,0) = 몫 없음.
+        /// </summary>
+        private sealed class GuildStation
+        {
+            public ModuleInstance Farm, NearBlock, FarFarm, SideFarm, FarBlock, Bay, BayBlock, FarBay, FarBayBlock, Control, ControlBlock;
+        }
+
+        private GuildStation PlaceGuildStation(StationSimulation sim) => new GuildStation
+        {
+            Farm = Place(sim, _farm, new Vector3Int(1, 0, 0)),
+            NearBlock = Place(sim, _block, new Vector3Int(2, 0, 0)),
+            FarFarm = Place(sim, _farm, new Vector3Int(3, 0, 0)),
+            SideFarm = Place(sim, _farm, new Vector3Int(1, 0, 1)),
+            FarBlock = Place(sim, _block, new Vector3Int(2, 0, 1)),
+            Bay = Place(sim, _bay, new Vector3Int(-1, 0, 0)),
+            BayBlock = Place(sim, _block, new Vector3Int(-2, 0, 0)),
+            FarBay = Place(sim, _bay, new Vector3Int(-3, 0, 0)),
+            FarBayBlock = Place(sim, _block, new Vector3Int(-4, 0, 0)),
+            Control = Place(sim, _control, new Vector3Int(0, 0, -1)),
+            ControlBlock = Place(sim, _block, new Vector3Int(0, 0, -2)),
+        };
+
         [Test]
         public void Guild_Off_SameTimeseries_NoSaveState()
         {
-            // 같은 정거장 (코어 = 집 · 맞닿은 농장 · 맞닿은 블록 · 먼 블록) · 같은 주민 (원예가 · 정비공 · 기술자, 5초에 선임) · 같은 파손 · 손 수리 · 노후를
+            // 같은 정거장 (위 시험 정거장) · 같은 주민 (원예가 · 정비공 · 기술자, 5초에 선임) · 같은 파손 · 손 수리 · 노후를
             // (가) 전문가 조합이 없는 판 / (나) 있지만 체험 (승진 3회)을 채워도 줄 레벨 전 (해 봄 대기 · 거주환경 분야가 없는 판) = 켜지지 않음
             // = 시계열 (자원 · 내구도 · 효율 · 수리 남은 초 · 인구)이 글자 하나까지 같고 세이브도 같아야 함
             string baseline = RunGuild(new LinkedResearchData[0], waits: true, ranks: true, learned: false, out var baseSim);
@@ -131,17 +158,19 @@ namespace SpaceStation.Tests
             Assert.IsFalse(waitingSim.ResearchExpansion.IsDone(_guild), "해 봄 대기 = 안 켜짐");
             Assert.AreEqual(0f, waitingSim.Effects.SpecialistAdjacentShare);
             Assert.IsFalse(waitingSim.Specialists.Active);
+            Assert.AreEqual(0, waitingSim.Specialists.Workplaces, "연구 전 = 일터도 셈하지 않음");
             Assert.AreEqual(Json(baseSim, dropExpansion: false), Json(waitingSim, dropExpansion: false), "세이브 글자 그대로 (켜지기 전)");
 
             // 익혔지만 직함 있는 주민이 없음 (단계 없음) = 그대로 (단계 없는 기준선과)
             string noRank = RunGuild(new LinkedResearchData[0], waits: true, ranks: false, learned: false, out var noRankSim);
             Assert.AreEqual(noRank, RunGuild(new[] { _guild }, waits: true, ranks: false, learned: true, out var learnedNoRank), "익혔지만 전문가 없음 = 그대로");
             Assert.AreEqual(0.5f, learnedNoRank.Effects.SpecialistAdjacentShare, Eps, "익힘 = 비율 켜짐");
-            Assert.IsFalse(learnedNoRank.Specialists.Active, "직함 있는 주민이 없어 맞닿은 모듈 없음");
+            Assert.IsFalse(learnedNoRank.Specialists.Active, "직함 있는 주민이 없어 일터 없음");
             Assert.AreEqual(Json(noRankSim, dropExpansion: true), Json(learnedNoRank, dropExpansion: true), "세이브 그대로 (익힌 연계 이름 칸만 다름 · 전문가 조합은 저장 칸 없음)");
 
             Assert.AreNotEqual(baseline, RunGuild(new[] { _guild }, waits: true, ranks: true, learned: true, out var usedSim), "익히고 전문가가 있으면 달라짐 (시나리오가 기능을 탐)");
             Assert.IsTrue(usedSim.Specialists.Active);
+            Assert.AreEqual(3, usedSim.Specialists.Workplaces, "농장 · 정비 베이 · 손상 통제실");
         }
 
         private string RunGuild(LinkedResearchData[] linked, bool waits, bool ranks, bool learned, out StationSimulation sim)
@@ -154,9 +183,7 @@ namespace SpaceStation.Tests
             else
                 _residents.EditorSetRanks();
             sim = GuildSim(Expansion(linked, waits));
-            var farm = Place(sim, _farm, new Vector3Int(1, 0, 0));
-            var block = Place(sim, _block, new Vector3Int(-1, 0, 0));
-            var far = Place(sim, _block, new Vector3Int(-2, 0, 0));
+            var st = PlaceGuildStation(sim);
             Arrive(sim, ResidentTrait.Gardener, ResidentTrait.Mechanic, ResidentTrait.Technician);
             if (learned)
                 Done(sim, linked);
@@ -166,114 +193,154 @@ namespace SpaceStation.Tests
             {
                 if (t == 12)
                 {
-                    sim.Damage.Damage(block);
-                    sim.Damage.Damage(far);
+                    sim.Damage.Damage(st.ControlBlock);
+                    sim.Damage.Damage(st.FarBlock);
                 }
                 if (t == 13)
                 {
-                    sim.TryRepair(block);
-                    sim.TryRepair(far);
+                    sim.TryRepair(st.ControlBlock);
+                    sim.TryRepair(st.FarBlock);
                 }
                 sim.Tick(1f);
                 sb.Append(t);
                 foreach (var type in new[] { ResourceType.Oxygen, ResourceType.Water, ResourceType.Food, ResourceType.Metal })
                     sb.Append(' ').Append(F(sim.Resources.GetStock(type)));
                 sb.Append(" p").Append(sim.Resources.Population)
-                  .Append(" d").Append(F(Durability(sim, farm))).Append(':').Append(F(Durability(sim, block))).Append(':').Append(F(Durability(sim, far)))
-                  .Append(" e").Append(F(sim.GetModuleEfficiency(farm)))
-                  .Append(" r").Append(F(RepairLeft(sim, block))).Append(':').Append(F(RepairLeft(sim, far)))
+                  .Append(" d").Append(F(Durability(sim, st.Bay))).Append(':').Append(F(Durability(sim, st.BayBlock))).Append(':').Append(F(Durability(sim, st.FarBlock)))
+                  .Append(" e").Append(F(sim.GetModuleEfficiency(st.Farm))).Append(':').Append(F(sim.GetModuleEfficiency(st.SideFarm)))
+                  .Append(" r").Append(F(RepairLeft(sim, st.ControlBlock))).Append(':').Append(F(RepairLeft(sim, st.FarBlock)))
                   .Append('\n');
             }
             return sb.ToString();
         }
 
         [Test]
-        public void Guild_ExpertHomeNeighbors_GetHalfJobEffect()
+        public void Guild_NearestWorkplaceAndNeighbors_GetHalfJobEffect()
         {
             var b = new SerializedObject(_config);
             b.FindProperty("_durabilityDecayPerSecond").floatValue = 0.5f;
             b.ApplyModifiedPropertiesWithoutUndo();
             var sim = GuildSim(null); // 연구 확장 없는 판 — 효과 값만 직접 넣음 (연계 효과 층)
-            var farm = Place(sim, _farm, new Vector3Int(1, 0, 0));
-            var block = Place(sim, _block, new Vector3Int(-1, 0, 0));
-            var far = Place(sim, _block, new Vector3Int(-2, 0, 0));
-            var farFarm = Place(sim, _farm, new Vector3Int(-2, 0, 1)); // 먼 블록에만 맞닿음 (코어와 안 맞닿음)
+            var st = PlaceGuildStation(sim);
             Arrive(sim, ResidentTrait.Gardener, ResidentTrait.Mechanic, ResidentTrait.Technician);
             sim.Tick(0f);
             var guild = sim.Specialists;
             Assert.IsFalse(guild.Active, "연구 전 = 비어 있음");
-            Assert.AreEqual(1f, guild.FoodScale(farm));
-            Assert.AreEqual(string.Empty, SpecialistGuildUi.InfoLine(sim, farm), "연구 전 = 정보 창 줄 없음");
+            Assert.AreEqual(1f, guild.FoodScale(st.Farm));
+            Assert.AreEqual(string.Empty, SpecialistGuildUi.InfoLine(sim, st.Farm), "연구 전 = 정보 창 줄 없음");
 
             sim.Effects.SetLinked(new[] { M(ResearchStat.SpecialistAdjacentShare, 0.5f) });
             sim.Tick(1f);
             Assert.AreEqual(0.5f, guild.Share, Eps, "비율 켜짐");
             Assert.IsFalse(guild.Active, "직함 없는 주민 (5초 전) = 안 셈");
-            Assert.AreEqual(1f, guild.DecayScale(block));
+            Assert.AreEqual(0, guild.Workplaces);
             Tick(sim, 6);
             foreach (var r in sim.Residents.Residents)
                 Assert.AreEqual(0, r.Rank, r.Name + " 선임");
             Assert.IsTrue(guild.Active, "직함 있는 직업 주민 = 전문가");
-            Assert.AreEqual(1, guild.ExpertHomes, "모두 코어에 삶");
+
+            // 일터 = 집 (코어)에서 가장 가까운 맞는 가동 중 모듈
+            Assert.AreEqual(3, guild.Workplaces, "직업마다 일터 하나");
+            Assert.IsTrue(guild.IsWorkplace(st.Farm, ResidentTrait.Gardener), "원예가 = 가장 가까운 식량 모듈 (거리 1)");
+            Assert.IsFalse(guild.IsWorkplace(st.SideFarm), "더 먼 농장 (거리 2) = 일터 아님");
+            Assert.IsFalse(guild.IsWorkplace(st.FarFarm), "먼 농장 (거리 3) = 일터 아님");
+            Assert.IsTrue(guild.IsWorkplace(st.Bay, ResidentTrait.Mechanic), "정비공 = 가장 가까운 정비 베이 계통");
+            Assert.IsFalse(guild.IsWorkplace(st.FarBay), "먼 정비 베이 = 일터 아님");
+            Assert.IsTrue(guild.IsWorkplace(st.Control, ResidentTrait.Technician), "기술자 = 손상 통제실 계통");
+            Assert.IsFalse(guild.IsWorkplace(sim.Core), "집 = 일터 아님");
+            Assert.AreEqual(1, SpecialistGuild.Distance(sim.Core, st.Farm));
+            Assert.AreEqual(3, SpecialistGuild.Distance(sim.Core, st.FarBay));
+            Assert.IsTrue(SpecialistGuild.FitsJob(_bay, ResidentTrait.Mechanic), "수리 슬롯을 주는 모듈 = 정비 베이 계통");
+            Assert.IsTrue(SpecialistGuild.FitsJob(_control, ResidentTrait.Technician), "손상 통제 범위가 있는 모듈 = 손상 통제실 계통");
+            Assert.IsTrue(SpecialistGuild.FitsJob(_farm, ResidentTrait.Gardener));
+            Assert.IsFalse(SpecialistGuild.FitsJob(_block, ResidentTrait.Mechanic));
+            Assert.IsFalse(SpecialistGuild.FitsJob(_bay, ResidentTrait.Technician));
 
             float gardener = sim.Residents.Ability(ResidentTrait.Gardener), mechanic = sim.Residents.Ability(ResidentTrait.Mechanic), technician = sim.Residents.Ability(ResidentTrait.Technician);
             Assert.AreEqual(0.03f, gardener, Eps);
-            Assert.AreEqual(1f + 0.5f * gardener, guild.FoodScale(farm), Eps, "원예가: 맞닿은 식량 모듈 생산 + 직업 효과의 50 %");
-            Assert.AreEqual(1f, guild.FoodScale(block), "식량을 만들지 않는 모듈 = 원예가 몫 없음");
-            Assert.AreEqual(1f, guild.FoodScale(farFarm), "집과 안 맞닿은 농장 = 없음");
-            Assert.AreEqual(1f - 0.5f * mechanic, guild.DecayScale(block), Eps, "정비공: 맞닿은 모듈 노후 속도 - 직업 효과의 50 %");
-            Assert.AreEqual(1f - 0.5f * mechanic, guild.DecayScale(farm), Eps, "농장도 맞닿음 (직업마다 한 번 · 여러 직업 함께)");
-            Assert.AreEqual(1f, guild.DecayScale(far), "먼 모듈 = 없음");
-            Assert.AreEqual(1f - 0.5f * technician, guild.RepairScale(block), Eps, "기술자: 맞닿은 모듈 수리 시간 - 직업 효과의 50 %");
-            Assert.IsFalse(guild.Touches(sim.Core, ResidentTrait.Mechanic), "집 자신은 맞닿은 모듈이 아님");
-            Assert.AreEqual(1, guild.CountModules(ResidentTrait.Gardener), "원예가 몫 = 식량 모듈만");
-            Assert.AreEqual(2, guild.CountModules(ResidentTrait.Mechanic), "농장 · 블록");
+            Assert.AreEqual(1f + 0.5f * gardener, guild.FoodScale(st.Farm), Eps, "원예가 일터 자신 = 생산 + 직업 효과의 50 %");
+            Assert.AreEqual(1f + 0.5f * gardener, guild.FoodScale(st.SideFarm), Eps, "일터와 맞닿은 식량 모듈도");
+            Assert.AreEqual(1f, guild.FoodScale(st.FarFarm), "일터와 안 맞닿은 농장 = 없음");
+            Assert.IsTrue(guild.Touches(st.NearBlock, ResidentTrait.Gardener));
+            Assert.AreEqual(1f, guild.FoodScale(st.NearBlock), "식량을 만들지 않는 모듈 = 원예가 몫 없음");
+            Assert.AreEqual(1f - 0.5f * mechanic, guild.DecayScale(st.Bay), Eps, "정비공 일터 자신 = 노후 속도 - 직업 효과의 50 %");
+            Assert.AreEqual(1f - 0.5f * mechanic, guild.DecayScale(st.BayBlock), Eps, "정비공 일터와 맞닿은 모듈도");
+            Assert.AreEqual(1f, guild.DecayScale(st.FarBayBlock), "일터 아닌 정비 베이 옆 = 없음");
+            Assert.AreEqual(1f, guild.DecayScale(st.Farm), "집 (코어) 옆이어도 정비공 일터 옆이 아니면 없음 (집 기준 아님)");
+            Assert.AreEqual(1f, guild.DecayScale(st.FarBlock));
+            Assert.AreEqual(1f - 0.5f * technician, guild.RepairScale(st.Control), Eps, "기술자 일터 자신 = 수리 시간 - 직업 효과의 50 %");
+            Assert.AreEqual(1f - 0.5f * technician, guild.RepairScale(st.ControlBlock), Eps, "기술자 일터와 맞닿은 모듈도");
+            Assert.AreEqual(1f, guild.RepairScale(st.FarBlock));
+            Assert.AreEqual(2, guild.CountModules(ResidentTrait.Gardener), "원예가 몫 = 식량 모듈 (일터 농장 · 옆 농장)");
+            Assert.AreEqual(2, guild.CountModules(ResidentTrait.Mechanic), "정비 베이 · 옆 블록 (코어 = 노후 없음, 안 셈)");
+            Assert.AreEqual(2, guild.CountModules(ResidentTrait.Technician), "손상 통제실 · 옆 블록");
 
-            // 실제 계산: 노후 · 생산 · 수리
-            float blockBefore = Durability(sim, block), farBefore = Durability(sim, far);
-            Tick(sim, 10);
-            float blockLoss = blockBefore - Durability(sim, block), farLoss = farBefore - Durability(sim, far);
-            Assert.Greater(farLoss, 0f);
-            Assert.AreEqual(guild.DecayScale(block), blockLoss / farLoss, 1e-3f, "노후가 그 배율만큼 느림");
-            Assert.AreEqual(guild.FoodScale(farm), sim.GetModuleEfficiency(farm) / sim.GetModuleEfficiency(farFarm), 1e-3f, "생산 효율이 그 배율만큼 높음 (같은 농장)");
-            sim.Damage.Damage(block);
-            sim.Damage.Damage(far);
-            Assert.AreEqual(RepairResult.Started, sim.TryRepair(block));
-            Assert.AreEqual(RepairResult.Started, sim.TryRepair(far));
-            Assert.AreEqual(guild.RepairScale(block), RepairLeft(sim, block) / RepairLeft(sim, far), 1e-3f, "수리 시간이 그 배율만큼 짧음 (수리를 시작할 때)");
-
-            // 글
-            StringAssert.Contains("식량 생산 +1.5%", SpecialistGuildUi.InfoLine(sim, farm));
-            string blockLine = SpecialistGuildUi.InfoLine(sim, block);
-            StringAssert.Contains("노후 속도 -1.5%", blockLine);
-            StringAssert.Contains("수리 시간 -2%", blockLine);
-            StringAssert.DoesNotContain("식량", blockLine);
-            Assert.AreEqual(string.Empty, SpecialistGuildUi.InfoLine(sim, far), "몫이 없으면 줄 없음 (정보 창 그대로)");
+            // 글 (파손 전)
+            StringAssert.Contains("전문가 일터 (원예가): 식량 생산 +1.5%", SpecialistGuildUi.InfoLine(sim, st.Farm), "일터 자신도 표시");
+            string bayBlockLine = SpecialistGuildUi.InfoLine(sim, st.BayBlock);
+            StringAssert.Contains("전문가 일터 옆: 노후 속도 -1.5%", bayBlockLine);
+            StringAssert.DoesNotContain("식량", bayBlockLine);
+            StringAssert.Contains("전문가 일터 (기술자): 수리 시간 -2%", SpecialistGuildUi.InfoLine(sim, st.Control));
+            StringAssert.Contains("전문가 일터 (정비공): 노후 속도 -1.5%", SpecialistGuildUi.InfoLine(sim, st.Bay));
+            Assert.AreEqual(string.Empty, SpecialistGuildUi.InfoLine(sim, st.FarBlock), "몫이 없으면 줄 없음 (정보 창 그대로)");
+            Assert.AreEqual(string.Empty, SpecialistGuildUi.InfoLine(sim, st.NearBlock), "원예가 일터 옆이어도 식량을 안 만들면 줄 없음");
             var node = new ResearchLinkedNode { Linked = _guild, State = LinkedNodeState.Active };
             Assert.IsTrue(SpecialistGuildUi.CardShown(sim, node));
             string card = ResearchNodeCard.LinkedContent(sim, null, node, true, false);
-            StringAssert.Contains("전문가 집 <b>1곳</b>", card);
+            StringAssert.Contains("전문가 일터 <b>3곳</b>", card);
             StringAssert.Contains("원예가 식량 생산 +1.5%", card);
-            StringAssert.Contains("(1곳)", card);
+            StringAssert.Contains("(2곳)", card);
             StringAssert.Contains("정비공 노후 속도 -1.5%", card);
             StringAssert.Contains("기술자 수리 시간 -2%", card);
+            StringAssert.Contains("집에서 가장 가까운", card, "규칙 한 줄");
             Assert.IsFalse(SpecialistGuildUi.CardShown(sim, new ResearchLinkedNode { Linked = _route, State = LinkedNodeState.Active }), "다른 연구 카드엔 안 붙음");
-            NoForbiddenGlyphs(card + blockLine);
+            NoForbiddenGlyphs(card + bayBlockLine + SpecialistGuildUi.InfoLine(sim, st.Farm));
+
+            // 실제 계산: 노후 · 생산 · 수리
+            float blockBefore = Durability(sim, st.BayBlock), farBefore = Durability(sim, st.FarBlock);
+            Tick(sim, 10);
+            float blockLoss = blockBefore - Durability(sim, st.BayBlock), farLoss = farBefore - Durability(sim, st.FarBlock);
+            Assert.Greater(farLoss, 0f);
+            Assert.AreEqual(guild.DecayScale(st.BayBlock), blockLoss / farLoss, 1e-3f, "노후가 그 배율만큼 느림");
+            Assert.AreEqual(guild.FoodScale(st.SideFarm), sim.GetModuleEfficiency(st.SideFarm) / sim.GetModuleEfficiency(st.FarFarm), 1e-3f, "생산 효율이 그 배율만큼 높음 (같은 농장)");
+            sim.Damage.Damage(st.ControlBlock);
+            sim.Damage.Damage(st.FarBlock);
+            Assert.AreEqual(RepairResult.Started, sim.TryRepair(st.ControlBlock));
+            Assert.AreEqual(RepairResult.Started, sim.TryRepair(st.FarBlock));
+            Assert.AreEqual(guild.RepairScale(st.ControlBlock), RepairLeft(sim, st.ControlBlock) / RepairLeft(sim, st.FarBlock), 1e-3f, "수리 시간이 그 배율만큼 짧음 (수리를 시작할 때)");
+
+            // 일터가 파손되면 (가동 아님) 다음 인구 틱에 그다음 가까운 맞는 모듈로
+            sim.Damage.Damage(st.Bay);
+            sim.Tick(1f);
+            Assert.IsFalse(guild.IsWorkplace(st.Bay), "파손된 정비 베이 = 일터 아님");
+            Assert.IsTrue(guild.IsWorkplace(st.FarBay, ResidentTrait.Mechanic), "먼 정비 베이로 옮김");
+            Assert.IsTrue(guild.Touches(st.FarBayBlock, ResidentTrait.Mechanic), "새 일터 옆");
+            Assert.IsTrue(guild.Touches(st.BayBlock, ResidentTrait.Mechanic), "두 정비 베이 사이 블록 = 그대로 (새 일터 옆)");
+            Assert.IsFalse(guild.Touches(st.Bay, ResidentTrait.Mechanic), "옛 일터 = 몫 없음");
+
+            // 맞는 가동 중 모듈이 없으면 그 직업 몫 없음
+            sim.Damage.Damage(st.Control);
+            sim.Tick(1f);
+            Assert.IsFalse(guild.IsWorkplace(st.Control));
+            Assert.AreEqual(0, guild.CountModules(ResidentTrait.Technician), "손상 통제실 계통 없음 = 기술자 몫 없음");
+            Assert.AreEqual(1f, guild.RepairScale(st.Control));
+            Assert.IsTrue(guild.IsWorkplace(st.Farm, ResidentTrait.Gardener), "다른 직업은 그대로");
 
             // 끄면 다음 인구 틱에 모두 1
             sim.Effects.SetLinked(new ResearchModifier[0]);
             sim.Tick(1f);
             Assert.IsFalse(guild.Active);
-            Assert.AreEqual(1f, guild.FoodScale(farm));
-            Assert.AreEqual(1f, guild.DecayScale(block));
-            Assert.AreEqual(string.Empty, SpecialistGuildUi.InfoLine(sim, farm));
+            Assert.AreEqual(0, guild.Workplaces);
+            Assert.AreEqual(1f, guild.FoodScale(st.Farm));
+            Assert.AreEqual(1f, guild.DecayScale(st.BayBlock));
+            Assert.AreEqual(string.Empty, SpecialistGuildUi.InfoLine(sim, st.Farm));
         }
 
         [Test]
         public void Guild_ThreePromotions_TurnsOnFree_ByExperience()
         {
             var sim = GuildSim(Expansion(new[] { _guild }, waits: false));
-            Place(sim, _farm, new Vector3Int(1, 0, 0));
+            var farm = Place(sim, _farm, new Vector3Int(1, 0, 0));
             var notices = new List<string>();
             sim.EffectReported += (m, _) => notices.Add(m);
             Arrive(sim, ResidentTrait.Gardener, ResidentTrait.Optimist);
@@ -293,7 +360,9 @@ namespace SpaceStation.Tests
             Assert.IsTrue(sim.ResearchExpansion.IsActive(_guild), "체험형 = 늘 켜짐 (처리 모듈 없음)");
             Assert.AreEqual(0.5f, sim.Effects.SpecialistAdjacentShare, Eps);
             Assert.That(notices, Has.Some.Contains("체험 완료: 전문가 조합 켜짐"));
-            Assert.IsTrue(sim.Specialists.Active, "원예가 · 정비공 집 (코어)과 맞닿은 농장");
+            Assert.IsTrue(sim.Specialists.Active, "원예가 일터 = 농장");
+            Assert.IsTrue(sim.Specialists.IsWorkplace(farm, ResidentTrait.Gardener));
+            Assert.AreEqual(1, sim.Specialists.Workplaces, "정비 베이 계통이 없어 정비공은 일터 없음");
         }
 
         // ================= 항로 개설 =================
@@ -607,7 +676,8 @@ namespace SpaceStation.Tests
             return m;
         }
 
-        private ModuleData Module(string name, string display, int housing = 0, bool removable = true, float food = 0f, float cargoInterval = 0f, float cargoFraction = 0f)
+        private ModuleData Module(string name, string display, int housing = 0, bool removable = true, float food = 0f, float cargoInterval = 0f, float cargoFraction = 0f,
+            int repairSlots = 0, int controlRadius = 0)
         {
             var m = Create<ModuleData>();
             m.name = name;
@@ -623,6 +693,12 @@ namespace SpaceStation.Tests
                 Fill(so.FindProperty("_production"), R(ResourceType.Food, food));
             so.FindProperty("_cargoInterval").floatValue = cargoInterval;
             so.FindProperty("_cargoFraction").floatValue = cargoFraction;
+            so.FindProperty("_repairSlots").intValue = repairSlots;
+            if (controlRadius > 0)
+            {
+                so.FindProperty("_controlRadius").intValue = controlRadius;
+                so.FindProperty("_controlSpreadMultiplier").floatValue = 2f; // 배율이 1보다 커야 손상 통제 범위로 셈 (ModuleData.ControlRadius)
+            }
             so.ApplyModifiedPropertiesWithoutUndo();
             return m;
         }

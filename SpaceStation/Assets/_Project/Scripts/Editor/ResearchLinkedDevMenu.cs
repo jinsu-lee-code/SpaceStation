@@ -702,7 +702,7 @@ namespace SpaceStation.Editor
 
         /// <summary>
         /// ⑪-1 확인용: 효과가 전문가 조합 (<see cref="SpaceStation.Data.ResearchStat.SpecialistAdjacentShare"/>)인 해 봄형 연계 연구의 기록 (직함 승진 횟수)을 채움
-        /// (위 메뉴와 같은 길 — 기록만 넣고 연구 확장이 듣고 켬, 해 봄 대기 판 = 거주환경이 도시 줄 Lv.5에 닿아야 켜짐) + 지금 형편 (전문가 집 · 직업마다 맞닿은 모듈 · 값)을 콘솔에.
+        /// (위 메뉴와 같은 길 — 기록만 넣고 연구 확장이 듣고 켬, 해 봄 대기 판 = 거주환경이 도시 줄 Lv.5에 닿아야 켜짐) + 지금 형편 (전문가 일터 · 직업마다 몫 받는 모듈 · 값 · 일터 자리)을 콘솔에.
         /// </summary>
         [MenuItem(DevGuild)]
         private static void MarkGuild()
@@ -732,9 +732,17 @@ namespace SpaceStation.Editor
             sb.Append(found == 0 ? "[ResearchScreen] 개발: 이 판에 전문가 조합 연구가 없음 (tycoon = 메뉴 Setup Linked를 돌려 연계 목록에 넣을 것)"
                 : marked > 0 ? "[ResearchScreen] 개발: 전문가 조합 체험 기록 (직함 승진)을 채움 (켜지려면 거주환경이 그 줄 레벨에 닿아야 할 수 있음)"
                 : "[ResearchScreen] 개발: 전문가 조합은 이미 켜졌거나 기록이 다 있음");
-            sb.Append($"\n  비율 {guild.Share * 100f:0.#}% (다음 인구 틱에 다시 셈) · 전문가 집 {guild.ExpertHomes}곳");
+            sb.Append($"\n  비율 {guild.Share * 100f:0.#}% (다음 인구 틱에 다시 셈) · 전문가 일터 {guild.Workplaces}곳");
             foreach (var job in SpaceStation.Simulation.SpecialistGuild.Jobs)
-                sb.Append($"\n  {SpecialistGuildUi.JobName(sim, job)}: 정거장 효과 {guild.AbilityOf(job) * 100f:0.#}% · 맞닿은 모듈 {guild.CountModules(job)}곳 · {SpecialistGuildUi.EffectText(job, guild.Share * guild.AbilityOf(job))}");
+            {
+                sb.Append($"\n  {SpecialistGuildUi.JobName(sim, job)}: 정거장 효과 {guild.AbilityOf(job) * 100f:0.#}% · 몫 받는 모듈 {guild.CountModules(job)}곳 · {SpecialistGuildUi.EffectText(job, guild.Share * guild.AbilityOf(job))} · 일터");
+                int shown = 0;
+                foreach (var m in sim.Grid.Modules)
+                    if (guild.IsWorkplace(m, job) && shown++ < 6)
+                        sb.Append(' ').Append(m.Data.DisplayName).Append(m.Origin);
+                if (shown == 0)
+                    sb.Append(" 없음 (맞는 가동 중 모듈 없음 · 직함 있는 주민 없음)");
+            }
             int ranked = 0;
             if (sim.Residents != null)
                 foreach (var r in sim.Residents.Residents)

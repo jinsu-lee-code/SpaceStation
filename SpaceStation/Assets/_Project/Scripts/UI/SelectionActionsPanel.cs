@@ -769,7 +769,7 @@ namespace SpaceStation.UI
             var applied = _resources.Adjacency.GetApplied(module);
             if (applied.Count > 0)
                 adjacencyLine = "\n<size=85%>" + AdjacencyIcons(applied) + "</size>";
-            string guildText = SpecialistGuildUi.InfoLine(_station.Simulation, module); // 연구 화면 ⑪-1 전문가 조합: 맞닿은 전문가 집에서 더 받는 직업 효과 (없으면 줄 없음)
+            string guildText = SpecialistGuildUi.InfoLine(_station.Simulation, module); // 연구 화면 ⑪-1 전문가 조합: 전문가 일터 자신 · 일터 옆에서 더 받는 직업 효과 (없으면 줄 없음)
             if (!string.IsNullOrEmpty(guildText))
                 adjacencyLine += $"\n<size=85%>{guildText}</size>";
             string modeText = _station.Simulation.ModuleInfoText?.Invoke(module); // 판이 더하는 한 줄 (엔드리스 광맥 = 채굴 도킹 생산 비율)

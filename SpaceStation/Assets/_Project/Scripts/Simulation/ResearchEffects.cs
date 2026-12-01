@@ -200,7 +200,7 @@ namespace SpaceStation.Simulation
         /// </summary>
         public float CargoIntervalMultiplier => Math.Max(0.1f, Math.Min(1f, Get(ResearchStat.CargoIntervalMultiplier, 1f)));
         /// <summary>
-        /// 전문가 조합 (⑪-1 2026-12-01, 체험형 연계라 익히면 늘 켜짐): 직함이 있는 직업 주민의 집과 면이 맞닿은 모듈이 그 직업 효과를 이 비율만큼 더 받음 (0.5 = 50 %). 읽는 곳 = SpecialistGuild.
+        /// 전문가 조합 (⑪-1 2026-12-01, 체험형 연계라 익히면 늘 켜짐): 직함이 있는 직업 주민의 일터 (집에서 가장 가까운 맞는 모듈) 자신과 면이 맞닿은 모듈이 그 직업 효과를 이 비율만큼 더 받음 (0.5 = 50 %). 읽는 곳 = SpecialistGuild.
         /// 0 = 지금 그대로.
         /// </summary>
         public float SpecialistAdjacentShare => Math.Max(0f, Get(ResearchStat.SpecialistAdjacentShare, 0f));
