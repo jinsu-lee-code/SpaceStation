@@ -101,28 +101,59 @@ namespace SpaceStation.Editor
                 if (data == null || data.Prefab == null)
                     continue;
                 var root = data.Prefab.transform;
-                var combine = new List<CombineInstance>();
                 var segments = new List<Vector3>();
-                int verts = 0;
+                // 2026-12-01: 모든 부품을 모듈 원점 기준 한 목록으로 (꺼진 부품 = 빼기), 삼각형이 한도를 넘으면 (진화 모듈) 격자로 묶어 줄임
+                var allVerts = new List<Vector3>();
+                var allTris = new List<int>();
+                var parts = new List<(Mesh mesh, Matrix4x4 m)>();
                 foreach (var mf in data.Prefab.GetComponentsInChildren<MeshFilter>(true))
                 {
                     var mesh = mf.sharedMesh;
-                    if (mesh == null || mf.GetComponent<MeshRenderer>() == null)
+                    if (mesh == null || mf.GetComponent<MeshRenderer>() == null || !ActiveInPrefab(mf.transform, root))
                         continue;
                     var m = root.worldToLocalMatrix * mf.transform.localToWorldMatrix;
-                    for (int s = 0; s < mesh.subMeshCount; s++)
-                        combine.Add(new CombineInstance { mesh = mesh, subMeshIndex = s, transform = m });
-                    var local = new List<Vector3>();
-                    HoloEdges.Extract(mesh.vertices, mesh.triangles, SharpAngle, MinEdge, local);
-                    foreach (var p in local)
-                        segments.Add(m.MultiplyPoint3x4(p));
-                    verts += mesh.vertexCount;
+                    int baseIndex = allVerts.Count;
+                    foreach (var v in mesh.vertices)
+                        allVerts.Add(m.MultiplyPoint3x4(v));
+                    foreach (int i in mesh.triangles)
+                        allTris.Add(baseIndex + i);
+                    parts.Add((mesh, m));
                 }
-                if (combine.Count == 0)
+                if (parts.Count == 0)
                     continue;
+                int budget = HoloDecimate.BudgetFor(data.CellOffsets != null ? data.CellOffsets.Count : 1);
+                var fillVerts = new List<Vector3>();
+                var fillTris = new List<int>();
+                float clusterCell = HoloDecimate.Simplify(allVerts, allTris, budget, fillVerts, fillTris);
+                if (clusterCell <= 0f)
+                {
+                    // 한도 안 = 전처럼 부품마다 각진 모서리 (부품 사이 맞닿은 가장자리도 선으로 남음)
+                    foreach (var (mesh, m) in parts)
+                    {
+                        var local = new List<Vector3>();
+                        HoloEdges.Extract(mesh.vertices, mesh.triangles, SharpAngle, MinEdge, local);
+                        foreach (var p in local)
+                            segments.Add(m.MultiplyPoint3x4(p));
+                    }
+                }
+                else
+                {
+                    // 줄인 모형 = 줄인 면에서 선을 뽑음 (묶인 칸보다 짧은 선은 버림), 선이 너무 많으면 꺾임 기준을 올림
+                    float minEdge = Mathf.Max(MinEdge, clusterCell * 1.5f);
+                    int maxSegments = budget * 3 / 5;
+                    for (float angle = SharpAngle; ; angle += 7f)
+                    {
+                        segments.Clear();
+                        HoloEdges.Extract(fillVerts, fillTris, angle, minEdge, segments);
+                        if (segments.Count / 2 <= maxSegments || angle >= 80f)
+                            break;
+                    }
+                }
                 string key = data.name.Replace("MD_", "");
-                var fill = new Mesh { name = "HoloFill_" + key, indexFormat = verts > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-                fill.CombineMeshes(combine.ToArray(), true, true);
+                var fill = new Mesh { name = "HoloFill_" + key, indexFormat = fillVerts.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+                fill.SetVertices(fillVerts);
+                fill.SetTriangles(fillTris, 0);
+                fill.RecalculateBounds();
                 Tint(fill);
                 var edge = new Mesh { name = "HoloLines_" + key, indexFormat = segments.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                 edge.SetVertices(segments);
@@ -135,7 +166,8 @@ namespace SpaceStation.Editor
                 AssetDatabase.AddObjectToAsset(fill, set);
                 AssetDatabase.AddObjectToAsset(edge, set);
                 entries.Add(new PadHoloSet.Entry { Module = data, Fill = fill, Lines = edge });
-                lines.Add($"{key}: 면 {fill.vertexCount} · 선 {segments.Count / 2}");
+                lines.Add($"{key}: 삼각형 {allTris.Count / 3} → {fillTris.Count / 3} · 면 정점 {fill.vertexCount} · 선 {segments.Count / 2}"
+                    + (clusterCell > 0f ? $" (묶음 칸 {clusterCell:0.000})" : ""));
             }
             set.EditorSet(entries);
             EditorUtility.SetDirty(set);
@@ -144,20 +176,38 @@ namespace SpaceStation.Editor
             return set;
         }
 
-        /// <summary>정점 색 = 흰색, 알파는 아래 0.55 → 위 1 (투사기에서 멀수록 밝은 홀로그램). 원래 정점 색(FBX)은 무시.</summary>
+        /// <summary>
+        /// 정점 색 = 흰색, 알파는 아래 0.55 → 위 1 (투사기에서 멀수록 밝은 홀로그램). 원래 정점 색(FBX)은 무시.
+        /// 2026-12-01: 색은 바이트 넷 (Color32) · 노멀 · 탄젠트 · UV 없음 (재질 = 빛 안 받는 Particles/Unlit) — 모듈 85종을 굽어도 에셋이 커지지 않게.
+        /// </summary>
         private static void Tint(Mesh mesh)
         {
             var v = mesh.vertices;
             var b = mesh.bounds;
-            var colors = new Color[v.Length];
+            var colors = new Color32[v.Length];
             for (int i = 0; i < v.Length; i++)
             {
                 float h = b.size.y > 1e-4f ? (v[i].y - b.min.y) / b.size.y : 1f;
                 colors[i] = new Color(1f, 1f, 1f, Mathf.Lerp(0.55f, 1f, h));
             }
-            mesh.colors = colors;
+            mesh.colors32 = colors;
             mesh.uv = null;
             mesh.uv2 = null;
+            mesh.normals = null;
+            mesh.tangents = null;
+        }
+
+        /// <summary>프리팹 안에서 꺼진 부품 (자신 · 조상 가운데 하나라도 꺼짐)은 홀로그램에서 뺌 (궤도 항만의 숨은 부품 등).</summary>
+        private static bool ActiveInPrefab(Transform t, Transform root)
+        {
+            for (var x = t; x != null; x = x.parent)
+            {
+                if (!x.gameObject.activeSelf)
+                    return false;
+                if (x == root)
+                    break;
+            }
+            return true;
         }
 
         /// <summary>
