@@ -4665,3 +4665,4 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 씬 · 프리팹 수동 작업 없음.
 
 **확인 (tycoon)**: EditMode 1075 통과 (새 `PadShortcutTests` 10). 1인칭 화면: 바로가기 줄 → 연구 화면 화면 가득 · Esc = 패드 확대 그대로 · 주민 창 + 어두운 판. main = port21 (복사 14 · 3-way 4 · 새 2 · 지움 2, 충돌 0) + csc 컴파일 오류 0.
+- **사용자 결정 (2026-12-01, M-437 뒤)**: 안에서도 바깥 [관리] 단추 그대로 · 창 키는 패드 확대 중에만 · main [자동 수리] 단추 = 없어진 채 (서사판 확인). 지운 것은 `ResearchView`의 단추와 자동 처리 안내 줄뿐 — 판이 연구 없이 여는 길 (`AutomationSystem.AutoRepairGranted` · `MaintenanceAutomation.AutoRepair` 설정)과 세이브 저장 · 복원 (`StationStateSerializer` Automation.AutoRepair)은 그대로 있어 서사판 `ChapterSystem`이 캠페인 시작 때 자동 수리를 여는 길은 바뀌지 않음.
