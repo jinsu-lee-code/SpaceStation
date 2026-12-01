@@ -43,6 +43,15 @@ namespace SpaceStation.Editor.Balance
         public MidGradeConfig MidGrade;
         /// <summary>Phase 10 주민 특성 (null이면 명단 없음).</summary>
         public ResidentConfig Residents;
+        /// <summary>
+        /// X1 ⑥ 외부 위협 측정 (2026-12-02): 방문 세력 · 함대 습격 (null이면 없음 — 기존 측정 그대로). 봇은 방문 선택을 하지 않음 =
+        /// 대기 시간이 지나 '경계' (무법 선단 습격 확률 ↑ · 평판 ↓ = 습격이 가장 잦은 쪽), 비장의 카드도 쓰지 않음 (포탑만으로 막음).
+        /// </summary>
+        public ContactConfig Contact;
+        /// <summary>X1 ⑥: 해금 선택에 함대 습격을 여는 칸이 있으면 그것을 고름 (아니면 지금처럼 시드 난수).</summary>
+        public bool PreferFleetRaid;
+        /// <summary>X1 ⑥: 시작 상태에서 이어 돌려도 다음 등급에서 멈추지 않고 <see cref="DurationSeconds"/>까지 (늦은 세이브에서 지구급 전투를 보려고).</summary>
+        public bool ContinueFromStart;
         public float DurationSeconds = 1800f;
         public int Runs = 20;
         public int BaseSeed = 1;
@@ -120,6 +129,13 @@ namespace SpaceStation.Editor.Balance
         /// <summary>CONNECT 7번 ④ 상징 모듈 완성 시각 (초, 없으면 NaN) · 끝 엔드리스 단계.</summary>
         public float SymbolAt = float.NaN;
         public int EndlessLevel;
+        /// <summary>X1 ⑥ 외부 위협: 방문 · 습격 단계별 끝 횟수 [정찰 · 함대 · 기함] · 끝난 까닭별 [꺾음 · 물러감 · 버팀] · 부순 배 · 기함 파츠 · 습격 중 파손 · 파괴 · 습격 시간 · 첫 습격 · 침입 드론 (끝남 · 그중 막음) · 끝 평판 [상인 · 학술 · 무법].</summary>
+        public int ContactVisits;
+        public int[] RaidsByStage = new int[3];
+        public int[] RaidOutcomes = new int[3];
+        public int RaidShipsDestroyed, RaidPartsDestroyed, RaidDamaged, RaidDestroyed, ContactBoardings, ContactBoardingsStopped;
+        public float RaidSeconds, FirstRaidAt = float.NaN;
+        public float[] Reputation = new float[3];
         public float MetalSpentOnUpkeep;
         /// <summary>산소·물·식량·금속 최저 재고 (첫 등급 이후 전체 구간).</summary>
         public float[] MinStock = new float[4];
@@ -398,6 +414,8 @@ namespace SpaceStation.Editor.Balance
                     symbols++;
             if (symbols > 0)
                 sb.AppendLine($"상징 모듈: {symbols}/{results.Count}판 완성 · 평균 {Avg(results, r => float.IsNaN(r.SymbolAt) ? 0f : r.SymbolAt) * results.Count / symbols / 60f:0.0}분 · 끝 엔드리스 단계 {Avg(results, r => r.EndlessLevel):0.0}");
+            if (Avg(results, r => r.ContactVisits) > 0f || Avg(results, r => Sum(r.RaidsByStage)) > 0f)
+                sb.AppendLine(RaidLine(results));
             if (Avg(results, r => r.WarmModules) > 0f)
                 sb.AppendLine($"열 · 배전 (끝): 따뜻함 모듈 {Avg(results, r => r.WarmModules):0.0} 중 온기 {Avg(results, r => r.WarmInBand):0.0} · 과열 {Avg(results, r => r.Overheated):0.0} · 배전 범위 밖 대전력 {Avg(results, r => r.Overloaded):0.0}");
             sb.AppendLine($"최저 재고 평균  산소 {Avg(results, r => r.MinStock[0]):0}  물 {Avg(results, r => r.MinStock[1]):0}  식량 {Avg(results, r => r.MinStock[2]):0}  금속 {Avg(results, r => r.MinStock[3]):0}");
@@ -435,6 +453,27 @@ namespace SpaceStation.Editor.Balance
         /// 봇은 1인칭(주민 부탁)을 하지 않고, 레벨 연구에 포인트 할인을 쓰지 않으며 (<see cref="BalanceBot"/> TryStartResearch 기본값),
         /// 타이쿤판 탐사 신호는 소행성뿐이라 난파선도 없음. 상자는 합성이 열린 뒤 바로 줍고 그 전에는 다음 보급선이 자동 회수 (13-6).
         /// </summary>
+        /// <summary>X1 ⑥ 외부 위협 한 줄 (판 평균): 방문 · 습격 단계별 · 끝난 까닭 · 부순 배 · 파츠 · 습격 시간 · 습격 중 파손 · 파괴 · 침입 드론 · 첫 습격 · 끝 평판.</summary>
+        private static string RaidLine(List<BalanceRunResult> results)
+        {
+            int withRaid = 0;
+            float firstSum = 0f;
+            foreach (var r in results)
+            {
+                if (!float.IsNaN(r.FirstRaidAt))
+                {
+                    withRaid++;
+                    firstSum += r.FirstRaidAt;
+                }
+            }
+            string first = withRaid > 0 ? $"{firstSum / withRaid / 60f:0.0}분 ({withRaid}/{results.Count}판)" : "없음";
+            return $"외부 위협 (판 평균): 방문 {Avg(results, r => r.ContactVisits):0.0} · 습격 정찰 {Avg(results, r => r.RaidsByStage[0]):0.0} · 함대 {Avg(results, r => r.RaidsByStage[1]):0.0} · 기함 {Avg(results, r => r.RaidsByStage[2]):0.0}"
+                + $" / 끝 = 꺾음 {Avg(results, r => r.RaidOutcomes[0]):0.0} · 물러감 {Avg(results, r => r.RaidOutcomes[1]):0.0} · 버티다 물러감 (기함) {Avg(results, r => r.RaidOutcomes[2]):0.0}"
+                + $" / 부순 배 {Avg(results, r => r.RaidShipsDestroyed):0.0} · 기함 파츠 {Avg(results, r => r.RaidPartsDestroyed):0.0} · 습격 시간 {Avg(results, r => r.RaidSeconds) / 60f:0.0}분"
+                + $" / 습격 중 파손 {Avg(results, r => r.RaidDamaged):0.0} · 파괴 {Avg(results, r => r.RaidDestroyed):0.0} · 침입 드론 {Avg(results, r => r.ContactBoardings):0.0} (막음 {Avg(results, r => r.ContactBoardingsStopped):0.0})"
+                + $" / 첫 습격 {first} / 끝 평판 상인 {Avg(results, r => r.Reputation[0]):0} · 학술 {Avg(results, r => r.Reputation[1]):0} · 무법 {Avg(results, r => r.Reputation[2]):0}";
+        }
+
         private static string ResearchPointsLine(List<BalanceRunResult> results)
         {
             var sb = new StringBuilder("연구 포인트 (판 평균): 얻음");

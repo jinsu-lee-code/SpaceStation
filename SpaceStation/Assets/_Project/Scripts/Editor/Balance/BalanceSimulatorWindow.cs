@@ -331,6 +331,39 @@ namespace SpaceStation.Editor.Balance
             return BalanceJob.Start(s, $"구간 측정: {s.Grades.Grades[startGrade].DisplayName} → 다음 등급 (상한 {capMinutes:0}분, {starts.Count}개)");
         }
 
+        /// <summary>
+        /// X1 ⑥ 외부 위협 측정 (백그라운드, 2026-12-02): 늦은 세이브 (기본 = 수동 저장 3, 대륙급 · 지구급 바로 앞)에서 시드마다 이어 돌림 —
+        /// 다음 등급에서 멈추지 않고 <paramref name="minutes"/>분, 방문 세력 · 함대 습격 켬 (해금 선택은 함대 습격 칸 먼저).
+        /// 봇은 방문 선택을 하지 않아 '경계' · 비장의 카드도 안 씀 = 포탑만으로 막는 최악 쪽 기준. 같은 세이브 · 다른 시드 = 난수만 다름.
+        /// </summary>
+        public static BalanceJob StartRaidFromSave(string slot = "slot3", float minutes = 90f, int runs = 12, int baseSeed = 1)
+        {
+            if (SpaceStation.Save.SaveService.TryRead(slot, out var file) != SpaceStation.Save.SaveSlotStatus.Ok || file?.Station == null)
+                throw new InvalidOperationException($"{slot} 세이브를 읽을 수 없습니다");
+            var s = DefaultSettings(minutes, runs, baseSeed);
+            s.Contact = AssetDatabase.LoadAssetAtPath<ContactConfig>("Assets/_Project/Data/Contact/ContactConfig.asset");
+            if (s.Contact == null)
+                throw new InvalidOperationException("ContactConfig 에셋이 없습니다");
+            s.PreferFleetRaid = true;
+            s.ContinueFromStart = true;
+            s.SampleInterval = 60f;
+            string json = JsonUtility.ToJson(file.Station);
+            int grade = Mathf.Max(0, file.Station.HighestGrade);
+            var starts = new List<BalanceStartState>();
+            for (int i = 0; i < runs; i++)
+            {
+                starts.Add(new BalanceStartState
+                {
+                    Seed = baseSeed + i,
+                    Grade = grade,
+                    GradeName = s.Grades.Grades[Mathf.Min(grade, s.Grades.Grades.Count - 1)].DisplayName,
+                    Station = JsonUtility.FromJson<SpaceStation.Simulation.StationState>(json), // 판마다 따로 (복원이 손대도 다른 판에 안 번짐)
+                });
+            }
+            s.Starts = starts;
+            return BalanceJob.Start(s, $"외부 위협: {slot} ({starts[0].GradeName})에서 {minutes:0}분 × {runs}판");
+        }
+
         /// <summary>긴 세션 (백그라운드): 처음부터 마지막 등급(지구급)까지, 최대 <paramref name="maxMinutes"/>분. 시드 수는 줄여서 (D1).</summary>
         public static BalanceJob StartLongSession(float maxMinutes = 300f, int runs = 3, int baseSeed = 1)
         {

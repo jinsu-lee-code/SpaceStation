@@ -85,6 +85,7 @@ namespace SpaceStation.Editor.Balance
                 Recipes = s.Recipes != null && s.Recipes.Count > 0 ? s.Recipes : null,
                 ResearchExpansion = s.ResearchExpansion,
                 CrateSeed = BalanceBotPersona.CrateSeedFor(seed), // 13-7 보급 상자 · 내부 결과도 시드 고정 (같은 시드 = 같은 결과)
+                Contact = s.Contact, // X1 ⑥ 외부 위협 측정만 (null = 기존 측정 그대로)
             });
             if (s.UnlockChoices != null)
             {
@@ -126,7 +127,7 @@ namespace SpaceStation.Editor.Balance
             _t0 = _sim.ElapsedSeconds;
             _nextSample = _t0;
             // 구간 측정: 다음 등급에서 멈춤. 그 밖에는 설정값 (-1 = 시간 끝까지)
-            _stopAtGrade = start != null ? start.Grade + 1 : s.StopAtGrade;
+            _stopAtGrade = start != null && !s.ContinueFromStart ? start.Grade + 1 : s.StopAtGrade;
             _holdGrade = holdGrade; // 제자리 봇 (CONNECT_1121 0번): 이 등급에 오르면 확장을 멈추고 HoldSeconds 동안
 
             Result = new BalanceRunResult
@@ -149,7 +150,13 @@ namespace SpaceStation.Editor.Balance
             if (s.CaptureGrades != null)
                 _captured = new bool[s.CaptureGrades.Length];
 
-            _sim.Damage.Damaged += _ => _damaged++;
+            _sim.Damage.Damaged += _ =>
+            {
+                _damaged++;
+                if (_sim.RaidFleet != null && _sim.RaidFleet.Active)
+                    Result.RaidDamaged++; // X1 ⑥ 습격 중 파손
+            };
+            HookRaids();
             // 연구 화면 ⑪-2 (R6-10): 연구 포인트 출처별 · 쓴 곳별 · 가장 많이 쌓인 보유 (기록만 — 값 · 순서 · 난수 그대로). 시작 보유 = 복원한 판이면 그 값
             var supply = _sim.Supply;
             Result.PointsMax = supply.ResearchPoints;
@@ -164,6 +171,49 @@ namespace SpaceStation.Editor.Balance
                 if (float.IsNaN(Result.GradeReachSeconds[next]))
                     Result.GradeReachSeconds[next] = Elapsed;
             };
+        }
+
+        // ---------------- X1 ⑥ 외부 위협 측정 ----------------
+        private int _visits0;
+
+        /// <summary>함대 습격 · 방문 · 침입 드론 기록 고리 (외부 접촉 설정이 없으면 아무것도 안 함).</summary>
+        private void HookRaids()
+        {
+            var contact = _sim.Contact;
+            if (contact == null)
+                return;
+            _visits0 = contact.Visits;
+            contact.BoardingFinished += (_, stopped) =>
+            {
+                Result.ContactBoardings++;
+                if (stopped)
+                    Result.ContactBoardingsStopped++;
+            };
+            var raid = _sim.RaidFleet;
+            if (raid == null)
+                return;
+            raid.Ended += (stage, outcome) =>
+            {
+                int si = (int)stage - 1, oi = (int)outcome - 1;
+                if (si >= 0 && si < Result.RaidsByStage.Length)
+                    Result.RaidsByStage[si]++;
+                if (oi >= 0 && oi < Result.RaidOutcomes.Length)
+                    Result.RaidOutcomes[oi]++;
+            };
+            raid.ShipDestroyed += _ => Result.RaidShipsDestroyed++;
+            raid.PartDestroyed += _ => Result.RaidPartsDestroyed++;
+        }
+
+        /// <summary>해금 선택 후보 가운데 함대 습격 규칙을 여는 첫 칸 (없으면 -1).</summary>
+        private int FleetRaidPick()
+        {
+            var offer = _choices.Offer;
+            for (int i = 0; i < offer.Count; i++)
+            {
+                if (offer[i].Option != null && (offer[i].Option.Rules & StationRule.FleetRaid) != 0)
+                    return i;
+            }
+            return -1;
         }
 
         /// <summary>SplitMix64 섞기 (13-1 해금 선택 난수).</summary>
@@ -197,12 +247,22 @@ namespace SpaceStation.Editor.Balance
             while (_choices != null && _choices.Pending)
             {
                 int grade = _choices.OfferGrade;
-                int pick = _pickChoice(_choices.Offer.Count);
+                int pick = s.PreferFleetRaid ? FleetRaidPick() : -1; // X1 ⑥: 함대 습격을 여는 칸 먼저
+                if (pick < 0)
+                    pick = _pickChoice(_choices.Offer.Count);
                 result.Choices.Add($"{grade}:{_choices.Offer[pick].Option.Key}");
                 _choices.Choose(pick);
             }
             _bot.Decide();
+            int destroyed0 = sim.Session.ModulesDestroyed;
             sim.Tick(s.TickInterval);
+            if (sim.RaidFleet != null && sim.RaidFleet.Active) // X1 ⑥ 습격 시간 · 습격 중 파괴 · 첫 습격
+            {
+                result.RaidSeconds += s.TickInterval;
+                result.RaidDestroyed += sim.Session.ModulesDestroyed - destroyed0;
+                if (float.IsNaN(result.FirstRaidAt))
+                    result.FirstRaidAt = Elapsed;
+            }
             _milestones.Tick(Elapsed, s.TickInterval);
             _ticks++;
 
@@ -380,6 +440,12 @@ namespace SpaceStation.Editor.Balance
             var bot = _bot;
             result.EndSeconds = Elapsed;
             FinishHold();
+            if (sim.Contact != null) // X1 ⑥
+            {
+                result.ContactVisits = sim.Contact.Visits - _visits0;
+                for (int f = 0; f < result.Reputation.Length; f++)
+                    result.Reputation[f] = sim.Contact.Reputation((ContactFaction)f);
+            }
             result.FinalGrade = sim.Progression.GradeIndex;
             result.FinalPopulation = sim.Resources.Population;
             result.MaxPopulation = sim.Session.MaxPopulation;
