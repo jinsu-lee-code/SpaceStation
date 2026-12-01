@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb62ba3c3de152d4ea51cf1d8227dae1, type: 3}
+  m_Name: LR_DefenseSquadron
+  m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.LinkedResearchData
+  _displayName: "\uBC29\uC5B4 \uD3B8\uB300"
+  _category: 1
+  _requiredModule: {fileID: 11400000, guid: d9959fe6dd0508f4b9e18260f5b7f186, type: 2}
+  _level:
+    StartCost: []
+    PowerDemand: 0
+    Duration: 1
+    Description: "\uC870\uC120\uC18C\uAC00 \uBC29\uC5B4 \uD3B8\uB300\uB97C \uB9CC\uB4E6
+      (\uC678\uBD80 \uC704\uD611 2\uCC28\uC640 \uD568\uAED8 \uC5F4\uB9BC)"
+    Modifiers: []
+  _kind: 0
+  _experienceKey: 
+  _experienceCount: 1
+  _experienceText: 
+  _row: 8
+  _comingSoon: 1
+  _bracket: 7
+  _lineModules: []
+  _afterLinked: {fileID: 0}
+  _moduleCount: 1

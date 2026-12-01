@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb62ba3c3de152d4ea51cf1d8227dae1, type: 3}
+  m_Name: LR_TradeRoute
+  m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.LinkedResearchData
+  _displayName: "\uD56D\uB85C \uAC1C\uC124"
+  _category: 5
+  _requiredModule: {fileID: 11400000, guid: a47f6d5018907864bbb587dbebc0c6ab, type: 2}
+  _level:
+    StartCost: []
+    PowerDemand: 0
+    Duration: 1
+    Description: "\uD1B5\uC2E0 \uC911\uACC4\uC18C 3\uAC1C\uAC00 \uD56D\uB85C\uB97C
+      \uC5F4\uC5B4 \uD654\uBB3C \uD130\uBBF8\uB110 \uD654\uBB3C\uC120 \uAC04\uACA9
+      -20% (\uAE08\uC18D\uC740 \uADF8\uB9CC\uD07C \uC801\uAC8C \uC640\uC11C \uC2DC\uAC04\uB2F9
+      \uADF8\uB300\uB85C \xB7 \uBCF4\uAE09\uC120\uC740 \uADF8\uB300\uB85C)"
+    Modifiers:
+    - Stat: 56
+      Value: 0.8
+  _kind: 0
+  _experienceKey: 
+  _experienceCount: 1
+  _experienceText: 
+  _row: 8
+  _comingSoon: 0
+  _bracket: 7
+  _lineModules: []
+  _afterLinked: {fileID: 0}
+  _moduleCount: 3

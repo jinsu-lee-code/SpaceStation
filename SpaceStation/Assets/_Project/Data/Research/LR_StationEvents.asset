@@ -37,3 +37,4 @@ MonoBehaviour:
   _lineModules:
   - {fileID: 11400000, guid: 36ec28057b9d65e4c836b209fe49796f, type: 2}
   _afterLinked: {fileID: 11400000, guid: a30c8d3264ca43fe844def792abd9ff9, type: 2}
+  _moduleCount: 1

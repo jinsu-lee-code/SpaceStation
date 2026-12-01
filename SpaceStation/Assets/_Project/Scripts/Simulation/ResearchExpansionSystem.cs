@@ -109,6 +109,7 @@ namespace SpaceStation.Simulation
         private readonly List<ExpansionProject> _linkedProjects = new List<ExpansionProject>();
         private readonly List<ExpansionProject> _finished = new List<ExpansionProject>();
         private readonly HashSet<ModuleData> _activeData = new HashSet<ModuleData>();
+        private readonly Dictionary<ModuleData, int> _activeCount = new Dictionary<ModuleData, int>(); // ⑪-1 종류마다 가동 수
         private readonly List<ResearchModifier> _linkedModifiers = new List<ResearchModifier>();
         private string _linkedKey = "";
         private readonly Dictionary<BridgeResearchData, int> _bridgeStage = new Dictionary<BridgeResearchData, int>();
@@ -261,7 +262,7 @@ namespace SpaceStation.Simulation
 
         public bool IsDone(LinkedResearchData linked) => linked != null && _linkedDone.Contains(linked);
 
-        /// <summary>필요한 상위 모듈 (⑩-8 계통 모듈 포함)이 하나라도 가동 중인지.</summary>
+        /// <summary>필요한 상위 모듈 (⑩-8 계통 모듈 포함)이 하나라도 가동 중인지 (⑪-1 가동 수 <see cref="LinkedResearchData.ModuleCount"/>가 2 이상이면 그 수만큼).</summary>
         public bool HasModule(LinkedResearchData linked)
         {
             if (linked == null || linked.RequiredModule == null)
@@ -276,6 +277,8 @@ namespace SpaceStation.Simulation
         /// </summary>
         private bool ModuleActiveNow(LinkedResearchData linked)
         {
+            if (linked.ModuleCount > 1)
+                return RunningCountNow(linked) >= linked.ModuleCount; // ⑪-1 그 수만큼 가동 (항로 개설 = 통신 중계소 3) — 1 = 아래 옛 판정 그대로
             if (linked.RequiredModule != null && _activeData.Contains(linked.RequiredModule))
                 return true;
             var line = linked.LineModules;
@@ -284,6 +287,31 @@ namespace SpaceStation.Simulation
                     if (line[i] != null && _activeData.Contains(line[i]))
                         return true;
             return false;
+        }
+
+        /// <summary>
+        /// 연구 화면 ⑪-1: 필요 모듈 (계통 포함)이 지금 몇 개 가동 중인지 (가동 = 연결 · 파손 아님 · 합성 중 아님 — <see cref="HasModule"/>와 같은 판정).
+        /// 필요 수 = <see cref="LinkedResearchData.ModuleCount"/> (카드 "지금 n" · 시험).
+        /// </summary>
+        public int RunningModuleCount(LinkedResearchData linked)
+        {
+            if (linked == null || linked.RequiredModule == null)
+                return 0;
+            RefreshActiveData();
+            return RunningCountNow(linked);
+        }
+
+        private int RunningCountNow(LinkedResearchData linked)
+        {
+            int n = 0;
+            if (linked.RequiredModule != null && _activeCount.TryGetValue(linked.RequiredModule, out int c))
+                n += c;
+            var line = linked.LineModules;
+            if (line != null)
+                for (int i = 0; i < line.Count; i++)
+                    if (line[i] != null && line[i] != linked.RequiredModule && _activeCount.TryGetValue(line[i], out int lc))
+                        n += lc;
+            return n;
         }
 
         /// <summary>효과가 켜져 있는지 (연구 완료 + 모듈 가동 중 — 해 봄형은 켜지면 늘 (⑨ 처리 모듈이 있으면 그 모듈이 가동 중일 때만), 준비 중은 늘 꺼짐).</summary>
@@ -782,11 +810,13 @@ namespace SpaceStation.Simulation
         private void RefreshActiveData()
         {
             _activeData.Clear();
+            _activeCount.Clear();
             foreach (var m in Sim.Grid.Modules)
             {
                 if (m.Data == null || !Sim.IsRunning(m) || Sim.Damage.IsDamaged(m) || Sim.IsHalted(m))
                     continue;
                 _activeData.Add(m.Data);
+                _activeCount[m.Data] = _activeCount.TryGetValue(m.Data, out int n) ? n + 1 : 1; // ⑪-1 가동 수 (항로 개설)
             }
         }
 

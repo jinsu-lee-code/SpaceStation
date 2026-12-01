@@ -175,7 +175,7 @@ namespace SpaceStation.Tests
         {
             var config = Config();
             var defs = LinkedResearchSetup.FeatureDefs;
-            Assert.AreEqual(5, defs.Length, "⑩-3 수리 순서 · ⑩-5 정시 운행 · ⑩-7 요격 교범 · ⑩-8 명소 등록 · 정거장 행사");
+            Assert.AreEqual(9, defs.Length, "⑩-3 수리 순서 · ⑩-5 정시 운행 · ⑩-7 요격 교범 · ⑩-8 명소 등록 · 정거장 행사 · ⑪-1 전문가 조합 · 항로 개설 · 방어 편대 · 근접 방어");
             int start = OldThree.Length + LinkedResearchSetup.Defs.Length;
             for (int i = 0; i < defs.Length; i++)
             {
@@ -187,9 +187,11 @@ namespace SpaceStation.Tests
                 Assert.AreEqual(def.Category, l.Category, def.File);
                 Assert.AreEqual(def.Kind, l.Kind, def.File);
                 Assert.AreEqual(def.Bracket, l.Bracket, def.File);
-                Assert.AreEqual(def.Row, l.Row, def.File + " 줄 = 메뉴 값 (해 봄형 = 0 자동 구간 줄 · 정거장 행사 = 5 선행과 같은 줄)");
-                Assert.AreEqual(def.Kind == LinkedResearchKind.Experience ? 0 : 5, def.Row, def.File + " 줄 값");
-                Assert.IsFalse(l.ComingSoon, def.File);
+                Assert.AreEqual(def.Row, l.Row, def.File + " 줄 = 메뉴 값 (해 봄형 = 0 자동 구간 줄 · 정거장 행사 = 5 선행과 같은 줄 · ⑪-1 모듈 가동형 = 8)");
+                int expectedRow = def.Kind == LinkedResearchKind.Experience ? 0 : def.File == "LR_StationEvents" ? 5 : 8;
+                Assert.AreEqual(expectedRow, def.Row, def.File + " 줄 값");
+                Assert.AreEqual(def.ComingSoon, l.ComingSoon, def.File + " 준비 중 (⑪-1 방어 편대 · 근접 방어만)");
+                Assert.AreEqual(System.Math.Max(1, def.ModuleCount), l.ModuleCount, def.File + " 가동 수 (⑪-1 항로 개설 = 3)");
                 Assert.AreEqual(def.Description, l.Level.Description, def.File);
                 Assert.AreEqual(0, l.Level.StartCost.Count, def.File + " 비용은 구간 표");
                 bool experience = def.Kind == LinkedResearchKind.Experience;
@@ -272,8 +274,144 @@ namespace SpaceStation.Tests
                         Assert.AreNotEqual(ResearchStat.ImmigrationForecast, m.Stat, $"{c.name}이 이민선 예보 값을 정함");
                         Assert.AreNotEqual(ResearchStat.DefensePriorityRules, m.Stat, $"{c.name}이 방어 목표 규칙 값을 정함");
                         Assert.AreNotEqual(ResearchStat.StationEvents, m.Stat, $"{c.name}이 정거장 행사 값을 정함");
+                        Assert.AreNotEqual(ResearchStat.SpecialistAdjacentShare, m.Stat, $"{c.name}이 전문가 조합 값을 정함");
+                        Assert.AreNotEqual(ResearchStat.CargoIntervalMultiplier, m.Stat, $"{c.name}이 화물선 간격 값을 정함");
                     }
             }
+        }
+
+        /// <summary>
+        /// ⑪-1 남은 연계 넷 (설계 2-3 표 그대로): 전문가 조합 (거주환경 · 체험: 직함 승진 3회 · 도시 = Lv.5 줄 · 맞닿은 모듈 직업 효과 50 %) ·
+        /// 항로 개설 (건설 · 모듈 가동형: 통신 중계소 3개 · 줄 Lv.8 · 화물선 간격 × 0.8) · 방어 편대 (방어 · 모듈: 조선소 · 준비 중) · 근접 방어 (방어 · 체험: 침입 드론 직접 끔 · 준비 중).
+        /// 에셋 값 = 메뉴 (메뉴 Setup Linked를 돌려야 에셋이 생기고 목록 자리가 맞음) · 필요 모듈 에셋이 있음 (통신 중계소 = 기본 모듈 폴더) · 실제 연계 목록에서 분야 줄마다 방패 3개 이하.
+        /// </summary>
+        [Test]
+        public void RemainderFour_ValuesSameAsMenu_RowsFitAndComingSoon()
+        {
+            var config = Config();
+            var defs = LinkedResearchSetup.FeatureDefs;
+            var guild = System.Array.Find(defs, d => d.File == "LR_SpecialistGuild");
+            var route = System.Array.Find(defs, d => d.File == "LR_TradeRoute");
+            var squadron = System.Array.Find(defs, d => d.File == "LR_DefenseSquadron");
+            var close = System.Array.Find(defs, d => d.File == "LR_CloseDefense");
+            foreach (var def in new[] { guild, route, squadron, close })
+                Assert.IsNotNull(def, "⑪-1 새 기능 연계 넷");
+
+            Assert.AreEqual("전문가 조합", guild.Name);
+            Assert.AreEqual(ResearchCategory.Habitation, guild.Category, "거주환경");
+            Assert.AreEqual(LinkedResearchKind.Experience, guild.Kind, "체험형");
+            Assert.AreEqual(ExperienceKeys.Promotion, guild.Key, "직함 승진 (명단이 오른 주민마다 남기는 키)");
+            Assert.AreEqual(3, guild.Count, "직함 승진자 3명 (승진 3회)");
+            Assert.AreEqual(LinkedResearchSetup.City, guild.Bracket, "구간 도시");
+            Assert.AreEqual(5, config.BracketFor(guild.Bracket).Row, "도시 줄 = Lv.5 (설계 2-3 표)");
+            Assert.AreEqual(ResearchStat.SpecialistAdjacentShare, guild.Modifiers[0].Stat);
+            Assert.AreEqual(0.5f, guild.Modifiers[0].Value, 1e-5f, "50 %");
+            Assert.IsTrue(SpaceStation.UI.SpecialistGuildUi.IsGiver(CreateOne(guild)), "카드 · 정보 창이 알아봄");
+
+            Assert.AreEqual("항로 개설", route.Name);
+            Assert.AreEqual(ResearchCategory.Construction, route.Category, "건설");
+            Assert.AreEqual(LinkedResearchKind.Module, route.Kind, "모듈 가동형");
+            Assert.AreEqual("MD_CommRelay", route.Module, "통신 중계소");
+            Assert.AreEqual(3, route.ModuleCount, "3개 가동");
+            Assert.AreEqual(8, route.Row, "줄 = Lv.8 (레시피 없는 기본 모듈이라 정해 둠 — 레벨 조건이 걸림)");
+            Assert.AreEqual(LinkedResearchSetup.Planet, route.Bracket, "구간 지구 (바깥 비용)");
+            Assert.AreEqual(8, config.BracketFor(route.Bracket).Row);
+            Assert.AreEqual(ResearchStat.CargoIntervalMultiplier, route.Modifiers[0].Stat);
+            Assert.AreEqual(0.8f, route.Modifiers[0].Value, 1e-5f, "간격 -20 %");
+            var relay = LinkedResearchSetup.LoadModule(route.Module);
+            Assert.IsNotNull(relay, "통신 중계소 에셋 (Data/Modules)");
+            Assert.AreEqual("통신 중계소", relay.DisplayName);
+            Assert.IsTrue(SpaceStation.UI.CargoRouteUi.IsGiver(CreateOne(route)));
+
+            foreach (var def in new[] { squadron, close })
+            {
+                Assert.IsTrue(def.ComingSoon, def.File + " = 준비 중 (빈자리)");
+                Assert.AreEqual(ResearchCategory.Defense, def.Category, def.File + " 방어");
+                Assert.AreEqual(0, def.Modifiers.Length, def.File + " 효과 없음");
+                Assert.AreEqual(LinkedResearchSetup.Planet, def.Bracket, def.File + " 지구 = Lv.8 줄");
+            }
+            Assert.AreEqual(LinkedResearchKind.Module, squadron.Kind);
+            Assert.AreEqual("MD_Evo_Shipyard", squadron.Module, "조선소");
+            Assert.AreEqual(8, squadron.Row);
+            Assert.IsNotNull(LinkedResearchSetup.LoadModule(squadron.Module), "조선소 에셋");
+            Assert.AreEqual(LinkedResearchKind.Experience, close.Kind);
+            Assert.AreEqual(ExperienceKeys.DroneOff, close.Key, "침입 드론 직접 끔 (이미 남는 키)");
+            Assert.IsFalse(guild.ComingSoon);
+            Assert.IsFalse(route.ComingSoon);
+
+            // 에셋 = 메뉴 (메뉴를 돌린 뒤)
+            foreach (var def in new[] { guild, route, squadron, close })
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<LinkedResearchData>(ResearchDir + "/" + def.File + ".asset");
+                Assert.IsNotNull(asset, def.File + " 에셋 (메뉴 SpaceStation/Research/Setup Linked)");
+                Assert.AreSame(asset, Find(config, def.File), def.File + " 연계 목록에 있음");
+                Assert.AreEqual(def.Name, asset.DisplayName, def.File);
+                Assert.AreEqual(def.Category, asset.Category, def.File);
+                Assert.AreEqual(def.Kind, asset.Kind, def.File);
+                Assert.AreEqual(def.Bracket, asset.Bracket, def.File);
+                Assert.AreEqual(def.Row, asset.Row, def.File);
+                Assert.AreEqual(def.ComingSoon, asset.ComingSoon, def.File);
+                Assert.AreEqual(System.Math.Max(1, def.ModuleCount), asset.ModuleCount, def.File);
+                Assert.AreEqual(def.Kind == LinkedResearchKind.Experience ? def.Key : "", asset.ExperienceKey, def.File);
+                Assert.AreEqual(def.Count, asset.ExperienceCount, def.File);
+                Assert.AreEqual(def.Description, asset.Level.Description, def.File);
+                Assert.AreEqual(def.Modifiers.Length, asset.Level.Modifiers.Count, def.File);
+                if (def.Kind == LinkedResearchKind.Module)
+                    Assert.AreEqual(def.Module, asset.RequiredModule != null ? asset.RequiredModule.name : null, def.File);
+                foreach (var text in new[] { def.Description, def.Condition ?? "" })
+                    foreach (char c in new[] { '—', '−', '≈', ' ' })
+                        Assert.IsFalse(text.Contains(c.ToString()), $"{def.File}: 글꼴에 없는 글자 U+{(int)c:X4}");
+            }
+
+            // 실제 연계 목록: 분야 줄마다 방패 3개 이하 (ResearchLinkedBranch.MaxPerRow — 거주환경 Lv.5 = 명소 등록 · 정거장 행사 · 전문가 조합, 방어 Lv.8 = 둘)
+            var rows = new Dictionary<(ResearchCategory, int), List<string>>();
+            foreach (var l in config.Linked)
+            {
+                if (l == null)
+                    continue;
+                var key = (l.Category, ResearchLinkedBranch.ClampRow(RowOf(config, l)));
+                if (!rows.TryGetValue(key, out var list))
+                    rows[key] = list = new List<string>();
+                list.Add(l.name);
+            }
+            foreach (var pair in rows)
+                Assert.LessOrEqual(pair.Value.Count, ResearchLinkedBranch.MaxPerRow, $"{pair.Key.Item1} Lv.{pair.Key.Item2} 줄: {string.Join(", ", pair.Value)}");
+            Assert.AreEqual(3, rows[(ResearchCategory.Habitation, 5)].Count, "거주환경 Lv.5 = 명소 등록 · 정거장 행사 · 전문가 조합");
+        }
+
+        /// <summary>시험용 메모리 사본 하나 (판정 함수가 알아보는지만 봄).</summary>
+        private static LinkedResearchData CreateOne(LinkedResearchSetup.Def def)
+        {
+            var l = LinkedResearchSetup.CreateInMemory(new[] { def })[0];
+            _made.Add(l);
+            return l;
+        }
+
+        private static readonly List<LinkedResearchData> _made = new List<LinkedResearchData>();
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (var l in _made)
+                if (l != null)
+                    UnityEngine.Object.DestroyImmediate(l);
+            _made.Clear();
+        }
+
+        /// <summary>줄 레벨 (ResearchExpansionSystem.RowOf와 같은 규칙 — 시뮬레이션 없이 에셋으로): 정해 둔 줄 → 모듈 가동형 = 그 모듈 레시피 공개 레벨 → 구간 줄 → 1.</summary>
+        private static int RowOf(ResearchExpansionConfig config, LinkedResearchData l)
+        {
+            if (l.Row > 0)
+                return l.Row;
+            if (!l.IsExperience && l.RequiredModule != null)
+                foreach (var guid in AssetDatabase.FindAssets("t:RecipeData", new[] { "Assets/_Project/Data/Recipes" }))
+                {
+                    var r = AssetDatabase.LoadAssetAtPath<RecipeData>(AssetDatabase.GUIDToAssetPath(guid));
+                    if (r != null && r.Result == l.RequiredModule)
+                        return config.ShadowLevelOffset + r.Stage;
+                }
+            var b = config.BracketFor(l.Bracket);
+            return b != null ? System.Math.Max(1, b.Row) : 1;
         }
 
         /// <summary>

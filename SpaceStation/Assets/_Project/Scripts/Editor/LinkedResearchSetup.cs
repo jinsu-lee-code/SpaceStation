@@ -38,6 +38,7 @@ namespace SpaceStation.Editor
     {
         private const string ResearchDir = "Assets/_Project/Data/Research";
         private const string EvolvedDir = "Assets/_Project/Data/Modules/Evolved";
+        private const string ModuleDir = "Assets/_Project/Data/Modules";
         private const string ConfigPath = ResearchDir + "/ResearchExpansionConfig.asset";
 
         /// <summary>구간 = 정거장 등급 인덱스 (StationGrades).</summary>
@@ -116,6 +117,10 @@ namespace SpaceStation.Editor
             public string[] Line;
             /// <summary>⑩-8 선행 연계 연구 (에셋 이름 — 마친 뒤 시작). 없으면 null.</summary>
             public string After;
+            /// <summary>⑪-1 필요 모듈 가동 수 (0 · 1 = 하나라도, 항로 개설 = 통신 중계소 3).</summary>
+            public int ModuleCount;
+            /// <summary>⑪-1 아직 기능이 없는 자리 (빈자리로 그림 · 연구 · 효과 없음 — 방어 편대 · 근접 방어).</summary>
+            public bool ComingSoon;
         }
 
         /// <summary>첫 묶음 8개 (2-3 표의 중형 열).</summary>
@@ -222,6 +227,10 @@ namespace SpaceStation.Editor
         /// 효과 = 탄 탈것 모듈 종류마다 이민선 승객 +1 (그 모듈이 가동 중일 때 · 최대 = 설정 4, 설계 2-3 "타 본 체험 모듈마다 이민선 승객 +1 (최대 +4)").
         /// ⑩-8 정거장 행사 = 거주환경 · 모듈 가동형 (문화 센터 · 계통 = 시민 회관) · 선행 = 명소 등록 · 구간 도시 · 줄 자동 (문화 센터 레시피 공개 = Lv.5) ·
         /// 효과 = 명소 (드론 정비창 · 요새 포대)에서 정거장 행사 (무료 몫 없음 — 설계 2-6 "명소 등록 → 정거장 행사", 2-3 "모듈: 문화 센터 계통 + 명소 등록").
+        /// ⑪-1 남은 연계 넷 (2026-12-01, 2-3 표 그대로): 전문가 조합 = 거주환경 Lv.5 줄 (구간 도시) · 해 봄 = 직함 승진 3회 (명단이 남기는 키 promotion) ·
+        /// 효과 = 직함 있는 직업 주민의 집과 맞닿은 모듈이 직업 효과 50 % 더 (SpecialistGuild),
+        /// 항로 개설 = 건설 Lv.8 줄 (구간 지구) · 모듈 가동형 (통신 중계소 3개 가동 — 기본 모듈 폴더) · 효과 = 화물선 간격 × 0.8 (금속 차례는 양도 × 0.8),
+        /// 방어 편대 (방어 · 모듈: 조선소) · 근접 방어 (방어 · 해 봄: 침입 드론 직접 끔) = 준비 중 빈자리 (Lv.8 줄 · 효과 없음 — 외부 위협 2차 때 채움).
         /// </summary>
         public static readonly Def[] FeatureDefs =
         {
@@ -263,6 +272,38 @@ namespace SpaceStation.Editor
                 Module = "MD_Evo_CultureCenter", Line = new[] { "MD_Evo_CivicHall" }, After = "LR_LandmarkRegistry", Bracket = City, Row = 5, // 줄 = Lv.5 (설계 표 · 선행 명소 등록과 같은 줄 — 자동이면 문화 센터 레시피 공개 Lv.2라 선행보다 아래에 놓였음)
                 Description = "명소 (드론 정비창 · 요새 포대) 정보 창에서 정거장 행사: 만족도 +4 · 2분 동안 상한 +8 · 그동안 그 모듈은 쉼 (예보 중에는 못 엶 · 다시 열기까지 6분)", // 글꼴에 U+2014 없음 · 수치 = 설정 기본값
                 Modifiers = new[] { M(ResearchStat.StationEvents, 1f) },
+            },
+            // ⑪-1 전문가 조합 (2-3 표 "전문가 조합 | 거주환경 (Lv.5) | 해 봄: 직함 승진자 3명 | 직업 효과가 맞닿은 모듈에도 50 %") — 명단이 승진 때 남기는 키 (오른 주민마다 1)
+            new Def
+            {
+                File = "LR_SpecialistGuild", Name = "전문가 조합", Category = ResearchCategory.Habitation, Kind = LinkedResearchKind.Experience,
+                Key = ExperienceKeys.Promotion, Count = 3, Condition = "주민 직함 승진 3회 (선임 · 수석으로 오름)", Bracket = City,
+                Description = "직함 (선임 · 수석)이 있는 기술자 · 원예가 · 정비공의 집과 맞닿은 모듈이 그 직업 효과를 50% 더 받음 (수리 시간 · 식량 생산 · 노후 속도)", // 글꼴에 U+2014 없음
+                Modifiers = new[] { M(ResearchStat.SpecialistAdjacentShare, 0.5f) },
+            },
+            // ⑪-1 항로 개설 (2-3 표 "항로 개설 | 건설 (Lv.8) | 모듈: 통신 중계소 3개 가동 | 화물 · 보급 간격 -20 % (화물선 금속 상한 안에서, R11)") — 모듈 가동형 · 가동 수 3
+            new Def
+            {
+                File = "LR_TradeRoute", Name = "항로 개설", Category = ResearchCategory.Construction, Kind = LinkedResearchKind.Module,
+                Module = "MD_CommRelay", ModuleCount = 3, Bracket = Planet, Row = 8, // 줄 = Lv.8 (설계 표 · 통신 중계소는 레시피가 없는 기본 모듈 — 줄을 정해 두어야 레벨 조건이 걸림)
+                Description = "통신 중계소 3개가 항로를 열어 화물 터미널 화물선 간격 -20% (금속은 그만큼 적게 와서 시간당 그대로 · 보급선은 그대로)", // 글꼴에 U+2014 없음
+                Modifiers = new[] { M(ResearchStat.CargoIntervalMultiplier, 0.8f) },
+            },
+            // ⑪-1 방어 편대 (2-3 표 "방어 편대 | 방어 (Lv.8) | 모듈: 조선소 | 외부 위협 2차 → 빈자리 (준비 중)") — 기능 없음, 빈자리로만 그림
+            new Def
+            {
+                File = "LR_DefenseSquadron", Name = "방어 편대", Category = ResearchCategory.Defense, Kind = LinkedResearchKind.Module,
+                Module = "MD_Evo_Shipyard", Bracket = Planet, Row = 8, ComingSoon = true,
+                Description = "조선소가 방어 편대를 만듦 (외부 위협 2차와 함께 열림)",
+                Modifiers = new ResearchModifier[0],
+            },
+            // ⑪-1 근접 방어 (2-3 표 "근접 방어 | 방어 (Lv.8) | 해 봄: 침입 드론 직접 끔 | 반격형 갈래 조건 → 빈자리 (준비 중)") — 기능 없음, 빈자리로만 그림 (기록 키는 이미 남음)
+            new Def
+            {
+                File = "LR_CloseDefense", Name = "근접 방어", Category = ResearchCategory.Defense, Kind = LinkedResearchKind.Experience,
+                Key = ExperienceKeys.DroneOff, Condition = "침입 드론을 직접 끄기 1회", Bracket = Planet, ComingSoon = true,
+                Description = "방어 갈래 반격형의 조건 (외부 위협 2차와 함께 열림)",
+                Modifiers = new ResearchModifier[0],
             },
         };
 
@@ -314,7 +355,7 @@ namespace SpaceStation.Editor
                 ModuleData module = null;
                 if (!string.IsNullOrEmpty(def.Module)) // 모듈 가동형 · ⑨ 처리 모듈을 정한 해 봄형
                 {
-                    module = AssetDatabase.LoadAssetAtPath<ModuleData>($"{EvolvedDir}/{def.Module}.asset");
+                    module = LoadModule(def.Module);
                     if (module == null)
                         Debug.LogWarning($"[LinkedResearchSetup] {def.File}: 필요 모듈 {def.Module} 없음");
                 }
@@ -338,6 +379,15 @@ namespace SpaceStation.Editor
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
             Debug.Log($"[LinkedResearchSetup] 연계 연구 첫 묶음 {Defs.Length}개 + 새 기능 {FeatureDefs.Length}개 + 자동화 줄 {AutomationDefs.Length}개 · 구간 표 {Brackets.Length}줄 · 목록 {list.Count}개 완료");
+        }
+
+        /// <summary>모듈 에셋 (진화 모듈 폴더 → 없으면 기본 모듈 폴더 — ⑪-1 항로 개설의 통신 중계소는 기본 모듈). 없으면 null.</summary>
+        public static ModuleData LoadModule(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                return null;
+            return AssetDatabase.LoadAssetAtPath<ModuleData>($"{EvolvedDir}/{name}.asset")
+                   ?? AssetDatabase.LoadAssetAtPath<ModuleData>($"{ModuleDir}/{name}.asset");
         }
 
         /// <summary>⑩-8 계통 모듈 에셋 (정의 차례, 없는 것은 경고하고 뺌).</summary>
@@ -431,7 +481,8 @@ namespace SpaceStation.Editor
                 Modifiers = new List<ResearchModifier>(def.Modifiers),
             });
             bool experience = def.Kind == LinkedResearchKind.Experience;
-            asset.EditorSetLinkKind(def.Kind, experience ? def.Key : "", def.Count, experience ? def.Condition : "", def.Row, false, def.Bracket);
+            asset.EditorSetLinkKind(def.Kind, experience ? def.Key : "", def.Count, experience ? def.Condition : "", def.Row, def.ComingSoon, def.Bracket); // ⑪-1 준비 중 (방어 편대 · 근접 방어)
+            asset.EditorSetModuleCount(def.ModuleCount); // ⑪-1 가동 수 (0 · 1 = 하나라도)
         }
 
         /// <summary>저장하지 않은 첫 묶음 8개 (시험용, 다 쓰면 DestroyImmediate). 모듈 가동형의 모듈은 modules(이름)로 (없으면 null).</summary>
@@ -445,7 +496,7 @@ namespace SpaceStation.Editor
             {
                 var l = ScriptableObject.CreateInstance<LinkedResearchData>();
                 l.name = def.File;
-                Apply(l, def, !string.IsNullOrEmpty(def.Module) && modules != null ? modules(def.Module) : null);
+                Apply(l, def, !string.IsNullOrEmpty(def.Module) && modules != null ? modules(def.Module) : null); // ⑪-1 가동 수 · 준비 중도 Apply가 씀
                 var line = new List<ModuleData>();
                 if (def.Line != null && modules != null)
                     foreach (var name in def.Line)
