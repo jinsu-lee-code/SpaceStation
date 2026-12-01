@@ -60,7 +60,7 @@ namespace SpaceStation.Simulation
         /// <summary>Phase 6 연구 효과 (노후 속도 배율, 효율 최저값). StationSimulation이 공유 인스턴스로 바꿔 끼운다.</summary>
         public ResearchEffects Effects { get; set; }
 
-        /// <summary>연구 화면 ⑪-1 전문가 조합: 모듈별 노후 속도 배율 (정비공 전문가의 집과 맞닿은 모듈). null · 1 = 지금 그대로.</summary>
+        /// <summary>연구 화면 ⑪-1 전문가 조합: 모듈별 노후 속도 배율 (정비공 전문가의 일터 자신과 맞닿은 모듈). null · 1 = 지금 그대로.</summary>
         public Func<ModuleInstance, float> DecayScale { get; set; }
 
         public void Track(ModuleInstance module)

@@ -307,6 +307,22 @@ namespace SpaceStation.Tests
             Assert.AreEqual(ResearchStat.SpecialistAdjacentShare, guild.Modifiers[0].Stat);
             Assert.AreEqual(0.5f, guild.Modifiers[0].Value, 1e-5f, "50 %");
             Assert.IsTrue(SpaceStation.UI.SpecialistGuildUi.IsGiver(CreateOne(guild)), "카드 · 정보 창이 알아봄");
+            StringAssert.Contains("가장 가까운 일터", guild.Description, "사용자 결정 2026-12-01 = 일터 둘레 (집 기준 아님)");
+            // 일터 계통 (사용자 결정 2026-12-01: 원예가 = 식량 모듈 · 정비공 = 정비 베이 계통 · 기술자 = 손상 통제실 계통) — 실제 모듈 데이터로
+            ModuleData LoadOne(string file)
+            {
+                var m = LinkedResearchSetup.LoadModule(file);
+                Assert.IsNotNull(m, file);
+                return m;
+            }
+            Assert.IsTrue(SpecialistGuild.FitsJob(LoadOne("MD_Farm"), ResidentTrait.Gardener), "수경 농장 = 원예가 일터");
+            foreach (var file in new[] { "MD_MaintenanceBay", "MD_Evo_MaintenanceWorks", "MD_Evo_EmergencyCenter", "MD_Evo_RepairCommand", "MD_Evo_DroneDepot", "MD_Evo_MaterialReclaimer" })
+                Assert.IsTrue(SpecialistGuild.FitsJob(LoadOne(file), ResidentTrait.Mechanic), file + " = 정비 베이 계통 (수리 슬롯)");
+            foreach (var file in new[] { "MD_DamageControl", "MD_Evo_EmergencyCenter", "MD_Evo_RepairCommand" })
+                Assert.IsTrue(SpecialistGuild.FitsJob(LoadOne(file), ResidentTrait.Technician), file + " = 손상 통제실 계통 (손상 통제 범위)");
+            Assert.IsFalse(SpecialistGuild.FitsJob(LoadOne("MD_MaintenanceBay"), ResidentTrait.Technician), "정비 베이 = 기술자 일터 아님");
+            Assert.IsFalse(SpecialistGuild.FitsJob(LoadOne("MD_DamageControl"), ResidentTrait.Mechanic), "손상 통제실 = 정비공 일터 아님");
+            Assert.IsFalse(SpecialistGuild.FitsJob(LoadOne("MD_Farm"), ResidentTrait.Mechanic));
 
             Assert.AreEqual("항로 개설", route.Name);
             Assert.AreEqual(ResearchCategory.Construction, route.Category, "건설");
