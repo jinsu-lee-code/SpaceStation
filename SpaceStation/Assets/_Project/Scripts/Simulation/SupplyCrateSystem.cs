@@ -18,6 +18,39 @@ namespace SpaceStation.Simulation
         Satisfaction,
     }
 
+    /// <summary>
+    /// 연구 화면 ⑪-2 (R6-10 연구 포인트 수입 측정): 연구 포인트를 얻은 곳 — <see cref="SupplyCrateSystem.ResearchPointsGained"/>로 알림.
+    /// 기록만 하는 표지 (값 · 순서 · 난수 · 세이브와 무관, 저장하지 않음).
+    /// </summary>
+    public enum ResearchPointSource
+    {
+        /// <summary>보급 특별 상자를 주움 (1인칭 줍기 · 봇 줍기, <see cref="StationSimulation.TryPickupCrate"/>).</summary>
+        Crate,
+        /// <summary>줍지 않은 특별 상자를 다음 보급선이 올 때 바깥에서 회수 (13-6 자동 회수, <see cref="StationSimulation.AutoCollectCrates"/>).</summary>
+        CrateAutoCollect,
+        /// <summary>등급 중간 단계 보상 (13-7, 타이쿤판 MidGradeSystem).</summary>
+        MidGrade,
+        /// <summary>난파선에 닿음 (공통 탐사 틀 ExplorationSystem).</summary>
+        Wreck,
+        /// <summary>등급에 처음 오른 보상 (13-6 1인칭 가볍게 설정의 등급 보상, 타이쿤판 InteriorBonusSystem — 1인칭 활동 없이 자동).</summary>
+        GradeReward,
+        /// <summary>주민 부탁을 들어줌 (1인칭, 확률, <see cref="StationSimulation.CompleteResidentRequest"/>).</summary>
+        ResidentRequest,
+        /// <summary>그 밖 (이름 붙은 출처가 아닌 길).</summary>
+        Other,
+    }
+
+    /// <summary>연구 화면 ⑪-2: 연구 포인트를 쓴 곳 — <see cref="SupplyCrateSystem.ResearchPointsSpent"/>로 알림 (기록만).</summary>
+    public enum ResearchPointUse
+    {
+        /// <summary>레벨 연구 시작 비용 할인 (포인트 1개, 11-17 ②).</summary>
+        LevelDiscount,
+        /// <summary>레시피 해금 연구 시작 (12-4, ResearchExpansionSystem).</summary>
+        RecipeUnlock,
+        /// <summary>그 밖.</summary>
+        Other,
+    }
+
     /// <summary>정거장 안에 놓인 보급 상자 하나 (줍기 전까지 남음, 저장됨).</summary>
     public sealed class SupplyCrate
     {
@@ -58,6 +91,10 @@ namespace SpaceStation.Simulation
         public float AutoCollectRate { get; set; } = -1f;
         /// <summary>상자가 생기거나 줍거나 옮겨짐 · 포인트 · 수리권 변화.</summary>
         public event Action Changed;
+        /// <summary>연구 화면 ⑪-2: 연구 포인트를 얻음 (출처, 실제로 늘어난 양). 측정 도구가 셈 — 값에는 영향 없음.</summary>
+        public event Action<ResearchPointSource, int> ResearchPointsGained;
+        /// <summary>연구 화면 ⑪-2: 연구 포인트를 씀 (쓴 곳, 실제로 줄어든 양).</summary>
+        public event Action<ResearchPointUse, int> ResearchPointsSpent;
 
         /// <summary>
         /// 보급선 도착: 상자를 놓을 방 = 연결된 화물 터미널 → 창고 → 코어 순으로 있는 것들에 돌아가며.
@@ -170,12 +207,39 @@ namespace SpaceStation.Simulation
                 Changed?.Invoke();
         }
 
-        /// <summary>연구 포인트 · 수리권을 쓰거나 얻음 (12-4: 시험 · 봇도 씀).</summary>
+        /// <summary>
+        /// 연구 포인트 · 수리권을 그대로 맞춤 (12-4: 시험 · 봇도 씀) — 출처 기록 없음 (세이브 복원 · 시험 · 수리권만 바꿀 때).
+        /// 게임 안에서 포인트를 얻고 쓰는 길은 <see cref="GainResearchPoints"/> · <see cref="SpendResearchPoints"/>.
+        /// </summary>
         public void SetCounts(int researchPoints, int freeRepairs)
         {
             ResearchPoints = Math.Max(0, researchPoints);
             FreeRepairs = Math.Max(0, freeRepairs);
             Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// 연구 화면 ⑪-2: 연구 포인트를 얻음 (+ 무료 수리권을 함께 — 상자 자동 회수). 값 · <see cref="Changed"/>는
+        /// <c>SetCounts(ResearchPoints + amount, FreeRepairs + freeRepairs)</c>와 같고, 늘어난 만큼을 출처와 함께 알림.
+        /// </summary>
+        public void GainResearchPoints(int amount, ResearchPointSource source, int freeRepairs = 0)
+        {
+            int before = ResearchPoints;
+            SetCounts(ResearchPoints + amount, FreeRepairs + freeRepairs);
+            if (ResearchPoints != before)
+                ResearchPointsGained?.Invoke(source, ResearchPoints - before);
+        }
+
+        /// <summary>
+        /// 연구 화면 ⑪-2: 연구 포인트를 씀. 값 · <see cref="Changed"/>는 <c>SetCounts(ResearchPoints - amount, FreeRepairs)</c>와 같고
+        /// (0 아래로 안 내려감), 실제로 줄어든 만큼을 쓴 곳과 함께 알림.
+        /// </summary>
+        public void SpendResearchPoints(int amount, ResearchPointUse use)
+        {
+            int before = ResearchPoints;
+            SetCounts(ResearchPoints - amount, FreeRepairs);
+            if (ResearchPoints != before)
+                ResearchPointsSpent?.Invoke(use, before - ResearchPoints);
         }
 
         /// <summary>세이브 복원.</summary>

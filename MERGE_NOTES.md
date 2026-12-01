@@ -4636,3 +4636,12 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - main = 연계 에셋이 없어 그대로 (끈 상태 시험).
 
 **확인 (tycoon)**: EditMode 1059 통과. 3번 슬롯 수경 농장 정보 창 확인 (일터 10곳). main = port8 (복사 8 · 3-way 3 · 충돌 0) + csc 컴파일 오류 0.
+
+## M-435. 연구 화면 ⑪-2 — 연구 포인트 출처별 기록 (얻음 · 씀 알림) (2026-12-01, `main` — tycoon 2a4c9111의 공통 몫)
+
+- `Simulation/SupplyCrateSystem`: 출처 `ResearchPointSource` (상자 줍기 · 상자 자동 회수 · 중간 등급 · 난파선 · 등급 보상 · 주민 요청 · 그 밖) · 쓴 곳 `ResearchPointUse` (레벨 할인 · 레시피 해금 · 그 밖), 알림 `ResearchPointsGained` · `ResearchPointsSpent`, 함수 `GainResearchPoints` · `SpendResearchPoints` (안에서 `SetCounts` 한 번 — 값 · `Changed` 횟수는 예전과 같음, 실제로 바뀐 양만 알림, 세이브 칸 없음). `SetCounts`를 직접 부르면 기록 없음 (세이브 복원 · 수리권만).
+- 얻는 자리: `StationInteriorOutcomes` (상자 줍기 · 주민 부탁 · 자동 회수) · `ExplorationSystem` (난파선), 쓰는 자리: `StationResearchCommands` (레벨 할인) · `ResearchExpansionSystem` (레시피 해금) — 모두 한 줄씩, 같은 값.
+- 시험 `ResearchPointLedgerTests` 3 (공통 몫 — tycoon에는 등급 보상 · 중간 등급 시험이 partial 파일로 하나 더).
+- 측정 도구의 출처별 요약 줄은 tycoon만 (main 측정 도구는 모양이 달라 옮기지 않음 — 서사판이 쓰려면 `BalanceRun`에서 두 알림을 들으면 됨).
+
+**확인**: tycoon EditMode 1063 통과. main = port8 (복사 · 3-way 1) + 측정 도구 두 파일은 main 판 그대로 + csc 컴파일 오류 0.
