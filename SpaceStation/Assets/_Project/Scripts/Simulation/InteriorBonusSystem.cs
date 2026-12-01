@@ -47,7 +47,7 @@ namespace SpaceStation.Simulation
             if (points <= 0)
                 return;
             var supply = Sim.Supply;
-            supply.SetCounts(supply.ResearchPoints + points, supply.FreeRepairs);
+            supply.GainResearchPoints(points, ResearchPointSource.GradeReward);
             Sim.Report($"등급 보상: 연구 포인트 +{points} (보유 {supply.ResearchPoints} · 레시피 해금 · 연구 할인)", true);
         }
 

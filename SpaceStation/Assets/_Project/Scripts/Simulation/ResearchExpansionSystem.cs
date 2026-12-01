@@ -240,7 +240,7 @@ namespace SpaceStation.Simulation
             var cost = CostOf(recipe);
             if (!Sim.Resources.TrySpend(cost.StartCost))
                 return ExpansionStartResult.InsufficientResources;
-            Sim.Supply.SetCounts(Sim.Supply.ResearchPoints - cost.ResearchPoints, Sim.Supply.FreeRepairs);
+            Sim.Supply.SpendResearchPoints(cost.ResearchPoints, ResearchPointUse.RecipeUnlock);
             _recipeProjects.Add(new ExpansionProject { Recipe = recipe, Duration = cost.Duration, PowerDemand = cost.PowerDemand });
             Sim.Report($"레시피 연구 시작: {recipe.DisplayName}", true);
             Changed?.Invoke();

@@ -362,7 +362,7 @@ namespace SpaceStation.Simulation
             {
                 case SiteKind.Wreck:
                     Fragments += _config.WreckFragments; // 판이 받아 씀 (서사판 = 봉인된 기록을 푸는 기록 조각, Reached에서)
-                    Sim.Supply.SetCounts(Sim.Supply.ResearchPoints + _config.WreckResearchPoints, Sim.Supply.FreeRepairs);
+                    Sim.Supply.GainResearchPoints(_config.WreckResearchPoints, ResearchPointSource.Wreck);
                     Sim.Report($"{name} 탐사 시작 · 기록 조각 +{_config.WreckFragments} · 연구 포인트 +{_config.WreckResearchPoints}", true);
                     break;
                 case SiteKind.DebrisField:

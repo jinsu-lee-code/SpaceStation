@@ -150,6 +150,15 @@ namespace SpaceStation.Editor.Balance
                 _captured = new bool[s.CaptureGrades.Length];
 
             _sim.Damage.Damaged += _ => _damaged++;
+            // 연구 화면 ⑪-2 (R6-10): 연구 포인트 출처별 · 쓴 곳별 · 가장 많이 쌓인 보유 (기록만 — 값 · 순서 · 난수 그대로). 시작 보유 = 복원한 판이면 그 값
+            var supply = _sim.Supply;
+            Result.PointsMax = supply.ResearchPoints;
+            supply.ResearchPointsGained += (source, n) =>
+            {
+                Result.PointsGained[(int)source] += n;
+                Result.PointsMax = Math.Max(Result.PointsMax, supply.ResearchPoints);
+            };
+            supply.ResearchPointsSpent += (use, n) => Result.PointsSpent[(int)use] += n;
             _sim.Progression.GradeChanged += (prev, next) =>
             {
                 if (float.IsNaN(Result.GradeReachSeconds[next]))
@@ -403,6 +412,7 @@ namespace SpaceStation.Editor.Balance
             }
             result.LinkedStarted = bot.LinkedResearched;
             result.BridgesStarted = bot.BridgesResearched;
+            result.PointsFinal = sim.Supply.ResearchPoints; // 연구 화면 ⑪-2
             var veins = sim.GetSystem<OreVeinSystem>(); // CONNECT_1121 1번 광맥
             if (veins != null)
             {

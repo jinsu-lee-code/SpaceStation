@@ -104,6 +104,13 @@ namespace SpaceStation.Editor.Balance
         public int VeinRounds, VeinsExhausted, VeinFrames, VeinDocksBuilt, VeinDocksMoved, VeinDocksFinal, VeinReconnects, VeinFramesFolded, VeinFramesFinal;
         /// <summary>연구 화면 ⑦ · ⑧ (2026-12-01 봇 측정): 끝에 마친 연계 연구 수 (그중 체험형) · 다리 단계 합 · 봇이 시작한 연계 · 다리 연구 수 (연구 확장이 없으면 0).</summary>
         public int LinkedDone, LinkedDoneExperience, BridgeStages, LinkedStarted, BridgesStarted;
+        /// <summary>
+        /// 연구 화면 ⑪-2 (R6-10 연구 포인트 수입): 출처별 얻은 포인트 (<see cref="ResearchPointSource"/> 순서) · 쓴 곳별 쓴 포인트 (<see cref="ResearchPointUse"/> 순서)
+        /// · 끝 보유 · 판 동안 가장 많이 쌓인 보유 (시작 보유 포함). summary.txt 한 줄에만 씀 (csv 형식 그대로).
+        /// </summary>
+        public int[] PointsGained = new int[Enum.GetValues(typeof(ResearchPointSource)).Length];
+        public int[] PointsSpent = new int[Enum.GetValues(typeof(ResearchPointUse)).Length];
+        public int PointsFinal, PointsMax;
         public float InPlaceScaleFinal = 1f;
         /// <summary>CONNECT ⑤ 끝 상태: 따뜻함 모듈 · 그중 온기 구간 · 과열 모듈 · 배전 범위 밖 대전력 (설정이 없으면 0).</summary>
         public int WarmModules, WarmInBand, Overheated, Overloaded;
@@ -379,6 +386,8 @@ namespace SpaceStation.Editor.Balance
             sb.AppendLine($"수리 금속 평균 {Avg(results, r => r.MetalSpentOnRepairs):0}, 정비 {Avg(results, r => r.Maintenances):0.0}회, 재건축 {Avg(results, r => r.Rebuilds):0.0}회, 유지비 금속 {Avg(results, r => r.MetalSpentOnUpkeep):0}");
             if (Avg(results, r => r.LinkedDone) > 0f || Avg(results, r => r.BridgeStages) > 0f)
                 sb.AppendLine($"연구 화면 (끝): 연계 연구 완료 {Avg(results, r => r.LinkedDone):0.0} (체험형 {Avg(results, r => r.LinkedDoneExperience):0.0}) · 봇이 시작한 연계 {Avg(results, r => r.LinkedStarted):0.0} · 다리 단계 합 {Avg(results, r => r.BridgeStages):0.0} (봇이 시작 {Avg(results, r => r.BridgesStarted):0.0})");
+            if (Avg(results, r => r.PointsMax) > 0f || Avg(results, r => Sum(r.PointsGained) + Sum(r.PointsSpent)) > 0f)
+                sb.AppendLine(ResearchPointsLine(results));
             if (Avg(results, r => r.VeinRounds) > 0f)
                 sb.AppendLine($"광맥 평균: 신호 {Avg(results, r => r.VeinRounds):0.0}번 · 다 캔 광맥 {Avg(results, r => r.VeinsExhausted):0.0} · 길 프레임 {Avg(results, r => r.VeinFrames):0.0} · 광맥 도킹 지음 {Avg(results, r => r.VeinDocksBuilt):0.0} · 옮김 {Avg(results, r => r.VeinDocksMoved):0.0} · 다시 이음 {Avg(results, r => r.VeinReconnects):0.0} · 끝에 광맥 도킹 {Avg(results, r => r.VeinDocksFinal):0.0} · 끝 제자리 생산 {Avg(results, r => r.InPlaceScaleFinal) * 100f:0}% · 접은 길 프레임 {Avg(results, r => r.VeinFramesFolded):0.0} · 끝 구조 프레임 {Avg(results, r => r.VeinFramesFinal):0.0}");
             if (Avg(results, r => r.SupplyModules) > 0f || Avg(results, r => r.SupplyShortModuleSeconds) > 0f)
@@ -419,6 +428,74 @@ namespace SpaceStation.Editor.Balance
                 if (r.Choices.Count > 0)
                     sb.Append($"\n해금 선택 시드 {r.Seed}: {string.Join(" → ", r.Choices)}");
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// 연구 화면 ⑪-2 (R6-10): 연구 포인트 한 줄 (판 평균) — 출처별 얻음 · 쓴 곳별 · 끝 보유 · 가장 많이 쌓인 보유.
+        /// 봇은 1인칭(주민 부탁)을 하지 않고, 레벨 연구에 포인트 할인을 쓰지 않으며 (<see cref="BalanceBot"/> TryStartResearch 기본값),
+        /// 타이쿤판 탐사 신호는 소행성뿐이라 난파선도 없음. 상자는 합성이 열린 뒤 바로 줍고 그 전에는 다음 보급선이 자동 회수 (13-6).
+        /// </summary>
+        private static string ResearchPointsLine(List<BalanceRunResult> results)
+        {
+            var sb = new StringBuilder("연구 포인트 (판 평균): 얻음");
+            float gained = 0f, spent = 0f;
+            var sources = (ResearchPointSource[])Enum.GetValues(typeof(ResearchPointSource));
+            for (int i = 0; i < sources.Length; i++)
+            {
+                int k = (int)sources[i];
+                float v = Avg(results, r => r.PointsGained[k]);
+                gained += v;
+                sb.Append(i == 0 ? " " : " · ").Append(Label(sources[i])).Append(' ').Append(v.ToString("0.0", Inv));
+            }
+            sb.Append(" (합 ").Append(gained.ToString("0.0", Inv)).Append(") / 씀");
+            var uses = (ResearchPointUse[])Enum.GetValues(typeof(ResearchPointUse));
+            for (int i = 0; i < uses.Length; i++)
+            {
+                int k = (int)uses[i];
+                float v = Avg(results, r => r.PointsSpent[k]);
+                spent += v;
+                sb.Append(i == 0 ? " " : " · ").Append(Label(uses[i])).Append(' ').Append(v.ToString("0.0", Inv));
+            }
+            int maxRun = 0;
+            foreach (var r in results)
+                maxRun = Math.Max(maxRun, r.PointsMax);
+            sb.Append(" (합 ").Append(spent.ToString("0.0", Inv)).Append(')')
+              .Append(" / 끝 보유 ").Append(Avg(results, r => r.PointsFinal).ToString("0.0", Inv))
+              .Append(" · 최대 보유 ").Append(Avg(results, r => r.PointsMax).ToString("0.0", Inv)).Append(" (가장 큰 판 ").Append(maxRun).Append(')')
+              .Append("  (봇 밖: 주민 요청 = 1인칭 · 난파선 = 타이쿤판 신호는 소행성뿐 · 레벨 할인 = 봇은 포인트 없이 시작 / 상자는 합성이 열린 뒤 봇이 줍고 그 전엔 다음 보급선 자동 회수)");
+            return sb.ToString();
+        }
+
+        private static string Label(ResearchPointSource s)
+        {
+            switch (s)
+            {
+                case ResearchPointSource.Crate: return "상자 줍기";
+                case ResearchPointSource.CrateAutoCollect: return "상자 자동 회수";
+                case ResearchPointSource.MidGrade: return "중간 등급";
+                case ResearchPointSource.Wreck: return "난파선";
+                case ResearchPointSource.GradeReward: return "등급 보상";
+                case ResearchPointSource.ResidentRequest: return "주민 요청";
+                default: return "그 밖";
+            }
+        }
+
+        private static string Label(ResearchPointUse u)
+        {
+            switch (u)
+            {
+                case ResearchPointUse.LevelDiscount: return "레벨 할인";
+                case ResearchPointUse.RecipeUnlock: return "레시피 해금";
+                default: return "그 밖";
+            }
+        }
+
+        private static float Sum(int[] values)
+        {
+            int sum = 0;
+            foreach (int v in values)
+                sum += v;
+            return sum;
         }
 
         private static float Avg(List<BalanceRunResult> list, Func<BalanceRunResult, float> f)

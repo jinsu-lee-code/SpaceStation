@@ -34,7 +34,7 @@ namespace SpaceStation.Simulation
             switch (crate.Bonus)
             {
                 case CrateBonus.ResearchPoints:
-                    supply.SetCounts(supply.ResearchPoints + Balance.CrateResearchPoints, supply.FreeRepairs);
+                    supply.GainResearchPoints(Balance.CrateResearchPoints, ResearchPointSource.Crate);
                     text = $"연구 포인트 +{Balance.CrateResearchPoints}  (보유 {supply.ResearchPoints} · 연구 시작 비용 할인)";
                     break;
                 case CrateBonus.FreeRepair:
@@ -74,7 +74,7 @@ namespace SpaceStation.Simulation
             if (roll < Balance.RequestResearchPointChance * Math.Max(0f, scale))
             {
                 var supply = _sim.Supply;
-                supply.SetCounts(supply.ResearchPoints + 1, supply.FreeRepairs);
+                supply.GainResearchPoints(1, ResearchPointSource.ResidentRequest);
                 text += $"  ·  연구 포인트 +1 (보유 {supply.ResearchPoints})";
             }
             _sim.Experience.Mark(ExperienceKeys.Request); // 연구 화면 ⑧ 해 봄 기록 (상담 창구)
@@ -182,7 +182,7 @@ namespace SpaceStation.Simulation
                 supply.Remove(c);
             }
             if (points > 0 || repairs > 0)
-                supply.SetCounts(supply.ResearchPoints + points, supply.FreeRepairs + repairs);
+                supply.GainResearchPoints(points, ResearchPointSource.CrateAutoCollect, repairs); // 수리권도 같은 한 번 (값 = 예전 SetCounts)
             var parts = new List<string>();
             if (points > 0)
                 parts.Add($"연구 포인트 +{points}");
