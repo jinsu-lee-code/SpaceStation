@@ -10,6 +10,16 @@ namespace SpaceStation.Core
         /// <summary>11-12 내부 방문 중: 배속 순환 키(기본 Tab)를 휴대 패드 확대가 씀 — 배속 순환은 건너뜀.</summary>
         public static bool SpeedCycleTaken;
 
+        /// <summary>
+        /// 패드 바로가기 (2026-12-01): 1인칭 내부에서 바깥 관리 창 (연구 화면 · 주민 · 정책 …)이 화면을 덮은 동안 true (휴대 패드가 켜고 끔).
+        /// 내부에선 <see cref="Blocked"/>가 늘 켜져 있어 창이 Esc · 창 단축키를 못 받으므로, 창의 키는 <see cref="WindowKeysBlocked"/>를 본다
+        /// (건설 · 선택 · 정거장 카메라는 그대로 <see cref="Blocked"/>).
+        /// </summary>
+        public static bool WindowFocus;
+
+        /// <summary>창 키 (Esc 닫기 · 창 단축키 · 창 안 조작)가 막혔는지 = <see cref="Blocked"/>이고 <see cref="WindowFocus"/>가 아님.</summary>
+        public static bool WindowKeysBlocked => Blocked && !WindowFocus;
+
         private static int _escapeConsumedFrame = -1;
 
         /// <summary>창(연구 등)이 이번 프레임 Esc를 써서 닫혔음을 알린다 — 다른 Esc 처리(배치 취소·일시정지 메뉴)는 건너뛴다.</summary>

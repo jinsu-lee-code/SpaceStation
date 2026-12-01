@@ -67,7 +67,11 @@ namespace SpaceStation.Interior
     /// <summary>
     /// 11-12 휴대 패드: M으로 손에 든 패드를 올리고 내림 (든 채 걷기 · 둘러보기 자유), 든 상태에서 배속 순환 키(기본 Tab)로 화면을 확대해 조작
     /// (커서 풀림 · 걷기 멈춤), 다시 Tab · Esc로 축소. 고른 모듈 정보 · 수리 · 정비 · 재건축(<see cref="SelectionActionsPanel.Describe"/> 공용)
-    /// + 빠른 이동 + 연구 · 명단 창.
+    /// + 빠른 이동 + 건설 탭.
+    /// 2026-12-01 사용자 결정 (패드 바로가기): 연구 · 주민 탭 (패드 안 목록)을 지우고, 아래 바로가기 줄 = 바깥 [관리] 메뉴 칸 그대로 (<see cref="PadShortcuts"/>,
+    /// 판마다 등록된 것) → 누르면 · 확대 중 창 키 (연구 T · 주민 Y · 합성 K · 정책 O · 외부 접촉 U …)를 누르면 바깥과 같은 창을 엶 (연구 = 새 연구 화면 화면 가득).
+    /// 창이 열린 동안 (<see cref="HudLauncher.AnyOpen"/>): 패드는 창 뒤로 치우고 패드 키 · 걷기 · 시점을 쉼, 커서 풀림, 창 키 (Esc 포함)는 창 몫 (<see cref="InputGate.WindowFocus"/>),
+    /// 닫히면 그 전 상태 (들림 · 확대 · 탭) 그대로.
     /// 11-13: 패드 위 3D 홀로그램 모형(<see cref="PadHologram"/>)이 지도 — 지금 층 모듈을 실제 모양으로, 확대 중 모형을 클릭해 고름.
     /// 화면은 홀로그램 테마(<see cref="HoloUi"/> · <see cref="HoloFx"/> 진하게): 고른 모듈 썸네일 카드 · 분류 · 상태 꼬리표.
     /// 패드는 본 카메라로 그림 — URP 겹침 카메라는 월드 캔버스 UI를 그리지 않았음. 든 자세는 눈에서 0.3m 안(몸 충돌 반지름)이라 벽에 묻히지 않음. Esc는 내부 나가기(<see cref="InteriorMode"/>)보다 먼저.
@@ -76,6 +80,8 @@ namespace SpaceStation.Interior
     public sealed class InteriorPad : MonoBehaviour
     {
         private const float CanvasWidth = 856f;
+        /// <summary>바로가기 줄 아래 끝 (화면 아래 끝에서 — 알림 줄 위 구분선 58 + 틈) · 높이 (2026-12-01).</summary>
+        private const float ShortcutBottom = 72f, ShortcutHeight = 46f;
 
         public sealed class Context
         {
@@ -135,17 +141,21 @@ namespace SpaceStation.Interior
         private TMP_Text _hint;
         private Button _repair, _maintain, _rebuild, _travel, _floorUp, _floorDown;
         private TMP_Text _repairLabel, _maintainLabel, _rebuildLabel, _travelLabel;
-        // 탭: 관리 · 건설(11-14) · 연구 · 주민 (연구 · 주민은 바깥 창 대신 패드 안 화면)
-        private enum PadTab { Manage, Build, Research, Roster }
+        // 탭: 관리 · 건설(11-14). 연구 · 주민 (옛 패드 안 화면)은 2026-12-01부터 아래 바로가기 줄 = 바깥 창 그대로
+        private enum PadTab { Manage, Build }
         private PadTab _tab = PadTab.Manage;
         private HoloUi _ui;
-        private RectTransform _manageRoot, _buildRoot, _researchRoot, _rosterRoot;
-        private Button _tabManage, _tabBuild, _tabResearch, _tabRoster, _demolish;
+        private RectTransform _manageRoot, _buildRoot;
+        private Button _tabManage, _tabBuild, _demolish;
         private TMP_Text _demolishLabel;
         private PadBuild _build;
-        private ResearchView _research;
-        private RosterView _roster;
         private bool BuildMode => _tab == PadTab.Build;
+        // 2026-12-01 바로가기 줄 (바깥 [관리] 메뉴 칸 그대로 — PadShortcuts) · 바깥 창이 덮은 동안 (PadCover)
+        private RectTransform _shortcutRow;
+        private TMP_Text _shortcutCaption;
+        private readonly List<HudLauncher.Entry> _shortcuts = new List<HudLauncher.Entry>();
+        private readonly List<(Button Button, TMP_Text Label, string Shown)> _shortcutButtons = new List<(Button, TMP_Text, string)>();
+        private readonly PadCover _cover = new PadCover();
         private float _nextRefresh;
         private bool _dirty = true;
         private float _messageUntil;
@@ -153,6 +163,9 @@ namespace SpaceStation.Interior
 
         public bool IsRaised => _wantRaise;
         public bool IsZoomed => _wantZoom;
+
+        /// <summary>바깥 관리 창 (연구 화면 · 주민 · 정책 …)이 1인칭 화면을 덮은 동안 (이번 프레임 패드가 먼저 봄 — 내부 모드가 F · Esc 나가기 · 화면 글을 쉼).</summary>
+        public bool Covered => _cover.Covered;
 
         public static InteriorPad Create(Transform parent, Context context)
         {
@@ -215,16 +228,9 @@ namespace SpaceStation.Interior
             }
             else
                 _tabBuild.gameObject.SetActive(false); // 모형이 없으면 지을 자리를 고를 수 없음
-            var sim = _c.Station.Simulation;
-            if (sim.Research.Categories.Count > 0)
-                _research = new ResearchView(_ui, _researchRoot, CanvasWidth, sim);
-            else
-                _tabResearch.gameObject.SetActive(false);
-            if (sim.Residents != null)
-                _roster = new RosterView(_ui, _rosterRoot, CanvasWidth, sim.Residents, exile: sim.Exile);
-            else
-                _tabRoster.gameObject.SetActive(false);
+            // 2026-12-01: 연구 · 주민은 패드 안에 따로 만들지 않음 — 아래 바로가기 줄이 바깥 창을 그대로 엶 (RefreshShortcuts)
             SetTab(PadTab.Manage);
+            RefreshShortcuts();
             ApplyPose();
             _pad.gameObject.SetActive(false);
             if (_c.Actions != null)
@@ -246,6 +252,7 @@ namespace SpaceStation.Interior
 
             if (_c.Player != null)
                 _c.Player.Frozen = false;
+            InputGate.WindowFocus = false; // 창이 덮은 채 나감 (사라진 방 · 결과 화면) — 창은 바깥에서 그대로 열려 있음
             if (_pad != null)
                 Destroy(_pad.gameObject);
         }
@@ -255,15 +262,20 @@ namespace SpaceStation.Interior
 
         private void Update()
         {
+            // 2026-12-01 패드 바로가기: 바깥 관리 창 (연구 화면 · 주민 · 정책 …)이 덮은 동안 = 패드 키 · 걷기 · 시점 쉼 (Esc · 창 키는 창 몫), 닫히면 그 전 상태로
+            if (_cover.Update(HudLauncher.AnyOpen))
+                ApplyCover();
+            if (!PadShortcuts.FirstPersonKeys(_cover.Covered))
+                return;
             var keyboard = Keyboard.current;
             if (keyboard != null)
             {
                 if (_wantZoom && keyboard.escapeKey.wasPressedThisFrame)
                 {
                     InputGate.ConsumeEscape(); // 내부 나가기보다 먼저
-                    if ((_build != null && _build.Cancel()) || (_roster != null && _roster.Cancel()))
+                    if (_build != null && _build.Cancel())
                     {
-                        // 건설 탭의 고른 모듈 · 주민 탭의 이사 고르기 먼저 취소
+                        // 건설 탭의 고른 모듈 먼저 취소
                     }
                     else if (GameSettings.PadDirectZoom)
                         Lower(); // 바로 확대 설정: 축소 단계 없이 내림
@@ -329,8 +341,7 @@ namespace SpaceStation.Interior
                 _dirty = false;
                 RefreshFloor();
                 RefreshInfo();
-                _research?.Refresh(); // 열린 탭만 다시 그림
-                _roster?.Refresh();
+                RefreshShortcuts(); // 바로가기 줄 (칸이 새로 열림 · '!' · 숫자)
             }
             UpdateHologram();
             if (BuildMode && _wantZoom && _zoom > 0.95f)
@@ -386,6 +397,37 @@ namespace SpaceStation.Interior
                 _holo.Hover = null;
             _dirty = true;
             RefreshHint();
+        }
+
+        /// <summary>
+        /// 2026-12-01 바깥 관리 창이 덮음 · 걷힘 (<see cref="PadShortcuts"/> 규칙): 덮은 동안 = 패드 · 모형을 창 뒤로 치우고 걷기 · 시점 멈춤 · 커서 풀림 ·
+        /// 창 키 허용 (<see cref="InputGate.WindowFocus"/>). 걷히면 들림 · 확대 · 탭은 건드리지 않았으므로 그 상태의 커서 · 멈춤 · 모습으로 돌아감.
+        /// </summary>
+        private void ApplyCover()
+        {
+            bool covered = _cover.Covered;
+            InputGate.WindowFocus = covered;
+            _c.Player.Frozen = PadShortcuts.PlayerFrozen(covered, _wantZoom);
+            bool free = PadShortcuts.CursorFree(covered, _wantZoom);
+            Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = free;
+            _group.interactable = !covered && _wantZoom;
+            _group.blocksRaycasts = !covered && _wantZoom;
+            _pad.gameObject.SetActive(PadShortcuts.PadShown(covered, _wantRaise, _raise));
+            if (_holo != null)
+            {
+                _holo.Hover = null;
+                _holo.gameObject.SetActive(!covered && _zoom > 0.001f);
+            }
+            if (covered)
+            {
+                SpaceStation.Audio.AudioService.SetRideLoop(l => l.PadHoloLoop, 0f); // 모형 웅 (걷히면 UpdateHologram이 다시 켬)
+                return;
+            }
+            _dirty = true;
+            RefreshHint();
+            if (_fx != null && _pad.gameObject.activeSelf)
+                _fx.Replay();
         }
 
         private void ApplyPose()
@@ -478,11 +520,9 @@ namespace SpaceStation.Interior
             HoloUi.Glow(tag, 0.4f);
             HoloUi.Glow(_header, 0.6f);
             HoloChroma.Add(_header);
-            // 탭: 관리 · 건설(11-14) · 연구 · 주민
+            // 탭: 관리 · 건설(11-14) — 연구 · 주민 등 바깥 창은 아래 바로가기 줄 (2026-12-01)
             _tabManage = Tab(ui, rt, "관리", 0, PadTab.Manage);
             _tabBuild = Tab(ui, rt, "건설", 1, PadTab.Build);
-            _tabResearch = Tab(ui, rt, "연구", 2, PadTab.Research);
-            _tabRoster = Tab(ui, rt, "주민", 3, PadTab.Roster);
             _floorDown = ui.TechButton(rt, "▼ (Q)", 16f, () => ChangeFloor(-1)); // 키는 화살표 옆 작은 글자로
             HoloUi.Place((RectTransform)_floorDown.transform, new Vector2(CanvasWidth - 228f, -14f), new Vector2(42f, 38f));
             _floorLabel = ui.Label(rt, "", 19f, TextAlignmentOptions.Center);
@@ -499,10 +539,6 @@ namespace SpaceStation.Interior
             _manageRoot = m;
             _buildRoot = HoloUi.Rect("Build", rt);
             HoloUi.Stretch(_buildRoot);
-            _researchRoot = HoloUi.Rect("Research", rt);
-            HoloUi.Stretch(_researchRoot);
-            _rosterRoot = HoloUi.Rect("Roster", rt);
-            HoloUi.Stretch(_rosterRoot);
 
             // 왼쪽: 고른 모듈 카드 (썸네일 · 이름 · 분류 · 상태)
             const float cx = 16f, cw = 280f;
@@ -554,6 +590,13 @@ namespace SpaceStation.Interior
             HoloUi.Place((RectTransform)_travel.transform, new Vector2(x, by - 62f), new Vector2(w, 44f));
             _travelLabel = _travel.GetComponentInChildren<TMP_Text>();
 
+            // 2026-12-01 바로가기 줄 (모든 탭 아래 · 알림 줄 위): 바깥 [관리] 메뉴 칸 그대로 → 바깥과 같은 창
+            float rowTop = -height + ShortcutBottom + ShortcutHeight;
+            _shortcutCaption = ui.Label(rt, $"<color={HudTheme.AccentHex}><b>//</b> 관리 메뉴</color>  <color={HudTheme.MutedHex}>바깥과 같은 창이 화면에 뜸</color>", 13f, TextAlignmentOptions.MidlineLeft);
+            HoloUi.Place(_shortcutCaption.rectTransform, new Vector2(18f, rowTop + 22f), new Vector2(CanvasWidth - 36f, 20f));
+            _shortcutRow = HoloUi.Rect("Shortcuts", rt);
+            HoloUi.Place(_shortcutRow, new Vector2(16f, rowTop), new Vector2(CanvasWidth - 32f, ShortcutHeight));
+
             // 아래: 알림 · 키 안내
             HoloUi.Divider(rt, new Vector2(16f, -height + 58f), CanvasWidth - 32f, low);
             _message = ui.Label(rt, "", 15f, TextAlignmentOptions.MidlineLeft, wrap: true);
@@ -575,12 +618,6 @@ namespace SpaceStation.Interior
         {
             if (_hint == null)
                 return;
-            if (_tabResearch != null)
-            {
-                // 탭 키 배지 (HoloButtonFx가 " (T)"를 배지로 옮김)
-                _tabResearch.GetComponentInChildren<TMP_Text>().SetText($"연구 ({KeyBindings.Label(GameAction.Research)})");
-                _tabRoster.GetComponentInChildren<TMP_Text>().SetText($"주민 ({KeyBindings.Label(GameAction.Roster)})");
-            }
             string zoomKey = KeyBindings.Label(GameAction.SpeedCycle);
             string lead = _tab == PadTab.Build ? $"클릭 건설   {KeyBindings.Label(GameAction.Rotate)} 회전   Q/E 층   휠 확대·축소   "
                 : _tab == PadTab.Manage ? "클릭 고르기   Q/E 층   휠 확대·축소   " : "";
@@ -593,15 +630,14 @@ namespace SpaceStation.Interior
         }
 
         /// <summary>
-        /// 확대 중 단축키: 연구(T) · 주민(Y) 탭 전환(다시 누르면 관리), 관리 탭에서 수리 · 정비 · 재건축 · 수리 대기 취소 · 철거(고른 모듈).
-        /// 바깥 선택 패널 · 창과 같은 키.
+        /// 확대 중 단축키: 바로가기 줄 칸의 창 키 (연구 T · 주민 Y · 합성 K · 정책 O · 외부 접촉 U … 판마다 메뉴에 등록된 것) = 바깥과 같은 창을 엶 (2026-12-01),
+        /// 관리 탭에서 수리 · 정비 · 재건축 · 수리 대기 취소 · 철거(고른 모듈). 바깥 선택 패널 · 창과 같은 키.
         /// </summary>
         private void HandleShortcuts()
         {
-            if (KeyBindings.WasPressed(GameAction.Research) && _research != null)
-                SetTab(_tab == PadTab.Research ? PadTab.Manage : PadTab.Research);
-            else if (KeyBindings.WasPressed(GameAction.Roster) && _roster != null)
-                SetTab(_tab == PadTab.Roster ? PadTab.Manage : PadTab.Roster);
+            var window = PadShortcuts.ByShortcut(_shortcuts, KeyBindings.WasPressed);
+            if (window != null)
+                HudLauncher.Open(window); // 창이 덮는 것은 다음 프레임 처음에 봄 (이번 프레임 창 Update는 같은 키로 다시 닫지 않음 — 아직 WindowFocus 아님)
             else if (_tab != PadTab.Manage)
                 return; // 건설 탭에선 R = 회전 (PadBuild)
             else if (KeyBindings.WasPressed(GameAction.Demolish) || KeyBindings.WasPressed(GameAction.DemolishAlt))
@@ -623,21 +659,65 @@ namespace SpaceStation.Interior
             return b;
         }
 
-        /// <summary>탭 전환: 관리 · 건설(11-14) · 연구 · 주민.</summary>
+        /// <summary>
+        /// 2026-12-01 바로가기 줄: 바깥 [관리] 메뉴에 지금 보이는 칸마다 단추 하나 (같은 순서 · 같은 이름 · 고를 것 "!" · 숫자 · 창 키).
+        /// 칸이 새로 열리면 단추가 늘고 줄 너비를 나눠 씀. 글은 바뀔 때만 다시 씀 (단추가 " (T)"를 글 끝 작은 키 글자로 옮김).
+        /// </summary>
+        private void RefreshShortcuts()
+        {
+            if (_shortcutRow == null)
+                return;
+            PadShortcuts.Shown(HudLauncher.Entries, _shortcuts);
+            int n = _shortcuts.Count;
+            while (_shortcutButtons.Count < n)
+            {
+                int index = _shortcutButtons.Count;
+                var b = _ui.TechButton(_shortcutRow, "", 16f, () => OpenShortcut(index)); // 키 글자 = 16 × 84 % (최소 13 px)
+                var label = b.GetComponentInChildren<TMP_Text>();
+                label.overflowMode = TextOverflowModes.Ellipsis; // 좁으면 끝을 "…" (저절로 작아지지 않음)
+                _shortcutButtons.Add((b, label, null));
+            }
+            float width = PadShortcuts.Width(_shortcutRow.rect.width > 0f ? _shortcutRow.rect.width : CanvasWidth - 32f, n);
+            for (int i = 0; i < _shortcutButtons.Count; i++)
+            {
+                var (button, label, shown) = _shortcutButtons[i];
+                bool on = i < n;
+                if (button.gameObject.activeSelf != on)
+                    button.gameObject.SetActive(on);
+                if (!on)
+                    continue;
+                HoloUi.Place((RectTransform)button.transform, new Vector2(i * (width + PadShortcuts.Gap), 0f), new Vector2(width, ShortcutHeight));
+                var e = _shortcuts[i];
+                string text = PadShortcuts.Label(e, e.Shortcut.HasValue ? KeyBindings.Label(e.Shortcut.Value) : e.KeyLabel?.Invoke());
+                if (text != shown)
+                {
+                    label.SetText(text);
+                    _shortcutButtons[i] = (button, label, text);
+                }
+            }
+            if (_shortcutCaption.gameObject.activeSelf != n > 0)
+                _shortcutCaption.gameObject.SetActive(n > 0);
+        }
+
+        /// <summary>바로가기 단추: 바깥 [관리] 메뉴 칸과 같은 <see cref="HudLauncher.Open(HudLauncher.Entry)"/> (연구 = 새 연구 화면 화면 가득).</summary>
+        private void OpenShortcut(int index)
+        {
+            if (_cover.Covered || !_wantZoom || index < 0 || index >= _shortcuts.Count)
+                return;
+            HudLauncher.Open(_shortcuts[index]);
+        }
+
+        /// <summary>탭 전환: 관리 · 건설(11-14).</summary>
         private void SetTab(PadTab tab)
         {
-            if ((tab == PadTab.Build && _build == null) || (tab == PadTab.Research && _research == null) || (tab == PadTab.Roster && _roster == null))
+            if (tab == PadTab.Build && _build == null)
                 return;
             bool changed = tab != _tab;
             _tab = tab;
             _manageRoot.gameObject.SetActive(tab == PadTab.Manage);
             _build?.SetActive(tab == PadTab.Build);
-            _research?.SetActive(tab == PadTab.Research);
-            _roster?.SetActive(tab == PadTab.Roster);
             ((Image)_tabManage.targetGraphic).color = tab == PadTab.Manage ? HudTheme.ButtonSelected : HudTheme.ButtonNormal;
             ((Image)_tabBuild.targetGraphic).color = tab == PadTab.Build ? HudTheme.ButtonSelected : HudTheme.ButtonNormal;
-            ((Image)_tabResearch.targetGraphic).color = tab == PadTab.Research ? HudTheme.ButtonSelected : HudTheme.ButtonNormal;
-            ((Image)_tabRoster.targetGraphic).color = tab == PadTab.Roster ? HudTheme.ButtonSelected : HudTheme.ButtonNormal;
             if (_holo != null)
                 _holo.Hover = null;
             if (tab != PadTab.Build && !PadMap.Floors(_c.Station.Grid).Contains(_floor))

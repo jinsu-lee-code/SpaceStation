@@ -104,6 +104,8 @@ namespace SpaceStation.UI
             if (SettingsPanel.EscapeConsumedThisFrame || InputGate.EscapeConsumedThisFrame || (_settingsPanel != null && _settingsPanel.IsOpen)
                 || (_saveLoadPanel != null && _saveLoadPanel.IsOpen))
                 return; // 설정창·저장 창이 먼저 닫힌다
+            if (!_open && InputGate.WindowFocus)
+                return; // 2026-12-01 패드 바로가기: 1인칭 내부에서 바깥 창이 덮은 동안 Esc는 그 창 몫 (창이 받지 못해도 일시정지 메뉴는 열지 않음)
             if (_open)
                 Close();
             else if (!_clock.InputLocked && (_build == null || _build.Selected == null) && (_selection == null || _selection.Selected == null)

@@ -14,8 +14,10 @@ namespace SpaceStation.UI
     ///   K (합성) · [관리] 메뉴의 합성 칸 (④)도 같은 화면의 [합성] 탭으로 엶. 일시정지 설정 · Esc · 다른 창 닫기 · 튜토리얼 · 판 고리 검사는 화면 몫.
     /// - 왼쪽 위 추적기: 진행 중인 연구의 진행률 (화면을 닫아도 보임, 화면이 열린 동안은 숨김)
     /// 내용은 코드로 만든다 (씬에는 글꼴·스프라이트·테마 아트만 연결된 빈 오브젝트).
-    /// ⑪-4 (2026-12-01): 옛 연구 창 (11-15 ② 바깥 창 = 패드 연구 탭 <see cref="ResearchView"/>를 크게 넣은 창)과 그 스위치
-    /// (설정 게임 탭 "연구 화면" · 개발 메뉴 New Research Screen · PlayerPrefs research.screen2)를 지움 — 새 화면만 남음. <see cref="ResearchView"/>는 패드 연구 탭 몫으로 남음.
+    /// ⑪-4 (2026-12-01): 옛 연구 창 (11-15 ② 바깥 창 = 그때 패드 연구 탭 몸체를 크게 넣은 창)과 그 스위치
+    /// (설정 게임 탭 "연구 화면" · 개발 메뉴 New Research Screen · PlayerPrefs research.screen2)를 지움 — 새 화면만 남음.
+    /// 사용자 결정 2026-12-01: 1인칭 패드도 연구 = 이 화면을 화면 가득 (패드 전용 연구 목록 · <c>ResearchView</c> 몸체는 지움 — 이름은 정적 글 도우미로만 남음).
+    /// 패드 바로가기 = [관리] 메뉴 칸 그대로 (<see cref="HudLauncher.Open(HudLauncher.Entry)"/>), 1인칭 내부에서 띄운 동안 키 = <see cref="InputGate.WindowKeysBlocked"/>.
     /// 연구 화면 ⑩-1 (2026-11-30, 설계 2-6 "연구 대기열"):
     /// - 무료 몫 = 판 데이터 등급부터 (<see cref="ResearchStartable.IdleNoticeUnlocked"/> — 타이쿤 = 소형) 연구소 슬롯이 비고 시작할 수 있는 연구가 있으면 추적기 바로 아래 알림 칩
     ///   "연구소가 쉬고 있어요 · 시작 가능 N · [T]" (눌러도 연구 화면이 열림, 테두리가 천천히 숨쉼 — 색만으로 알리지 않음). 그 등급 전 · 데이터가 없는 판은 지금처럼 추적기 "시작 가능 N" 줄.
@@ -110,7 +112,7 @@ namespace SpaceStation.UI
         {
             if (_ui == null)
                 return;
-            if (Keyboard.current != null && !InputGate.Blocked)
+            if (Keyboard.current != null && !InputGate.WindowKeysBlocked) // 패드 바로가기: 1인칭 내부에서 띄운 동안도 T · K
             {
                 if (KeyBindings.WasPressed(GameAction.Research))
                     Toggle();
@@ -187,6 +189,7 @@ namespace SpaceStation.UI
             _launcher.Add(new HudLauncher.Entry
             {
                 Key = "research", Order = HudLauncher.Order.Research, Name = Title, // M-19 판 고리: 이름 · 열림 (없으면 "연구" · 늘 열림)
+                Owner = this, Shortcut = GameAction.Research, // 패드 바로가기 (2026-12-01)
                 KeyLabel = () => KeyBindings.Label(GameAction.Research), IsOpen = () => IsOpen, Click = Toggle, // Toggle = 연구 화면
                 Visible = () => _sim.Research.IsOpen,
                 // ② 후속 (2026-11-29): 지금 시작할 수 있는 연구 수 (연구소 슬롯이 비었을 때만 · 0.5초마다, ⑥ 다리 포함 — 추적기 줄과 같은 수)
@@ -281,7 +284,7 @@ namespace SpaceStation.UI
         }
 
         /// <summary>
-        /// [관리] 연구 칸 숫자 배지 · 추적기 "시작 가능 N" (같은 수): 다음 레벨 + 연계 + ⑥ 다리 (⑪-4: 옛 창이 없어져 늘 다리까지 셈 — 새 화면 · 패드 연구 탭 모두 다리를 시작함).
+        /// [관리] 연구 칸 숫자 배지 · 추적기 "시작 가능 N" (같은 수): 다음 레벨 + 연계 + ⑥ 다리 (⑪-4: 옛 창이 없어져 늘 다리까지 셈 — 다리를 시작하는 곳 = 새 화면, 1인칭 패드도 이 화면을 엶).
         /// </summary>
         private int StartableCount()
             => ResearchStartable.Count(_sim, TutorialGate.IsAllowed(TutorialAction.Research));

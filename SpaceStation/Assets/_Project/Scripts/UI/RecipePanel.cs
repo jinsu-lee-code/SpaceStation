@@ -136,7 +136,7 @@ namespace SpaceStation.UI
             if (!_docked) // ④ 붙은 동안은 연구 화면이 등장 효과 · K · Esc를 맡음
                 _tween.Update();
             var keyboard = Keyboard.current;
-            if (keyboard != null && !InputGate.Blocked && !_docked)
+            if (keyboard != null && !InputGate.WindowKeysBlocked && !_docked) // 패드 바로가기: 1인칭 내부에서 띄운 동안도
             {
                 if (KeyBindings.WasPressed(GameAction.Recipes) && !ResearchPanel.RoutesRecipeKey) // 연구 화면 ② 숨은 스위치가 켜지면 K = 새 화면 [합성] 탭 (ResearchPanel이 받음)
                     Toggle();
@@ -379,6 +379,7 @@ namespace SpaceStation.UI
             {
                 Key = "recipes", Order = HudLauncher.Order.Recipes, Name = "합성",
                 KeyLabel = () => KeyBindings.Label(GameAction.Recipes), IsOpen = () => _open, Click = ClickLauncher, Visible = AnyRecipeShown,
+                Owner = this, Shortcut = GameAction.Recipes, // 패드 바로가기 (2026-12-01)
             });
             _tracker = _ui.Label(root, "", 15f, TextAlignmentOptions.TopLeft);
             HoloUi.Place(_tracker.rectTransform, new Vector2(28f, -76f), new Vector2(420f, 120f));

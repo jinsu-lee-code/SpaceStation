@@ -85,7 +85,7 @@ namespace SpaceStation.UI
                 return;
             _tween.Update();
             var keyboard = Keyboard.current;
-            if (_open && keyboard != null && !InputGate.Blocked && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame)
+            if (_open && keyboard != null && !InputGate.WindowKeysBlocked && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame) // 패드 바로가기: 1인칭 내부에서 띄운 동안도
             {
                 InputGate.ConsumeEscape();
                 Close();
@@ -155,7 +155,7 @@ namespace SpaceStation.UI
             HudLauncher.For(_ui, transform).Add(new HudLauncher.Entry
             {
                 Key = "systems", Order = HudLauncher.Order.Systems, Name = "시스템",
-                IsOpen = () => _open, Click = Toggle, Attention = () => _choices.Pending,
+                IsOpen = () => _open, Click = Toggle, Attention = () => _choices.Pending, Owner = this, // 패드 바로가기 (2026-12-01)
             });
         }
 

@@ -147,6 +147,14 @@ namespace SpaceStation.Interior
         private float _noticeUntil;
         private readonly InteriorAudio _audio = new InteriorAudio(); // 11-9 방 환경음·발소리
         private readonly List<GameObject> _hiddenNow = new List<GameObject>();
+        // 2026-12-01 패드 바로가기: 바깥 관리 창을 열 때 잠깐 켠 창 패널 (숨겨 둔 _hiddenNow 가운데) · 창이 모두 닫힌 때 (닫힘 효과 뒤 다시 숨김)
+        private readonly List<GameObject> _lent = new List<GameObject>();
+        private float _lentClosedAt = -1f;
+        private const float LendReturnDelay = 0.35f;
+        private CanvasGroup _overlayGroup;   // 바깥 창이 덮은 동안 1인칭 화면 글 (조준점 · 방 이름 · 안내 줄 …)을 숨김 (페이드는 따로)
+        private bool _coveredShown;
+        private GameObject _windowDim;       // 바깥 창이 덮은 동안 3D 방 (주민 이름표 · 말풍선 = 3D 글자)을 어둡게 — HUD 맨 아래 층 (자원 · 시간 패널은 그대로 밝게)
+        private const float WindowDimAlpha = 0.72f;
 
         // 오버레이
         private RectTransform _overlay;
@@ -173,7 +181,7 @@ namespace SpaceStation.Interior
             if (_hint != null)
                 _hint.gameObject.SetActive(!experience);
             if (_xray != null)
-                _xray.SetHidden(experience);
+                _xray.SetHidden(experience || _coveredShown); // 2026-12-01 바깥 창이 덮은 동안도 숨김
             if (experience)
             {
                 var rp = FindFirstObjectByType<SpaceStation.UI.ResourcePanel>();
@@ -262,6 +270,101 @@ namespace SpaceStation.Interior
             _station.Simulation.Damage.Repaired += HandleRepaired;
             _station.Simulation.DisconnectGraceEnded += HandleGraceEnded; // 연구 화면 ⑧ 비상 연결이 끝나 멈춤 → 방이 어두워짐
             InteriorExperienceMarks.Happened += HandleExperience; // 연구 화면 ⑧ 해 봄 기록 (탑승 체험 · 미니게임)
+            HudLauncher.Opening += HandleWindowOpening; // 2026-12-01 패드 바로가기 · 관리 메뉴로 바깥 창을 엶 → 숨겨 둔 창 패널을 잠깐 켬
+        }
+
+        /// <summary>
+        /// 2026-12-01 패드 바로가기: 안에 있는 동안 바깥 관리 창을 열기 직전, 들어올 때 숨긴 창 패널 (연구 · 주민 · 합성 · 정책 · 외부 접촉 …, 메뉴에 등록된 패널만)을 잠깐 켬
+        /// (합성 칸 = 연구 화면 [합성] 탭처럼 창끼리 이어 여는 것도 바깥과 같게 모두). 창이 모두 닫히면 다시 숨김 (<see cref="ReturnLentPanels"/>).
+        /// </summary>
+        private void HandleWindowOpening(HudLauncher.Entry entry)
+        {
+            if (!_inside)
+                return;
+            var entries = HudLauncher.Entries;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var owner = entries[i].OwnerObject;
+                if (owner == null || owner.activeSelf || !_hiddenNow.Contains(owner) || _lent.Contains(owner))
+                    continue;
+                owner.SetActive(true);
+                _lent.Add(owner);
+            }
+            _lentClosedAt = -1f;
+        }
+
+        /// <summary>잠깐 켠 창 패널을 다시 숨김: 열린 관리 창이 없고 닫힌 지 <see cref="LendReturnDelay"/>초 (닫힘 효과가 끝나게, 열지 못한 경우 = 튜토리얼이 막음도 여기서).</summary>
+        private void ReturnLentPanels(bool covered)
+        {
+            if (_lent.Count == 0)
+                return;
+            bool open = covered || HudLauncher.AnyOpen;
+            if (open)
+            {
+                _lentClosedAt = -1f;
+                return;
+            }
+            if (_lentClosedAt < 0f)
+                _lentClosedAt = Time.unscaledTime;
+            if (!PadShortcuts.ReturnPanels(false, _lent.Count, Time.unscaledTime - _lentClosedAt, LendReturnDelay))
+                return;
+            foreach (var go in _lent)
+            {
+                if (go != null && _hiddenNow.Contains(go))
+                    go.SetActive(false);
+            }
+            _lent.Clear();
+            _lentClosedAt = -1f;
+        }
+
+        /// <summary>
+        /// 2026-12-01 바깥 관리 창이 1인칭 화면을 덮음 · 걷힘 (<see cref="InteriorPad.Covered"/>): 덮은 동안 1인칭 화면 글 (조준점 · 방 이름 · 사고 줄 · 작업 안내 ·
+        /// 걷기 안내 · 알림 · 방 입장 표시)과 작은 X-레이 지도를 숨김 (연구 화면 위로 비치지 않게). 들어가기 · 나가기 페이드는 따로 (영향 없음).
+        /// </summary>
+        private void SyncCovered(bool covered)
+        {
+            if (covered == _coveredShown)
+                return;
+            _coveredShown = covered;
+            if (_overlayGroup != null)
+            {
+                bool shown = PadShortcuts.OverlayShown(covered);
+                _overlayGroup.alpha = shown ? 1f : 0f;
+                _overlayGroup.blocksRaycasts = shown;
+            }
+            if (_xray != null)
+                _xray.SetHidden(covered || _experienceHud);
+            SetWindowDim(covered);
+            if (covered)
+            {
+                ResetHold();
+                if (_prompt != null)
+                    _prompt.SetText(string.Empty);
+            }
+        }
+
+        /// <summary>
+        /// 2026-12-01 화면 확인: 주민 · 정책처럼 화면 일부만 덮는 창은 반투명이라 뒤의 3D 주민 이름표 · 말풍선이 비쳐 읽기 어려웠음 →
+        /// 덮은 동안 HUD 맨 아래 층에 어두운 판 (3D만 가림, 창 · 자원 · 시간 패널은 그 위). 연구 화면은 원래 검은 바탕이라 차이 없음.
+        /// </summary>
+        private void SetWindowDim(bool on)
+        {
+            if (_hud == null)
+                return;
+            if (_windowDim == null)
+            {
+                if (!on)
+                    return;
+                var rect = HoloUi.Rect("InteriorWindowDim", _hud);
+                HoloUi.Stretch(rect);
+                var image = rect.gameObject.AddComponent<UnityEngine.UI.Image>();
+                image.color = new Color(0f, 0f, 0f, WindowDimAlpha);
+                image.raycastTarget = false;
+                _windowDim = rect.gameObject;
+            }
+            if (on)
+                _windowDim.transform.SetAsFirstSibling();
+            _windowDim.SetActive(on);
         }
 
         /// <summary>연구 화면 ⑧: 방 안 체험이 알린 해 봄 키를 지금 정거장의 기록에 (불러오기로 시뮬레이션이 바뀌어도 그때의 것).</summary>
@@ -281,10 +384,12 @@ namespace SpaceStation.Interior
         private void OnDestroy()
         {
             InteriorExperienceMarks.Happened -= HandleExperience;
+            HudLauncher.Opening -= HandleWindowOpening;
             KeyBindings.Changed -= RefreshHint;
             if (_inside)
             {
                 InputGate.Blocked = false;
+                InputGate.WindowFocus = false;
                 InputGate.SpeedCycleTaken = false;
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
@@ -572,6 +677,7 @@ namespace SpaceStation.Interior
             if (_pad != null)
                 Destroy(_pad.gameObject); // 카메라 쌓기 · 컬링 마스크 · 열어 둔 창을 되돌림
             _pad = null;
+            SyncCovered(false); // 바깥 창이 덮은 채 나감 (사라진 방 · 결과 화면) = 화면 글 되돌림 (창은 바깥에서 그대로)
             if (_xray != null)
                 Destroy(_xray.gameObject);
             _xray = null;
@@ -676,6 +782,10 @@ namespace SpaceStation.Interior
                 return;
             NoteControlsUsed();
             SyncExperienceHud(InteriorExperienceOverlay.Active > 0);
+            // 2026-12-01 패드 바로가기: 바깥 관리 창 (연구 화면 · 주민 …)이 덮은 동안 = 화면 글 숨김 · F 작업 · Esc 나가기 쉼 (Esc는 그 창이 받음)
+            bool covered = _pad != null && _pad.Covered;
+            SyncCovered(covered);
+            ReturnLentPanels(covered);
             // 방 밖 빈 공간으로 떨어짐 (가장 긴 층 사이 낙하도 2초 안쪽): 있던 방 입구로 되돌림 — 개방형 방은 둘레 벽이 막으므로 마지막 안전장치
             if (_player.FallSeconds > FallRescueSeconds && _currentModule != null)
             {
@@ -697,7 +807,7 @@ namespace SpaceStation.Interior
             if (_hint != null && _hint.gameObject.activeSelf != showWalkHint)
                 _hint.gameObject.SetActive(showWalkHint);
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame) // 패드 확대 중 Esc = 축소 (패드가 먼저)
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame && PadShortcuts.FirstPersonKeys(covered)) // 패드 확대 중 Esc = 축소 (패드가 먼저), 바깥 창이 덮은 동안 = 그 창 닫기 (창 몫)
             {
                 InputGate.ConsumeEscape();
                 Exit();
@@ -969,7 +1079,7 @@ namespace SpaceStation.Interior
         {
             if (_tracker == null)
                 return;
-            bool clickable = _pad != null && _pad.IsZoomed && _trackerTarget != null && _trackerTarget != _currentModule && !string.IsNullOrEmpty(_tracker.text);
+            bool clickable = _pad != null && _pad.IsZoomed && !_pad.Covered && _trackerTarget != null && _trackerTarget != _currentModule && !string.IsNullOrEmpty(_tracker.text);
             bool over = false;
             var mouse = Mouse.current;
             if (clickable && mouse != null)
@@ -1005,7 +1115,7 @@ namespace SpaceStation.Interior
             // 이 표시가 남아, 다음 물건에서 처음 누른 F가 먹지 않았음 — UpdateHold는 물건을 볼 때만 불림)
             if (!KeyBindings.IsPressed(GameAction.Interact))
                 _holdNeedsRelease = false;
-            if (_pad != null && _pad.IsZoomed)
+            if (_pad != null && (_pad.IsZoomed || _pad.Covered)) // 2026-12-01 바깥 창이 덮은 동안도 F 작업 쉼
             {
                 _prompt.SetText(string.Empty);
                 ResetHold();
@@ -1723,6 +1833,8 @@ namespace SpaceStation.Interior
                         go.SetActive(true);
                 }
                 _hiddenNow.Clear();
+                _lent.Clear(); // 잠깐 켠 창 패널도 모두 제자리 (켜짐)
+                _lentClosedAt = -1f;
                 return;
             }
             HideList(_hiddenPanels);
@@ -1737,12 +1849,27 @@ namespace SpaceStation.Interior
             {
                 if (n == "Tutorial" && Tutorial != null)
                     continue; // 11-18 내부 튜토리얼 단계 안내는 안에서도 보임
-                var t = _hud.Find(n);
+                var t = _hud.Find(n) ?? FindNested(_hud, n);
                 if (t == null || !t.gameObject.activeSelf)
                     continue;
                 t.gameObject.SetActive(false);
                 _hiddenNow.Add(t.gameObject);
             }
+        }
+
+        /// <summary>
+        /// 2026-12-01: HUD 바로 아래에 없는 패널 — 11-29 H3부터 모듈 창(SelectionActions)이 실행 중 생기는 SelectionAnchor 아래로 옮겨져
+        /// _hud.Find가 못 찾아 내부에서도 패드 위에 겹쳐 떴음. 한 단계 더 아래까지 찾음 (들어갈 때 한 번).
+        /// </summary>
+        private static Transform FindNested(Transform root, string name)
+        {
+            for (int i = 0; i < root.childCount; i++)
+            {
+                var hit = root.GetChild(i).Find(name);
+                if (hit != null)
+                    return hit;
+            }
+            return null;
         }
 
         private void BuildOverlay()
@@ -1838,6 +1965,8 @@ namespace SpaceStation.Interior
             _fade = fade.gameObject.AddComponent<CanvasGroup>();
             _fade.alpha = 0f;
             _fade.blocksRaycasts = false;
+            _fade.ignoreParentGroups = true; // 2026-12-01: 바깥 창이 덮은 동안 오버레이를 숨겨도 (_overlayGroup) 페이드는 따로
+            _overlayGroup = _overlay.gameObject.AddComponent<CanvasGroup>();
             // 12-3c-opt: 들어가기 화면 (방 이름 · 상태 · 에어록 단계 · 팁) — 들어갈 때만 (나갈 때 · 빠른 이동 페이드에는 없음)
             _enterScreen = InteriorEnterScreen.Create(fade, _holoArt, _font, _fillSprite);
             // 들어갈 때 페이드가 보이도록 오버레이 자체는 켜 두고 내용만 숨김

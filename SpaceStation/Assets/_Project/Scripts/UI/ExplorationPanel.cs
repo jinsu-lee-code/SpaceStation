@@ -71,7 +71,7 @@ namespace SpaceStation.UI
             HudLauncher.For(_ui, transform).Add(new HudLauncher.Entry
             {
                 Key = "probe", Order = HudLauncher.Order.EditionExtra, Name = "탐사",
-                IsOpen = () => _open, Click = Toggle,
+                IsOpen = () => _open, Click = Toggle, Owner = this, // 패드 바로가기 (2026-12-01)
                 Visible = () => _explore.HasSignals || _explore.Sites.Count > 0,
                 Attention = HasChoice,
             });
@@ -109,7 +109,7 @@ namespace SpaceStation.UI
             if (!_open)
                 return;
             var keyboard = Keyboard.current;
-            if (keyboard != null && !InputGate.Blocked && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame)
+            if (keyboard != null && !InputGate.WindowKeysBlocked && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame) // 패드 바로가기: 1인칭 내부에서 띄운 동안도
             {
                 InputGate.ConsumeEscape();
                 Close();
