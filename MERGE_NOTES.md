@@ -4699,3 +4699,10 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 씬 손 작업 없음 (실행 중 코드로). 서사판도 같은 건설 탭이라 같이 바뀜.
 
 **확인 (tycoon)**: 3번 슬롯 건설 탭 줄 화면. main = 파일 복사 + csc 컴파일 오류 0.
+
+## M-442. 함대 습격 배 체력 = 규모 배율의 몫 (`RaidFleetConfig._hpScaleShare`) (2026-12-02, `main` — tycoon b5f8a954와 같은 코드)
+
+- 엔드리스 X1 ⑥ 봇 측정 (tycoon BALANCE 57번): 정거장 크기 배율을 키우니 (엔드리스 설정만) 배 체력도 같은 배율로 커져 포탑으로 배를 거의 못 꺾음 → 사용자 결정 "체력은 배율의 절반만". 공통 `Data/RaidFleetConfig`에 `_hpScaleShare` (0 ~ 1, **기본 1 = 전과 같음**) · `HpScale(scale)` = 1 + (배율 − 1) × 몫, `Simulation/RaidFleetSystem.AddShips`가 씀 (기함 파츠는 기함 최대 체력의 비율이라 같이 따라감). 시험 `RaidHpScaleTests` 2.
+- **main · 서사판 결과 그대로** (설정 기본값 1, 서사판 RaidFleetConfig 에셋은 손대지 않음). 엔드리스 값 (tycoon 에셋만): 몫 0.5 · 크기 상한 6 · 전체 상한 8 · 기함 쉼 600초 · 적대 기준 −40.
+
+**확인 (tycoon)**: 습격 시험 28 통과. main = 파일 복사 + csc 컴파일 오류 0.
