@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: RaidFleetConfig
   m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.RaidFleetConfig
   _fleetsToFlagship: 2
-  _flagshipPause: 1200
+  _flagshipPause: 600
   _warning: 30
   _scoutShips: 2
   _scoutHp: 3
@@ -55,5 +55,5 @@ MonoBehaviour:
   _gunnerAimTolerance: 2.5
   _exteriorReference: 40
   _exteriorStep: 0.5
-  _sizeScaleMax: 2
-  _totalScaleMax: 3
+  _sizeScaleMax: 6
+  _totalScaleMax: 8
