@@ -57,3 +57,4 @@ MonoBehaviour:
   _exteriorStep: 0.5
   _sizeScaleMax: 6
   _totalScaleMax: 8
+  _hpScaleShare: 0.5

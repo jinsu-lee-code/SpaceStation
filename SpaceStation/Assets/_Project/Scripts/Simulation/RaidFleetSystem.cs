@@ -535,7 +535,7 @@ namespace SpaceStation.Simulation
 
         private void AddShips(RaidShipClass cls, int count, float hp)
         {
-            float max = Math.Max(1f, hp * _scale);
+            float max = Math.Max(1f, hp * _config.HpScale(_scale)); // 2026-12-02: 체력은 규모 배율의 몫만 (기본 1 = 전과 같음)
             for (int i = 0; i < count; i++)
                 _ships.Add(new RaidShip { Class = cls, Hp = max, MaxHp = max });
         }
