@@ -923,7 +923,7 @@ namespace SpaceStation.UI
             if (_enterButton != null)
             {
                 _enterButton.interactable = _interior != null && _interior.CheckEnter(module) == null && TutorialGate.IsAllowed(TutorialAction.EnterInterior);
-                _enterLabel.SetText("들어가기");
+                _enterLabel.SetText($"들어가기 ({K(GameAction.EnterInterior)})"); // 2026-12-03 다른 단추처럼 단축키 칸 (HoloButtonFx가 글의 "(키)"를 칸으로)
             }
             RefreshBranchButton(module);
         }
