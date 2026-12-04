@@ -204,6 +204,22 @@ namespace SpaceStation.Editor.Balance
             raid.PartDestroyed += _ => Result.RaidPartsDestroyed++;
         }
 
+        /// <summary>
+        /// X1 ⑥ 침입 드론 세기 (2026-12-04, 기록만): 보통 침입 (방문 세력 습격 · 함대 · 기함 드론)은 끝날 때 <see cref="ContactSystem.BoardingFinished"/>를
+        /// 부르지 않음 (그 알림은 '방주 방패' 같은 특별한 침입만) → 예전 칸 (ContactBoardings)은 늘 0. 그래서 틱마다 침입 대상이 새로 생겼는지 봄.
+        /// 습격이 그 틱 시작에 진행 중이었으면 함대 · 기함 침입 (함대는 포격이 끝나는 틱에 드론을 보내고 바로 물러감).
+        /// </summary>
+        private void CountBoarding(SpaceStation.Core.ModuleInstance before, bool raidBefore)
+        {
+            var contact = _sim.Contact;
+            if (contact == null || contact.BoardingTarget == null || contact.BoardingTarget == before)
+                return;
+            Result.Boardings++;
+            Result.BoardingDrones += contact.DronesTotal;
+            if (raidBefore)
+                Result.RaidBoardings++;
+        }
+
         /// <summary>해금 선택 후보 가운데 함대 습격 규칙을 여는 첫 칸 (없으면 -1).</summary>
         private int FleetRaidPick()
         {
@@ -255,7 +271,10 @@ namespace SpaceStation.Editor.Balance
             }
             _bot.Decide();
             int destroyed0 = sim.Session.ModulesDestroyed;
+            bool raidBefore = sim.RaidFleet != null && sim.RaidFleet.Active;
+            var boardingBefore = sim.Contact?.BoardingTarget;
             sim.Tick(s.TickInterval);
+            CountBoarding(boardingBefore, raidBefore);
             if (sim.RaidFleet != null && sim.RaidFleet.Active) // X1 ⑥ 습격 시간 · 습격 중 파괴 · 첫 습격
             {
                 result.RaidSeconds += s.TickInterval;
@@ -451,6 +470,7 @@ namespace SpaceStation.Editor.Balance
             result.MaxPopulation = sim.Session.MaxPopulation;
             result.FinalModules = sim.Grid.ModuleCount;
             result.ModulesBuilt = bot.ModulesBuilt;
+            result.RadiatorsBuilt = bot.RadiatorsBuilt;
             result.Events = sim.Session.EventsExperienced;
             result.ModulesDamaged = _damaged;
             result.ModulesDestroyed = sim.Session.ModulesDestroyed;

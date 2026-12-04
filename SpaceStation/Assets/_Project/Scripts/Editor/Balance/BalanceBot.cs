@@ -187,6 +187,12 @@ namespace SpaceStation.Editor.Balance
             RepairDamaged();
             bool upkeepPending = MaintainWorn();
             UpdatePowerModel();
+            // X1 ⑥ 열 관리 (사용자 결정 2026-12-03): 과열이 보이면 방열판부터 — 위험한 열이 60초 이어지면 파손이라 정비비 저축 · 광맥보다 먼저
+            if (CoolStep())
+            {
+                LastNeed = "cool";
+                return;
+            }
             // CONNECT_1121 1번 광맥: 길 프레임 · 광맥 도킹 · 고갈된 도킹 옮기기 (BalanceBotVeins) — 정비비 저축보다 먼저 (사람처럼 금속이 모자랄수록 수입부터,
             // 시험 판: 저축 뒤에 두었더니 고갈로 정비비를 못 내 광맥 7곳 · 매장량 9,964를 두고 정비비만 모음)
             if (VeinStep())
@@ -881,7 +887,8 @@ namespace SpaceStation.Editor.Balance
                     // 조밀 배치(운석 노출 감소) 선호. 태양광은 그늘 때문에 접촉 가산을 줄임.
                     float contactWeight = data.SolarPowered ? 1f : 10f;
                     float score = Contacts(data, origin, rot) * contactWeight - origin.sqrMagnitude * 0.01f
-                                  + AdjacencyScore(data, origin, rot) + ThermalScore(data, origin, rot) + DefenseScore(data, origin, rot) + ServiceScore(data, origin, rot);
+                                  + AdjacencyScore(data, origin, rot) + ThermalScore(data, origin, rot) + DefenseScore(data, origin, rot) + ServiceScore(data, origin, rot)
+                                  + HeatAvoidScore(data, origin, rot); // X1 ⑥ 열 관리 (꺼져 있으면 0)
                     if (data == _refinery) // 관계를 안 보는 봇도 그대로 — 제련소는 채굴 도킹 옆이 아니면 하는 일이 없어 누구나 붙여 짓는다
                         score += FreshDocksAt(origin, rot) * 40f;
                     if (data == _armor) // 미끼는 바깥으로 튀어나올수록 (조밀 가산을 뒤집음)
@@ -961,6 +968,8 @@ namespace SpaceStation.Editor.Balance
             _candidates.Clear();
             foreach (var module in _sim.Grid.Modules)
             {
+                if (PlaceConnectedOnly && !_sim.Connectivity.IsActive(module))
+                    continue; // X1 ⑥: 코어와 끊긴 조각에 붙여 지으면 꺼진 채라 전력 계산에 안 잡힘 (시드 2 핵융합로 몰아 짓기)
                 foreach (var cell in module.Cells)
                 {
                     foreach (var dir in GridDirections.Faces)
@@ -1134,6 +1143,9 @@ namespace SpaceStation.Editor.Balance
             }
             solar *= _sim.Effects.SolarMultiplier;          // 에너지 연구
             demand += _sim.Research.RunningPowerDemand;     // 진행 중인 연구 (Phase 6)
+            _modelSolar = solar; // 진단 기록만 (X1 ⑥ 열 추적)
+            _modelOther = other;
+            _modelDemand = demand;
 
             var cycle = _sim.DayNight;
             if (!cycle.Enabled)

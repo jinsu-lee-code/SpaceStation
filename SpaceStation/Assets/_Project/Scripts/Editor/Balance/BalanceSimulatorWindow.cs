@@ -338,6 +338,14 @@ namespace SpaceStation.Editor.Balance
         /// </summary>
         public static BalanceJob StartRaidFromSave(string slot = "slot3", float minutes = 90f, int runs = 12, int baseSeed = 1)
         {
+            var s = RaidSettingsFromSave(slot, minutes, runs, baseSeed);
+            return BalanceJob.Start(s, $"외부 위협: {slot} ({s.Starts[0].GradeName})에서 {minutes:0}분 × {runs}판"
+                                       + (BalanceBot.ManageHeat ? "" : " · 봇 열 관리 끔"));
+        }
+
+        /// <summary><see cref="StartRaidFromSave"/>의 설정 (세이브는 읽기만 — 판마다 따로 복사). 열 추적 (<see cref="BalanceHeatTrace"/>)도 같은 설정.</summary>
+        public static BalanceRunSettings RaidSettingsFromSave(string slot, float minutes, int runs, int baseSeed)
+        {
             if (SpaceStation.Save.SaveService.TryRead(slot, out var file) != SpaceStation.Save.SaveSlotStatus.Ok || file?.Station == null)
                 throw new InvalidOperationException($"{slot} 세이브를 읽을 수 없습니다");
             var s = DefaultSettings(minutes, runs, baseSeed);
@@ -361,7 +369,7 @@ namespace SpaceStation.Editor.Balance
                 });
             }
             s.Starts = starts;
-            return BalanceJob.Start(s, $"외부 위협: {slot} ({starts[0].GradeName})에서 {minutes:0}분 × {runs}판");
+            return s;
         }
 
         /// <summary>긴 세션 (백그라운드): 처음부터 마지막 등급(지구급)까지, 최대 <paramref name="maxMinutes"/>분. 시드 수는 줄여서 (D1).</summary>

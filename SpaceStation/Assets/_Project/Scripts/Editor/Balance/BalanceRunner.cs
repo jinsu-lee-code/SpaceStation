@@ -135,6 +135,10 @@ namespace SpaceStation.Editor.Balance
         public int[] RaidOutcomes = new int[3];
         public int RaidShipsDestroyed, RaidPartsDestroyed, RaidDamaged, RaidDestroyed, ContactBoardings, ContactBoardingsStopped;
         public float RaidSeconds, FirstRaidAt = float.NaN;
+        /// <summary>X1 ⑥ 침입 (2026-12-04): 시작한 침입 수 · 그중 함대 · 기함 습격이 보낸 것 · 들어온 드론 합 (봇은 드론을 끄지 않음 = 모두 못 막음).</summary>
+        public int Boardings, RaidBoardings, BoardingDrones;
+        /// <summary>X1 ⑥ 봇 열 관리: 지은 방열판 (끝 과열 모듈 = <see cref="Overheated"/>).</summary>
+        public int RadiatorsBuilt;
         public float[] Reputation = new float[3];
         public float MetalSpentOnUpkeep;
         /// <summary>산소·물·식량·금속 최저 재고 (첫 등급 이후 전체 구간).</summary>
@@ -470,7 +474,7 @@ namespace SpaceStation.Editor.Balance
             return $"외부 위협 (판 평균): 방문 {Avg(results, r => r.ContactVisits):0.0} · 습격 정찰 {Avg(results, r => r.RaidsByStage[0]):0.0} · 함대 {Avg(results, r => r.RaidsByStage[1]):0.0} · 기함 {Avg(results, r => r.RaidsByStage[2]):0.0}"
                 + $" / 끝 = 꺾음 {Avg(results, r => r.RaidOutcomes[0]):0.0} · 물러감 {Avg(results, r => r.RaidOutcomes[1]):0.0} · 버티다 물러감 (기함) {Avg(results, r => r.RaidOutcomes[2]):0.0}"
                 + $" / 부순 배 {Avg(results, r => r.RaidShipsDestroyed):0.0} · 기함 파츠 {Avg(results, r => r.RaidPartsDestroyed):0.0} · 습격 시간 {Avg(results, r => r.RaidSeconds) / 60f:0.0}분"
-                + $" / 습격 중 파손 {Avg(results, r => r.RaidDamaged):0.0} · 파괴 {Avg(results, r => r.RaidDestroyed):0.0} · 침입 드론 {Avg(results, r => r.ContactBoardings):0.0} (막음 {Avg(results, r => r.ContactBoardingsStopped):0.0})"
+                + $" / 습격 중 파손 {Avg(results, r => r.RaidDamaged):0.0} · 파괴 {Avg(results, r => r.RaidDestroyed):0.0} · 침입 {Avg(results, r => r.Boardings):0.0}번 (함대 · 기함 {Avg(results, r => r.RaidBoardings):0.0}) · 드론 {Avg(results, r => r.BoardingDrones):0.0}기 · 특별 침입 {Avg(results, r => r.ContactBoardings):0.0} (막음 {Avg(results, r => r.ContactBoardingsStopped):0.0})"
                 + $" / 첫 습격 {first} / 끝 평판 상인 {Avg(results, r => r.Reputation[0]):0} · 학술 {Avg(results, r => r.Reputation[1]):0} · 무법 {Avg(results, r => r.Reputation[2]):0}";
         }
 
