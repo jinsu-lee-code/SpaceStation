@@ -340,7 +340,8 @@ namespace SpaceStation.Editor.Balance
         {
             var s = RaidSettingsFromSave(slot, minutes, runs, baseSeed);
             return BalanceJob.Start(s, $"외부 위협: {slot} ({s.Starts[0].GradeName})에서 {minutes:0}분 × {runs}판"
-                                       + (BalanceBot.ManageHeat ? "" : " · 봇 열 관리 끔"));
+                                       + (BalanceBot.ManageHeat ? "" : " · 봇 열 관리 끔")
+                                       + (BalanceBot.UseGunner ? " · 봇 포수석" : ""));
         }
 
         /// <summary><see cref="StartRaidFromSave"/>의 설정 (세이브는 읽기만 — 판마다 따로 복사). 열 추적 (<see cref="BalanceHeatTrace"/>)도 같은 설정.</summary>

@@ -209,15 +209,16 @@ namespace SpaceStation.Editor.Balance
         /// 부르지 않음 (그 알림은 '방주 방패' 같은 특별한 침입만) → 예전 칸 (ContactBoardings)은 늘 0. 그래서 틱마다 침입 대상이 새로 생겼는지 봄.
         /// 습격이 그 틱 시작에 진행 중이었으면 함대 · 기함 침입 (함대는 포격이 끝나는 틱에 드론을 보내고 바로 물러감).
         /// </summary>
-        private void CountBoarding(SpaceStation.Core.ModuleInstance before, bool raidBefore)
+        private bool CountBoarding(SpaceStation.Core.ModuleInstance before, bool raidBefore)
         {
             var contact = _sim.Contact;
             if (contact == null || contact.BoardingTarget == null || contact.BoardingTarget == before)
-                return;
+                return false;
             Result.Boardings++;
             Result.BoardingDrones += contact.DronesTotal;
             if (raidBefore)
                 Result.RaidBoardings++;
+            return true;
         }
 
         /// <summary>해금 선택 후보 가운데 함대 습격 규칙을 여는 첫 칸 (없으면 -1).</summary>
@@ -270,11 +271,21 @@ namespace SpaceStation.Editor.Balance
                 _choices.Choose(pick);
             }
             _bot.Decide();
+            _bot.GunnerStep(s.TickInterval); // X1 ⑥ 포수석 (끄면 아무것도 안 함)
             int destroyed0 = sim.Session.ModulesDestroyed;
             bool raidBefore = sim.RaidFleet != null && sim.RaidFleet.Active;
+            bool flagshipBefore = raidBefore && sim.RaidFleet.Stage == RaidStage.Flagship;
             var boardingBefore = sim.Contact?.BoardingTarget;
             sim.Tick(s.TickInterval);
-            CountBoarding(boardingBefore, raidBefore);
+            if (CountBoarding(boardingBefore, raidBefore) && flagshipBefore)
+                result.FlagshipBoardings++;
+            var flagship = sim.RaidFleet?.Flagship;
+            if (flagship != null && flagship.MaxHp > 0f)
+            {
+                float hp = flagship.Hp / flagship.MaxHp;
+                if (float.IsNaN(result.FlagshipMinHp) || hp < result.FlagshipMinHp)
+                    result.FlagshipMinHp = hp;
+            }
             if (sim.RaidFleet != null && sim.RaidFleet.Active) // X1 ⑥ 습격 시간 · 습격 중 파괴 · 첫 습격
             {
                 result.RaidSeconds += s.TickInterval;
@@ -471,6 +482,7 @@ namespace SpaceStation.Editor.Balance
             result.FinalModules = sim.Grid.ModuleCount;
             result.ModulesBuilt = bot.ModulesBuilt;
             result.RadiatorsBuilt = bot.RadiatorsBuilt;
+            result.GunnerHits = bot.GunnerHits;
             result.Events = sim.Session.EventsExperienced;
             result.ModulesDamaged = _damaged;
             result.ModulesDestroyed = sim.Session.ModulesDestroyed;

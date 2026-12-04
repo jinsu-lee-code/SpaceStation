@@ -187,7 +187,7 @@ namespace SpaceStation.Editor.Balance
         private static string RaidsCsv(BalanceReport report)
         {
             var ci = System.Globalization.CultureInfo.InvariantCulture;
-            var sb = new StringBuilder("seed,game_over,end_min,damaged,destroyed,repair_metal,scout,fleet,flagship,out_broken,out_withdrew,out_held,ships_destroyed,parts_destroyed,raid_damaged,raid_destroyed,raid_min,first_raid_min,boardings,raid_boardings,drones,radiators_built,overheated_end,rep_trade,rep_science,rep_outlaw\n");
+            var sb = new StringBuilder("seed,game_over,end_min,damaged,destroyed,repair_metal,scout,fleet,flagship,out_broken,out_withdrew,out_held,ships_destroyed,parts_destroyed,raid_damaged,raid_destroyed,raid_min,first_raid_min,boardings,raid_boardings,drones,radiators_built,overheated_end,rep_trade,rep_science,rep_outlaw,gunner_hits,flagship_min_hp,flagship_boardings\n");
             foreach (var r in report.Results)
             {
                 sb.Append(string.Join(",", r.Seed, r.GameOver ? 1 : 0, (r.EndSeconds / 60f).ToString("0.#", ci), r.ModulesDamaged, r.ModulesDestroyed, r.MetalSpentOnRepairs.ToString("0", ci),
@@ -195,7 +195,8 @@ namespace SpaceStation.Editor.Balance
                     r.RaidShipsDestroyed, r.RaidPartsDestroyed, r.RaidDamaged, r.RaidDestroyed, (r.RaidSeconds / 60f).ToString("0.#", ci),
                     float.IsNaN(r.FirstRaidAt) ? "" : (r.FirstRaidAt / 60f).ToString("0.#", ci),
                     r.Boardings, r.RaidBoardings, r.BoardingDrones, r.RadiatorsBuilt, r.Overheated,
-                    r.Reputation[0].ToString("0", ci), r.Reputation[1].ToString("0", ci), r.Reputation[2].ToString("0", ci)));
+                    r.Reputation[0].ToString("0", ci), r.Reputation[1].ToString("0", ci), r.Reputation[2].ToString("0", ci),
+                    r.GunnerHits, float.IsNaN(r.FlagshipMinHp) ? "" : r.FlagshipMinHp.ToString("0.00", ci), r.FlagshipBoardings));
                 sb.Append('\n');
             }
             return sb.ToString();

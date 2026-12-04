@@ -139,6 +139,9 @@ namespace SpaceStation.Editor.Balance
         public int Boardings, RaidBoardings, BoardingDrones;
         /// <summary>X1 ⑥ 봇 열 관리: 지은 방열판 (끝 과열 모듈 = <see cref="Overheated"/>).</summary>
         public int RadiatorsBuilt;
+        /// <summary>X1 ⑥ 봇 포수석 (2026-12-05): 맞힌 탄 수 · 기함이 내려간 가장 낮은 체력 몫 (기함이 안 오면 NaN) · 기함이 보낸 침입 수.</summary>
+        public int GunnerHits, FlagshipBoardings;
+        public float FlagshipMinHp = float.NaN;
         public float[] Reputation = new float[3];
         public float MetalSpentOnUpkeep;
         /// <summary>산소·물·식량·금속 최저 재고 (첫 등급 이후 전체 구간).</summary>
