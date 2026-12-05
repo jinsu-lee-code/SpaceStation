@@ -6717,6 +6717,7 @@ namespace SpaceStation.Editor
             var orbits = new List<OrbitSpec> { new OrbitSpec("INT_CommRelay_Drive", Vector3.zero, Vector3.up, 8f) };
             // 스폰 = 남쪽 문 앞 조금 동쪽 — 가운데 기둥이 시야를 덜 가리고 북동 해독 책상 · 화면이 보이게
             Build("CommRelay", "MD_CommRelay", OneCellSockets(Socket, new Vector3(-2.25f, 0f, -2.25f)), new Vector3(0.7f, F, -2.4f), 10f, lights, orbits,
+                showOwnExterior: true,   // 천창 너머로 자기 바깥 모델 (북쪽 끝 = 지붕 위 접시, 남서 = 안테나 기둥)이 보이게 (2026-12-06 기본 내부 창 늘리기, 사용자 "기능이 보이는 창")
                 configure: root =>
                 {
                     // comm_builder ANCHORS["signal"] · ["reputation"] (화면 1.16 × 1.12) · ["pulse"] (빛 고리 위 끝 → 아래로 2.12)
