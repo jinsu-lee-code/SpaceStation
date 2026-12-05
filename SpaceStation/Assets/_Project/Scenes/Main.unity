@@ -11362,6 +11362,9 @@ MonoBehaviour:
   _escortRatio: 5
   _scoutRatio: 12
   _standOff: 8
+  _ringColor: {r: 1.7, g: 1.95, b: 2.3, a: 1}
+  _ringSpinDegrees: 24
+  _ringBreathSeconds: 1.6
 --- !u!1 &1600923275
 GameObject:
   m_ObjectHideFlags: 0

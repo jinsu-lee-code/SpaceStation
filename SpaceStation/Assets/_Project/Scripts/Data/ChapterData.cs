@@ -364,6 +364,16 @@ namespace SpaceStation.Data
         [Tooltip("이 장을 마치고 전환 연출에서 재생되는 인간의 옛 녹음 한 줄 (비면 없음)")]
         [SerializeField, TextArea(1, 3)] private string _transmission;
 
+        [Header("D-21 코어가 배운다 (사용자 결정 2026-12-05: 앞 장 위기에서 배운 편의를 이 장 시작에 엶 · 지난 장 것도 누적 · 연구 · 등급 없이)")]
+        [Tooltip("등급으로 열리던 무료 몫 (파손 목록 · 전력 끄는 차례 · 노림 표시 등)")]
+        [SerializeField] private List<ConvenienceFeature> _learnFeatures = new List<ConvenienceFeature>();
+        [Tooltip("연구로 켜지던 효과 (수리 순서 규칙 · 원격 현장 수리 · 연구 대기열 칸 등 — 값의 뜻은 연구 효과와 같음)")]
+        [SerializeField] private List<ResearchModifier> _learnEffects = new List<ResearchModifier>();
+        [Tooltip("알림 카드 '코어가 배운 것: ○○' (비면 알리지 않음)")]
+        [SerializeField] private string _learnName;
+        [Tooltip("알림 카드 뒤에 붙는 쓰는 곳 (합니다체)")]
+        [SerializeField] private string _learnHint;
+
         [Header("준비 목표 · 위기 · 전환")]
         [SerializeField] private List<ChapterGoal> _goals = new List<ChapterGoal>();
         [SerializeField] private ChapterClimaxSettings _climax = new ChapterClimaxSettings();
@@ -414,6 +424,22 @@ namespace SpaceStation.Data
         public float EarthLightsFinal => _earthLightsFinal >= 0f ? Mathf.Clamp01(_earthLightsFinal) : _earthLightsEnd;
         public int EarthDimNotices => _earthDimNotices;
         public string Transmission => _transmission;
+        public IReadOnlyList<ConvenienceFeature> LearnFeatures => _learnFeatures;
+        public IReadOnlyList<ResearchModifier> LearnEffects => _learnEffects;
+        public string LearnName => _learnName;
+        public string LearnHint => _learnHint;
+        /// <summary>D-21 이 장이 여는 편의가 있는지.</summary>
+        public bool Learns => _learnFeatures.Count > 0 || _learnEffects.Count > 0;
+
+        /// <summary>D-21 편집기 · 시험: 이 장이 여는 편의를 정함.</summary>
+        public void EditorSetLearning(IEnumerable<ConvenienceFeature> features, IEnumerable<ResearchModifier> effects, string name, string hint)
+        {
+            _learnFeatures = features != null ? new List<ConvenienceFeature>(features) : new List<ConvenienceFeature>();
+            _learnEffects = effects != null ? new List<ResearchModifier>(effects) : new List<ResearchModifier>();
+            _learnName = name;
+            _learnHint = hint;
+        }
+
         public IReadOnlyList<ChapterGoal> Goals => _goals;
         public ChapterClimaxSettings Climax => _climax;
         public IReadOnlyList<ChapterChoice> Choices => _choices;

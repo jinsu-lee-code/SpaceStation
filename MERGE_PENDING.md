@@ -18,7 +18,11 @@
 
 ## 대기 중
 
-(1 ~ 13번 모두 `main`으로 옮김 — 아래 '옮김'. 새로 쌓을 때 14번부터)
+(1 ~ 13번은 `main`으로 옮김 — 아래 '옮김')
+
+| # | 커밋 | 내용 | 바뀐 공통 파일 | 새 고리 | 예상 충돌 · 해결 |
+|---|---|---|---|---|---|
+| 14 | `1f11935e` | **판이 연구 · 등급 없이 여는 편의** (서사판 D-21 '코어가 배운다', 사용자 결정 2026-12-05) — `ResearchEffects.SetBoardUnlocks(무료 몫, 효과)` · `BoardOpened` · `BoardValue` (효과 = 레벨 · 연계 값이 없을 때, 다리 효과도) · 새 enum `Data/ConvenienceFeature` (무료 몫 여섯) → 여섯 판정이 등급 앞에서 봄 · 습격 창 노림 줄 아래 [규칙 바꾸기] (방어 목표 규칙이 켜졌을 때 — 연구 카드가 없는 판도 고를 곳) · 시험 `BoardUnlocksTests` 3 | `Simulation/ResearchEffects.cs` · `Data/ConvenienceFeature.cs` (새) · `Simulation/ResearchStartable.cs` · `Interior/InteriorIncidentRules.cs` · `Simulation/RepairPriority.cs` · `Simulation/PowerPrioritySystem.cs` · `Simulation/ImmigrationForecast.cs` · `Simulation/DefensePriority.cs` · `UI/RaidFleetPanel.cs` · `Tests/EditMode/BoardUnlocksTests.cs` (새) | `ResearchEffects.SetBoardUnlocks` (판이 편의를 엶 — 엔드리스는 안 불러도 됨) | 없음 (부르지 않으면 그대로). 습격 창 [규칙 바꾸기]는 엔드리스에서도 요격 교범 뒤 보임 (연구 카드 단추와 같은 명령) |
 
 ## 옮김 (2026-12-01, 엔드리스 작업이 끝난 뒤 — `main` 3c480f3c → 207fdacf, `narrative`에 main 합침)
 

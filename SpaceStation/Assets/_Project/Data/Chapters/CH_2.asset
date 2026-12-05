@@ -17,6 +17,7 @@ MonoBehaviour:
   _introSpeaker: 
   _introLines: []
   _interiorGuide: {fileID: 0}
+  _guide: {fileID: 0}
   _unlocks:
   - {fileID: 11400000, guid: 373f8d20bbedd74469e7875858728843, type: 2}
   - {fileID: 11400000, guid: baf883a30124ece408a78a2d102218bf, type: 2}
@@ -31,6 +32,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e575e5740652173449cd238ae605dd24, type: 2}
   _newNeeds: 
   _rules: 1
+  _recipes: []
   _meteorHitsMin: 2
   _meteorHitsMax: 3
   _eventIntervalMultiplier: 0.65
@@ -63,9 +65,17 @@ MonoBehaviour:
   _earthLightsEnd: 0.7
   _earthDimSeconds: 1800
   _earthLightsFinal: -1
+  _earthDimNotices: 3
   _transmission: "\uAE30\uB85D 12. \uB9C8\uC9C0\uB9C9 \uD68C\uC758\uAC00 \uB05D\uB0AC\uB2E4.
     \uB0A8\uB294 \uCABD\uC774 \uC6B0\uB9AC\uB77C\uB294 \uB370, \uC544\uBB34\uB3C4
     \uBC18\uB300\uD558\uC9C0 \uC54A\uC558\uB2E4."
+  _learnFeatures: 03000000
+  _learnEffects:
+  - Stat: 39
+    Value: 1
+  _learnName: "\uC804\uB825 \uB044\uB294 \uCC28\uB840 \xB7 \uBBF8\uB9AC \uB044\uAE30"
+  _learnHint: "\uC790\uC6D0 \uCC3D \uC804\uB825 \uC904\uC744 \uB204\uB974\uBA74 \uC815\uD560
+    \uC218 \uC788\uC2B5\uB2C8\uB2E4"
   _goals:
   - _kind: 0
     _text: 
@@ -79,6 +89,7 @@ MonoBehaviour:
     _rewardResources: []
     _rewardResearchPoints: 0
     _rewardFreeRepairs: 0
+    _rewardFragments: 0
   - _kind: 4
     _text: "\uC720\uC131\uC6B0 \uD55C \uBC88 \uBC84\uD2F0\uAE30 (\uD30C\uAD34 \uC5C6\uC774)"
     _optional: 0
@@ -91,6 +102,7 @@ MonoBehaviour:
     _rewardResources: []
     _rewardResearchPoints: 0
     _rewardFreeRepairs: 0
+    _rewardFragments: 0
   - _kind: 4
     _text: "\uD0D0\uC0AC\uC120\uC73C\uB85C \uC2E0\uD638 \uD558\uB098 \uBC1D\uD788\uAE30"
     _optional: 0
@@ -103,6 +115,7 @@ MonoBehaviour:
     _rewardResources: []
     _rewardResearchPoints: 0
     _rewardFreeRepairs: 0
+    _rewardFragments: 0
   - _kind: 4
     _text: "\uD0D0\uC0AC \uC9C0\uC810\uC5D0 \uB2FF\uAE30"
     _optional: 1
@@ -117,6 +130,7 @@ MonoBehaviour:
       Amount: 100
     _rewardResearchPoints: 0
     _rewardFreeRepairs: 0
+    _rewardFragments: 0
   - _kind: 4
     _text: "\uAE30\uB85D \uD558\uB098 \uB418\uC0B4\uB9AC\uAE30"
     _optional: 1
@@ -129,6 +143,7 @@ MonoBehaviour:
     _rewardResources: []
     _rewardResearchPoints: 1
     _rewardFreeRepairs: 0
+    _rewardFragments: 0
   _climax:
     _kind: 3
     _title: "\uD070 \uC720\uC131\uC6B0"
@@ -158,6 +173,23 @@ MonoBehaviour:
     _cleanMaxDeparted: 0
     _hurtMinAccepted: 0.3
     _hurtMaxDeparted: 3
+    _bandSeconds: 360
+    _stormSeconds: 360
+    _stormSpaceMultiplier: 3
+    _stormHeatOutput: 1.5
+    _stormHeatRemoval: 0.5
+    _stormLeaveInterval: 30
+    _stormLeavePer: 50
+    _hurtMaxDamaged: 3
+    _inquirySeconds: 360
+    _inquiryPetitions: 4
+    _inquiryFirstLead: 30
+    _inquiryInterval: 90
+    _inquiryLeaveInterval: 30
+    _inquiryLeaveTense: 1
+    _inquiryLeaveCritical: 3
+    _cleanMaxTension: 50
+    _hurtMaxTension: 75
     _cleanLabel: 
     _hurtLabel: 
     _lostLabel: 

@@ -888,13 +888,17 @@ namespace SpaceStation.UI
                     {
                         _clock.InputLocked = false;
                         _clock.Clock.SetPaused(false);
+                        _chapters.AnnounceLearned(); // D-21 코어가 배운다: 연출이 끝난 뒤 혼잣말 + 알림 카드 (연출 중엔 가려짐)
                     }
                     Refresh();
                 });
                 return;
             }
             if (!ended)
+            {
                 CloseModal(resume: true);
+                _chapters.AnnounceLearned();
+            }
             Refresh();
         }
 

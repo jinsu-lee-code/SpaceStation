@@ -420,6 +420,72 @@ namespace SpaceStation.Tests
             Assert.IsFalse(sim.AutomationRules.AutoRepairKeepsReserve, "예전처럼 보호선을 따지지 않음 (파손 수리 우선)");
         }
 
+        /// <summary>
+        /// D-21 코어가 배운다 (사용자 결정 2026-12-05): 장이 시작될 때 그 장 데이터의 편의를 연구 · 등급 없이 엶 (1장 = 없음) · 불러오면 장 번호로 다시 엶 ·
+        /// 알림은 한 번 (혼잣말 + '코어가 배운 것') · 성향이 균형이면 규칙 기본값 그대로.
+        /// </summary>
+        [Test]
+        public void CoreLearning_OpensAtChapterStart_ReappliedOnLoad_AnnouncedOnce()
+        {
+            _chapters.Chapters[1].EditorSetLearning(new[] { ConvenienceFeature.RepairList, ConvenienceFeature.PowerOrder },
+                new[] { new ResearchModifier { Stat = ResearchStat.RepairPriorityRules, Value = 1f } }, "파손 목록 · 수리 순서", "왼쪽 위 칩");
+            var sim = LearningSim(out _);
+            Assert.IsFalse(RepairPriority.ListUnlocked(sim), "1장 = 아직");
+            Assert.IsFalse(sim.AutomationRules.RepairRulesOn);
+            Assert.IsFalse(sim.Chapters.LearnPending);
+
+            ToChapterTwo(sim);
+            Assert.IsTrue(RepairPriority.ListUnlocked(sim), "2장 시작 = 파손 목록");
+            Assert.IsTrue(sim.PowerPriority.FreeUnlocked, "전력 끄는 차례");
+            Assert.IsTrue(sim.AutomationRules.RepairRulesOn, "수리 순서 규칙 (연구 없이)");
+            Assert.AreEqual(RepairOrder.Urgent, sim.AutomationRules.RepairOrder, "균형 = 기본값 그대로");
+            CollectionAssert.AreEqual(PowerPriority.DefaultOrder, sim.PowerPriority.Order);
+
+            var reports = new List<string>();
+            sim.EffectReported += (text, good) => reports.Add(text);
+            Assert.IsTrue(sim.Chapters.LearnPending);
+            Assert.IsTrue(sim.Chapters.AnnounceLearned());
+            Assert.IsFalse(sim.Chapters.AnnounceLearned(), "한 장에 한 번");
+            Assert.AreEqual(1, reports.Count, "카드 한 장 (혼잣말 줄 + 배운 것 줄)");
+            StringAssert.Contains("코어가 배운 것: 파손 목록 · 수리 순서 · 왼쪽 위 칩", reports[0]);
+
+            var json = JsonUtility.ToJson(StationStateSerializer.Capture(sim));
+            var loaded = LearningSim(out _);
+            Assert.IsFalse(RepairPriority.ListUnlocked(loaded));
+            StationStateSerializer.Restore(loaded, JsonUtility.FromJson<StationState>(json));
+            Assert.AreEqual(1, loaded.Chapters.Index);
+            Assert.IsTrue(RepairPriority.ListUnlocked(loaded), "불러오면 장 번호로 다시 엶 (저장 칸 없음)");
+            Assert.IsTrue(loaded.AutomationRules.RepairRulesOn);
+            Assert.IsFalse(loaded.Chapters.LearnPending, "불러온 판은 다시 알리지 않음");
+        }
+
+        /// <summary>D-21 규칙 기본값 = 코어 성격 (있는 규칙 안에서만): 연민 쪽 = 거주 먼저 · 생활을 마지막에 끔, 보존 쪽 = 코어 가까움.</summary>
+        [Test]
+        public void CoreLearning_DefaultsFollowCoreLean()
+        {
+            Assert.AreEqual(RepairOrder.HomesFirst, ChapterLearning.RepairOrderFor(CorePole.Second, CorePole.First), "연민이 먼저");
+            Assert.AreEqual(RepairOrder.NearCore, ChapterLearning.RepairOrderFor(CorePole.First, CorePole.First));
+            Assert.AreEqual(RepairOrder.Urgent, ChapterLearning.RepairOrderFor(CorePole.Neutral, CorePole.Second));
+            var careOrder = ChapterLearning.PowerOrderFor(CorePole.Second);
+            Assert.AreEqual(ModuleCategory.Life, careOrder[careOrder.Length - 1], "연민 = 생활을 마지막에");
+            Assert.IsTrue(PowerPriority.IsValidOrder(careOrder));
+            CollectionAssert.AreEqual(PowerPriority.DefaultOrder, ChapterLearning.PowerOrderFor(CorePole.First));
+            Assert.AreEqual("", ChapterLearning.DefaultsNote(RepairOrder.Urgent, false), "기본 그대로면 덧말 없음");
+
+            _chapters.Chapters[1].EditorSetLearning(new[] { ConvenienceFeature.PowerOrder },
+                new[] { new ResearchModifier { Stat = ResearchStat.RepairPriorityRules, Value = 1f } }, "수리 순서", "");
+            var sim = LearningSim(out var core);
+            core.Apply(new List<AxisShift> { new AxisShift(CoreAxis.Care, CorePole.Second, ShiftSize.Large) }, "시험");
+            Assert.AreEqual(CorePole.Second, core.Lean(CoreAxis.Care));
+            ToChapterTwo(sim);
+            Assert.AreEqual(RepairOrder.HomesFirst, sim.AutomationRules.RepairOrder, "연민 쪽 = 거주 먼저");
+            Assert.AreEqual(ModuleCategory.Life, sim.PowerPriority.Order[sim.PowerPriority.Order.Count - 1], "생활을 마지막에");
+            var reports = new List<string>();
+            sim.EffectReported += (text, good) => reports.Add(text);
+            sim.Chapters.AnnounceLearned();
+            Assert.IsTrue(reports.Any(r => r.Contains("코어 성향대로 수리 순서 = 거주 먼저 · 전력이 모자라면 생활을 마지막에 끔")), string.Join(" / ", reports));
+        }
+
         /// <summary>13-8 ③ 보완 (사용자 결정 2026-10-25): 불빛이 줄어드는 시간을 3으로 나눈 지점마다 한 번 코어 혼잣말("코어 · ") · 불러온 뒤 지난 단계를 다시 알리지 않음.</summary>
         [Test]
         public void EarthDimmed_NoticesPerStep_NotRepeatedAfterLoad()
@@ -626,7 +692,7 @@ namespace SpaceStation.Tests
             Assert.IsTrue(done(), "시간 안에 끝나지 않음");
         }
 
-        private StationSimulation Sim()
+        private StationSimulation Sim(ResearchExpansionConfig expansion = null)
         {
             return new StationSimulation(new StationSimulationSettings
             {
@@ -636,7 +702,28 @@ namespace SpaceStation.Tests
                 Events = new List<GameEventData> { _meteor },
                 Random01 = () => 0.5f,
                 Chapters = _chapters,
+                ResearchExpansion = expansion,
             });
+        }
+
+        /// <summary>D-21 시험 판: 연구 확장 설정 (무료 몫 등급 = 모두 -1) + 코어 성격.</summary>
+        private StationSimulation LearningSim(out CorePersonalitySystem core)
+        {
+            var sim = Sim(Create<ResearchExpansionConfig>());
+            core = new CorePersonalitySystem(Create<CoreConfig>());
+            sim.AddSystem(core, TickStepNames.Progression);
+            return sim;
+        }
+
+        /// <summary>1장 위기를 끝내고 방향을 골라 2장으로.</summary>
+        private void ToChapterTwo(StationSimulation sim)
+        {
+            Place(sim, 2);
+            sim.Tick(1f);
+            Assert.IsTrue(sim.Chapters.StartClimaxNow());
+            RunUntil(sim, () => sim.Chapters.Phase == ChapterPhase.Transition);
+            Assert.IsTrue(sim.Chapters.Choose(0));
+            Assert.AreEqual(1, sim.Chapters.Index);
         }
 
         private ChapterData Chapter(string name, ModuleData[] unlocks, StationRule rules, int hits, string[] choices = null)

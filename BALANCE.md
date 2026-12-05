@@ -1481,6 +1481,25 @@ Lv.5~8 효과 (기존 효과 줄 이어서, 값은 그 레벨의 최종값):
 - '이주 지원'의 '떠남으로 오르는 긴장도 절반'(질문 때 설명)은 지금 떠남 자체로 긴장도가 오르는 길이 없어 넣지 않음 — 추방 대가 절반 + 자원 비용만
 - **정책 → 코어 축** (사용자 결정 2026-11-24, CONNECT_1121 P5 — 추방이 통제 · 효율에만 쌓이지 않게): 서사판에서 정책이 처음 발효될 때 한 판에 한 번 — **사면 = 자율 작게(5) · 이주 지원 = 연민 작게(5)**, 추방령 · 귀환 허가는 없음. 다시 걸어도 더하지 않음 (세이브 `chapterPolicy`에 쓴 정책 이름). 값 = `SocietyConfig._policyShifts`. 다른 정책 8종은 축을 움직이지 않음 (그대로)
 
+## 서사판 10. D-21 코어가 배운다 (사용자 결정 2026-12-05 — `CH_2` ~ `CH_7._learn*` · 메뉴 Chapters/Setup Core Learning)
+
+(9번 = 14-5e 캠페인 봇 측정 자리 — 측정 정리 때 채움)
+
+장이 시작될 때 앞 장 위기에서 배운 편의를 연구 · 등급 없이 엶 (지난 장 것 누적). 값의 뜻은 엔드리스 연구 효과와 같음 (공통 `ResearchEffects.SetBoardUnlocks`, 처리 모듈 가동 조건 없음).
+
+| 장 | 무료 몫 | 효과 (값) |
+|---|---|---|
+| 2장 | 전력 끄는 차례 | 미리 끄기 `PowerPriorityAuto` 1 |
+| 3장 | 파손 목록 | 수리 순서 규칙 `RepairPriorityRules` 1 |
+| 4장 | - | 불만 원인 표시 `ResidentComplaintCause` 1 |
+| 5장 | 사고 잦음 칩 | 원격 현장 수리 `RemoteFieldRepair` 1 · 다음 사고 예고 `IncidentForecast` 1 |
+| 6장 | 연구소 쉼 알림 | 연구 대기열 `ResearchQueueSlots` **3** · 정비 규칙 칸 `AutomationRuleSlots` **+2** (칸 1 → 3) |
+| 7장 | 노림 표시 | 방어 목표 규칙 `DefensePriorityRules` 1 |
+
+- 3 · +2 = 타이쿤 학습 경로 · 정비 규칙 확장과 같은 값 (가안). 원격 현장 수리 다시 쓰기 = 서사판 `ResearchExpansionConfig._remoteRepairCooldown` (지금 기본 90초)
+- 기본값 (여는 순간 한 번): 수리 순서 = 연민 쪽 거주 먼저 · 보존 쪽 코어 가까움 · 그 밖 확산 임박 / 전력 끄는 차례 = 연민 쪽 산업 → 방어 → 생산 → 생활 (그 밖 기본 차례). 방식 (고르게 낮춤 · 차례대로 끄기)은 플레이어가 고름 (기본 고르게 낮춤)
+- 봇 영향: 대부분 화면 · 고르는 기능. 시뮬레이션이 저절로 달라지는 것은 연민 쪽 판의 수리 순서 기본값 정도 (봇이 대기열 · 원격 수리 · 전력 차례를 쓰는지는 측정 때 확인) → 14-5e 측정에 포함
+
 ## 주민 추방 (M-336, REVIEW_1115 5번, 2026-11-24 — `ExileSystem` · `PolicyConfig` 추방 값 · `Data/Policies` PO_ExileDecree · PO_Amnesty · PO_ResettlementAid · PO_ReturnPermit) — 가안
 
 판이 더하는 대가 (서사판 = 긴장도 · 코어 축, BALANCE 서사판 8번)는 `ExileSystem.Exiled` · `PreviewSuffix` 고리로 따로.

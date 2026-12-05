@@ -1830,6 +1830,82 @@ namespace SpaceStation.Editor
             EditorUtility.SetDirty(config);
         }
 
+        // ---------------- D-21 코어가 배운다 (사용자 결정 2026-12-05 — 장마다 앞 장 위기에서 배운 편의) ----------------
+
+        /// <summary>D-21 장 시작 코어 혼잣말 (반말, 확인용 초안 — TONE_REVIEW_7 5절). 장 N = 앞 장 위기에서 배운 것.</summary>
+        private static readonly (string key, CorePole pole, CoreAxis axis, string text)[] LearnLines =
+        {
+            ("learn.2", CorePole.Neutral, CoreAxis.Care, "긴 밤에 전력을 고르게 낮췄더니 다 같이 어두웠어. 이제 무엇부터 끌지 정해 두자."),
+            ("learn.3", CorePole.Neutral, CoreAxis.Care, "파손이 한꺼번에 몰리니 손이 모자랐어. 이제 고칠 차례는 내가 세워 둘게."),
+            ("learn.4", CorePole.Neutral, CoreAxis.Care, "배가 몰려왔을 때 누가 왜 힘든지 몰랐어. 이제 명단에 불만의 까닭을 적어 둘게."),
+            ("learn.5", CorePole.Neutral, CoreAxis.Care, "띠가 감싼 동안 손이 닿지 않는 방이 많았어. 이제 바깥에서도 고칠 수 있어. 사고가 잦은 방도 먼저 알려 줄게."),
+            ("learn.6", CorePole.Neutral, CoreAxis.Care, "폭풍 속에서 연구소가 놀고 있었어. 이제 할 연구를 줄 세워 둘게. 정비 기준도 갈래마다 따로 정하자."),
+            ("learn.7", CorePole.Neutral, CoreAxis.Care, "물음이 끝나자 함대가 온다는 소식이야. 무엇부터 막을지 미리 정해 두자."),
+        };
+
+        private static ResearchModifier Fx(ResearchStat stat, float value) => new ResearchModifier { Stat = stat, Value = value };
+
+        /// <summary>D-21만 따로: 2 ~ 7장 데이터의 '배우는 것' + 코어 혼잣말 (learn.N만 바꿈 — 다른 문장은 그대로).</summary>
+        [MenuItem("SpaceStation/Chapters/Setup Core Learning (D-21 코어가 배운다)")]
+        public static void SetupCoreLearning() => Debug.Log("[Chapters] " + CoreLearning());
+
+        internal static string CoreLearning()
+        {
+            int n = 0;
+            n += Learn(2, new[] { ConvenienceFeature.PowerOrder }, new[] { Fx(ResearchStat.PowerPriorityAuto, 1f) },
+                "전력 끄는 차례 · 미리 끄기", "자원 창 전력 줄을 누르면 정할 수 있습니다");
+            n += Learn(3, new[] { ConvenienceFeature.RepairList }, new[] { Fx(ResearchStat.RepairPriorityRules, 1f) },
+                "파손 목록 · 수리 순서", "왼쪽 위 파손 칩을 누르면 목록과 순서가 보입니다");
+            n += Learn(4, new ConvenienceFeature[0], new[] { Fx(ResearchStat.ResidentComplaintCause, 1f) },
+                "주민 불만 원인 표시", "주민 명단에 불만의 까닭이 보입니다");
+            n += Learn(5, new[] { ConvenienceFeature.IncidentNotice }, new[] { Fx(ResearchStat.RemoteFieldRepair, 1f), Fx(ResearchStat.IncidentForecast, 1f) },
+                "원격 현장 수리 · 사고 예고", "파손 모듈 정보 창에서 바로 고칠 수 있고, 방 상태 화면에 다음 사고가 보입니다");
+            n += Learn(6, new[] { ConvenienceFeature.IdleLabNotice }, new[] { Fx(ResearchStat.ResearchQueueSlots, 3f), Fx(ResearchStat.AutomationRuleSlots, 2f) },
+                "연구 대기열 · 정비 규칙 칸", "연구 카드에서 대기열에 넣고, 자동화 카드에서 갈래마다 정비 기준을 정할 수 있습니다");
+            n += Learn(7, new[] { ConvenienceFeature.DefenseTargets }, new[] { Fx(ResearchStat.DefensePriorityRules, 1f) },
+                "방어 목표 규칙", "습격 창 · 포탑 정보 창에 노리는 대상이 보이고, 습격 창에서 규칙을 바꿀 수 있습니다");
+            var core = AssetDatabase.LoadAssetAtPath<CoreConfig>(CorePath);
+            int lines = core != null ? UpsertLines(core, LearnLines, "learn.") : 0;
+            AssetDatabase.SaveAssets();
+            return $"D-21 코어가 배운다: 장 {n}개에 배우는 것 · 코어 혼잣말 {lines}줄";
+        }
+
+        private static int Learn(int number, ConvenienceFeature[] features, ResearchModifier[] effects, string name, string hint)
+        {
+            var data = AssetDatabase.LoadAssetAtPath<ChapterData>($"{Folder}/CH_{number}.asset");
+            if (data == null)
+            {
+                Debug.LogWarning($"[Chapters] CH_{number} 없음 (D-21)");
+                return 0;
+            }
+            data.EditorSetLearning(features, effects, name, hint);
+            EditorUtility.SetDirty(data);
+            return 1;
+        }
+
+        /// <summary>코어 문장 표에서 그 머리 (예 "learn.")로 시작하는 줄을 지우고 새 줄을 끝에 붙임.</summary>
+        private static int UpsertLines(CoreConfig config, IReadOnlyList<(string key, CorePole pole, CoreAxis axis, string text)> lines, string prefix)
+        {
+            var so = new SerializedObject(config);
+            var list = so.FindProperty("_lines");
+            for (int i = list.arraySize - 1; i >= 0; i--)
+                if (list.GetArrayElementAtIndex(i).FindPropertyRelative("Key").stringValue.StartsWith(prefix))
+                    list.DeleteArrayElementAtIndex(i);
+            foreach (var l in lines)
+            {
+                int i = list.arraySize;
+                list.arraySize = i + 1;
+                var e = list.GetArrayElementAtIndex(i);
+                e.FindPropertyRelative("Key").stringValue = l.key;
+                e.FindPropertyRelative("Pole").enumValueIndex = (int)l.pole;
+                e.FindPropertyRelative("Axis").enumValueIndex = (int)l.axis;
+                e.FindPropertyRelative("Text").stringValue = l.text;
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(config);
+            return lines.Count;
+        }
+
         /// <summary>14-7c 추모관만 따로 (1 ~ 3장을 다시 만들지 않고): 모듈 데이터 · 3장 해금 · 장 설정 · 코어 문장.</summary>
         [MenuItem("SpaceStation/Chapters/Setup Memorial (14-7c 추모관)")]
         public static void SetupMemorial()
@@ -2448,6 +2524,7 @@ namespace SpaceStation.Editor
                 ("earth.dim", CorePole.First, CoreAxis.Memory, "불빛이 또 하나 꺼졌다. 세어 둔다."),
                 ("earth.dim", CorePole.Second, CoreAxis.Memory, "아래 불빛이 또 줄었다. 돌아보지 않는다."),
             };
+            lines.AddRange(LearnLines); // D-21 코어가 배운다 (2026-12-05)
             var so = new SerializedObject(config);
             var list = so.FindProperty("_lines");
             list.arraySize = lines.Count;
