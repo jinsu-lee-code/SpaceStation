@@ -95,6 +95,7 @@ namespace SpaceStation.Editor
                 // 진화 3단계 (진주 · 금 몸체 · 살아 있는 행성 정원 + 빛과 수정, 2026-10-27) · 4단계 (우주 · 별빛, 2026-10-28) — 값은 Blender evo_builder
                 //   (s3_fx_mats · glow_mat · RAINBOW)와 맞춤. 물 · 떨어지는 물 · 구름 · 빗줄기 · 무지개 · 수정은 몸체 텍스처에 굽지 않은 따로 재질 (사용자 2026-10-27)
                 case "FluorGold": return Fluorescent("M_FluorGold", new Color(1f, 0.8f, 0.42f));   // 금빛 등불 · 창 · 꽃가루 · 금빛 신경
+                case "SunCore": return Emissive("M_SunCore", new Color(1f, 0.86f, 0.6f, 1f) * 0.5f, new Color(2.4f, 1.75f, 0.85f, 1f)); // 지구급 상징 항성 프리즘 꼭대기 작은 해 (형광 금빛 × 0.85는 블룸이 거의 없어 달처럼 보였음 — 2026-12-05)
                 //   ④ (2026-10-29) 움직임: 수정 = 도는 빛에 무지개빛 반짝, 물 = 잔물결 · 윤슬, 폭포 = 흘러내리는 물줄기, 무지개 = 빛 물결, 비 = 떨어지는 물방울
                 case "Prism": return GlassMotion(Glass("M_Prism", new Color(0.86f, 0.96f, 1f, 0.22f), new Color(0.12f, 0.16f, 0.22f), 0.96f, 0.9f), "_GLINT", "_Glint"); // 수정 · 프리즘 (맑고 은은히 빛남)
                 case "Rainbow0": case "Rainbow1": case "Rainbow2": case "Rainbow3": case "Rainbow4": case "Rainbow5": case "Rainbow6":
