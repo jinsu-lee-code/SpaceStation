@@ -4,8 +4,8 @@
 # 구성: 4단계 받침 (남보라 옹벽 · 하늘빛 줄 · 별 넷 배지) 위 은하수 연못 (연잎 · 봉오리 · 별빛 점 · 백조) + 둘레 밤 잔디 (은빛 풀 · 달맞이꽃 · 별 등탑 넷)
 #   + 가운데 연꽃: 북 (아치 창 여덟 · 모듈 색 물띠) · 씨방 → 바깥 넓은 꽃잎 넷 = 재료 정원 넷 (앞 항성 발전망 별꽃 밭 · 왼쪽 궤도 도시 · 뒤 바이오스피어 숲 · 오른쪽 AI 중추 미로)
 #   · 대각 꽃잎 넷 (남보라 겉 · 밝은 안) · 가운데 꽃잎 여덟 (월장석 보라) · 안 꽃잎 여섯 (밝은 라벤더) · 꽃잎마다 은빛 테
-#   + 씨방에서 솟은 큰 프리즘 수정 (속 금빛 별빛 핵) · 3층 십자 = 네 방향 수정 팔 + 4~6층 = 수정 첨탑 · 은빛 실 넷 · 무지개 고리 둘 · 꽃받침이 받친 작은 해 (빛살 열둘)
-#   · 해를 도는 작은 행성 `SpinOrbit_StellarPrism`.
+#   + 씨방에서 솟은 큰 프리즘 수정 (속 금빛 별빛 핵) · 3층 십자 = 네 방향 수정 팔 + 4~6층 = 수정 첨탑 · 은빛 실 넷 · 무지개 고리 둘 · 작은 연꽃 꽃받침 위 해
+#   (반지름 0.4 = 기둥 칸 끝까지, `FX_SunCore`) — 빛무리 · 도는 빛살은 Unity `SunHaloFx` (메시로 굽지 않음).
 import bpy, bmesh, math, random
 from mathutils import Vector, Matrix
 
@@ -16,7 +16,8 @@ SP_YT = -0.26                      # 받침 윗면 (4단계 공통)
 SP_WT = SP_YT + 0.01               # 연못 물 윗면
 SP_COLORS = ((1.0, 0.79, 0.43), (0.32, 0.21, 0.08))      # 모듈 색 #FFE6B0 (선형) · 짙은 모듈 색
 SP_BADGES = (((2.0, -0.29, -0.42 - 0.003), (0, 0, -1), (1, 0, 0)), ((-0.42 - 0.003, -0.29, 2.0), (-1, 0, 0), (0, 0, -1)))
-SP_SUN = Vector((2.0, 6.04, 2.0)); SP_SUN_R = 0.27
+SP_SUN = Vector((2.0, 6.0, 2.0)); SP_SUN_R = 0.40            # 기둥 칸 폭 끝까지 (사용자 2026-12-05 "태양이 더 크고 상징적으로" — 해를 도는 행성 고리는 자리가 없어 뺌)
+SP_PARTS = {}                                                  # 따로 굽는 부품 (finalize parts) — 없음
 SP_CELLS = set([(x, y, z) for y in range(3) for x in range(5) for z in range(5)] +
                [(2, 3, 2), (1, 3, 2), (3, 3, 2), (2, 3, 1), (2, 3, 3), (2, 4, 2), (2, 5, 2), (2, 6, 2)])
 SP_SM = {}                         # id(kit) → [(첫 면, 끝 면)] 부드러운 음영으로 둘 면 범위
@@ -499,7 +500,7 @@ def build_stellar_prism(location=(0.0, 0.0, 0.0), seed=211):
 
     # ══ 4 ~ 6층 기둥: 수정 첨탑 · 은빛 실 넷 · 무지개 고리 둘 · 꽃받침 · 해 · 빛살 ══
     _sp_lathe(fF, "FX_Prism", [(0.0, 3.15), (0.1, 3.36), (0.086, 4.6), (0.062, 5.5), (0.0, 5.84)], C, 6, (0, 1, 0), math.pi/6)
-    Y0, Y1, Y2, Y3 = 2.6, 3.16, 5.1, 5.5
+    Y0, Y1, Y2, Y3 = 2.6, 3.16, 4.95, 5.25
     def fil_r(y):
         if y < Y1: return 0.292 + 0.02*(y - Y0)/(Y1 - Y0)
         if y < 3.8: t = (y - Y1)/(3.8 - Y1); return 0.312 - 0.112*(t*t*(3 - 2*t))
@@ -520,12 +521,12 @@ def build_stellar_prism(location=(0.0, 0.0, 0.0), seed=211):
         for q in range(4):
             a = fil_a(q, yr) + math.pi/4; o = Vector((math.cos(a), 0, math.sin(a)))
             _rmf_sweep(kF, "S4Trim", [tuple(C + UP*yr + o*0.07), tuple(C + UP*yr + o*(R + 0.004))], 0.0055, 6)
-    _sp_lathe(kS, "S4Trim", [(0.0, 5.4), (0.1, 5.42), (0.152, 5.47), (0.125, 5.525), (0.0, 5.545)], C, 32)
+    _sp_lathe(kS, "S4Trim", [(0.0, 5.15), (0.1, 5.17), (0.152, 5.22), (0.125, 5.275), (0.0, 5.295)], C, 32)
     for q in range(6):                                                                       # 해를 받치는 작은 연꽃 (아래 큰 연꽃의 메아리)
-        pt = _SpPetal(math.radians(30 + 60*q), 0.035, 0.36, 0.15, 22, 62, 0.04, 5.46, 0.022)
+        pt = _SpPetal(math.radians(30 + 60*q), 0.04, 0.4, 0.17, 18, 50, 0.045, 5.25, 0.024)
         _sp_petal(k, kS, pt, "S4PetalHi", "S4Petal", "S4Trim", 0.0045, 16, 8)
     for q in range(6):
-        pt = _SpPetal(math.radians(60*q), 0.03, 0.3, 0.1, 40, 75, 0.03, 5.5, 0.018)
+        pt = _SpPetal(math.radians(60*q), 0.03, 0.32, 0.11, 30, 65, 0.03, 5.28, 0.018)
         _sp_petal(k, kS, pt, "EvoTint", "EvoTint", None, 0.0, 12, 6)
     _blob(fS, "FX_SunCore", tuple(SP_SUN), (SP_SUN_R, SP_SUN_R, SP_SUN_R), None, 3)
 
@@ -548,13 +549,7 @@ def build_stellar_prism(location=(0.0, 0.0, 0.0), seed=211):
     orient_parts(e)
     twinkle_phase(e, seed + 30)
 
-    # ══ 해를 도는 작은 행성 = 도는 부품 (고리 + 행성 한 덩어리, 원점 = 해 가운데) ══
-    ok = Kit(["S4Trim", "S4Petal"])
-    nrm = Vector((0.0, math.cos(math.radians(28)), math.sin(math.radians(28))))
-    _sp_torus(ok, "S4Trim", (0, 0, 0), tuple(nrm), 0.386, 0.006, 96, 8, u_hint=(1, 0, 0))
-    _blob(ok, "S4Petal", (0.386, 0.0, 0.0), (0.026, 0.026, 0.026), None, 2)
-    orb = _ty_part("SpinOrbit_StellarPrism", col, ok, pal, {}, body, tuple(SP_SUN), ("EVO_S4Trim", "EVO_S4Petal"))
-    for p in orb.data.polygons: p.use_smooth = True
+    # 해의 빛무리 · 빛살 = Unity SunHaloFx (StationArtBuilder가 SP_SUN · SP_SUN_R 자리에 붙임, 메시로 굽지 않음)
 
     # ══ 동물: 연못 백조 둘 · 별꽃 밭 토끼 둘 · 숲 빈터 사슴 가족 ══
     critter_mat(); cs = CritterSet(col, pal, body, "Critter_StellarPrism")

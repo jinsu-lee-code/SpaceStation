@@ -601,6 +601,17 @@ namespace SpaceStation.Editor
             //   여섯 척이 물길 한 바퀴를 돌고 큰 낙하 바닥에서 물보라 (FlumeRideFx, 사용자 2026-10-27)
             if (model.name == "SM_Evo_CargoTransfer")
                 WireFlumeRide(instance);
+            // 지구급 상징 항성 프리즘: 꼭대기 해 (Blender prism_builder SP_SUN (2, 6, 2) · 반지름 0.4)에 화면을 향하는 빛무리 + 도는 빛살 (SunHaloFx, 사용자 2026-12-05
+            //   "태양이 더 크고 상징적으로 빛나게") — 해 구는 칸 안 메시, 빛은 블룸처럼 칸 밖으로 번짐
+            if (model.name == "SM_Evo_StellarPrism")
+            {
+                var sun = instance.AddComponent<SpaceStation.Building.SunHaloFx>();
+                var sso = new SerializedObject(sun);
+                sso.FindProperty("_haloMaterial").objectReferenceValue = ModuleFxMaterials.Get("SunHalo");
+                sso.FindProperty("_rayMaterial").objectReferenceValue = ModuleFxMaterials.Get("SunRays");
+                sso.FindProperty("_center").vector3Value = new Vector3(2f, 6f, 2f);
+                sso.ApplyModifiedPropertiesWithoutUndo();
+            }
             // 진화 궤도 항만: 회전목마 둘레를 한 덩어리로 돌던 해마 가리비 배 넷이 해변을 지나지 않게 한 척씩 나눠 뒤쪽 호를 왕복 (BoatShuttleFx, 사용자 2026-10-29)
             if (model.name == "SM_Evo_OrbitalPort")
                 WirePortBoats(instance);

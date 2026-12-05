@@ -95,7 +95,9 @@ namespace SpaceStation.Editor
                 // 진화 3단계 (진주 · 금 몸체 · 살아 있는 행성 정원 + 빛과 수정, 2026-10-27) · 4단계 (우주 · 별빛, 2026-10-28) — 값은 Blender evo_builder
                 //   (s3_fx_mats · glow_mat · RAINBOW)와 맞춤. 물 · 떨어지는 물 · 구름 · 빗줄기 · 무지개 · 수정은 몸체 텍스처에 굽지 않은 따로 재질 (사용자 2026-10-27)
                 case "FluorGold": return Fluorescent("M_FluorGold", new Color(1f, 0.8f, 0.42f));   // 금빛 등불 · 창 · 꽃가루 · 금빛 신경
-                case "SunCore": return Emissive("M_SunCore", new Color(1f, 0.86f, 0.6f, 1f) * 0.5f, new Color(2.4f, 1.75f, 0.85f, 1f)); // 지구급 상징 항성 프리즘 꼭대기 작은 해 (형광 금빛 × 0.85는 블룸이 거의 없어 달처럼 보였음 — 2026-12-05)
+                case "SunCore": return Emissive("M_SunCore", new Color(1f, 0.86f, 0.6f, 1f) * 0.5f, new Color(3.4f, 2.4f, 1.1f, 1f)); // 지구급 상징 항성 프리즘 꼭대기 작은 해 (형광 금빛 × 0.85는 블룸이 거의 없어 달처럼 보였음 — 2026-12-05)
+                case "SunHalo": return Additive("M_SunHalo", new Color(1f, 0.7f, 0.34f, 0.62f));                          // 해 빛무리 (SunHaloFx — 화면을 향하는 부드러운 점)
+                case "SunRays": return AdditiveTexture("M_SunRays", new Color(1f, 0.84f, 0.52f, 0.5f), SunRaysTexture());   // 해 빛살 (SunHaloFx — 천천히 도는 코로나)
                 //   ④ (2026-10-29) 움직임: 수정 = 도는 빛에 무지개빛 반짝, 물 = 잔물결 · 윤슬, 폭포 = 흘러내리는 물줄기, 무지개 = 빛 물결, 비 = 떨어지는 물방울
                 case "Prism": return GlassMotion(Glass("M_Prism", new Color(0.86f, 0.96f, 1f, 0.22f), new Color(0.12f, 0.16f, 0.22f), 0.96f, 0.9f), "_GLINT", "_Glint"); // 수정 · 프리즘 (맑고 은은히 빛남)
                 case "Rainbow0": case "Rainbow1": case "Rainbow2": case "Rainbow3": case "Rainbow4": case "Rainbow5": case "Rainbow6":
@@ -605,6 +607,52 @@ namespace SpaceStation.Editor
                     float dx = (x + 0.5f) / size * 2f - 1f, dy = (y + 0.5f) / size * 2f - 1f;
                     float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
                     a = a * a * (3f - 2f * a); // 부드러운 가장자리
+                    t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            t.Apply();
+            System.IO.File.WriteAllBytes(path, t.EncodeToPNG());
+            Object.DestroyImmediate(t);
+            AssetDatabase.ImportAsset(path);
+            if (AssetImporter.GetAtPath(path) is TextureImporter ti)
+            {
+                ti.alphaIsTransparency = true;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.mipmapEnabled = true;
+                ti.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static Material AdditiveTexture(string name, Color hdr, Texture2D texture)
+        {
+            var m = Additive(name, hdr);
+            m.SetTexture("_BaseMap", texture);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>해 빛살 텍스처 (SunHaloFx): 가운데 밝은 원 + 긴 빛살 여섯 · 짧은 빛살 여섯이 번갈아, 끝으로 갈수록 흐려짐. 없으면 만든다.</summary>
+        private static Texture2D SunRaysTexture()
+        {
+            string path = $"{Folder}/T_SunRays.png";
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (tex != null)
+                return tex;
+            const int size = 256;
+            var t = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x + 0.5f) / size * 2f - 1f, dy = (y + 0.5f) / size * 2f - 1f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy), th = Mathf.Atan2(dy, dx);
+                    float longRay = Mathf.Pow(Mathf.Abs(Mathf.Cos(th * 3f)), 18f);                    // 여섯 갈래
+                    float shortRay = Mathf.Pow(Mathf.Abs(Mathf.Cos(th * 3f + Mathf.PI / 2f)), 24f);   // 사이 여섯 갈래
+                    float reachL = Mathf.Clamp01(1f - r), reachS = Mathf.Clamp01(1f - r / 0.62f);
+                    float rays = longRay * reachL * reachL + 0.7f * shortRay * reachS * reachS;
+                    float core = Mathf.Clamp01(1f - r / 0.36f); core = core * core * (3f - 2f * core);
+                    float a = Mathf.Clamp01(rays * Mathf.Clamp01(r / 0.12f) + 0.35f * core);
                     t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
                 }
             }

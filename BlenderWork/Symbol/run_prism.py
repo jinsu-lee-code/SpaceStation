@@ -31,7 +31,7 @@ print("BUILD_SEC", round(time.time() - t0, 1))
 if MODE == "final":
     for tx in bpy.data.texts: tx.use_fake_user = True
     bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
-    EV["NB"]["finalize"](EV["SP_KEY"], parts={"SpinOrbit_StellarPrism": "Orbit"})
+    EV["NB"]["finalize"](EV["SP_KEY"], parts=EV.get("SP_PARTS") or None)
     print("FINAL_SEC", round(time.time() - t0, 1))
 
 # ── 미리보기 렌더 (Unity 방향으로 카메라를 정함: dir = Unity 좌표 카메라 쪽 방향) ──

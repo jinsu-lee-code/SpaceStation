@@ -3916,10 +3916,10 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d0f31cdd950bfc64aa8bbd826c1fad98, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 3011015040909901008}
-    - targetCorrespondingSourceObject: {fileID: 5078008793598651985, guid: d0f31cdd950bfc64aa8bbd826c1fad98, type: 3}
+      addedObject: {fileID: 7116841050691491269}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d0f31cdd950bfc64aa8bbd826c1fad98, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 6895163338417727049}
+      addedObject: {fileID: 2882229833444654593}
   m_SourcePrefab: {fileID: 100100000, guid: d0f31cdd950bfc64aa8bbd826c1fad98, type: 3}
 --- !u!4 &560769683465126470 stripped
 Transform:
@@ -3951,32 +3951,12 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4835051768766659918, guid: d0f31cdd950bfc64aa8bbd826c1fad98, type: 3}
   m_PrefabInstance: {fileID: 8715913867851536279}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &4507420894249941446 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 5078008793598651985, guid: d0f31cdd950bfc64aa8bbd826c1fad98, type: 3}
-  m_PrefabInstance: {fileID: 8715913867851536279}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &6895163338417727049
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4507420894249941446}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7ac438563565caa4e9808e4c3eb47481, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: SpaceStation::SpaceStation.Building.ModuleSpinner
-  _speed: 45
-  _acceleration: 0.25
-  _axis: {x: -0.017268948, y: 0.88281596, z: 0.46940154}
 --- !u!1 &8373401900321352390 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: d0f31cdd950bfc64aa8bbd826c1fad98, type: 3}
   m_PrefabInstance: {fileID: 8715913867851536279}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &3011015040909901008
+--- !u!114 &7116841050691491269
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -4036,6 +4016,26 @@ MonoBehaviour:
   _beeSpeed: 0.14
   _gap: 0.006
   _autoPlay: 0
+--- !u!114 &2882229833444654593
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8373401900321352390}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e47b942c79f26db45b072c1751973b84, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SpaceStation::SpaceStation.Building.SunHaloFx
+  _haloMaterial: {fileID: 2100000, guid: 83001255a996a2649b548e395a9d85ad, type: 2}
+  _rayMaterial: {fileID: 2100000, guid: 837c7a3ea5525e3488c502615584f80f, type: 2}
+  _center: {x: 2, y: 6, z: 2}
+  _haloSize: 2.1
+  _raySize: 2.9
+  _breathSeconds: 3.6
+  _breathScale: 0.06
+  _raySpinDegrees: 5
 --- !u!4 &9187233317069287548 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: d0f31cdd950bfc64aa8bbd826c1fad98, type: 3}
