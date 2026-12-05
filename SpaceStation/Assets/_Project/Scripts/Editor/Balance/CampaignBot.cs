@@ -35,10 +35,12 @@ namespace SpaceStation.Editor.Balance
         public ModuleData Radiator, Armor;
         /// <summary>12-05 사람처럼 정비 자동화: 연구가 열리면 짓는 첫 연구소.</summary>
         public ModuleData Lab;
-        /// <summary>12-05 사람처럼 전력 막대: 실제 전력이 모자라면 더 짓는 태양광.</summary>
-        public ModuleData Solar;
+        /// <summary>12-05 사람처럼 전력 막대: 실제 전력이 모자라면 더 짓는 태양광 (밤 부족이 크면 핵융합로).</summary>
+        public ModuleData Solar, Fusion;
         /// <summary>12-05 사람처럼 생명 유지 먼저: 보호선 대기 중 줄어드는 자원의 생산 모듈.</summary>
         public ModuleData Oxygen, Water, Farm;
+        /// <summary>12-05 사람처럼 차폐실 위주: 5장 폭풍 대비.</summary>
+        public ModuleData Shelter;
 
         private static readonly string[] ResearchFiles =
         {
@@ -74,9 +76,11 @@ namespace SpaceStation.Editor.Balance
             a.Armor = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_ArmorBulkhead.asset");
             a.Lab = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_ResearchLab.asset");
             a.Solar = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_Solar.asset");
+            a.Fusion = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_FusionReactor.asset");
             a.Oxygen = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_Oxygen.asset");
             a.Water = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_WaterRecycler.asset");
             a.Farm = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_Farm.asset");
+            a.Shelter = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_RadiationShelter.asset");
             foreach (string file in new[] { "MD_Battery", "MD_Oxygen", "MD_WaterRecycler", "MD_Storage", "MD_Farm", "MD_Solar" })
             {
                 var m = AssetDatabase.LoadAssetAtPath<ModuleData>($"Assets/_Project/Data/Modules/{file}.asset");
@@ -144,6 +148,8 @@ namespace SpaceStation.Editor.Balance
         public int PrepBand;
         /// <summary>14-2e 항성 폭풍 예고 동안 집 바깥 면에 덮은 장갑 격벽 · 지은 방열판.</summary>
         public int PrepStorm, PrepRadiators;
+        /// <summary>12-05 사람처럼 차폐실 위주: 폭풍 앞에 지은 차폐실.</summary>
+        public int PrepShelters;
         /// <summary>기록 연구 단계 (<see cref="CampaignBotAssets.Research"/> 순서 — 공통 요약의 연구 줄은 분야 번호가 겹쳐 서사판에서 틀림).</summary>
         public int[] ResearchLevels = new int[0];
         /// <summary>14-1e 합성: 마친 수 · 그중 있던 모듈을 그대로 합친 수 · 처음 시작한 때 · 끝날 때 진화 모듈 종류.</summary>
@@ -152,7 +158,7 @@ namespace SpaceStation.Editor.Balance
         /// <summary>12-05 사람처럼 정비 자동화: 첫 연구소를 지은 때 · 정비 자동화가 열린 때 (판 시작부터 초).</summary>
         public float FirstLab = float.NaN, AutomationAt = float.NaN;
         /// <summary>12-05 사람처럼 전력 막대: 실제 전력이 모자라 더 지은 태양광 수.</summary>
-        public int PowerBarSolar;
+        public int PowerBarSolar, PowerBarFusion;
         /// <summary>12-05 사람처럼 생명 유지 먼저: 보호선 대기 중 지은 산소 · 물 · 식량 생산 모듈 수.</summary>
         public int LifeFirstBuilds;
         /// <summary>14-5e 7장 외부 접촉: 방문 대응 (실제로 처리된 것 — 해독 전 교역이 막히면 경계) · 시작한 습격 단계 · 침입 드론 · 포수석 명중.</summary>
@@ -488,7 +494,7 @@ namespace SpaceStation.Editor.Balance
                 if (m.Data == _a.Radiator)
                     radiators++;
             int stressed = _sim.Residents != null ? _sim.Residents.StressedCount : 0;
-            run.Note = $" · 폭풍 시작: 과열 {over} · 위험 {danger} (빈 면 없음 {buried}) · 힘든 {stressed} · 인구 {_sim.Resources.Population} · 방열판 {radiators} · 금속 {_sim.Resources.GetStock(ResourceType.Metal):0}";
+            run.Note = $" · 폭풍 시작: 과열 {over} · 위험 {danger} (빈 면 없음 {buried}) · 힘든 {stressed} · 인구 {_sim.Resources.Population} · 방열판 {radiators} · 대피 정원 {_sim.Radiation.ShelterCapacity} · 금속 {_sim.Resources.GetStock(ResourceType.Metal):0}";
         }
 
         /// <summary>폭풍 1분째 집 상태 — 힘든 주민이 열 때문인지 방사선 때문인지 (측정 사유 줄).</summary>
@@ -554,8 +560,11 @@ namespace SpaceStation.Editor.Balance
             var chapter = _chapters.Current;
             var roster = _sim.Residents;
             bool warning = _chapters.Phase == ChapterPhase.Warning;
-            if (chapter == null || chapter.Climax.Kind != ChapterClimaxKind.StellarStorm || (!warning && _chapters.Phase != ChapterPhase.Preparation) || _a.Armor == null || roster == null
-                || !_sim.CanAfford(_a.Armor))
+            if (chapter == null || chapter.Climax.Kind != ChapterClimaxKind.StellarStorm || (!warning && _chapters.Phase != ChapterPhase.Preparation) || roster == null)
+                return;
+            if (PrepareShelters(chapter, warning))
+                return; // 12-05 사람처럼 차폐실 위주 (장갑은 차폐실을 못 지을 때만)
+            if (_a.Armor == null || !_sim.CanAfford(_a.Armor))
                 return;
             if (!warning && _sim.Resources.GetStock(ResourceType.Metal) < _sim.Resources.GetCapacity(ResourceType.Metal) * StormEarlyMetalRatio)
                 return;
@@ -590,6 +599,88 @@ namespace SpaceStation.Editor.Balance
                 _stats.PrepStorm++;
             else
                 _stormBlocked.Add(best);
+        }
+
+        /// <summary>
+        /// 12-05 사람처럼 차폐실 위주 (끄면 예전 장갑 덮기): 폭풍 때 힘들 집 (폭풍 배율로 본 방사선 − 맞닿은 차폐 &gt; 한도, 또는 폭풍 열 &gt; 한도)에 사는 주민이
+        /// 안전한 집의 빈자리 + 차폐실 대피 정원 (12명, 폭풍 때 힘든 주민을 세지 않음 — 열 · 방사선 모두) + 여유보다 많으면, 그런 집에 가장 많이 맞닿는 자리에 차폐실 (결정마다 하나, 맞닿은 집 방사선 -3).
+        /// 넉넉하면 장갑을 짓지 않음. 차폐실을 지을 수 없으면 (잠김 · 자리 없음) false → 예전 장갑.
+        /// 측정 근거: 직접 플레이는 차폐실 위주 — 동쪽 집 8채 (72명) = 장갑 지붕 약 70개 · 금속 1660 · 배치 560초 / 차폐실 6기 · 금속 1254 · 48초,
+        /// 15기 (대피 180)로 힘든 주민 155 → 29 (BALANCE 서사판 6). 봇은 금속이 늘수록 폭풍 앞 장갑 65.6 → 96.4개 · 5장 깔끔 0.
+        /// </summary>
+        public static bool HumanShelter = true;
+        private readonly Dictionary<ModuleInstance, int> _occupants = new Dictionary<ModuleInstance, int>();
+        private readonly HashSet<ModuleInstance> _riskHomes = new HashSet<ModuleInstance>();
+        private readonly HashSet<ModuleInstance> _seen = new HashSet<ModuleInstance>();
+
+        /// <returns>차폐실 쪽이 맡음 (장갑 건너뜀).</returns>
+        private bool PrepareShelters(ChapterData chapter, bool warning)
+        {
+            if (!HumanShelter || _a.Shelter == null || _bot == null || _sim.CheckBuildable(_a.Shelter) != PlacementResult.Valid)
+                return false;
+            var roster = _sim.Residents;
+            var radiation = _sim.Radiation;
+            float comfort = radiation.Comfort;
+            float scale = chapter.Climax.StormSpaceMultiplier / Mathf.Max(1f, radiation.SpaceMultiplier);
+            float heatLimit = _sim.Balance.HomeHeatComfort;
+            _occupants.Clear();
+            foreach (var r in roster.Residents)
+                if (r.Home != null)
+                    _occupants[r.Home] = (_occupants.TryGetValue(r.Home, out int n) ? n : 0) + 1;
+            _riskHomes.Clear();
+            int atRisk = 0, spareSafe = 0;
+            foreach (var home in roster.Homes)
+            {
+                int occupied = _occupants.TryGetValue(home, out int o) ? o : 0;
+                bool hot = _sim.Heat.HeatOf(home) * chapter.Climax.StormHeatOutput > heatLimit;
+                bool radiated = radiation.SpaceLevel(radiation.LayersOf(home)) * scale - ShieldAround(home) > comfort;
+                if (hot || radiated)
+                {
+                    atRisk += occupied;
+                    _riskHomes.Add(home);
+                }
+                else
+                    spareSafe += Mathf.Max(0, roster.GetCapacity(home) - occupied);
+            }
+            int shelter = 0;
+            foreach (var m in _sim.Grid.Modules)
+                if (m.Data != null)
+                    shelter += m.Data.ShelterCapacity; // 짓는 중인 것도 셈 (또 짓지 않게)
+            if (atRisk + StormHousingMargin <= spareSafe + shelter)
+                return true;
+            // 준비 동안은 금속이 넉넉하고 자동 정비가 보호선 대기가 아닐 때만 (다른 건설과 같은 멈춤 — 1차 측정 시드 3이 5장 시작에 차폐실 15기로 금속을 비워 산소 바닥 1번)
+            if (!_sim.CanAfford(_a.Shelter)
+                || (!warning && (_sim.Resources.GetStock(ResourceType.Metal) < _sim.Resources.GetCapacity(ResourceType.Metal) * StormEarlyMetalRatio
+                                 || (AutomationOn && _sim.Automation.WaitingForReserve))))
+                return true; // 모음
+            if (_bot.TryBuild(_a.Shelter, ShelterScore))
+                _stats.PrepShelters++;
+            return true;
+        }
+
+        /// <summary>맞닿은 가동 중 모듈의 방사선 차폐 합 (차폐실 · 차폐벽 3, 장갑 1 …).</summary>
+        private float ShieldAround(ModuleInstance home)
+        {
+            _seen.Clear();
+            float sum = 0f;
+            foreach (var c in home.Cells)
+                foreach (var d in GridDirections.Faces)
+                    if (_sim.Grid.TryGetModule(c + d, out var m) && m != home && m.Data != null && m.Data.RadiationRemoval > 0f
+                        && _sim.Connectivity.IsActive(m) && _seen.Add(m))
+                        sum += m.Data.RadiationRemoval;
+            return sum;
+        }
+
+        /// <summary>차폐실 자리 점수: 맞닿는 힘들 집의 주민 수 (집마다 한 번).</summary>
+        private float ShelterScore(IReadOnlyList<Vector3Int> cells)
+        {
+            _seen.Clear();
+            int residents = 0;
+            foreach (var c in cells)
+                foreach (var d in GridDirections.Faces)
+                    if (_sim.Grid.TryGetModule(c + d, out var m) && _riskHomes.Contains(m) && _seen.Add(m))
+                        residents += _occupants.TryGetValue(m, out int n) ? n : 0;
+            return residents * 30f;
         }
 
         /// <summary>
@@ -879,6 +970,12 @@ namespace SpaceStation.Editor.Balance
             if (_powerShortFor < PowerShortSeconds || _now < _nextPowerBuild)
                 return;
             _nextPowerBuild = _now + PowerBuildInterval;
+            // 밤에 모자라고 봇 계산으로도 밤 부족이 크면 핵융합로 (태양광은 밤에 안 도움 — 시드 3 5장: 밤 부족 130 · 효율 0.5 ~ 0.65로 산소 바닥)
+            if (r.SolarMultiplier < 0.999f && _a.Fusion != null && bot.NightDeficit >= _persona.FusionNightDeficit && bot.TryBuild(_a.Fusion))
+            {
+                _stats.PowerBarFusion++;
+                return;
+            }
             if (bot.TryBuild(_a.Solar))
                 _stats.PowerBarSolar++;
         }
@@ -1515,7 +1612,7 @@ namespace SpaceStation.Editor.Balance
                     sb.AppendLine($"    위기 중 운석 {meteors}개 · 막음 {blocked + armorHits} ({(blocked + armorHits) * 100f / meteors:0}%) = 실드 · 포탑 · 면역 {blocked} + 장갑 격벽이 대신 맞음 {armorHits}"
                                   + (showerInWarning > 0 ? $" · 위기 예고 중 평소 유성우 {showerInWarning}판" : ""));
             }
-            int accepted = 0, partial = 0, refused = 0, offered = 0, boarded = 0, prepHousing = 0, prepDefense = 0, prepBand = 0, prepStorm = 0, prepRadiators = 0;
+            int accepted = 0, partial = 0, refused = 0, offered = 0, boarded = 0, prepHousing = 0, prepDefense = 0, prepBand = 0, prepStorm = 0, prepRadiators = 0, prepShelters = 0;
             var probe = new List<float>();
             var policy = new List<float>();
             foreach (var x in all)
@@ -1524,6 +1621,7 @@ namespace SpaceStation.Editor.Balance
                 prepDefense += x.PrepDefense;
                 prepBand += x.PrepBand;
                 prepStorm += x.PrepStorm;
+                prepShelters += x.PrepShelters;
                 prepRadiators += x.PrepRadiators;
                 accepted += x.Accepted;
                 partial += x.Partial;
@@ -1550,10 +1648,12 @@ namespace SpaceStation.Editor.Balance
             var firstLab = new List<float>();
             var automation = new List<float>();
             var powerBar = new List<float>();
+            var powerBarFusion = new List<float>();
             var lifeFirst = new List<float>();
             foreach (var x in all)
             {
                 powerBar.Add(x.PowerBarSolar);
+                powerBarFusion.Add(x.PowerBarFusion);
                 lifeFirst.Add(x.LifeFirstBuilds);
                 if (!float.IsNaN(x.FirstLab))
                     firstLab.Add(x.FirstLab);
@@ -1562,7 +1662,7 @@ namespace SpaceStation.Editor.Balance
             }
             sb.AppendLine($"정비 자동화 (12-05 사람처럼, 판 시작부터 분): 봇이 지은 첫 연구소 {Spread(firstLab)} · {firstLab.Count}판 / 정비 자동화 열림 {Spread(automation)} · {automation.Count}판");
             if (CampaignBotExtension.HumanPowerBar)
-                sb.AppendLine($"전력 막대 (12-05 사람처럼): 실제 전력이 모자라 더 지은 태양광 (판마다) {Spread(powerBar, minutes: false)}");
+                sb.AppendLine($"전력 막대 (12-05 사람처럼): 실제 전력이 모자라 더 지은 태양광 (판마다) {Spread(powerBar, minutes: false)} · 밤 부족이 커서 핵융합로 {Spread(powerBarFusion, minutes: false)}");
             if (CampaignBotExtension.HumanLifeFirst)
                 sb.AppendLine($"생명 유지 먼저 (12-05 사람처럼): 보호선 대기 중 지은 산소 · 물 · 식량 생산 모듈 (판마다) {Spread(lifeFirst, minutes: false)}");
             if (all.Count > 0)
@@ -1590,7 +1690,7 @@ namespace SpaceStation.Editor.Balance
                               + $" · 침입 드론 끔 {cleared} / 놓침 {missed} · 포수 명중 {hits} (앉은 몫 {CampaignBotExtension.GunnerShare * 100f:0}% · 명중 {CampaignBotExtension.GunnerHit * 100f:0}%)"
                               + $" · 비장의 카드 방패 {shield}판 / 포격 {strike}판 (쓴 판 {used}) · 선택 목표 '우호' {friendly}판 · '함대 막아 냄' {held}판");
             if (CampaignBotExtension.Prepare && all.Count > 0)
-                sb.AppendLine($"위기 대비로 지음 (판 평균): 이민선 앞 거주 {prepHousing / (float)all.Count:0.0} · 유성우 방향 실드 · 포탑 {prepDefense / (float)all.Count:0.0} · 파편 띠 앞 여유 {prepBand / (float)all.Count:0.0} · 항성 폭풍 앞 장갑 {prepStorm / (float)all.Count:0.0} · 방열판 {prepRadiators / (float)all.Count:0.0}");
+                sb.AppendLine($"위기 대비로 지음 (판 평균): 이민선 앞 거주 {prepHousing / (float)all.Count:0.0} · 유성우 방향 실드 · 포탑 {prepDefense / (float)all.Count:0.0} · 파편 띠 앞 여유 {prepBand / (float)all.Count:0.0} · 항성 폭풍 앞 장갑 {prepStorm / (float)all.Count:0.0} · 차폐실 {prepShelters / (float)all.Count:0.0} · 방열판 {prepRadiators / (float)all.Count:0.0}");
             sb.Append("기록 연구 최종 단계 평균 (공통 요약의 연구 줄 대신):");
             for (int i = 0; i < assets.Research.Count; i++)
             {
