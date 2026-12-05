@@ -127,28 +127,31 @@ def smooth_all(o, deg=35.0):
 
 # ---------------- 꽃잎 (외형 _SpPetal 식 그대로, 외형 단위로 계산 → × 8) ----------------
 class Petal:
-    def __init__(s, a, r0, L, W, t0, t1, curl, y0, thick, wpow=0.75, taper=0.55):
+    def __init__(s, a, r0, L, W, t0, t1, curl, y0, thick, wpow=0.75, taper=0.55, curl_tip=0.0, curl_root=None):
         s.a = a
         s.d = Vector((math.cos(a), 0.0, math.sin(a))); s.side = Vector((-math.sin(a), 0.0, math.cos(a)))
         s.r0, s.L, s.W, s.t0, s.t1, s.curl, s.y0, s.thick, s.wpow, s.taper = r0, L, W, math.radians(t0), math.radians(t1), curl, y0, thick, wpow, taper
-        s.dish = None                               # (가운데 x, z, 안 반지름, 바깥 반지름, 마루 윗면) — 끝 마루 자리 꽃잎 면을 낮춤
+        s.curl_tip = curl_tip                        # 끝으로 갈수록 말림을 줄임 (빛 꽃잎 끝이 칸 천장 19.95를 넘었음 — 내부만)
+        s.curl_root = curl_root                      # (u0, u1) — 밑동 쪽 말림을 0에서 키움 (정원 꽃잎: 홀 안에서 가장자리가 0.8 m 말려 올라가 홀 → 정원 들머리를 V자로 막았음)
+        s.flats = []                                # (가운데 x, z, 안 반지름, 바깥 반지름, 목표 높이, "down" | "level") — 끝 마루 자리 접시 (낮추기만) · 동물 빈터 (수평으로 고름)
     def dy(s, p):
-        if s.dish is None:
-            return 0.0
-        x, z, r_in, r_out, yt = s.dish
-        d = math.hypot(p.x - x, p.z - z)
-        if d >= r_out:
-            return 0.0
-        f = 1.0 if d <= r_in else 1.0 - sstep(r_in, r_out, d)
-        return f * max(0.0, p.y - (yt - 0.03))
+        out = 0.0
+        for (x, z, r_in, r_out, yt, mode) in s.flats:
+            d = math.hypot(p.x - x, p.z - z)
+            if d >= r_out:
+                continue
+            f = 1.0 if d <= r_in else 1.0 - sstep(r_in, r_out, d)
+            out += -f * max(0.0, p.y - yt) if mode == "down" else f * (yt - p.y)
+        return out
     def width(s, u):
         return max(0.003, s.W * (max(0.0, math.sin(math.pi * min(u * 1.05, 1.0))) ** s.wpow) * (1 - 0.15 * u))
     def P(s, u, v):
         w = s.width(u); t = s.t0 + (s.t1 - s.t0) * u; L = s.L * u
-        e = s.d * (s.r0 + L * math.cos(t)) + UP * (s.y0 + L * math.sin(t)) + s.side * (v * w) + UP * (s.curl * v * v) - s.d * (s.curl * 0.6 * v * v)
+        cu = s.curl * (1.0 - s.curl_tip * u * u) * (sstep(s.curl_root[0], s.curl_root[1], u) if s.curl_root else 1.0)
+        e = s.d * (s.r0 + L * math.cos(t)) + UP * (s.y0 + L * math.sin(t)) + s.side * (v * w) + UP * (cu * v * v) - s.d * (cu * 0.6 * v * v)
         p = Vector((CX + e.x * S, e.y * S + LIFT, CZ + e.z * S))
-        if s.dish is not None:
-            p.y -= s.dy(p)
+        if s.flats:
+            p.y += s.dy(p)
         return p
     def N(s, u, v):
         e = 1e-3
@@ -210,7 +213,7 @@ def pod_r(y):
             return r0 + (r1 - r0) * (y - y0) / (y1 - y0)
     return 0.0
 
-def u_exit(pt, m=0.12):
+def u_exit(pt, m=-0.08):
     # 씨방 밖으로 나오는 u (그 안쪽 밑동은 씨방 속이라 만들지 않음)
     for i in range(400):
         u = i / 400
@@ -222,11 +225,11 @@ def u_exit(pt, m=0.12):
 # 정원 꽃잎 넷 (오른쪽 미로 · 뒤 숲 · 왼쪽 궤도 도시 · 앞 별꽃 밭) — 외형 (0.55, 1.86, 0.98, 2, 22, 0.1, 0.12, 0.06)에서 기울기 22 → 12°
 GARDEN = {}
 for _nm, _a in (("right", 0.0), ("back", math.pi / 2), ("left", math.pi), ("front", -math.pi / 2)):
-    GARDEN[_nm] = Petal(_a, 0.55, 1.86, 0.98, 2, 12, 0.1, 0.12, 0.06)
+    GARDEN[_nm] = Petal(_a, 0.55, 1.86, 0.98, 2, 12, 0.1, 0.12, 0.06, curl_root=(0.2, 0.42))
 TERRACE_U = 0.8                                    # 빛 장치 마루 (꽃잎 끝 가까이)
-DIAG = [Petal(math.radians(45 + 90 * q), 0.38, 2.3, 0.9, 20, 55, 0.22, 0.4, 0.05) for q in range(4)]
-MID = [Petal(math.radians(22.5 + 45 * q), 0.36, 2.05, 0.55, 38, 70, 0.12, 0.43, 0.04) for q in range(8)]
-INNER = [Petal(math.radians(15 + 60 * q), 0.22, 1.85, 0.42, 55, 80, 0.07, 0.25, 0.035) for q in range(6)]
+DIAG = [Petal(math.radians(45 + 90 * q), 0.38, 2.3, 0.9, 20, 55, 0.22, 0.34, 0.05, curl_tip=0.5) for q in range(4)]
+MID = [Petal(math.radians(22.5 + 45 * q), 0.36, 2.05, 0.55, 38, 70, 0.12, 0.43, 0.04, curl_tip=0.5) for q in range(8)]
+INNER = [Petal(math.radians(15 + 60 * q), 0.22, 1.85, 0.42, 55, 80, 0.07, 0.25, 0.035, curl_tip=0.5) for q in range(6)]
 
 # ---------------- 땅 · 연못 · 물가 테 ----------------
 def ground(ps, low, water):
@@ -283,7 +286,8 @@ def ground(ps, low, water):
 
 def lake_hit(hits):
     # 물 막이 (보이지 않는 벽 — 연못에 빠지면 못 나옴, 둑 0.47 m): 물가 테 안쪽 고리 + 북 둘레는 홀 난간이 막음
-    hits.append(lathe_loop("SP_LakeHit", CX, CZ, [(RIM_R0 - 0.2, WATER - 0.4), (RIM_R0 - 0.08, WATER - 0.4), (RIM_R0 - 0.08, WATER + 1.2), (RIM_R0 - 0.2, WATER + 1.2)], "Evo2Sky", segs=96))
+    gap = math.degrees(1.05 / RIM_R0)                                   # 선착장 입구 (반폭 0.95 + 여유) — 선착장은 양옆 · 끝 난간이 막음
+    hits.append(sector("SP_LakeHit", CX, CZ, RIM_R0 - 0.2, RIM_R0 - 0.08, DOCK_A + gap, DOCK_A - gap + 360.0, WATER - 0.4, WATER + 1.2, "Evo2Sky", steps=96))
 
 # ---------------- 북 · 홀 · 씨방 ----------------
 def arch_pts(w, h, n=12):
@@ -414,11 +418,11 @@ def railing(B, line, floor_of, spacing=2.0, step=0.4, posts=True):
 # ---------------- 정원 꽃잎 · 빛 꽃잎 ----------------
 def petals(ps, pet, soft):
     for nm, pt in GARDEN.items():
-        ps.append(petal_solid("SP_Garden_" + nm, pt, "Evo4Lawn", "Evo4Wall", 34, 18))
+        ps.append(petal_solid("SP_Garden_" + nm, pt, "Evo4Lawn", "Evo4Wall", 48, 18))
     Bp = Batch()
     for pt in GARDEN.values():
         petal_rims(Bp, pt, "Evo4Trim", 0.09, 34)
-    soft.extend(Bp.objects("SP_GardenRim"))
+    pet.extend(Bp.objects("SP_GardenRim"))                              # 충돌 없음 (울타리 = 가장자리 난간) — 홀 안 밑동 테가 들머리를 막았음
     B = Batch()
     for pt in DIAG:
         u0 = u_exit(pt)
@@ -433,6 +437,24 @@ def petals(ps, pet, soft):
         membrane(B, pt, "Evo4Petal", 22, 8, u0)
         petal_rims(B, pt, "Evo4Trim", 0.04, 14, max(u0, 0.32), 1.0)
     pet.extend(B.objects("SP_LightPetal"))
+
+def hall_gap_rails(B):
+    # 홀 가장자리 이음 난간 (다리 난간 끝 ↔ 정원 가장자리 난간 시작 사이 — 연못으로 떨어지는 틈 0.3 ~ 0.9 m를 막음)
+    for deg in BRIDGE_A:
+        a = math.radians(deg); d = Vector((math.cos(a), 0, math.sin(a))); sd = Vector((-d.z, 0, d.x))
+        for s_ in (-1, 1):
+            start = Vector((CX, 0, CZ)) + d * (DRUM_R + 0.2) + sd * s_ * (BR_HW - 0.08)
+            start.y = HALL_Y + RAIL_H
+            # 그 쪽 정원 = 다리 각 ± 45°
+            nm = {0: "right", 90: "back", 180: "left", 270: "front"}[int(round((deg + s_ * 45.0) % 360.0)) % 360]
+            pt = GARDEN[nm]
+            v = 0.9 if (pt.side.dot(d) > 0) else -0.9
+            end, _ = pt.top(0.22, v)
+            end = end + UP * RAIL_H
+            mid = (start + end) / 2
+            mid_r = (Vector((mid.x - CX, 0, mid.z - CZ))).length
+            mid = Vector((CX, 0, CZ)) + Vector((mid.x - CX, 0, mid.z - CZ)).normalized() * max(mid_r, DRUM_R + 0.05) + UP * mid.y
+            railing(B, [start, mid, end], lambda p_: HALL_Y, 0.9)
 
 def garden_rails(B):
     # 정원 가장자리 난간 (v = ±0.9, 홀 테 밖 u 0.22 ~ 끝, 끝에서 이어짐)
@@ -490,7 +512,7 @@ def crystal(cry, ps, fx, arms):
         Wc = Vector((CX, H(2.95), CZ)) + dq * 0.66 * S
         a_ = f.cross(UP).normalized(); b_ = f.cross(a_)
         bm = bmesh.new()
-        tip_o = bm.verts.new(tuple(Wc + f * 0.72 * S)); tip_i = bm.verts.new(tuple(Wc - f * 3.82))
+        tip_o = bm.verts.new(tuple(Wc + f * 0.72 * S)); tip_i = bm.verts.new(tuple(Wc - f * 4.15))   # 안 끝 = 수정 구슬 속 · 관 밖 (r 1.12)
         rg = [bm.verts.new(tuple(Wc + (a_ * math.cos(k * math.pi / 3) + b_ * math.sin(k * math.pi / 3)) * 0.14 * S)) for k in range(6)]
         for k in range(6):
             kk = (k + 1) % 6
@@ -583,7 +605,7 @@ def deck(ps, glass, fx, sun):
     ps.extend(B.objects("SP_DeckTrim"))
     glass.extend(G.objects("SP_DeckGlass"))
     # 관 꼭대기 은빛 왕관 + 해를 받치는 목
-    ps.append(lathe_loop("SP_TubeCrown", CX, CZ, [(TUBE_R - 0.05, DECK_Y + 2.62), (TUBE_R + 0.22, DECK_Y + 2.62), (TUBE_R + 0.22, DECK_Y + 2.74), (TUBE_R - 0.05, DECK_Y + 2.74)], "Evo4Trim", segs=48))
+    ps.append(lathe("SP_TubeCrown", CX, CZ, [(0.0, DECK_Y + 2.62), (TUBE_R + 0.22, DECK_Y + 2.62), (TUBE_R + 0.22, DECK_Y + 2.74), (0.0, DECK_Y + 2.74)], "Evo4Trim", segs=48, smooth=False))
     ps.append(lathe("SP_SunStem", CX, CZ, [(0.0, DECK_Y + 2.72), (0.55, DECK_Y + 2.72), (0.42, SUN_C.y - SUN_R + 0.2), (0.0, SUN_C.y - SUN_R + 0.25)], "Evo4Trim", segs=24, smooth=False))
     sun.append(sphere("SP_Sun", tuple(SUN_C), SUN_R, "Evo4Sun", segs=48, rings=24))
 
@@ -708,7 +730,7 @@ def petal_path(B, pt, u0, u1, m0=0.0, hw=0.8, seed=0):
         c, n = garden_center(pt, u, m0)
         t = (pts[i + 1] - pts[i]).normalized()
         return c, n.cross(t).normalized(), n
-    flag_band(B, "Evo4Stone", cf, L[-1], hw, seed=seed)
+    flag_band(B, "Evo4Stone", cf, L[-1], hw, seed=seed, th=0.045)
     for u in us[::6]:
         c, n = garden_center(pt, u, m0)
         block(c.x, c.z, hw + 0.35, c.y - 0.3, c.y + 2.2)
@@ -759,7 +781,7 @@ def dish_flower(ps, Fx, L, base, s, aim):
     # 빛 모으는 꽃 = 작은 집광 접시 (깊게 오목한 은빛 포물면을 수정 쪽으로 기울임 + 초점의 금빛 봉오리를 가는 팔 셋이 받침) — 항성 발전망 외형 접시 꽃
     h = 0.95 * s
     top = base + UP * h
-    L.tube("Evo4Stem", [tuple(base - UP * 0.04), tuple(base + UP * h * 0.6), tuple(top - UP * 0.02)], 0.024 * s, segs=5)
+    ps.append(tube("SP_DishStem", [tuple(base - UP * 0.04), tuple(base + UP * h * 0.6), tuple(top + UP * 0.03)], 0.024 * s, "Evo4Trim", segs=6))   # 접시 받침 (몸체 — 잎 조각에 두면 접시가 떠 보임)
     n = (aim - top).normalized()
     n = (n + UP * 0.6).normalized()
     a_ = n.cross(UP).normalized(); b_ = n.cross(a_)
@@ -796,7 +818,7 @@ def garden_front(ps, low, fxl, leaves):
     # 앞: 항성 발전망 별꽃 밭 — 가운데 판석 길 + 양옆 별꽃 · 빛 접시 꽃
     pt = GARDEN["front"]; rr = random.Random(41)
     Bl = Batch(); Bf = Batch(); Bs = Batch()
-    petal_path(Bs, pt, 0.1, TERRACE_U - 2.1 / (pt.L * S) + 0.005, 0.0, 0.75, seed=11)
+    petal_path(Bs, pt, 0.16, TERRACE_U - 2.35 / (pt.L * S), 0.0, 0.75, seed=11)
     aim = Vector((CX, H(2.95), CZ))
     n_star = n_dish = 0
     for _ in range(900):
@@ -808,7 +830,7 @@ def garden_front(ps, low, fxl, leaves):
         if not free(c.x, c.z, 0.35, c.y, c.y + 1.2):
             continue
         if n_dish < 8 and rr.random() < 0.2:
-            if not free(c.x, c.z, 0.55, c.y, c.y + 1.5):
+            if not free(c.x, c.z, 0.75, c.y, c.y + 1.5):
                 continue
             dish_flower(ps, Bf, Bl, c, rr.uniform(0.9, 1.1), aim); n_dish += 1; block(c.x, c.z, 0.6, c.y - 0.2, c.y + 1.6)
         elif n_star < 40:
@@ -816,15 +838,48 @@ def garden_front(ps, low, fxl, leaves):
     print("FRONT stars", n_star, "dishes", n_dish)
     low.extend(Bs.objects("SP_FrontPath")); leaves.extend(Bl.objects("SP_FrontLeaf")); fxl.extend(Bf.objects("SP_FrontFx"))
 
+def h_window(out, body, prefix, x, y0, z0, ww, wh, glass_m="Evo2Window", frame_m="Evo4Trim", depth=0.05):
+    # evo2_wall_window 틀 + 같은 평면 비킴 (틀 안쪽 면 = 창 자리 옆벽이었음 — 구멍을 4 mm 넓혀 틀이 구멍 가장자리를 덮음)
+    cut(body, box(prefix + "WinCut", x - ww / 2 - 0.004, x + ww / 2 + 0.004, y0 - 0.004, y0 + wh + 0.004, z0 - depth, z0 + 0.2, "Evo3Pearl"))
+    out.append(box(prefix + "WinGlass", x - ww / 2, x + ww / 2, y0, y0 + wh, z0 - depth - 0.01, z0 - depth + 0.006, glass_m))
+    out.append(box(prefix + "WinBar", x - 0.016, x + 0.016, y0, y0 + wh, z0 - depth + 0.002, z0 - depth + 0.025, frame_m))
+    out.append(box(prefix + "WinBar", x - ww / 2 + 0.002, x + ww / 2 - 0.002, y0 + wh * 0.5 - 0.016, y0 + wh * 0.5 + 0.016, z0 - depth + 0.003, z0 - depth + 0.024, frame_m))
+    for (a0_, a1_, b0_, b1_) in ((-ww / 2 - 0.05, ww / 2 + 0.05, wh, wh + 0.05), (-ww / 2 - 0.05, -ww / 2, -0.01, wh + 0.01), (ww / 2, ww / 2 + 0.05, -0.01, wh + 0.01)):
+        out.append(box(prefix + "WinFrame", x + a0_, x + a1_, y0 + b0_, y0 + b1_, z0 - 0.01, z0 + 0.015, frame_m))
+    out.append(box(prefix + "WinSill", x - ww / 2 - 0.08, x + ww / 2 + 0.08, y0 - 0.05, y0 - 0.001, z0 - 0.012, z0 + 0.07, frame_m))
+
+def h_door(out, body, prefix, x, y0, z0, dw, dh, door_m="Evo3Door", frame_m="Evo4Trim", depth=0.06):
+    # evo2_wall_door 틀 + 같은 평면 비킴 (경첩이 문짝 옆면과 같은 면이었음)
+    cut(body, box(prefix + "DoorCut", x - dw / 2 - 0.005, x + dw / 2 + 0.005, y0 - 0.05, y0 + dh + 0.005, z0 - depth - 0.01, z0 + 0.2, "Evo3Pearl"))
+    zf = z0 - depth + 0.045
+    out.append(box(prefix + "DoorLeaf", x - dw / 2 + 0.004, x + dw / 2 - 0.004, y0 + 0.003, y0 + dh - 0.004, z0 - depth - 0.005, zf, door_m))
+    gw, gh, gy = dw * 0.46, min(0.3, dh * 0.2), y0 + dh - 0.3
+    out.append(box(prefix + "DoorGlass", x - gw / 2, x + gw / 2, gy - gh / 2, gy + gh / 2, zf - 0.01, zf + 0.004, "Evo2Window"))
+    for (a0_, a1_, b0_, b1_) in ((-gw / 2 - 0.03, gw / 2 + 0.03, gh / 2, gh / 2 + 0.03), (-gw / 2 - 0.03, gw / 2 + 0.03, -gh / 2 - 0.03, -gh / 2),
+                                 (-gw / 2 - 0.03, -gw / 2, -gh / 2 - 0.01, gh / 2 + 0.01), (gw / 2, gw / 2 + 0.03, -gh / 2 - 0.01, gh / 2 + 0.01)):
+        out.append(box(prefix + "DoorGlassRim", x + a0_, x + a1_, gy + b0_, gy + b1_, zf - 0.005, zf + 0.012, frame_m))
+    p_lo, p_hi = y0 + 0.12, gy - gh / 2 - 0.1
+    for s_ in (-1, 1):
+        out.append(box(prefix + "DoorPanel", x + s_ * dw * 0.22 - dw * 0.17, x + s_ * dw * 0.22 + dw * 0.17, p_lo, p_hi, zf - 0.005, zf + 0.012, door_m))
+    kx = x + dw / 2 - 0.09; ky = y0 + min(0.95, dh * 0.5)
+    out.append(box(prefix + "DoorKnobPlate", kx - 0.02, kx + 0.02, ky - 0.08, ky + 0.08, zf - 0.003, zf + 0.008, frame_m))
+    out.append(pipe(prefix + "DoorKnobNeck", (kx, ky, zf), (kx, ky, zf + 0.04), 0.01, frame_m, segs=8))
+    out.append(sphere(prefix + "DoorKnob", (kx, ky, zf + 0.05), 0.024, frame_m, segs=10, rings=6))
+    for yy in (y0 + 0.25, y0 + dh - 0.25):
+        out.append(box(prefix + "DoorHinge", x - dw / 2 + 0.008, x - dw / 2 + 0.04, yy - 0.06, yy + 0.06, zf - 0.003, zf + 0.006, frame_m))
+    for s_ in (-1, 1):
+        out.append(box(prefix + "DoorJamb", x + s_ * (dw / 2 + 0.03) - 0.03, x + s_ * (dw / 2 + 0.03) + 0.03, y0 - 0.005, y0 + dh + 0.06, z0 - 0.02, z0 + 0.02, frame_m))
+    out.append(box(prefix + "DoorHead", x - dw / 2 - 0.09, x + dw / 2 + 0.09, y0 + dh, y0 + dh + 0.07, z0 - 0.02, z0 + 0.03, frame_m))
+
 def house(ps, fx, c, yaw_deg, w=2.8, d=2.8, hw=2.4):
     # 궤도 도시 집 (밝은 진주 벽 + 남보라 네모뿔 지붕 · 은빛 꼭지 별 + 앞 문 · 창 둘 — 문간 · 창 자리를 판 벽, 체크리스트 96 · 115)
     #  c = 앞면 가운데 아래 꽃잎 윗면, 받침 = 꽃잎 속까지 내린 판석 받침 (비탈에서 평평). 원점에 지은 뒤 돌려 옮김 (앞 = +z → yaw)
     loc = []
     y0 = c.y + 0.12
     body = box("SP_HouseBody", -w / 2, w / 2, y0 - 0.02, y0 + hw, -d, 0.0, "Evo3Pearl")
-    evo2_wall_door(loc, body, "SP_H", 0.0, y0, 0.0, 0.95, 2.05, door_m="Evo3Door", frame_m="Evo4Trim")
+    h_door(loc, body, "SP_H", 0.0, y0, 0.0, 0.95, 2.05)
     for xs in (-0.95, 0.95):
-        evo2_wall_window(loc, body, "SP_H", xs, y0 + 1.0, 0.0, 0.5, 0.8, glass_m="Evo2Window", frame_m="Evo4Trim")
+        h_window(loc, body, "SP_H", xs, y0 + 1.0, 0.0, 0.5, 0.8)
     loc.append(body)
     loc.append(box("SP_HouseBase", -w / 2 - 0.2, w / 2 + 0.2, y0 - 1.4, y0, -d - 0.2, 0.25, "Evo4Stone"))
     loc.append(box("SP_HouseEave", -w / 2 - 0.12, w / 2 + 0.12, y0 + hw - 0.02, y0 + hw + 0.1, -d - 0.12, 0.12, "Evo4Trim"))
@@ -850,7 +905,7 @@ def garden_left(ps, low, fxl, leaves, canal):
     u0, u1 = 0.14, 0.7
     Bs = Batch(); Bt = Batch()
     for s_ in (-1, 1):
-        petal_path(Bs, pt, 0.1, TERRACE_U - 2.1 / (pt.L * S) + 0.005, s_ * 1.75, 0.55, seed=21 + s_)
+        petal_path(Bs, pt, 0.16, TERRACE_U - 2.35 / (pt.L * S), s_ * 1.75, 0.55, seed=21 + s_)
     bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap")
     N_ = 60; rows = []; acc = 0.0; prev = None; S_ = []
     for i in range(N_ + 1):
@@ -887,11 +942,12 @@ def garden_back(ps, low, fxl, leaves):
     # 뒤: 바이오스피어 숲 — 가운데 길 + 양옆 나무 (Unity 식물 모델 자리) · 덤불 + 길 위 달무지개 아치 (Unity SoftRainbow)
     pt = GARDEN["back"]; rr = random.Random(43)
     Bs = Batch(); Bl = Batch()
-    petal_path(Bs, pt, 0.1, TERRACE_U - 2.1 / (pt.L * S) + 0.005, 0.0, 0.75, seed=31)
-    for (uu, m_, kind, sc) in ((0.3, -3.2, "Blossom", 0.85), (0.38, 3.4, "Tree", 0.8), (0.46, -3.9, "Tree", 0.9), (0.54, 3.1, "Blossom", 0.8),
-                               (0.62, -3.0, "Blossom", 0.75), (0.66, 4.0, "Tree", 0.75), (0.26, 4.2, "Blossom", 0.7), (0.5, -5.6, "Pine", 0.7)):
+    petal_path(Bs, pt, 0.16, TERRACE_U - 2.35 / (pt.L * S), 0.0, 0.75, seed=31)
+    for (uu, m_, kind, sc) in ((0.3, -3.2, "Blossom", 0.85), (0.38, 3.4, "Blossom", 0.8), (0.6, -4.3, "Blossom", 0.9), (0.54, 3.1, "Blossom", 0.8),
+                               (0.62, -3.0, "Blossom", 0.75), (0.66, 4.0, "Blossom", 0.75), (0.26, 4.2, "Blossom", 0.7)):
         c, n = garden_center(pt, uu, m_)
-        yb = min(garden_center(pt, uu, m_ + dm)[0].y for dm in (-0.5, 0.0, 0.5)) - 0.05
+        du = 0.8 / (pt.L * S)
+        yb = min(garden_center(pt, uu + du * math.cos(a_), m_ + 0.8 * math.sin(a_))[0].y for a_ in [k_ * math.pi / 8 for k_ in range(16)] + [0.0]) - 0.06
         PLANTS.append((kind, round(c.x, 3), round(yb, 3), round(c.z, 3), sc))
         block(c.x, c.z, 1.1 * sc * 1.6, yb - 0.3, yb + 5.0)
     for _ in range(26):
@@ -946,61 +1002,58 @@ def garden_right(ps, low, fxl, leaves):
     # 오른쪽: AI 중추 생울타리 미로 (칸 넷 × 셋, 보랏빛 길 = 풀이 길)
     pt = GARDEN["right"]
     Bh = Batch(); Bs = Batch(); Bp = Batch()
-    U0, U1 = 0.2, 0.68
-    us = [U0 + (U1 - U0) * i / 4 for i in range(5)]
+    U0, U1 = 0.2, 0.56                                # 끝 마루 접시 (u 0.6부터 낮아짐) 앞에서 끝남, 칸 3 × 3 (길 폭 1.37 m — 걷기 1.3 m 넘게)
+    NI = 3
+    us = [U0 + (U1 - U0) * i / NI for i in range(NI + 1)]
     def m_at(u, j):
         hw_ = min(pt.half_w(u) - 1.0, 4.2)
         return -hw_ + 2 * hw_ * j / 3
     walls = []
-    for j in (0, 3):
-        for i in range(4):
+    for j in (0, 3):                                  # 양옆 바깥 벽
+        for i in range(NI):
             walls.append(((us[i], m_at(us[i], j)), (us[i + 1], m_at(us[i + 1], j))))
-    for i in (0, 4):
+    for i in (0, NI):                                 # 아래 · 위 벽 (입구 · 출구 = 가운데 칸만 열림)
         for j in range(3):
             if j == 1:
                 continue
             walls.append(((us[i], m_at(us[i], j)), (us[i], m_at(us[i], j + 1))))
-    inner = [((1, 0), (1, 1), "h"), ((2, 1), (2, 2), "h"), ((3, 0), (3, 1), "h"), ((3, 2), (3, 3), "h"),
-             ((1, 2), (2, 2), "v"), ((2, 1), (3, 1), "v"), ((0, 2), (1, 2), "v")]
-    for (a, b, kind) in inner:
-        if kind == "h":
-            i = a[0]; walls.append(((us[i], m_at(us[i], a[1])), (us[i], m_at(us[i], b[1]))))
-        else:
-            j = a[1]; walls.append(((us[a[0]], m_at(us[a[0]], j)), (us[b[0]], m_at(us[b[0]], j))))
+    # 속 벽 (가로 = 줄 경계 i의 칸 j) — 풀이 길 (0,1) → (0,0) → (1,0) → (1,1) → (1,2) → (2,2) → (2,1) → 출구, 막다른 칸 (0,2) · (2,0)
+    for (i, j) in ((1, 1), (1, 2), (2, 0), (2, 1)):
+        walls.append(((us[i], m_at(us[i], j)), (us[i], m_at(us[i], j + 1))))
     for (a, b) in walls:
         hedge_seg(Bh, pt, a, b)
         for f in (0.0, 0.5, 1.0):
             c, n = garden_center(pt, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
             block(c.x, c.z, 0.45, c.y - 0.2, c.y + 1.5)
-    pts = [(us[0] - 0.03, (m_at(us[0], 1) + m_at(us[0], 2)) / 2)]
-    for (i, j) in [(0, 1), (1, 1), (1, 2), (2, 2), (3, 2), (3, 1)]:
-        uc = (us[i] + us[min(4, i + 1)]) / 2
+    pts = [(us[0] + 0.006, (m_at(us[0], 1) + m_at(us[0], 2)) / 2)]                    # 빛 길 = 입구 벽 선 안쪽부터 (앞 판석과 겹치지 않게)
+    for (i, j) in ((0, 1), (0, 0), (1, 0), (1, 1), (1, 2), (2, 2), (2, 1)):
+        uc = (us[i] + us[i + 1]) / 2
         pts.append((uc, (m_at(uc, j) + m_at(uc, j + 1)) / 2))
-    pts.append((us[4] + 0.03, (m_at(us[4], 1) + m_at(us[4], 2)) / 2))
+    pts.append((us[NI] - 0.006, (m_at(us[NI], 1) + m_at(us[NI], 2)) / 2))
     seg_pts = []
     for (a, b) in zip(pts, pts[1:]):
         for k in range(10):
             f = k / 10
             seg_pts.append((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
     seg_pts.append(pts[-1])
+    Ls = pt.L * S                                                     # 꺾이는 곳 둥글게 (직각이면 안쪽 가장자리가 스스로 겹침 — ZFIGHT)
+    sm = relax([Vector((u_ * Ls, m_, 0.0)) for (u_, m_) in seg_pts], 10)
+    seg_pts = [(q.x / Ls, q.y) for q in sm]
     bm = Bp.bm("Evo3NeuronPurple")
     rows = []
     for k, (u, m_) in enumerate(seg_pts):
         c, n = garden_center(pt, u, m_)
-        nx_ = seg_pts[min(k + 1, len(seg_pts) - 1)] if k + 1 < len(seg_pts) else seg_pts[k - 1]
-        c2, _ = garden_center(pt, *nx_)
-        t = (c2 - c) if k + 1 < len(seg_pts) else (c - c2)
-        t.y = 0
+        ca, _ = garden_center(pt, *seg_pts[max(0, k - 1)]); cb, _ = garden_center(pt, *seg_pts[min(len(seg_pts) - 1, k + 1)])
+        t = cb - ca                                                  # 앞뒤 점 (꺾이는 곳 = 두 방향 평균)
         if t.length < 1e-6:
             t = pt.d.copy()
-        t.normalize(); sd_ = Vector((-t.z, 0, t.x))
-        rows.append([bm.verts.new(tuple(c + sd_ * x_ + n * h_)) for (x_, h_) in ((-0.22, -0.01), (0.22, -0.01), (0.22, 0.018), (-0.22, 0.018))])
+        t.normalize(); sd_ = n.cross(t).normalized()                 # 가로 = 꽃잎 면을 따라 (수평으로 잡으면 비탈에서 가장자리가 면 속에 묻힘)
+        rows.append([bm.verts.new(tuple(c + sd_ * x_ + n * h_)) for (x_, h_) in ((-0.22, -0.014), (0.22, -0.014), (0.22, 0.026), (-0.22, 0.026))])
     for A, Bv in zip(rows, rows[1:]):
         for j in range(4):
             bm.faces.new((A[j], A[(j + 1) % 4], Bv[(j + 1) % 4], Bv[j]))
     bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1])
-    petal_path(Bs, pt, 0.1, U0 - 0.02, (m_at(U0, 1) + m_at(U0, 2)) / 2, 0.75, seed=41)
-    petal_path(Bs, pt, U1 + 0.02, TERRACE_U - 2.1 / (pt.L * S) + 0.005, (m_at(U1, 1) + m_at(U1, 2)) / 2, 0.75, seed=42)
+    petal_path(Bs, pt, 0.12, U0 - 0.035, (m_at(U0, 1) + m_at(U0, 2)) / 2, 0.75, seed=41)
     ps.extend(Bh.objects("SP_Hedge")); low.extend(Bs.objects("SP_RightPath")); low.extend(Bp.objects("SP_MazeGlow"))
     g["MAZE_ROUTE"] = [tuple(round(c_, 3) for c_ in garden_center(pt, u, m_)[0]) for (u, m_) in pts]
 
@@ -1023,7 +1076,7 @@ def pond_decor(leaves, fxl):
         for k in range(rr.randint(3, 6)):
             p_ = c + Vector((rr.uniform(-1.1, 1.1), 0, rr.uniform(-1.1, 1.1)))
             rp = math.hypot(p_.x - CX, p_.z - CZ)
-            if not (DRUM_R + 0.6 < rp < RIM_R0 - 0.5) or abs(rp - LANE_R) < LANE_HW + 0.6:
+            if not (DRUM_R + 0.6 < rp < RIM_R0 - 0.5) or abs(rp - LANE_R) < LANE_HW + 0.6 or not free(p_.x, p_.z, 0.9, WATER - 0.2, WATER + 0.5):
                 continue
             k_all += 1
             s_ = rr.uniform(0.45, 0.8); yy = WATER + 0.006 + 0.0012 * (k_all % 7)
@@ -1048,7 +1101,7 @@ def pond_decor(leaves, fxl):
 def dock(ps, rails):
     # 선착장 (앞 왼쪽 물가 → 배 길 가장자리, 갑판 = 잔디 + 0.05, 은빛 기둥 · 양옆 난간 · 끝 둥근 참)
     a = math.radians(DOCK_A); d = Vector((math.cos(a), 0, math.sin(a))); sd = Vector((-d.z, 0, d.x))
-    r0, r1, hw = RIM_R1 + 1.1, LANE_R + LANE_HW + 0.15, 0.95
+    r0, r1, hw = RIM_R1 + 1.1, LANE_R + 1.12 + 1.25 + 0.28, 0.95        # 끝 둥근 참 (r1 − 1.25)이 배 테 (반지름 1.12)에서 0.28 m
     y = F + 0.05
     c0 = Vector((CX, 0, CZ))
     pts2 = [c0 + d * r0 + sd * hw, c0 + d * r1 + sd * hw]
@@ -1060,9 +1113,12 @@ def dock(ps, rails):
     for (rr_, s_) in ((r0 + 0.3, 1), (r0 + 0.3, -1), ((r0 + r1) / 2, 1), ((r0 + r1) / 2, -1), (r1, 1), (r1, -1)):
         q = c0 + d * rr_ + sd * s_ * (hw - 0.12)
         ps.append(cyl("SP_DockPost", q.x, q.z, 0.1, WATER - 0.4, y - 0.2, "Evo4Trim", segs=10))
-    for s_ in (-1, 1):
-        line = [c0 + d * (r0 + (r1 - r0 - 0.4) * i / 10) + sd * s_ * (hw - 0.08) + UP * (y + RAIL_H) for i in range(11)]
-        rails.append((line, lambda p_: y))
+    line = [c0 + d * (r0 + (r1 - r0) * i / 10) + sd * (hw - 0.08) + UP * (y + RAIL_H) for i in range(11)]
+    for k in range(1, 12):
+        t = math.pi * k / 12
+        line.append(c0 + d * (r1 - (1.25 - 0.08) * math.sin(t)) + sd * ((hw - 0.08) * math.cos(t)) + UP * (y + RAIL_H))
+    line += [c0 + d * (r0 + (r1 - r0) * i / 10) - sd * (hw - 0.08) + UP * (y + RAIL_H) for i in range(10, -1, -1)]
+    rails.append((line, lambda p_: y))                                  # 양옆 + 끝 둥근 참 = 한 줄 (배는 바라보고 F로 탐)
     ep = c0 + d * (r1 - 0.6)
     EXP.append(("Dock", round(ep.x, 3), round(y, 3), round(ep.z, 3), round(math.degrees(math.atan2(-d.x, -d.z)) % 360, 1)))
     mc = c0 + d * ((r0 + r1) / 2)
@@ -1116,7 +1172,7 @@ def lamps(ps, fxl):
         for s_ in (-1, 1):
             q = Vector((CX, F, CZ)) + d * 23.6 + sd * s_ * 1.75
             ps.append(lathe("SP_Lamp", q.x, q.z, [(0.0, F - 0.02), (0.24, F - 0.02), (0.24, F + 0.09), (0.13, F + 0.18), (0.075, F + 2.55), (0.12, F + 2.66), (0.0, F + 2.72)], "Evo4Trim", segs=16))
-            top = Vector((q.x, F + 3.0, q.z))
+            top = Vector((q.x, F + 2.92, q.z))                                   # 별 아래 꼭지 (−0.24)가 기둥 머리 속
             bm = B.bm("Evo4Star")
             for (ax, sz) in ((sd, 0.0), (d, 0.004)):
                 nrm = ax.cross(UP).normalized()
@@ -1230,6 +1286,84 @@ def lawn_decor(ps, leaves, fxl):
     print("LAWN tufts", n)
     leaves.extend(Bl.objects("SP_LawnLeaf")); fxl.extend(Bf.objects("SP_LawnFx")); ps.extend(Br.objects("SP_MoonRock"))
 
+# ================= 3부: 동물 · 위아래 장치 자리 (풀꽃보다 먼저 비움) · 주민 자리 =================
+CRITTER_AT = [("Bunny", "front", 0.35, -2.6, 60.0), ("Bunny", "front", 0.43, 2.9, 130.0), ("Deer", "back", 0.42, -2.9, 20.0), ("Fawn", "back", 0.37, -3.7, 35.0)]
+SOLE = {"Bunny": 0.004, "Deer": -0.005, "Fawn": -0.005}           # 원점 = 땅 + (모델 발바닥 가장 낮은 점이 면 속 1 cm 안, 체크리스트 171)
+GLADES = [("front", 0.35, -2.6, 0.55, 1.5), ("front", 0.43, 2.9, 0.55, 1.5), ("back", 0.4, -3.3, 1.2, 2.0)]   # 사슴 빈터 = 길 가장자리에서 2.5 m 밖 (빈터 비탈이 길 판석 밑까지 오면 꽃잎 격자 사이에서 판석이 묻힘)   # 동물 빈터 (꽃잎 · u · m · 평평한 반지름 · 바깥 반지름)
+GLADE_T = []
+TRANSIT = (34.75, F, 34.75)                         # 위아래 이동 장치 (4단계 성운 은 원판, 85 %) — 뒤 오른쪽 모서리 (문 패널 · 고리 길 밖, 체크리스트 265)
+CRITTERS = []                                       # (종류, x, y, z, 바라보는 수학 각 φ) — Unity yaw = 180 − φ (체크리스트 147)
+
+def reserve():
+    block(TRANSIT[0], TRANSIT[2], 1.4, F - 0.2, F + 3.2)
+    CRITTERS[:] = []
+    for (k, deg, face) in (("Swan", 150.0, 240.0), ("Swan", 154.5, 250.0)):   # 연못 바깥 띠 (배 길 · 다리 · 연잎 비킴)
+        p_ = P(16.45, deg, WATER)
+        CRITTERS.append((k, round(p_.x, 3), round(WATER, 3), round(p_.z, 3), face))
+        block(p_.x, p_.z, 0.75, WATER - 0.3, WATER + 1.2)
+    for (k, nm, u, m_, face) in CRITTER_AT:
+        pt = GARDEN[nm]
+        c, n = garden_center(pt, u, m_)
+        CRITTERS.append((k, round(c.x, 3), round(c.y + SOLE[k], 3), round(c.z, 3), face))
+        block(c.x, c.z, 0.75 if k == "Deer" else 0.5, c.y - 0.3, c.y + 1.6)
+    print("CRITTERS", CRITTERS)
+
+def residents():
+    # 주민 자리 (서는 자리 25 — 걸어서 닿음 · 문 · 길 · 장치 비킴, 바라보는 곳 = 수정 · 경치)
+    want = []
+    for c_deg in (-90.0, 0.0, 90.0, 180.0):                                      # 잔디 띠 (물가 테 ~ 고리 길 사이, 폭 1.5 m 넘는 곳)
+        for o in (-33.0, 33.0):
+            th = c_deg + o
+            r_in = ring_path_r(th) - 0.65
+            if r_in - RIM_R1 < 1.5:
+                continue
+            p_ = P((RIM_R1 + r_in) / 2, th, F)
+            want.append((p_.x, F, p_.z, (CX, CZ), None))
+    for (nm, u, m_) in (("front", 0.32, -2.0), ("front", 0.56, 2.3), ("left", 0.72, -3.0),
+                        ("back", 0.3, 1.7), ("back", 0.57, -1.8), ("right", 0.15, -1.9), ("right", 0.73, 2.1)):
+        c, n = garden_center(GARDEN[nm], u, m_)
+        want.append((c.x, c.y, c.z, (CX, CZ), nm))
+    for nm in ("front", "right", "back", "left"):                                 # 빛 장치 마루 옆 (경치 쪽)
+        x, z, yt = TERR[nm]; pt = GARDEN[nm]
+        q = Vector((x, yt, z)) + pt.side * 1.35 - pt.d * 0.2
+        want.append((q.x, yt, q.z, (q.x + pt.d.x * 5, q.z + pt.d.z * 5), "terrace"))
+    for s_ in (-1, 1):                                                            # 씨방 속 둥근 방
+        want.append((CX + s_ * 2.05, HALL_Y, CZ + 0.9, (CX, CZ), None))
+    for a_ in (40.0, 200.0):                                                      # 해 전망대 (유리 바닥, 바깥을 봄)
+        q = P(2.75, a_, DECK_Y)
+        want.append((q.x, DECK_Y, q.z, (CX + (q.x - CX) * 5, CZ + (q.z - CZ) * 5), None))
+    q = P(RIM_R1 + 0.9, DOCK_A + 9.0, F)                                          # 선착장 옆 물가
+    want.append((q.x, F, q.z, (CX, CZ), None))
+    n_ok = 0
+    for (x, y, z, look, gname) in want:
+        done = False
+        for (dx, dz) in [(0.0, 0.0)] + [(r_ * math.cos(math.pi * k_ / 6), r_ * math.sin(math.pi * k_ / 6)) for r_ in (0.25, 0.5) for k_ in range(12)]:
+            px, pz = x + dx, z + dz
+            if gname == "terrace":                                                # 마루 (장치 1.6 m · 서는 자리 1.5 m 밖 — 마루 전체를 막아 둔 자리)
+                if dx or dz:
+                    continue
+            elif not in_room(px, pz, 0.6) or door_zone(px, pz) or not free(px, pz, 0.38, y - 0.1, y + 1.8):
+                continue
+            yy = y
+            if gname not in (None, "terrace"):                                                  # 정원 위 = 옮긴 자리의 꽃잎 윗면 높이 (가장 가까운 (u, m))
+                pt = GARDEN[gname]; best2 = None
+                for i in range(90):
+                    u = 0.05 + 0.85 * i / 89
+                    for k_ in range(25):
+                        m_ = -6.0 + 0.5 * k_
+                        c_, _ = garden_center(pt, u, m_)
+                        d_ = math.hypot(c_.x - px, c_.z - pz)
+                        if best2 is None or d_ < best2[0]:
+                            best2 = (d_, c_.y)
+                yy = best2[1]
+            spot("Stand", px, yy, pz, math.degrees(math.atan2(look[0] - px, look[1] - pz)))
+            block(px, pz, 0.4, yy - 0.2, yy + 1.8)
+            done = True; n_ok += 1
+            break
+        if not done:
+            print("SPOT miss", round(x, 2), round(z, 2))
+    print("SPOTS_N", n_ok)
+
 # ---------------- 조립 ----------------
 def build_a():
     ps, low, fx, soft, pet, glass, water, cry, arms, sun, hits = [], [], [], [], [], [], [], [], [], [], []
@@ -1246,6 +1380,7 @@ def build_a():
     for (line, fl) in rails:
         railing(B, line, fl)
     garden_rails(B)
+    hall_gap_rails(B)
     ps.extend(B.objects("SP_Rail"))
     petals(ps, pet, soft)
     crystal(cry, ps, fx, arms)
@@ -1263,6 +1398,7 @@ def build_b(ps, low, fx, glass, leaves, canal, out):
         railing(B, line, fl, 1.6)
     ps.extend(B.objects("SP_DockRail"))
     boats(MOVERS)
+    reserve()
     lamps(ps, fx)
     garden_left(ps, low, fx, leaves, canal)
     garden_right(ps, low, fx, leaves)
@@ -1271,6 +1407,7 @@ def build_b(ps, low, fx, glass, leaves, canal, out):
     ring_path(low)
     pond_decor(leaves, fx)
     lawn_decor(ps, leaves, fx)
+    residents()
 
 SP_PREVIEW = {"Evo4Lawn": (0.05, 0.12, 0.2, 1), "Evo4Wall": (0.17, 0.14, 0.36, 1), "Evo4Deck": (0.24, 0.2, 0.44, 1), "Evo4Low": (0.06, 0.05, 0.14, 1),
               "Evo4Trim": (0.82, 0.86, 0.95, 1), "Evo4Stone": (0.72, 0.75, 0.86, 1), "Evo4Galaxy": (0.06, 0.08, 0.25, 1), "Evo4Cyan": (0.45, 0.9, 1.0, 1),
@@ -1284,16 +1421,23 @@ def run():
     for m, c in SP_PREVIEW.items():
         mat(m).diffuse_color = c
     for nm in GARDEN:
-        GARDEN[nm].dish = None
+        GARDEN[nm].flats = []
     leaves, canal, out = [], [], []
     TERR.clear()
+    GLADE_T.clear()
+    for (nm, u, m_, r_in, r_out) in GLADES:                         # 동물 빈터 = 꽃잎 가운데 면을 그 자리 높이로 수평 (비탈 5 ~ 10°에선 발 넷이 1.2 cm 안으로 닿지 않음, 체크리스트 232)
+        pt = GARDEN[nm]
+        c = pt.P(u, max(-0.98, min(0.98, m_ / pt.half_w(u))))
+        GLADE_T.append((nm, c.x, c.z, r_in, r_out, c.y))
     for nm in ("front", "right", "back", "left"):                  # 끝 마루 접시를 먼저 정함 (꽃잎 · 난간 · 길이 같은 면을 씀)
         pt = GARDEN[nm]
         c, n = pt.top(TERRACE_U, 0.0)
         near, _ = pt.top(TERRACE_U - 2.1 / (pt.L * S), 0.0)
         yt = near.y + 0.02
         TERR[nm] = (c.x, c.z, yt)
-        pt.dish = (c.x, c.z, 2.25, 3.4, yt - pt.th(TERRACE_U, 0.0) / 2 - 0.02)
+        pt.flats.append((c.x, c.z, 2.25, 3.9, yt - pt.th(TERRACE_U, 0.0) / 2 - 0.05, "down"))
+    for (nm, x, z, r_in, r_out, yt) in GLADE_T:
+        GARDEN[nm].flats.append((x, z, r_in, r_out, yt, "level"))
     parts = build_a()
     ps, low, fx, soft, pet, glass, water, cry, arms, sun, hits = parts
     build_b(ps, low, fx, glass, leaves, canal, out)
@@ -1319,6 +1463,9 @@ def run():
     g["SPOTS_OUT"], g["EXP_OUT"], g["PLANTS_OUT"] = list(SPOTS), list(EXP), list(PLANTS)
     print("EXP", EXP)
     print("PLANTS", PLANTS)
+    print("SPOTS", SPOTS)
+    print("TRANSIT", TRANSIT)
+    g["CRITTERS_OUT"] = list(CRITTERS)
     for q, o in enumerate(arms):
         o.name = "INT_%s_Arm%d" % (NAME, q); res.append(o)
     res.append(sky())

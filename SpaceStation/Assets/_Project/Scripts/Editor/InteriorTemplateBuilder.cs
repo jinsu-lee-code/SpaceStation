@@ -14,7 +14,7 @@ namespace SpaceStation.Editor
     /// "_Shell"·"_Glass" 오브젝트는 MeshCollider(걷는 면·창 막기), 나머지는 보기만.
     /// 다시 실행하면 덮어쓴다. 끝나면 Interior/Setup으로 InteriorMode에 연결.
     /// </summary>
-    public static class InteriorTemplateBuilder
+    public static partial class InteriorTemplateBuilder
     {
         private const string ModelFolder = "Assets/_Project/Art/Models/Interior/";
         private const string PrefabFolder = "Assets/_Project/Prefabs/Interior/";
@@ -162,7 +162,11 @@ namespace SpaceStation.Editor
             BuildEvoOrbitalPort();
             BuildEvoAICore();
             BuildEvoDeepSpaceComm();
+            BuildTycoonTemplates();
         }
+
+        /// <summary>판 전용 방 (타이쿤판 상징 모듈 항성 프리즘 — InteriorTemplateBuilder.StellarPrism.cs). 구현이 없는 판 (main)에서는 아무것도 안 함.</summary>
+        static partial void BuildTycoonTemplates();
 
         /// <summary>
         /// 진화 2단계 드론 정비창 "드론 라이트쇼 격납고" (3 × 2칸 2층, dd_builder — 사용자 2026-11-05 시안 1 "좋아 이대로 유니티로 옮겨줘"): 직접 체험 = 옥상 드론 쇼 관람 (<see cref="InteriorDroneShow"/>).
@@ -8000,6 +8004,9 @@ namespace SpaceStation.Editor
                 { "Evo4Cyan", AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.Evo4CyanPath) },
                 { "Evo4Star", AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.Evo2StarPath) },
                 { "Evo4Lens", AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.Evo4LensPath) },
+                // 상징 모듈 항성 프리즘 (sp4_builder, 2026-12-05 — 타이쿤판): 빛 꽃잎 막 (옅은 성운빛 양면) · 꼭대기 해 (바깥 해와 같은 빛)
+                { "Evo4Petal", AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.Evo4PetalPath) },
+                { "Evo4Sun", ModuleFxMaterials.Get("SunCore") },
             };
             for (int i = 0; i < 7; i++)
                 materials["Evo3Rainbow" + i] = ModuleFxMaterials.Get("Rainbow" + i);   // 프리즘 무지개 고리 일곱 (바깥과 같은 빛 물결)

@@ -1,0 +1,365 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 51d0696eedafc1c46b0d4d9cf26162e1, type: 3}
+  m_Name: IT_EvoStellarPrism
+  m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.InteriorTemplate
+  _module: {fileID: 11400000, guid: f0744893c20aaf74cb4dde051aaa3de7, type: 2}
+  _prefab: {fileID: 6479929852251482332, guid: af8736f1a43ab9e4490ebfa38f6f521b, type: 3}
+  _sockets:
+  - _cell: {x: 0, y: 0, z: 0}
+    _direction: {x: 0, y: 0, z: -1}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 0, y: 0, z: 4}
+    _direction: {x: 0, y: 0, z: 1}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 0, y: 0, z: 0}
+    _direction: {x: -1, y: 0, z: 0}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 4, y: 0, z: 0}
+    _direction: {x: 1, y: 0, z: 0}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 1, y: 0, z: 0}
+    _direction: {x: 0, y: 0, z: -1}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 1, y: 0, z: 4}
+    _direction: {x: 0, y: 0, z: 1}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 0, y: 0, z: 1}
+    _direction: {x: -1, y: 0, z: 0}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 4, y: 0, z: 1}
+    _direction: {x: 1, y: 0, z: 0}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 2, y: 0, z: 0}
+    _direction: {x: 0, y: 0, z: -1}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 2, y: 0, z: 4}
+    _direction: {x: 0, y: 0, z: 1}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 0, y: 0, z: 2}
+    _direction: {x: -1, y: 0, z: 0}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 4, y: 0, z: 2}
+    _direction: {x: 1, y: 0, z: 0}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 3, y: 0, z: 0}
+    _direction: {x: 0, y: 0, z: -1}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 3, y: 0, z: 4}
+    _direction: {x: 0, y: 0, z: 1}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 0, y: 0, z: 3}
+    _direction: {x: -1, y: 0, z: 0}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 4, y: 0, z: 3}
+    _direction: {x: 1, y: 0, z: 0}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 4, y: 0, z: 0}
+    _direction: {x: 0, y: 0, z: -1}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 4, y: 0, z: 4}
+    _direction: {x: 0, y: 0, z: 1}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 0, y: 0, z: 4}
+    _direction: {x: -1, y: 0, z: 0}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  - _cell: {x: 4, y: 0, z: 4}
+    _direction: {x: 1, y: 0, z: 0}
+    _depth: 3.9
+    _offset: {x: 0, y: 0, z: 0}
+    _sealedWall: 0
+    _skyLift: 0
+    _hatchScale: 0
+    _doorLift: 0
+    _doorSteps: 0
+  _spawn: {x: 16, y: -1.275, z: -3.25}
+  _spawnYaw: 0
+  _ambience: 0
+  _showOwnExterior: 0
+  _showOwnInterior: 1
+  _sealedSockets: 0
+  _residentSpots:
+  - _position: {x: 5.68, y: -1.3, z: -0.661}
+    _yaw: 31.8
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 27.07, y: -1.3, z: -0.661}
+    _yaw: 326.4
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 32.786, y: -1.3, z: 5.397}
+    _yaw: 302.3
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 32.445, y: -1.3, z: 26.695}
+    _yaw: 237
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 26.82, y: -1.3, z: 32.911}
+    _yaw: 212.6
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 5.18, y: -1.3, z: 32.661}
+    _yaw: 147
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: -0.661, y: -1.3, z: 26.82}
+    _yaw: 123
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: -0.411, y: -1.3, z: 5.613}
+    _yaw: 57.7
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 14.234, y: 2.507, z: 6.772}
+    _yaw: 10.8
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 18.537, y: 2.987, z: 3.863}
+    _yaw: 348.2
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 1.187, y: 3.634, z: 18.942}
+    _yaw: 101.2
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 14.306, y: 2.336, z: 24.802}
+    _yaw: 169.1
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 17.539, y: 2.962, z: 28.302}
+    _yaw: 187.1
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 22.611, y: 2.065, z: 14.1}
+    _yaw: 286
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 30.92, y: 3.416, z: 18.306}
+    _yaw: 261.2
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 17.35, y: 3.372, z: 0.118}
+    _yaw: 180
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 31.882, y: 3.372, z: 17.35}
+    _yaw: 90
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 14.65, y: 3.372, z: 31.882}
+    _yaw: 0
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 0.118, y: 3.372, z: 14.65}
+    _yaw: 270
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 13.95, y: 1.95, z: 16.9}
+    _yaw: 113.7
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 18.05, y: 1.95, z: 16.9}
+    _yaw: 246.3
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 18.107, y: 43.08, z: 17.768}
+    _yaw: 50
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 13.416, y: 43.08, z: 15.059}
+    _yaw: 250
+    _pose: 0
+    _work: 0
+    _lie: 0
+  - _position: {x: 10.113, y: -1.3, z: -1.39}
+    _yaw: 18.7
+    _pose: 0
+    _work: 0
+    _lie: 0
+  _workTraits: 
+  _leisure: 1
+  _openWork: 0
+  _visitStatus: "\uC5F0\uAF43 \uC815\uC6D0 \uAD6C\uACBD \uC911"
+  _workStatus: 
+  _plantSpots:
+  - _position: {x: 19.193, y: 2.163, z: 24.717}
+    _kind: 3
+    _scale: 2.0400002
+    _yaw: 20
+  - _position: {x: 12.618, y: 2.41, z: 25.891}
+    _kind: 3
+    _scale: 1.9200001
+    _yaw: 140
+  - _position: {x: 20.279, y: 3.139, z: 29.006}
+    _kind: 3
+    _scale: 2.16
+    _yaw: 75
+  - _position: {x: 12.917, y: 2.833, z: 28.241}
+    _kind: 3
+    _scale: 1.9200001
+    _yaw: 230
+  - _position: {x: 18.982, y: 3.085, z: 29.39}
+    _kind: 3
+    _scale: 1.8000001
+    _yaw: 310
+  - _position: {x: 12.022, y: 3.335, z: 29.863}
+    _kind: 3
+    _scale: 1.8000001
+    _yaw: 185
+  - _position: {x: 11.805, y: 2.024, z: 24.177}
+    _kind: 3
+    _scale: 1.6800001
+    _yaw: 95
+  _hasTransitSpot: 1
+  _transitSpot: {x: 34.75, y: -1.3, z: 34.75}
+  _transitYaw: 225
+  _transitScale: 0.85
+  _transitWall: 0
+  _transitManual: 1
+  _transitHatch: 0
