@@ -967,21 +967,22 @@ namespace SpaceStation.Editor
 
             // 14-2d 위기 '항성 폭풍' (사용자 결정 2026-11-01): 예고 3분 → 6분 · 바깥 칸 방사선 ×3 · 발열 ×1.5 · 방열판 ×0.5 · 힘든 주민이 30초마다 떠남 (1 + 힘든 ÷ 50) ·
             // 판정 = 떠난 주민 · 과열 파손 · 바닥 (깔끔 3명 · 0개 · 0초 / 빠듯 30명 · 5개 · 60초, 측정 뒤 사용자 결정 11-01 BALANCE 서사판 4번) · 결과 이름 = 무사한 안쪽 / 그을린 바깥 / 타 버린 자리
+            // 2026-12-05 사용자 결정 (BALANCE 서사판 9번 — 5장이 벽, 넷 다): 예고 3 → 5분 · 발열 ×1.5 → ×1.3 · 방열판 ×0.5 → ×0.7 · 떠나는 간격 30 → 45초 · 빠듯 떠난 주민 30 → 45명
             var climax = so.FindProperty("_climax");
             climax.FindPropertyRelative("_kind").enumValueIndex = (int)ChapterClimaxKind.StellarStorm;
             climax.FindPropertyRelative("_title").stringValue = "항성 폭풍";
-            climax.FindPropertyRelative("_description").stringValue = "항성 폭풍이 6분 동안 정거장을 덮칩니다 · 바깥 칸 방사선이 3배로 오르고, 모듈은 더 뜨거워지며 방열판은 절반만 듣습니다 · 힘든 주민은 떠납니다 · 차폐실은 12명이 대피하고 맞닿은 집의 방사선도 낮춥니다 · 장갑 격벽(2겹)은 가장 얇은 쪽까지 막아야 듣고 방열판 자리를 차지합니다";
-            climax.FindPropertyRelative("_warningSeconds").floatValue = 180f;
+            climax.FindPropertyRelative("_description").stringValue = StormDescription;
+            climax.FindPropertyRelative("_warningSeconds").floatValue = 300f;
             climax.FindPropertyRelative("_stormSeconds").floatValue = 360f;
             climax.FindPropertyRelative("_stormSpaceMultiplier").floatValue = 3f;
-            climax.FindPropertyRelative("_stormHeatOutput").floatValue = 1.5f;
-            climax.FindPropertyRelative("_stormHeatRemoval").floatValue = 0.5f;
-            climax.FindPropertyRelative("_stormLeaveInterval").floatValue = 30f;
+            climax.FindPropertyRelative("_stormHeatOutput").floatValue = 1.3f;
+            climax.FindPropertyRelative("_stormHeatRemoval").floatValue = 0.7f;
+            climax.FindPropertyRelative("_stormLeaveInterval").floatValue = 45f;
             climax.FindPropertyRelative("_stormLeavePer").intValue = 50;
             climax.FindPropertyRelative("_cleanMaxDeparted").intValue = 3;
             climax.FindPropertyRelative("_cleanMaxDamaged").intValue = 0;
             climax.FindPropertyRelative("_cleanMaxShortageSeconds").floatValue = 0f;
-            climax.FindPropertyRelative("_hurtMaxDeparted").intValue = 30;
+            climax.FindPropertyRelative("_hurtMaxDeparted").intValue = 45;
             climax.FindPropertyRelative("_hurtMaxDamaged").intValue = 5;
             climax.FindPropertyRelative("_hurtMaxShortageSeconds").floatValue = 60f;
             climax.FindPropertyRelative("_cleanLabel").stringValue = "무사한 안쪽";
@@ -1828,6 +1829,28 @@ namespace SpaceStation.Editor
             config.EditorSetMemorial(AssetDatabase.LoadAssetAtPath<ModuleData>(MemorialPath),
                 new List<AxisShift> { new AxisShift(CoreAxis.Memory, CorePole.First, ShiftSize.Small) });
             EditorUtility.SetDirty(config);
+        }
+
+        /// <summary>5장 위기 '항성 폭풍' 설명 (2026-12-05 값 바꿈 — 방열판 ×0.7).</summary>
+        private const string StormDescription = "항성 폭풍이 6분 동안 정거장을 덮칩니다 · 바깥 칸 방사선이 3배로 오르고, 모듈은 더 뜨거워지며 방열판은 70%만 듣습니다 · 힘든 주민은 떠납니다 · 차폐실은 12명이 대피하고 맞닿은 집의 방사선도 낮춥니다 · 장갑 격벽(2겹)은 가장 얇은 쪽까지 막아야 듣고 방열판 자리를 차지합니다";
+
+        /// <summary>5장 위기 값만 따로 (BALANCE 서사판 9번, 사용자 결정 2026-12-05) — 4 ~ 7장을 다시 만들지 않고.</summary>
+        [MenuItem("SpaceStation/Chapters/Setup Storm Tuning (5장 폭풍 12-05)")]
+        public static void SetupStormTuning()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<ChapterData>($"{Folder}/CH_5.asset");
+            var climax = new SerializedObject(data).FindProperty("_climax");
+            var so = climax.serializedObject;
+            climax.FindPropertyRelative("_description").stringValue = StormDescription;
+            climax.FindPropertyRelative("_warningSeconds").floatValue = 300f;
+            climax.FindPropertyRelative("_stormHeatOutput").floatValue = 1.3f;
+            climax.FindPropertyRelative("_stormHeatRemoval").floatValue = 0.7f;
+            climax.FindPropertyRelative("_stormLeaveInterval").floatValue = 45f;
+            climax.FindPropertyRelative("_hurtMaxDeparted").intValue = 45;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(data);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Chapters] 5장 폭풍 값: 예고 300초 · 발열 1.3 · 방열판 0.7 · 떠나는 간격 45초 · 빠듯 45명");
         }
 
         // ---------------- D-21 코어가 배운다 (사용자 결정 2026-12-05 — 장마다 앞 장 위기에서 배운 편의) ----------------

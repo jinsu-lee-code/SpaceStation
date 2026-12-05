@@ -107,6 +107,8 @@ namespace SpaceStation.Editor.Balance
         public int Tension = -1;
         /// <summary>이 장에서 게임 오버가 난 횟수 · 그중 체크포인트로 다시 시작한 횟수.</summary>
         public int Falls, Retries;
+        /// <summary>2026-12-05 무너진 까닭 (게임 오버 사유 · 그때 장 단계) — 5장 게임 오버가 떠남 때문인지 가리려고.</summary>
+        public readonly List<string> FallReasons = new List<string>();
         /// <summary>절정 중 운석: 전체 · 격추 · 빗겨냄 · 면역 · 장갑 격벽이 대신 맞음 (판정은 둘 다 막음 — 사용자 결정 2026-10-25).</summary>
         public int ClimaxMeteors, ClimaxBlocked, ClimaxArmorHits;
         /// <summary>절정 예고 중에 평소 유성우가 떨어졌는지 (그 파손이 절정 동안 파괴로 넘어가면 절정 판정의 파괴로 셈).</summary>
@@ -1108,6 +1110,7 @@ namespace SpaceStation.Editor.Balance
             if (c == null)
                 return null;
             c.Falls++;
+            c.FallReasons.Add($"{FailureMonitor.Describe(_sim.Session.Reason)} ({(_chapters.Phase == ChapterPhase.Climax ? "위기 중" : _chapters.Phase == ChapterPhase.Warning ? "예고 중" : "준비 중")})");
             if (c.Retries >= RetryLimit)
                 return null;
             int index = _chapters.Index;
@@ -1217,11 +1220,14 @@ namespace SpaceStation.Editor.Balance
                 int meteors = 0, blocked = 0, armorHits = 0, showerInWarning = 0;
                 var pop = new List<float>();
                 var tensions = new List<float>();
+                var fallReasons = new SortedDictionary<string, int>();
                 foreach (var x in all)
                 {
                     if (i >= x.Chapters.Length)
                         continue;
                     var c = x.Chapters[i];
+                    foreach (var why in c.FallReasons)
+                        fallReasons[why] = fallReasons.TryGetValue(why, out int n) ? n + 1 : 1;
                     if (!float.IsNaN(c.Start))
                         reached++;
                     if (!float.IsNaN(c.Start) && !float.IsNaN(c.Warning))
@@ -1253,6 +1259,13 @@ namespace SpaceStation.Editor.Balance
                 var data = assets.Chapters.Chapters[i];
                 sb.AppendLine($"{data.DisplayName} {data.Subtitle}: 시작 {reached}판 · 준비(시작 → 예고) {Spread(prep)} · 위기 {Spread(climax)} · 장 전체 {Spread(whole)}");
                 sb.AppendLine($"    결과 깔끔 {clean} · 피해 {hurt} · 잃음 {lost} · 무너짐 {falls}번 (다시 시작 {retries}번) · 장 끝 인구 {Spread(pop, minutes: false)} · 장 끝 긴장도 {Spread(tensions, minutes: false)}");
+                if (fallReasons.Count > 0)
+                {
+                    var parts = new List<string>();
+                    foreach (var kv in fallReasons)
+                        parts.Add($"{kv.Key} {kv.Value}번");
+                    sb.AppendLine("    무너진 까닭: " + string.Join(" · ", parts));
+                }
                 if (meteors > 0)
                     sb.AppendLine($"    위기 중 운석 {meteors}개 · 막음 {blocked + armorHits} ({(blocked + armorHits) * 100f / meteors:0}%) = 실드 · 포탑 · 면역 {blocked} + 장갑 격벽이 대신 맞음 {armorHits}"
                                   + (showerInWarning > 0 ? $" · 위기 예고 중 평소 유성우 {showerInWarning}판" : ""));
