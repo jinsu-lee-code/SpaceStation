@@ -10,6 +10,10 @@
 
 (2026-11-26 S-1 ~ S-32 모두 답함 — 답은 맨 아래 "정한 것", 나중으로 미룬 것은 "미룸", 들어 보고 정하기로 한 S-4 · S-5 · S-27은 3번 "사용자 확인 목록". 새로 생기면 S-33부터.)
 
+- **S-33. 항성 프리즘 체험 · 미니게임 소리 (2026-12-06, tycoon)** — 지금은 있는 소리를 빌려 씀: 렌즈 켬 = `PrismBeam` (렌즈 자리 3D) + `AicoreSynapseNote` (켤수록 도 · 레 · 파 · 솔), 관을 오르는 빛 = `AicoreCrystalSwell`, 해 타오름 = `DscWishSparkle`, 사그라듦 = `AicoreCrystalFade` / 연꽃 배 = 가리비 배 `OportPaddleLoop` (경주는 높게) · `OportBoatDock` · `RideBoard` / 경주 부딪힘 = `FxFlumeSplash` + 작은 `GameMiss`, 세기 = `GameTick` / 퍼즐 돌림 = `BuildRotate`, 받침이 켜짐 = `AicoreSynapseNote`, 단계 · 끝 = `GameClear` · `GameRecord`.
+  - 선택지: ① **빌린 소리 그대로** (추천 — 같은 계열 빛 · 수정 소리라 어울림, VARCO가 막혀 있음) ② 해 타오름 · 연꽃 배 노만 전용 소리 (VARCO가 되면) ③ 다 전용 소리.
+  - 들어 볼 곳: 항성 프리즘 내부 — 정원 끝 렌즈 넷 F → 해 전망대, 선착장 배 · 스페이스 경주, 씨방 속 퍼즐 판.
+
 ## 2. 필요한지 (CONNECT 대조 2026-11-25 — 기능 만들 때)
 
 (2026-11-26 S-10 · S-17 · S-18 · S-19 · S-21 모두 답함 — "정한 것".)

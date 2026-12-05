@@ -238,10 +238,12 @@ namespace SpaceStation.Tests
             void At(string name, Vector3 want)
             {
                 var t = prefab.transform.Find(N + name);
+                if (t == null && name.StartsWith("Boat"))
+                    t = prefab.transform.Find(name + "_Pivot/" + N + name);   // 연꽃 배 = 배 길을 도는 피벗 아래 (InteriorLotusBoats)
                 if (t == null)
                     fails.Add(name + " 없음");
-                else if (Vector3.Distance(t.localPosition, want) > 0.02f)
-                    fails.Add($"{name} 원점 {t.localPosition} ≠ {want}");
+                else if (Vector3.Distance(prefab.transform.InverseTransformPoint(t.position), want) > 0.02f)
+                    fails.Add($"{name} 원점 {prefab.transform.InverseTransformPoint(t.position)} ≠ {want}");
             }
             for (int k = 0; k < 4; k++)
             {

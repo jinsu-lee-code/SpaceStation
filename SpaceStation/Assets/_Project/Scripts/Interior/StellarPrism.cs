@@ -75,15 +75,149 @@ namespace SpaceStation.Interior
         public static readonly Vector3 Sun = new Vector3(16f, 48.78f, 16f);
         public const float SunRadius = 3f;
 
+        /// <summary>렌즈 k (앞 · 오른쪽 · 뒤 · 왼쪽)가 있는 정원 쪽 (가로 단위 방향).</summary>
+        public static Vector3 GardenDir(int k)
+        {
+            switch (k & 3)
+            {
+                case 0: return Vector3.back;
+                case 1: return Vector3.right;
+                case 2: return Vector3.forward;
+                default: return Vector3.left;
+            }
+        }
+
+        /// <summary>렌즈 k 쪽 수정 팔 = 모델 조각 Arm{q} (빌더 q: 0 = +x · 1 = +z · 2 = −x · 3 = −z).</summary>
+        public static int ArmOfLens(int k) => (k + 3) & 3;
+
+        /// <summary>수정 팔 길이 (허리 고리 → 바깥 끝, 외형 0.72 × 8).</summary>
+        public const float ArmLength = 0.72f * 8f;
+
+        /// <summary>렌즈 k 쪽 수정 팔 축 위 점: 허리 고리 (가운데에서 0.66 × 8 · 높이 2.95 × 8 + 0.78) → 4° 위로 바깥을 향해 s m (끝 = <see cref="ArmLength"/>).</summary>
+        public static Vector3 ArmPoint(int k, float s)
+        {
+            var d = GardenDir(k);
+            const float tilt = 4f * Mathf.Deg2Rad;
+            var axis = d * Mathf.Cos(tilt) + Vector3.up * Mathf.Sin(tilt);
+            return new Vector3(16f, 2.95f * 8f + 0.78f, 16f) + d * (0.66f * 8f) + axis * s;
+        }
+
+        /// <summary>
+        /// 렌즈 빛줄기 끝 = 팔 끝에서 2 m 안 (팔 몸 속 — 팔 끝 <see cref="ArmTips"/>까지 그으면 빛줄기가 바닥 5 × 5 하늘 천장 19.95 위로 잠깐 빠져나가 끊겨 보임,
+        /// 체크리스트 "빛줄기는 하늘 면을 지나지 않게").
+        /// </summary>
+        public const float BeamArmS = 3.7f;
+        public static Vector3 BeamEnd(int k) => ArmPoint(k, BeamArmS);
+
+        /// <summary>렌즈 지름 (빛줄기 시작 = 렌즈 너비 — 체크리스트 "빛줄기는 가는 선 금지") · 팔 속 끝 지름.</summary>
+        public const float LensBeamDiameter = 0.66f, ArmBeamDiameter = 0.5f;
+
+        /// <summary>수정 구슬 위 끝 (육각 구슬이 관으로 이어지는 곳, sp4_builder crystal yt) — 네 빛이 모이면 여기서 관을 타고 해까지 빛이 오름.</summary>
+        public static readonly Vector3 CrystalTop = new Vector3(16f, 24.94f, 16f);
+
+        /// <summary>관을 타고 오르는 빛 지름 (수정 관 안 반지름 1.05 안 — 승강기 칸 0.75를 감쌈).</summary>
+        public const float RiseBeamDiameter = 1.9f;
+
+        /// <summary>
+        /// 빛 모아 해 밝히기 시간 (초): 렌즈 빛줄기가 팔까지 뻗는 시간 · 넷이 모인 뒤 관을 타고 오르는 시간 · 해가 타오르는 시간 (정원에서는 해가 4층 하늘 천장에 가려 안 보여서
+        /// 해 전망대까지 올라가 볼 수 있게 길게 — 2026-12-06 플레이 확인) · 빛길 퍼즐 상으로 반짝이는 시간 · 사그라드는 시간 · 다 끝나고 렌즈가 쉬는 시간.
+        /// </summary>
+        public const float BeamGrow = 1.4f, RiseTime = 2.6f, BlazeTime = 40f, PuzzleBlazeTime = 8f, FadeTime = 4f, LensRest = 6f;
+
+        /// <summary>타오를 때 해가 커지는 몫 (해 위 끝 51.78 → 탑 하늘 천장 51.95 밑).</summary>
+        public const float SunBlazeGrow = 0.04f;
+
         // ---------------- 미니게임 ① 프리즘 빛길 퍼즐 · 체험 ③ 뱃놀이 · 미니게임 ② 연꽃 배 경주 ----------------
         /// <summary>퍼즐 판 (씨방 속 둥근 방 뒤쪽 — 승강기 관을 등짐) 가운데 · 앞 서는 자리.</summary>
         public static readonly Vector3 PuzzleBoard = new Vector3(16f, HallY + 1.02f, 18.55f);
         public static readonly Vector3 PuzzleStand = new Vector3(16f, HallY, 17.6f);
+        /// <summary>퍼즐 판 크기 (짙은 판 1.1 × 0.7 · 두께 0.04, 32° 기울어 서는 자리를 봄 — 법선 (0, 0.848, −0.530)을 Unity 메시에서 잼).</summary>
+        public const float PuzzleWidth = 1.1f, PuzzleHeight = 0.7f, PuzzleTilt = 32f;
+        public static Vector3 PuzzleNormal => new Vector3(0f, Mathf.Cos(PuzzleTilt * Mathf.Deg2Rad), -Mathf.Sin(PuzzleTilt * Mathf.Deg2Rad));
+        /// <summary>판 위쪽 (먼 가장자리 = 뒤 정원) · 오른쪽 (= 오른쪽 정원): 판은 서는 자리에서 본 모듈 지도와 같은 방향.</summary>
+        public static Vector3 PuzzleUp => new Vector3(0f, Mathf.Sin(PuzzleTilt * Mathf.Deg2Rad), Mathf.Cos(PuzzleTilt * Mathf.Deg2Rad));
+        public static Vector3 PuzzleRight => Vector3.right;
+        /// <summary>판 윗면 가운데 (그림이 놓이는 면).</summary>
+        public static Vector3 PuzzleSurface => PuzzleBoard + PuzzleNormal * 0.02f;
+        /// <summary>퍼즐 앞에 선 시선 (아래로 — 판 가운데를 봄).</summary>
+        public const float PuzzlePitch = 31f;
+
         /// <summary>연꽃 배 길 (연못 가운데 반지름 14 · 반폭 1.4 — 다리 넷 · 정원 꽃잎 아래를 지남), 선착장 (앞 왼쪽 −118°) 끝 서는 자리 · 배 둘 처음 자리.</summary>
         public const float LaneRadius = 14f, LaneHalfWidth = 1.4f, DockAngle = -118f;
         public static readonly Vector3 DockStand = new Vector3(8.465f, Floor + 0.05f, 1.829f);
         public const float DockStandYaw = 28f;
         public static readonly Vector3[] Boats = { new Vector3(9.427f, WaterY, 3.639f), new Vector3(22.573f, WaterY, 28.361f) };
+
+        // ---------------- 체험 ③ 연꽃 배 뱃놀이 · 미니게임 ② 연꽃 배 경주 ----------------
+        /// <summary>배 길 한 바퀴 (m) — s = 선착장에서 배 길을 따라 잰 거리 (반시계 = 수학 각이 커지는 쪽 · 가운데가 왼쪽).</summary>
+        public static float CourseLoop => 2f * Mathf.PI * LaneRadius;
+        public static float CourseWrap(float s) => Mathf.Repeat(s, CourseLoop);
+        /// <summary>배 길 s의 수학 각 (도).</summary>
+        public static float CourseAngle(float s) => DockAngle + s / LaneRadius * Mathf.Rad2Deg;
+
+        /// <summary>배 길 s · 옆 off (+ = 바깥) 의 수면 자리 · 나아가는 쪽 (가로).</summary>
+        public static void CoursePose(float s, float offset, out Vector3 at, out Vector3 forward)
+        {
+            float a = CourseAngle(s) * Mathf.Deg2Rad;
+            float r = LaneRadius + offset;
+            at = new Vector3(16f + r * Mathf.Cos(a), WaterY, 16f + r * Mathf.Sin(a));
+            forward = new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a));
+        }
+
+        /// <summary>배 둘 처음 자리 (s): 배 0 = 선착장 앞 · 배 1 = 반대편.</summary>
+        public static float BoatStartS(int b) => b == 0 ? 0f : CourseLoop * 0.5f;
+
+        /// <summary>뱃놀이 빠르기 (m/초 — 한 바퀴 약 63초) · 선착장에 서 있는 시간 (앉아 있으면 5초 — 경주를 고를 틈) · 앞 배와 간격.</summary>
+        public const float BoatCruise = 1.4f, BoatDwell = 8f, BoatDwellSeated = 5f, BoatGap = 6f;
+        /// <summary>앉은 발 자리 (배 피벗 기준 — 앉음판 가운데 아래 배 바닥, +z = 앞) · 앉은 눈높이 (눈 = 수면 + 1.08, 앞 연꽃 봉오리 등보다 45 cm 위).</summary>
+        public static readonly Vector3 BoatFeet = new Vector3(0f, 0.09f, -0.4f);
+        public const float BoatSeatedEye = 0.99f;
+        /// <summary>배에서 내리는 자리 = 선착장 끝 서는 자리 (배 길 가운데를 봄).</summary>
+        public static Vector3 BoatExit => DockStand;
+        /// <summary>안내판 (선착장 끝 둥근 참 오른쪽 난간 위 — 서는 자리에서 배를 볼 때 오른쪽 앞에 보임, 보는 사람 쪽으로 돎).</summary>
+        public static readonly Vector3 BoatSign = new Vector3(9.33f, Floor + 1.6f, 1.54f);
+        /// <summary>경주 동안 다른 배가 비켜 서는 옆 자리 (배 길 안쪽 — 연못 북 8.4 · 안쪽 연잎 사이).</summary>
+        public const float AsideOffset = -2.7f;
+
+        /// <summary>배 길 s가 지나는 곳 이름 (화면 아래 안내 줄).</summary>
+        public static string CourseSection(float s)
+        {
+            float a = Mathf.Repeat(CourseAngle(s) + 360f, 360f);
+            if (a >= 232f && a < 252f)
+                return "선착장";
+            if (a >= 252f && a < 295f)
+                return "별꽃 밭 꽃잎 아래";
+            if (a >= 295f && a < 335f)
+                return "앞 오른쪽 다리 밑";
+            if (a >= 335f || a < 25f)
+                return "생울타리 미로 꽃잎 아래";
+            if (a < 70f)
+                return "뒤 오른쪽 다리 밑";
+            if (a < 115f)
+                return "꽃나무 숲 · 달무지개 아래";
+            if (a < 160f)
+                return "뒤 왼쪽 다리 밑 · 백조";
+            if (a < 205f)
+                return "은하수 물길 마을 아래";
+            return "앞 왼쪽 다리 밑";
+        }
+
+        /// <summary>
+        /// 경주 배 옆 자리 한계 (+ = 바깥): 기본 −1.4 ~ +1.3 (배 테 반지름 1.12 — 안쪽 연잎 · 물가 테 17.55를 비킴),
+        /// 선착장 끝 (−118° ± 9°) 바깥 = 0.1 (끝 둥근 참이 배 테에서 0.28 m), 백조 (150° 언저리) 바깥 = 0.9.
+        /// </summary>
+        public static void RaceLimits(float s, out float inner, out float outer)
+        {
+            inner = -1.4f;
+            outer = 1.3f;
+            float a = CourseAngle(s);
+            float dock = Mathf.Abs(Mathf.DeltaAngle(a, DockAngle));
+            if (dock < 14f)
+                outer = Mathf.Lerp(0.1f, 1.3f, Mathf.InverseLerp(9f, 15f, dock));
+            float swan = Mathf.Abs(Mathf.DeltaAngle(a, 151f));
+            if (swan < 16f)
+                outer = Mathf.Min(outer, Mathf.Lerp(0.9f, 1.3f, Mathf.InverseLerp(10f, 16f, swan)));
+        }
 
         // ---------------- 동물 (빌더 CRITTERS — 풀꽃보다 먼저 자리를 비움) ----------------
         /// <summary>백조 둘 = 연못 바깥 띠 (배 길 · 다리 · 연잎 비킴), 원점 = 수면.</summary>
