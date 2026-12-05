@@ -168,6 +168,7 @@ namespace SpaceStation.Editor
         public const string Evo4RiverPath = MaterialFolder + "/M_InteriorEvo4River.mat";
         public const string Evo4CyanPath = MaterialFolder + "/M_InteriorEvo4Cyan.mat";
         public const string Evo4LensPath = MaterialFolder + "/M_InteriorEvo4Lens.mat";
+        public const string Evo4PetalPath = MaterialFolder + "/M_InteriorEvo4Petal.mat";   // 항성 프리즘 빛 꽃잎 막 (옅은 성운빛 · 양면 — 사용자 2026-12-05 "빛 꽃잎")
         public const string Evo3LinenBluePath = MaterialFolder + "/M_InteriorEvo3LinenBlue.mat";
         public const string Evo3LinenRosePath = MaterialFolder + "/M_InteriorEvo3LinenRose.mat";
         public const string Evo3LinenWhitePath = MaterialFolder + "/M_InteriorEvo3LinenWhite.mat";   // 궤도 방어망 등대 빛 (따뜻한 빛, 빛기둥 셰이더 — 실드 돔 찬 빛 0.16은 밤바다에서 안 보였음)
@@ -996,6 +997,11 @@ namespace SpaceStation.Editor
                 EditorUtility.SetDirty(m);
             }
             Clear(Evo2GlassPath, new Color(0.5f, 0.85f, 0.85f, 0.2f), 0.95f, Color.black);
+            Clear(Evo4PetalPath, new Color(0.56f, 0.5f, 1f, 0.16f), 0.55f, new Color(0.36f, 0.27f, 0.9f) * 0.6f);   // 빛 꽃잎: 막 한 장을 양면으로 (안에서도 보임)
+            var petalMembrane = LoadOrCreate(Evo4PetalPath, lit);
+            petalMembrane.SetFloat("_Cull", 0f);
+            petalMembrane.doubleSidedGI = true;
+            EditorUtility.SetDirty(petalMembrane);
             Clear(Evo2EggGlassPath, new Color(0.5f, 0.85f, 0.85f, 0.1f), 0.95f, Color.black);   // 아콜로지 유리 알: 두 겹이라 더 옅게, 큰 곡면에서 등불 하이라이트가 긴 띠로 번져 하이라이트 끔
             var eggGlass = LoadOrCreate(Evo2EggGlassPath, lit);
             eggGlass.SetFloat("_SpecularHighlights", 0f);

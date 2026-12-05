@@ -9,7 +9,7 @@ namespace SpaceStation.Editor
     /// 11-17 ③ 템플릿 식물 자리 (메뉴 SpaceStation/Interior/Set Plant Spots, Build Templates 끝에도 실행).
     /// 좌표는 Blender 빌더(Interior_Kit.blend 텍스트 블록)의 화분 · 화단 흙 윗면과 같다 — 빌더를 고치면 여기도 함께.
     /// </summary>
-    public static class InteriorPlantSpots
+    public static partial class InteriorPlantSpots
     {
         private const string DataFolder = "Assets/_Project/Data/Interior/";
         private const float F = -1.3f;
@@ -315,10 +315,14 @@ namespace SpaceStation.Editor
                 new PlantSpot(new Vector3(-1.9f, F + 0.415f, -2.25f), PlantKind.Pot, 0.7f, 150f),
                 new PlantSpot(new Vector3(-1.9f, 8f + F + 0.415f, 2.25f), PlantKind.Pot, 0.7f, 260f),
             });
+            SetEditionRooms();
             InteriorPlantVariants.Assign();   // ③ 화분마다 테를 재서 우리 화분 식물 · 아틀라스 식물 섞기
             AssetDatabase.SaveAssets();
             Debug.Log("[InteriorPlantSpots] 식물 자리: 회전 링 8 · 휴게실 2 · 수경 농장 2 · 연결 허브 2 · 상업 구역 1 · 여객 도킹 포트 2 · 거주 타워 14 · 생태 모듈 20 · 복지 센터 3 · 문화 센터 2 · 태양광 어레이 6 · 수소 플랜트 2 · 중력 거주구 14 · 수직 농장 3");
         }
+
+        /// <summary>판 전용 방의 식물 자리 (타이쿤판 항성 프리즘 — InteriorPlantSpots.StellarPrism.cs). 구현이 없는 판 (main)에서는 아무것도 안 함.</summary>
+        static partial void SetEditionRooms();
 
         private static void Set(string name, List<PlantSpot> spots)
         {
