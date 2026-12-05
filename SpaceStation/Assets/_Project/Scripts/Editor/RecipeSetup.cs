@@ -820,8 +820,9 @@ namespace SpaceStation.Editor
             new Def
             {
                 Id = "StellarPrism", Name = "항성 프리즘", RecipeName = "항성 프리즘", Category = ModuleCategory.Power, Color = "#FFE6B0", Stage = 4, UnlockGrade = 7, AutoUnlock = true,
-                // 계단 피라미드 7×7 + 5×5 + 3×3 = 83칸 (재료 칸 합 = 항성 발전망 20 + 궤도 도시 38 + 바이오스피어 18 + AI 중추 7)
-                Cells = Join(Box(7, 7), Shift(Box(5, 5), V(1, 1, 1)), Shift(Box(3, 3), V(2, 2, 2))),
+                // 탑형 연꽃 (사용자 2026-12-05 — 처음 11-28 그레이박스의 계단 피라미드 7×7 + 5×5 + 3×3은 임시 모양이었음): 5×5 3층 (75) + 3층 위 가운데 십자 (5) + 가운데 기둥 3층 (3) = 83칸
+                // (재료 칸 합 = 항성 발전망 20 + 궤도 도시 38 + 바이오스피어 18 + AI 중추 7 · 83은 소수라 좌우 대칭엔 가운데 기둥이 필요 · 원점 칸 (0,0,0) 포함 규칙) — 외형 = 성운색 연꽃 + 십자 프리즘 꽃술 + 기둥 꼭대기 작은 해
+                Cells = Join(Box(5, 5, 3), new[] { V(2, 3, 2), V(1, 3, 2), V(3, 3, 2), V(2, 3, 1), V(2, 3, 3), V(2, 4, 2), V(2, 5, 2), V(2, 6, 2) }),
                 // 합성 틀: 앞줄 항성 발전망 · 뒤 왼쪽 궤도 도시 · 뒤 오른쪽 바이오스피어 · 그 뒤 AI 중추 — 완성 때 틀 밖 칸이 비고 피라미드 위층이 채워짐
                 Template = Join(StellarGridCells, Shift(Join(Box(5, 5), CityTerrace()), V(0, 0, 2)), Shift(Box(3, 3, 2), V(5, 0, 2)), Shift(AICoreCells, V(5, 0, 5))),
                 Ingredients = new[] { ("Evolved/MD_Evo_StellarGrid", 1), ("Evolved/MD_Evo_OrbitalCity", 1), ("Evolved/MD_Evo_Biosphere", 1), ("Evolved/MD_Evo_AICore", 1) },
