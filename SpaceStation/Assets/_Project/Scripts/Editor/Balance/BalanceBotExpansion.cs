@@ -49,6 +49,12 @@ namespace SpaceStation.Editor.Balance
         /// </summary>
         public System.Func<RecipeData, bool> SynthesisWanted { get; set; }
 
+        /// <summary>
+        /// 2026-12-06: 레시피마다 진화 모듈을 몇 개까지 합성할지 (진행 중 합성 포함, null = 1 — 기존 결과 그대로).
+        /// 서사판 캠페인 봇 = 치안이 모자라면 보안청을 하나씩 더 (인구가 늘면 보안청 1채로는 치안이 모자람).
+        /// </summary>
+        public System.Func<RecipeData, int> SynthesisCap { get; set; }
+
         private SynthesisPlan _plan;
         private bool _holdPlanBlocked;
         private readonly HashSet<RecipeData> _failedRecipes = new HashSet<RecipeData>();
@@ -187,7 +193,7 @@ namespace SpaceStation.Editor.Balance
             {
                 if (recipe.Result == null || _failedRecipes.Contains(recipe) || !_sim.Synthesis.IsUnlocked(recipe))
                     continue;
-                if (CountOf(recipe.Result) + RunningJobs(recipe) >= 1)
+                if (CountOf(recipe.Result) + RunningJobs(recipe) >= (SynthesisCap != null ? SynthesisCap(recipe) : 1))
                     continue;
                 if (SynthesisWanted != null && !SynthesisWanted(recipe))
                     continue;
