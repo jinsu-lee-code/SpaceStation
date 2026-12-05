@@ -127,6 +127,12 @@ namespace SpaceStation.Interior
         /// <summary>타오를 때 해가 커지는 몫 (해 위 끝 51.78 → 탑 하늘 천장 51.95 밑).</summary>
         public const float SunBlazeGrow = 0.04f;
 
+        /// <summary>
+        /// 내부 해 밝기 몫 (재질 M_SunCore 발광 × 이 값). 해 아래 끝이 해 전망대 2.7 m 위라 재질 그대로는 올려다보면 화면이 하얗게 덮였음
+        /// (사용자 2026-12-06 "전망대 해 밝기 조금 더 낮춰줘") — 재질은 바깥 모델 해와 같이 쓰므로 내부에서만 낮춤. 정원 · 홀에서는 해가 하늘 천장에 가려 전망대에서만 보임.
+        /// </summary>
+        public const float SunGlow = 0.5f;
+
         // ---------------- 미니게임 ① 프리즘 빛길 퍼즐 · 체험 ③ 뱃놀이 · 미니게임 ② 연꽃 배 경주 ----------------
         /// <summary>퍼즐 판 (씨방 속 둥근 방 뒤쪽 — 승강기 관을 등짐) 가운데 · 앞 서는 자리.</summary>
         public static readonly Vector3 PuzzleBoard = new Vector3(16f, HallY + 1.02f, 18.55f);

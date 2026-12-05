@@ -105,7 +105,7 @@ namespace SpaceStation.Interior
             }
             _armBase = BaseEmission(_arms != null && _arms.Length > 0 ? _arms[0] : null, 0, new Color(0.12f, 0.16f, 0.22f));
             _crystalBase = BaseEmission(_crystal, 0, new Color(0.12f, 0.16f, 0.22f));
-            _sunBase = BaseEmission(_sun, 0, new Color(3.4f, 2.4f, 1.1f));
+            _sunBase = BaseEmission(_sun, 0, new Color(3.4f, 2.4f, 1.1f)) * StellarPrism.SunGlow;
             _petalBase = BaseEmission(_petals, 1, new Color(0.1f, 0.076f, 0.25f));
             if (_sun != null)
             {
@@ -425,7 +425,7 @@ namespace SpaceStation.Interior
             if (_sunLight != null)
             {
                 _sunLight.enabled = _blaze > 0.01f;
-                _sunLight.intensity = 3f * _blaze;
+                _sunLight.intensity = 1.5f * _blaze;   // 해 빛이 전망대 높이라 3은 승강기 유리가 하얗게 날아갔음 (2026-12-06 "전망대 해 밝기 조금 더 낮춰줘")
             }
             if (_crystalLight != null)
             {
