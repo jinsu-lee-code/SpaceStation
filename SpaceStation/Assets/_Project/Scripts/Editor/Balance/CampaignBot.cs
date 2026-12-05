@@ -109,6 +109,8 @@ namespace SpaceStation.Editor.Balance
         public int Falls, Retries;
         /// <summary>2026-12-05 무너진 까닭 (게임 오버 사유 · 그때 장 단계) — 5장 게임 오버가 떠남 때문인지 가리려고.</summary>
         public readonly List<string> FallReasons = new List<string>();
+        /// <summary>2026-12-05 폭풍 장 준비 중 진단 줄 (산소 · 과열 · 전력 · 금속, 90초마다).</summary>
+        public readonly List<string> Diag = new List<string>();
         /// <summary>절정 중 운석: 전체 · 격추 · 빗겨냄 · 면역 · 장갑 격벽이 대신 맞음 (판정은 둘 다 막음 — 사용자 결정 2026-10-25).</summary>
         public int ClimaxMeteors, ClimaxBlocked, ClimaxArmorHits;
         /// <summary>절정 예고 중에 평소 유성우가 떨어졌는지 (그 파손이 절정 동안 파괴로 넘어가면 절정 판정의 파괴로 셈).</summary>
@@ -280,6 +282,45 @@ namespace SpaceStation.Editor.Balance
             _droneTarget = null;
             _raidSeen = RaidStage.None;
             _attempt++;
+            _nextDiagAt = 0f;
+        }
+
+        private float _nextDiagAt;
+
+        /// <summary>2026-12-05 폭풍 장 준비 · 예고 중 90초마다 한 줄 (산소 · 산소 생성기 과열 · 핵융합로 과열 · 전력 · 금속) — 5장 산소 바닥 까닭 찾기.</summary>
+        private void DiagnoseStormPrep()
+        {
+            var c = Current;
+            var ch = _chapters.Current;
+            if (c == null || ch == null || ch.Climax.Kind != ChapterClimaxKind.StellarStorm || _chapters.Phase == ChapterPhase.Climax
+                || _chapters.Phase == ChapterPhase.Transition || _now < _nextDiagAt || c.Diag.Count >= 16)
+                return;
+            _nextDiagAt = _now + 90f;
+            var heat = _sim.Heat;
+            bool heatOn = heat != null && heat.Active;
+            if (heatOn)
+                heat.Recalculate();
+            int over = 0, oxy = 0, oxyOver = 0, fusion = 0, fusionOver = 0;
+            foreach (var m in _sim.Grid.Modules)
+            {
+                if (m.Data == null)
+                    continue;
+                bool o = heatOn && heat.IsOverheated(m);
+                if (o)
+                    over++;
+                if (m.Data.name.Contains("Oxygen"))
+                {
+                    oxy++;
+                    if (o) oxyOver++;
+                }
+                if (m.Data.name.Contains("Fusion"))
+                {
+                    fusion++;
+                    if (o) fusionOver++;
+                }
+            }
+            var res = _sim.Resources;
+            c.Diag.Add($"{_chapters.ChapterSeconds / 60f:0.0}분 시도 {_attempt} · 산소 {res.GetStock(ResourceType.Oxygen):0} (생산 {res.GetProduction(ResourceType.Oxygen):0.0} · 소비 {res.GetConsumption(ResourceType.Oxygen):0.0}/초) · 산소 생성기 과열 {oxyOver}/{oxy} · 핵융합로 과열 {fusionOver}/{fusion} · 과열 합 {over} · 전력 {res.PowerSupply:0}/{res.PowerDemand:0} · 금속 {res.GetStock(ResourceType.Metal):0} · 인구 {res.Population}");
         }
 
         public void Decide(BalanceBot bot, float elapsed)
@@ -304,6 +345,7 @@ namespace SpaceStation.Editor.Balance
             }
             if (_sim.Session.IsGameOver)
                 return;
+            DiagnoseStormPrep();
             if (float.IsNaN(_stats.FirstSynthesisAt) && _sim.Synthesis != null && _sim.Synthesis.Jobs.Count > 0)
                 _stats.FirstSynthesisAt = elapsed;
             if (_chapters.Phase == ChapterPhase.Transition)
@@ -1350,6 +1392,20 @@ namespace SpaceStation.Editor.Balance
                 for (int i = 0; i < x.Chapters.Length; i++)
                     if (x.Chapters[i].HasOutcome)
                         sb.AppendLine($"    시드 {r.Seed} {i + 1}장 {x.Chapters[i].Outcome}: {x.Chapters[i].Summary}{x.Chapters[i].Note}");
+            }
+            bool diagHeader = false; // 2026-12-05 폭풍 장 준비 중 진단 (산소 바닥 까닭 찾기)
+            foreach (var r in report.Results)
+            {
+                if (!(r.Extra is CampaignBotStats x))
+                    continue;
+                for (int i = 0; i < x.Chapters.Length; i++)
+                    foreach (var d in x.Chapters[i].Diag)
+                    {
+                        if (!diagHeader)
+                            sb.AppendLine("폭풍 장 준비 중 진단 (90초마다):");
+                        diagHeader = true;
+                        sb.AppendLine($"    시드 {r.Seed} {i + 1}장 {d}");
+                    }
             }
             return sb.ToString();
         }
