@@ -29,6 +29,21 @@ namespace SpaceStation.Editor.Balance
         public System.Func<ModuleInstance, float> MaintainAtFor { get; set; }
         public System.Func<ModuleInstance, float> RebuildBelowFor { get; set; }
 
+        /// <summary>
+        /// 측정 확장 고리 (서사판 12-05 — 봇 장갑 줄이기): 유성우 예보 한 번에 앞면을 막을 장갑 격벽 수 (결정마다 물음, 0 = 지금은 막지 않음).
+        /// null = <see cref="DefaultShowerBlocks"/> (예전과 같음).
+        /// </summary>
+        public System.Func<MeteorShowerSystem, int> ShowerBlocksFor { get; set; }
+        /// <summary>같은 고리: 평소 외곽 미끼 장갑 격벽 (모듈 20개당 1개)을 짓는지 (기본 켬 = 예전과 같음).</summary>
+        public bool DecoyArmor { get; set; } = true;
+        /// <summary>봇 전력 모델의 밤 부족량 (초당) — 확장이 '밤 전력부터'를 판단할 때.</summary>
+        public float NightDeficit => _nightDeficit;
+        /// <summary>
+        /// 같은 고리 (정비 자동화): 참이면 손 정비비를 못 낸 때처럼 새 건설 대신 저축 (null = 예전과 같음).
+        /// 예: 서사판 캠페인 봇은 게임의 자동 정비가 보호선 때문에 기다리는 동안 (사람이 알림을 보고 건설을 멈춤).
+        /// </summary>
+        public System.Func<bool> HoldForUpkeep { get; set; }
+
         /// <summary>내구도 효율이 하는 일에 걸리는 모듈인지 (생산 · 실드 · 포탑 · 손상 통제실 · 서비스). 거짓이면(거주 · 배터리 · 창고 · 장갑 격벽 · 센서 …) 파괴(내구도 0) 전까지 하는 일이 같다.</summary>
         public static bool WearMatters(ModuleData data) =>
             data != null && (data.Production.Count > 0 || data.IsShield || data.IsTurret || data.IsDamageControl || data.IsService);
@@ -178,6 +193,7 @@ namespace SpaceStation.Editor.Balance
         /// </summary>
         public static bool PlayerHabits = true;
         private const int ShowerBlocksPerWarning = 6;
+        public const int DefaultShowerBlocks = ShowerBlocksPerWarning;
         private const float BlockMetalReserve = 40f; // 막고도 수리할 금속은 남김
         private const float FieldRepairInterval = 30f;
         private bool _warned;
@@ -198,7 +214,7 @@ namespace SpaceStation.Editor.Balance
                 PickUpCrates();
             }
             RepairDamaged();
-            bool upkeepPending = MaintainWorn();
+            bool upkeepPending = MaintainWorn() || (HoldForUpkeep != null && HoldForUpkeep());
             UpdatePowerModel();
             if (upkeepPending)
             {
@@ -328,7 +344,7 @@ namespace SpaceStation.Editor.Balance
                 && r.GetStock(ResourceType.Metal) >= Cost(_fuelCell) + (_housing != null ? Cost(_housing) * _persona.SafetySpareScale : 0f))
                 return _fuelCell;
             // 8-5: 장갑 격벽 — 모듈 20개당 1개, 금속 여유가 있을 때 (외곽 미끼)
-            if (_armor != null && (CountOf(_armor) + 1) * ModulesPerArmor <= _sim.Grid.ModuleCount
+            if (_armor != null && DecoyArmor && (CountOf(_armor) + 1) * ModulesPerArmor <= _sim.Grid.ModuleCount
                 && _sim.CheckBuildable(_armor) == PlacementResult.Valid
                 && r.GetStock(ResourceType.Metal) >= Cost(_armor) + (_housing != null ? Cost(_housing) * _persona.SafetySpareScale : 0f))
                 return _armor;
@@ -475,30 +491,50 @@ namespace SpaceStation.Editor.Balance
             var research = _sim.Research;
             if (!UseResearch || research.Categories.Count == 0 || !research.HasFreeSlot)
                 return;
-            var r = _sim.Resources;
+            if (ResearchFirst != null)
+                foreach (var kind in ResearchFirst)
+                {
+                    var first = research.Find(kind);
+                    if (first == null || research.GetLevel(first) >= first.MaxLevel)
+                        continue;
+                    var can = _sim.CanStartResearch(first);
+                    if (can == ResearchStartResult.AlreadyResearching || can == ResearchStartResult.Gated || can == ResearchStartResult.GradeTooLow
+                        || can == ResearchStartResult.PopulationTooLow)
+                        continue; // 진행 중이거나 아직 못 여는 연구 → 다른 칸은 평소대로
+                    TryStartResearch(kind);
+                    return; // 시작했거나, 자원 · 전력 몫을 기다림 (그동안 다른 연구로 칸을 채우지 않음 — 사람이 고른 순서)
+                }
             foreach (var kind in _persona.ResearchOrder)
-            {
-                var category = research.Find(kind);
-                if (category == null || _sim.CanStartResearch(category) != ResearchStartResult.Ok)
-                    continue;
-                var level = category.GetLevel(research.GetLevel(category) + 1);
-                if (PowerSurplus() < level.PowerDemand)
-                    continue;
-                bool safe = true;
-                foreach (var a in level.StartCost)
-                {
-                    float reserve = a.Type == ResourceType.Metal ? 40f : r.GetCapacity(a.Type) * 0.4f;
-                    if (r.GetStock(a.Type) - a.Amount < reserve)
-                        safe = false;
-                }
-                if (!safe)
-                    continue;
-                if (_sim.TryStartResearch(category) == ResearchStartResult.Ok)
-                {
-                    ResearchStarted++;
+                if (TryStartResearch(kind))
                     return;
-                }
+        }
+
+        /// <summary>
+        /// 측정 확장 고리 (서사판 12-05 — 정비 자동화 연구): 성향 순서보다 먼저 할 연구 분야 (null = 예전과 같음).
+        /// 남은 단계가 있는 동안은 다른 연구로 칸을 채우지 않고 그 연구 몫(자원 · 전력)을 기다림.
+        /// </summary>
+        public IReadOnlyList<ResearchCategory> ResearchFirst { get; set; }
+
+        private bool TryStartResearch(ResearchCategory kind)
+        {
+            var research = _sim.Research;
+            var r = _sim.Resources;
+            var category = research.Find(kind);
+            if (category == null || _sim.CanStartResearch(category) != ResearchStartResult.Ok)
+                return false;
+            var level = category.GetLevel(research.GetLevel(category) + 1);
+            if (PowerSurplus() < level.PowerDemand)
+                return false;
+            foreach (var a in level.StartCost)
+            {
+                float reserve = a.Type == ResourceType.Metal ? 40f : r.GetCapacity(a.Type) * 0.4f;
+                if (r.GetStock(a.Type) - a.Amount < reserve)
+                    return false;
             }
+            if (_sim.TryStartResearch(category) != ResearchStartResult.Ok)
+                return false;
+            ResearchStarted++;
+            return true;
         }
 
         private ModuleData PickService()
@@ -698,7 +734,8 @@ namespace SpaceStation.Editor.Balance
                 _warned = true;
                 _blocksThisWarning = 0;
             }
-            if (_blocksThisWarning >= ShowerBlocksPerWarning || _sim.CheckBuildable(_armor) != PlacementResult.Valid
+            int cap = ShowerBlocksFor != null ? ShowerBlocksFor(shower) : ShowerBlocksPerWarning;
+            if (_blocksThisWarning >= cap || _sim.CheckBuildable(_armor) != PlacementResult.Valid
                 || _sim.Resources.GetStock(ResourceType.Metal) < Cost(_armor) + BlockMetalReserve)
                 return;
             if (Holding && !HoldMakeRoomFor(_armor)) // 제자리 봇: 칸 수 상한 안에서만
