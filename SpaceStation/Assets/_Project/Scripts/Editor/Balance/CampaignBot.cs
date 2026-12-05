@@ -166,6 +166,8 @@ namespace SpaceStation.Editor.Balance
         public int LifeFirstBuilds;
         /// <summary>12-06 사람처럼 치안: 판 끝에 있는 보안청 수 (6장 목표 몫 포함).</summary>
         public int SecurityBureaus;
+        /// <summary>12-06 사람처럼 집 식히기: 환경 불만이 오를 때 힘든 집에 붙인 방열판 · 차폐실.</summary>
+        public int CoolRadiators, CoolShelters;
         /// <summary>14-5e 7장 외부 접촉: 방문 대응 (실제로 처리된 것 — 해독 전 교역이 막히면 경계) · 시작한 습격 단계 · 침입 드론 · 포수석 명중.</summary>
         public int Trades, Negotiates, Guards, Scouts, Fleets, Flagships, DronesCleared, DronesMissed, GunnerHits;
         /// <summary>고른 비장의 카드 이름 (빈 값 = 안 고름) · 썼는지 · 7장 선택 목표 ('우호' · 함대 막아 냄).</summary>
@@ -317,6 +319,7 @@ namespace SpaceStation.Editor.Balance
             System.Array.Clear(_lifeShortFor, 0, _lifeShortFor.Length);
             _nextLifeBuild = 0f;
             _securityShortFor = 0f;
+            _environmentShortFor = 0f;
         }
 
         private float _nextDiagAt;
@@ -401,6 +404,7 @@ namespace SpaceStation.Editor.Balance
             float security = SecurityRatio();
             if (security >= 0f)
                 tensionText += $" · 치안 {security:0.00} (보안청 {(_a.SecurityBureau != null ? CountModules(_a.SecurityBureau.Result) : 0)})";
+            tensionText += StressText();
             return $"{_chapters.ChapterSeconds / 60f:0.0}분 시도 {_attempt} · 등급 {_sim.Progression.GradeIndex} · 전력 효율 {res.PowerEfficiency:0.00}{storm}{tensionText} · 밤 부족 {(_bot != null ? _bot.NightDeficit : 0f):0}{dur} · 금속 {metal:0}/{res.GetCapacity(ResourceType.Metal):0}{flow} · 금속 생산 {res.GetProduction(ResourceType.Metal):0.0} · 소비 {res.GetConsumption(ResourceType.Metal):0.0}/초 · 봇 할 일 {(_bot != null ? _bot.LastNeed : "-")} · 자동 정비 {(!_sim.Effects.MaintenanceAutomation ? "없음" : _sim.Automation.WaitingForReserve ? "보호선 대기" : "켬")} · 모듈 {total} (장갑 {armor} · 배터리 {battery} · 핵융합로 {fusion} · 파손 {damaged}) · 산소 {res.GetStock(ResourceType.Oxygen):0} (생산 {res.GetProduction(ResourceType.Oxygen):0.0} · 소비 {res.GetConsumption(ResourceType.Oxygen):0.0}) · 과열 {over} (산소기 {oxyOver} · 핵융합 {fusionOver}) · 전력 {res.PowerSupply:0}/{res.PowerDemand:0} · 인구 {res.Population}/{res.HousingCapacity}";
         }
 
@@ -464,6 +468,8 @@ namespace SpaceStation.Editor.Balance
             WatchPowerBar(bot, dt);
             WatchLifeSupport(bot, dt);
             WatchSecurity(dt);
+            WatchEnvironment(dt);
+            CoolHomes();
             PrepareHousing(bot);
             PrepareBand(bot);
             GrowHousingInPlace();
@@ -948,6 +954,159 @@ namespace SpaceStation.Editor.Balance
             _securityShortFor = rising ? _securityShortFor + dt : 0f;
         }
 
+        /// <summary>
+        /// 12-06 사람처럼 집 식히기 (끄면 예전 봇 — 5장 폭풍 대비 말고는 집의 열 · 방사선을 돌보지 않음): 긴장도 '환경 불만'이
+        /// <see cref="EnvironmentShortSeconds"/>초 넘게 오르면 (장 카드 '힘든 주민 N명' · '집의 열 · 방사선 낮추기'를 본 사람 흉내, J 지도로 힘든 집을 찾음)
+        /// 열로 힘든 주민이 많으면 힘든 집의 빈 면에 방열판 (바깥 면이 남는 칸), 방사선으로 힘든 주민이 많으면 차폐실 — 결정마다 하나,
+        /// 맞닿는 힘든 집의 힘든 주민이 가장 많은 자리. 금속이 넉넉하고 자동 정비가 보호선 대기가 아닐 때만 (폭풍 대비와 같은 멈춤).
+        /// 5장 폭풍 예고 · 폭풍 동안은 폭풍 대비 (<see cref="PrepareRadiators"/> · <see cref="PrepareShelters"/>)가 맡음.
+        /// 측정 근거 (`20261206_041430` 시드 1): 7장 힘든 주민 50 ~ 60% (열 약 250 · 핵융합로 옆 방사선 약 120 · 바깥 0 · 펭귄 9) ·
+        /// 힘든 집 18채 · 편한 빈자리 0 (자동 이사로 못 풂) · 핵융합로 45기 → 7장 환경 불만 91.
+        /// </summary>
+        public static bool HumanCooling = true;
+        private const float EnvironmentShortSeconds = 20f;
+        private float _environmentShortFor;
+        private readonly Dictionary<ModuleInstance, int> _hotResidents = new Dictionary<ModuleInstance, int>();
+        private readonly Dictionary<ModuleInstance, int> _radiatedResidents = new Dictionary<ModuleInstance, int>();
+        private readonly Dictionary<Vector3Int, int> _coolSpots = new Dictionary<Vector3Int, int>();
+        private readonly HashSet<Vector3Int> _homeFaces = new HashSet<Vector3Int>();
+        private readonly List<Vector3Int> _shelterCells = new List<Vector3Int>();
+
+        private void WatchEnvironment(float dt)
+        {
+            var tension = _sim.GetSystem<TensionSystem>();
+            bool rising = HumanCooling && tension != null && tension.RatePerMinute(TensionSystem.Source.Environment) > 0.01f;
+            _environmentShortFor = rising ? _environmentShortFor + dt : 0f;
+        }
+
+        private void CoolHomes()
+        {
+            if (!HumanCooling || _environmentShortFor < EnvironmentShortSeconds || _bot == null || _sim.Residents == null)
+                return;
+            var chapter = _chapters.Current;
+            if (chapter != null && chapter.Climax.Kind == ChapterClimaxKind.StellarStorm
+                && (_chapters.Phase == ChapterPhase.Warning || _chapters.Phase == ChapterPhase.Climax))
+                return;
+            if (_sim.Resources.GetStock(ResourceType.Metal) < _sim.Resources.GetCapacity(ResourceType.Metal) * StormEarlyMetalRatio
+                || (AutomationOn && _sim.Automation.WaitingForReserve))
+                return;
+            CountStressedHomes(out int hot, out int radiated);
+            if (hot == 0 && radiated == 0)
+                return;
+            bool built = hot >= radiated ? PlaceCoolingRadiator() || PlaceCoolingShelter() : PlaceCoolingShelter() || PlaceCoolingRadiator();
+            if (!built)
+                _environmentShortFor = 0f; // 붙일 자리가 없음 — 20초 뒤 다시 봄
+        }
+
+        /// <summary>집마다 열 · 방사선으로 힘든 주민 수 (종족 견딤 반영, 둘 다면 양쪽에 셈).</summary>
+        private void CountStressedHomes(out int hot, out int radiated)
+        {
+            hot = radiated = 0;
+            _hotResidents.Clear();
+            _radiatedResidents.Clear();
+            var roster = _sim.Residents;
+            var ships = _sim.GetSystem<ArkShipSystem>();
+            float heatComfort = _sim.Balance.HomeHeatComfort, radiationComfort = _sim.Balance.RadiationComfort;
+            foreach (var r in roster.Residents)
+            {
+                var home = r.Home;
+                if (home == null || roster.StressAt(r, home) <= 0f)
+                    continue;
+                var species = ships?.Find(r.Kind);
+                if (_sim.Heat.HeatOf(home) > heatComfort * (1f + (species != null ? species.HeatTolerance : 0f)))
+                {
+                    hot++;
+                    _hotResidents[home] = (_hotResidents.TryGetValue(home, out int n) ? n : 0) + 1;
+                }
+                if (_sim.Radiation.LevelOf(home) > radiationComfort * (1f + (species != null ? species.RadiationTolerance : 0f)))
+                {
+                    radiated++;
+                    _radiatedResidents[home] = (_radiatedResidents.TryGetValue(home, out int n) ? n : 0) + 1;
+                }
+            }
+        }
+
+        /// <summary>뜨거운 집에 맞닿는 빈 칸 중 힘든 주민이 가장 많은 곳에 방열판 (놓은 뒤에도 바깥 면이 남아야 동작).</summary>
+        private bool PlaceCoolingRadiator()
+        {
+            if (_a.Radiator == null || _hotResidents.Count == 0 || !_sim.CanAfford(_a.Radiator))
+                return false;
+            var grid = _sim.Grid;
+            _coolSpots.Clear();
+            foreach (var kv in _hotResidents)
+            {
+                _homeFaces.Clear();
+                foreach (var c in kv.Key.Cells)
+                    foreach (var d in GridDirections.Faces)
+                        if (!grid.IsOccupied(c + d))
+                            _homeFaces.Add(c + d);
+                foreach (var p in _homeFaces)
+                    _coolSpots[p] = (_coolSpots.TryGetValue(p, out int n) ? n : 0) + kv.Value;
+            }
+            Vector3Int best = default;
+            int bestCount = 0;
+            foreach (var kv in _coolSpots)
+            {
+                if (kv.Value <= bestCount)
+                    continue;
+                bool open = false;
+                foreach (var d in GridDirections.Faces)
+                    open |= !grid.IsOccupied(kv.Key + d);
+                if (open && _sim.EvaluatePlacement(_a.Radiator, kv.Key, 0) == PlacementResult.Valid)
+                {
+                    best = kv.Key;
+                    bestCount = kv.Value;
+                }
+            }
+            if (bestCount <= 0 || !_sim.TryPlace(_a.Radiator, best, 0, out _))
+                return false;
+            _stats.CoolRadiators++;
+            _sim.Heat.Recalculate();
+            return true;
+        }
+
+        /// <summary>방사선으로 힘든 집에 맞닿는 자리 중 힘든 주민이 가장 많은 곳에 차폐실 (맞닿은 집마다 방사선 -3).</summary>
+        private bool PlaceCoolingShelter()
+        {
+            if (_a.Shelter == null || _radiatedResidents.Count == 0 || !_sim.CanAfford(_a.Shelter) || _sim.CheckBuildable(_a.Shelter) != PlacementResult.Valid)
+                return false;
+            var grid = _sim.Grid;
+            _homeFaces.Clear();
+            foreach (var home in _radiatedResidents.Keys)
+                foreach (var c in home.Cells)
+                    foreach (var d in GridDirections.Faces)
+                        if (!grid.IsOccupied(c + d))
+                            _homeFaces.Add(c + d);
+            Vector3Int bestOrigin = default;
+            int bestRotation = 0, bestCount = 0;
+            foreach (var origin in _homeFaces)
+                for (int rotation = 0; rotation < 4; rotation++)
+                {
+                    if (_sim.EvaluatePlacement(_a.Shelter, origin, rotation) != PlacementResult.Valid)
+                        continue;
+                    _shelterCells.Clear();
+                    foreach (var o in _a.Shelter.CellOffsets)
+                        _shelterCells.Add(origin + GridDirections.Rotate(o, rotation));
+                    _seen.Clear();
+                    int count = 0;
+                    foreach (var c in _shelterCells)
+                        foreach (var d in GridDirections.Faces)
+                            if (grid.TryGetModule(c + d, out var m) && _radiatedResidents.TryGetValue(m, out int n) && _seen.Add(m))
+                                count += n;
+                    if (count > bestCount)
+                    {
+                        bestCount = count;
+                        bestOrigin = origin;
+                        bestRotation = rotation;
+                    }
+                }
+            if (bestCount <= 0 || !_sim.TryPlace(_a.Shelter, bestOrigin, bestRotation, out _))
+                return false;
+            _stats.CoolShelters++;
+            _sim.Radiation.Recalculate();
+            return true;
+        }
+
         private int SynthesisCap(RecipeData recipe)
         {
             if (recipe != null && recipe == _a.SecurityBureau && SecurityShort)
@@ -963,6 +1122,54 @@ namespace SpaceStation.Editor.Balance
                     if (m.Data == data)
                         n++;
             return n;
+        }
+
+        /// <summary>
+        /// 12-06 7장 환경 불만 까닭 (측정 줄): 힘든 주민을 열 · 방사선 (바깥 = 두께 모자람 · 방출 = 핵융합로 옆) · 펭귄으로 나눔 (겹칠 수 있음),
+        /// 힘든 집 수 · 보통 주민에게 편한 빈자리 · 핵융합로 수. 집 환경 규칙 전이면 "".
+        /// </summary>
+        private string StressText()
+        {
+            var roster = _sim.Residents;
+            var comfort = _sim.GetSystem<HomeComfortSystem>();
+            if (roster == null || comfort == null || !comfort.Active)
+                return "";
+            var ships = _sim.GetSystem<ArkShipSystem>();
+            var radiation = _sim.Radiation;
+            var heat = _sim.Heat;
+            float heatComfort = _sim.Balance.HomeHeatComfort, radiationComfort = _sim.Balance.RadiationComfort;
+            int stressed = 0, hot = 0, outer = 0, emitted = 0, penguin = 0;
+            _seen.Clear();
+            foreach (var r in roster.Residents)
+            {
+                var home = r.Home;
+                if (home == null || roster.StressAt(r, home) <= 0f)
+                    continue;
+                stressed++;
+                _seen.Add(home);
+                if (r.Kind == "penguin")
+                    penguin++;
+                var species = ships?.Find(r.Kind);
+                float heatLimit = heatComfort * (1f + (species != null ? species.HeatTolerance : 0f));
+                float radiationLimit = radiationComfort * (1f + (species != null ? species.RadiationTolerance : 0f));
+                if (heat.HeatOf(home) > heatLimit)
+                    hot++;
+                if (radiation.LevelOf(home) > radiationLimit)
+                {
+                    if (radiation.SpaceLevel(radiation.LayersOf(home)) > radiationLimit)
+                        outer++;
+                    else
+                        emitted++;
+                }
+            }
+            int spare = 0, fusion = 0;
+            foreach (var home in roster.Homes)
+                if (heat.HeatOf(home) <= heatComfort && radiation.LevelOf(home) <= radiationComfort)
+                    spare += roster.GetFreeSlots(home);
+            foreach (var m in _sim.Grid.Modules)
+                if (m.Data != null && m.Data.RadiationOutput > radiationComfort)
+                    fusion++;
+            return $" · 힘든 {stressed}/{roster.Residents.Count} (열 {hot} · 방사선 바깥 {outer} · 방출 {emitted} · 펭귄 {penguin} · 집 {_seen.Count}) · 편한 빈자리 {spare} · 방출 센 모듈 {fusion}";
         }
 
         /// <summary>지금 치안 충족 비율 (치안 요구가 아직 없으면 -1).</summary>
@@ -1512,6 +1719,7 @@ namespace SpaceStation.Editor.Balance
                 float security = SecurityRatio();
                 if (security >= 0f)
                     c.Note += $" · 치안 {security:0.00} · 보안청 {(_a.SecurityBureau != null ? CountModules(_a.SecurityBureau.Result) : 0)}";
+                c.Note += StressText();
             }
         }
 
@@ -1724,9 +1932,13 @@ namespace SpaceStation.Editor.Balance
             var powerBarFusion = new List<float>();
             var lifeFirst = new List<float>();
             var bureaus = new List<float>();
+            var coolRadiators = new List<float>();
+            var coolShelters = new List<float>();
             foreach (var x in all)
             {
                 bureaus.Add(x.SecurityBureaus);
+                coolRadiators.Add(x.CoolRadiators);
+                coolShelters.Add(x.CoolShelters);
                 powerBar.Add(x.PowerBarSolar);
                 powerBarFusion.Add(x.PowerBarFusion);
                 lifeFirst.Add(x.LifeFirstBuilds);
@@ -1741,6 +1953,7 @@ namespace SpaceStation.Editor.Balance
             if (CampaignBotExtension.HumanLifeFirst)
                 sb.AppendLine($"생명 유지 먼저 (12-05 사람처럼): 보호선 대기 중 지은 산소 · 물 · 식량 생산 모듈 (판마다) {Spread(lifeFirst, minutes: false)}");
             sb.AppendLine($"치안 (12-06 사람처럼{(CampaignBotExtension.HumanSecurity ? "" : " · 꺼짐")}): 판 끝 보안청 (6장 목표 몫 포함, 판마다) {Spread(bureaus, minutes: false)}");
+            sb.AppendLine($"집 식히기 (12-06 사람처럼{(CampaignBotExtension.HumanCooling ? "" : " · 꺼짐")}): 환경 불만이 오를 때 힘든 집에 붙인 방열판 (판마다) {Spread(coolRadiators, minutes: false)} · 차폐실 {Spread(coolShelters, minutes: false)}");
             if (all.Count > 0)
                 sb.AppendLine($"합성 (판 평균): 마침 {syntheses / (float)all.Count:0.0} · 있던 모듈을 그대로 합침 {inPlace / (float)all.Count:0.0} · 끝날 때 진화 모듈 {evolvedKinds / (float)all.Count:0.0}종 · 첫 합성 (판 시작부터) {Spread(firstSynthesis)} · {firstSynthesis.Count}판");
             int trades = 0, negotiates = 0, guards = 0, scouts = 0, fleets = 0, flagships = 0, cleared = 0, missed = 0, hits = 0, friendly = 0, held = 0, shield = 0, strike = 0, used = 0;
