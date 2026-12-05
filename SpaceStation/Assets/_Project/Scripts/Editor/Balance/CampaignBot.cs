@@ -283,28 +283,40 @@ namespace SpaceStation.Editor.Balance
             _raidSeen = RaidStage.None;
             _attempt++;
             _nextDiagAt = 0f;
+            _lastDiagMetal = -1f;
         }
 
         private float _nextDiagAt;
+        private float _lastDiagMetal = -1f, _lastDiagBuilt;
+        private BalanceBot _bot;
 
         /// <summary>2026-12-05 폭풍 장 준비 · 예고 중 90초마다 한 줄 (산소 · 산소 생성기 과열 · 핵융합로 과열 · 전력 · 금속) — 5장 산소 바닥 까닭 찾기.</summary>
         private void DiagnoseStormPrep()
         {
             var c = Current;
             var ch = _chapters.Current;
-            if (c == null || ch == null || ch.Climax.Kind != ChapterClimaxKind.StellarStorm || _chapters.Phase == ChapterPhase.Climax
-                || _chapters.Phase == ChapterPhase.Transition || _now < _nextDiagAt || c.Diag.Count >= 16)
+            // 12-05 금속 흐름: 4장 (파편 띠)도 — 시드 1은 5장 시작에 금속 10, 4장부터 바닥
+            bool band = ch != null && ch.Climax.Kind == ChapterClimaxKind.DebrisBand;
+            if (c == null || ch == null || (ch.Climax.Kind != ChapterClimaxKind.StellarStorm && !band) || _chapters.Phase == ChapterPhase.Climax
+                || _chapters.Phase == ChapterPhase.Transition || _now < _nextDiagAt || c.Diag.Count >= 30)
                 return;
-            _nextDiagAt = _now + 90f;
+            _nextDiagAt = _now + 120f;
             var heat = _sim.Heat;
             bool heatOn = heat != null && heat.Active;
             if (heatOn)
                 heat.Recalculate();
-            int over = 0, oxy = 0, oxyOver = 0, fusion = 0, fusionOver = 0;
+            int over = 0, oxy = 0, oxyOver = 0, fusion = 0, fusionOver = 0, armor = 0, battery = 0, total = 0, damaged = 0;
             foreach (var m in _sim.Grid.Modules)
             {
                 if (m.Data == null)
                     continue;
+                total++;
+                if (m.Data == _a.Armor)
+                    armor++;
+                if (m.Data.name.Contains("Battery"))
+                    battery++;
+                if (_sim.Damage.IsDamaged(m))
+                    damaged++;
                 bool o = heatOn && heat.IsOverheated(m);
                 if (o)
                     over++;
@@ -320,12 +332,18 @@ namespace SpaceStation.Editor.Balance
                 }
             }
             var res = _sim.Resources;
-            c.Diag.Add($"{_chapters.ChapterSeconds / 60f:0.0}분 시도 {_attempt} · 산소 {res.GetStock(ResourceType.Oxygen):0} (생산 {res.GetProduction(ResourceType.Oxygen):0.0} · 소비 {res.GetConsumption(ResourceType.Oxygen):0.0}/초) · 산소 생성기 과열 {oxyOver}/{oxy} · 핵융합로 과열 {fusionOver}/{fusion} · 과열 합 {over} · 전력 {res.PowerSupply:0}/{res.PowerDemand:0} · 금속 {res.GetStock(ResourceType.Metal):0} · 인구 {res.Population}");
+            float metal = res.GetStock(ResourceType.Metal);
+            float built = _bot != null ? _bot.ModulesBuilt : 0f;
+            string flow = _lastDiagMetal >= 0f ? $" (2분 전 {_lastDiagMetal:0} · 그새 지은 모듈 {built - _lastDiagBuilt:0})" : "";
+            _lastDiagMetal = metal;
+            _lastDiagBuilt = built;
+            c.Diag.Add($"{_chapters.ChapterSeconds / 60f:0.0}분 시도 {_attempt} · 금속 {metal:0}{flow} · 금속 생산 {res.GetProduction(ResourceType.Metal):0.0} · 소비 {res.GetConsumption(ResourceType.Metal):0.0}/초 · 봇 할 일 {(_bot != null ? _bot.LastNeed : "-")} · 모듈 {total} (장갑 {armor} · 배터리 {battery} · 핵융합로 {fusion} · 파손 {damaged}) · 산소 {res.GetStock(ResourceType.Oxygen):0} (생산 {res.GetProduction(ResourceType.Oxygen):0.0} · 소비 {res.GetConsumption(ResourceType.Oxygen):0.0}) · 과열 {over} (산소기 {oxyOver} · 핵융합 {fusionOver}) · 전력 {res.PowerSupply:0}/{res.PowerDemand:0} · 인구 {res.Population}");
         }
 
         public void Decide(BalanceBot bot, float elapsed)
         {
             _now = elapsed;
+            _bot = bot;
             float dt = float.IsNaN(_lastDecide) ? 0f : Mathf.Clamp(elapsed - _lastDecide, 0f, 5f);
             _lastDecide = elapsed;
             if (_chapters == null)
@@ -1402,7 +1420,7 @@ namespace SpaceStation.Editor.Balance
                     foreach (var d in x.Chapters[i].Diag)
                     {
                         if (!diagHeader)
-                            sb.AppendLine("폭풍 장 준비 중 진단 (90초마다):");
+                            sb.AppendLine("4 · 5장 준비 중 진단 (2분마다 — 금속 흐름 · 산소 · 전력):");
                         diagHeader = true;
                         sb.AppendLine($"    시드 {r.Seed} {i + 1}장 {d}");
                     }
