@@ -305,6 +305,7 @@ namespace SpaceStation.Editor.Balance
             }
             sim.MeteorResolved += HandleMeteor;
             sim.Damage.Damaged += HandleHeatDamage;
+            sim.Population.PopulationChanged += HandleBandPopulation;
             _defendWarning = false;
             _stormNoted = false;
             _stormBlocked.Clear();
@@ -465,6 +466,7 @@ namespace SpaceStation.Editor.Balance
             ClearDrones(dt);
             Gunner(dt);
             CountRaids();
+            NoteBandShortage();
             if (!Prepare)
                 return;
             UsePolicy(bot);
@@ -1016,13 +1018,30 @@ namespace SpaceStation.Editor.Balance
         /// <summary>
         /// 14-1e 파편 띠 예고 3분 동안 여유를 쌓음: 평소 봇은 모자란 만큼만 그때그때 짓는데 띠 6분 동안은 새 칸이 막혀, 밤 전력 · 생명 유지가 모자라면 바로 무너졌음
         /// (11-01 측정). 사람이 예고를 보고 미리 짓는 일 — 배터리 · 산소 · 물 · 창고 · 농장 · 태양광을 차례로, 결정마다 하나 (금속이 되는 만큼).
+        /// 12-06 사람처럼 띠 동안 늘 인구 몫 (<see cref="HumanBandGrowth"/>): 차례 끝에 거주 한 차례 — 빈 집이 배 몫 + 띠 동안 자연 증가 몫보다 적으면 거주 하나 (아니면 건너뜀).
         /// </summary>
         private void PrepareBand(BalanceBot bot)
         {
             var chapter = _chapters.Current;
             if (chapter == null || chapter.Climax.Kind != ChapterClimaxKind.DebrisBand || _chapters.Phase != ChapterPhase.Warning || _a.BandReserve.Count == 0)
                 return;
-            var next = _a.BandReserve[_bandReserveAt % _a.BandReserve.Count];
+            bool housingTurn = HumanBandGrowth && _a.Housing != null && _ark != null;
+            int slot = _bandReserveAt % (_a.BandReserve.Count + (housingTurn ? 1 : 0));
+            if (slot == _a.BandReserve.Count)
+            {
+                if (_ark.FreeHousing < HousingTarget() + BandGrowthMargin(chapter))
+                {
+                    if (bot.TryBuild(_a.Housing))
+                    {
+                        _bandReserveAt++;
+                        _stats.PrepHousing++;
+                    }
+                    return;
+                }
+                _bandReserveAt++;
+                slot = 0;
+            }
+            var next = _a.BandReserve[slot];
             if (bot.TryBuild(next))
             {
                 _bandReserveAt++;
@@ -1512,6 +1531,16 @@ namespace SpaceStation.Editor.Balance
         {
             if (_ark == null || _a.Housing == null)
                 return;
+            int target = HousingTarget();
+            if (target <= 0 || _ark.FreeHousing >= target)
+                return;
+            if (bot.TryBuild(_a.Housing))
+                _stats.PrepHousing++;
+        }
+
+        /// <summary>미리 비워 둘 집 수 = 오는 배 인원 (대이주 · 파편 띠 예고 중이면 배 전체 평균) × 성향 몫. 0 = 기다릴 배 없음.</summary>
+        private int HousingTarget()
+        {
             int expected = _ark.NextShip != null ? _ark.NextShip.Size : 0;
             var chapter = _chapters.Current;
             if (chapter != null && (chapter.Climax.Kind == ChapterClimaxKind.GreatMigration || chapter.Climax.Kind == ChapterClimaxKind.DebrisBand)
@@ -1521,12 +1550,31 @@ namespace SpaceStation.Editor.Balance
                 expected = Math.Max(expected, c.MigrationShips * (c.MigrationSizeMin + c.MigrationSizeMax) / 2);
             }
             if (expected <= 0)
-                return;
+                return 0;
             float share = _persona.Growth >= Accept ? 1f : _persona.Growth <= -Accept ? 0.5f : 0.75f;
-            if (_ark.FreeHousing >= Mathf.CeilToInt(expected * share))
-                return;
-            if (bot.TryBuild(_a.Housing))
-                _stats.PrepHousing++;
+            return Mathf.CeilToInt(expected * share);
+        }
+
+        /// <summary>
+        /// 12-06 사람처럼 띠 동안 늘 인구 몫 (끄면 예전 봇 — 배 인원만큼만): 파편 띠 예고 동안 빈 집 목표에, 마지막 배가 올 때까지 (첫 배 + 간격 × (척 − 1))
+        /// 자연 증가로 채워질 몫 (지금 만족도의 증가 간격으로 셈)을 더함. 띠 동안은 새 칸에 지을 수 없어 빈 집이 줄기만 함 — 빈 집 수가 주는 것을 본 사람 흉내.
+        /// 이 몫은 띠 대비 차례 (<see cref="PrepareBand"/>) 안에서 지음 — 배 몫 집처럼 먼저 지으면 생명 유지 여유가 밀림.
+        /// 측정 근거 (`20261206_053759` 시드 3 ~ 5): 띠 시작 빈 집 21 ~ 28 (배 4척 약 24명 몫) → 띠 동안 자연 증가 7 ~ 10 → 뒤의 배가 왔을 때 빈 집 0 —
+        /// 모두 받기 시드 3은 과밀로 5명 떠남 · 빈 집만큼 시드 5는 받은 인원 44%, 둘 다 4장 피해.
+        /// 1차 (배 몫과 함께 먼저 지음, `20261206_055216`): 받은 인원 88 ~ 100% · 떠난 주민 0인데 시드 3이 띠 시작 금속 64 → 띠 55초째 밤 전력 효율 0.56으로 물 바닥 9초 = 피해.
+        /// </summary>
+        public static bool HumanBandGrowth = true;
+
+        private int BandGrowthMargin(ChapterData chapter)
+        {
+            if (!HumanBandGrowth || chapter == null || chapter.Climax.Kind != ChapterClimaxKind.DebrisBand || _chapters.Phase != ChapterPhase.Warning)
+                return 0;
+            float interval = _sim.Population.GetGrowthInterval(_sim.Population.Satisfaction);
+            if (float.IsInfinity(interval) || interval <= 0f)
+                return 0;
+            var c = chapter.Climax;
+            float lastShip = c.MigrationFirstLead + Mathf.Max(0, c.MigrationShips - 1) * c.MigrationInterval;
+            return Mathf.CeilToInt(lastShip / interval);
         }
 
         /// <summary>유성우 예보 중: 오는 방향 앞면 모듈을 아직 그 종류로 보호받지 않는 만큼 가장 많이 덮는 자리에 실드 또는 포탑 (2개 이상 덮을 때만).</summary>
@@ -1680,12 +1728,15 @@ namespace SpaceStation.Editor.Balance
             var ship = _ark?.Pending;
             if (ship == null)
                 return;
-            var answer = _persona.Growth >= Accept ? ShipAnswer.Accept
+            var answer = _persona.Growth >= Accept && !BlockedOvercrowd(ship) ? ShipAnswer.Accept
                 : _persona.Growth <= -Accept && Crisis() ? ShipAnswer.Refuse
                 : ShipAnswer.Partial;
             int boarding = _ark.Boarding(answer);
+            int free = _ark.FreeHousing;
             if (!_ark.Answer(answer))
                 return;
+            if (ship.Convoy && BandClimax && Current != null)
+                Current.Note += $" · 배 {ship.Size}명 (빈 집 {free}) {(answer == ShipAnswer.Accept ? "모두" : answer == ShipAnswer.Refuse ? "거부" : "빈 집만큼")} {boarding}";
             _stats.Offered += ship.Size;
             _stats.Boarded += boarding;
             if (answer == ShipAnswer.Accept)
@@ -1710,6 +1761,15 @@ namespace SpaceStation.Editor.Balance
                     return;
                 }
         }
+
+        /// <summary>
+        /// 12-06 사람처럼 과밀 경고 보기 (끄면 예전 봇): 도착 창의 주황 경고 '모두 받으면 집이 N개 모자라 과밀 · 주민이 하나둘 떠날 수 있습니다'가 뜨고
+        /// 새 칸에 지을 수 없는 동안 (파편 띠) — 받고 나서 집을 지을 수도 없으니 성장 성향이어도 빈 집만큼.
+        /// 측정 근거 (`20261206_061248` 시드 3): 띠 4번째 배가 빈 집 0일 때 모두 받기 7명 → 과밀로 7명 떠남 = 4장 피해 (받은 인원은 100%).
+        /// </summary>
+        public static bool HumanOvercrowdWarning = true;
+
+        private bool BlockedOvercrowd(ArkShip ship) => HumanOvercrowdWarning && _sim.BuildZone != null && ship.Size > _ark.FreeHousing;
 
         private bool Crisis()
         {
@@ -1956,6 +2016,54 @@ namespace SpaceStation.Editor.Balance
             var c = Current;
             if (c != null && float.IsNaN(c.Climax))
                 c.Climax = _now + 1f;
+            if (c != null && BandClimax)
+            {
+                _bandGrowth = 0;
+                _bandLoss.Clear();
+                _bandShortNoted = 0;
+                _bandStartedAt = _now;
+                c.Note += $" · 띠 시작: 빈 집 {(_ark != null ? _ark.FreeHousing : 0)} · 인구 {_sim.Resources.Population}/{_sim.Resources.HousingCapacity} · 금속 {_sim.Resources.GetStock(ResourceType.Metal):0}";
+            }
+        }
+
+        /// <summary>12-06 4장 피해 까닭 (측정 사유 줄): 파편 띠 위기 동안 인구가 자연 증가로 는 수 · 까닭별로 준 수.</summary>
+        private int _bandGrowth;
+        private readonly Dictionary<PopulationChangeReason, int> _bandLoss = new Dictionary<PopulationChangeReason, int>();
+
+        private int _bandShortNoted;
+        private float _bandStartedAt;
+
+        /// <summary>띠 동안 생명 유지 자원이 처음 바닥난 때 (자원마다 한 번): 몇 초째 · 생산 / 소비 · 금속 · 전력 효율 · 파손 · 인구.</summary>
+        private void NoteBandShortage()
+        {
+            var c = Current;
+            if (c == null || !BandClimax)
+                return;
+            var r = _sim.Resources;
+            for (int i = 0; i < LifeTypes.Length; i++)
+            {
+                var t = LifeTypes[i];
+                if ((_bandShortNoted & (1 << i)) != 0 || !r.IsDepleted(t))
+                    continue;
+                _bandShortNoted |= 1 << i;
+                int damaged = 0;
+                foreach (var m in _sim.Grid.Modules)
+                    if (_sim.Damage.IsDamaged(m))
+                        damaged++;
+                c.Note += $" · {t} 바닥 ({_now - _bandStartedAt:0}초째, 생산 {r.GetProduction(t):0.0} · 소비 {r.GetConsumption(t):0.0} · 금속 {r.GetStock(ResourceType.Metal):0} · 전력 효율 {r.PowerEfficiency:0.00} · 파손 {damaged} · 인구 {r.Population})";
+            }
+        }
+
+        private bool BandClimax => _chapters?.Current != null && _chapters.Current.Climax.Kind == ChapterClimaxKind.DebrisBand && _chapters.Phase == ChapterPhase.Climax;
+
+        private void HandleBandPopulation(int delta, PopulationChangeReason reason)
+        {
+            if (!BandClimax)
+                return;
+            if (delta > 0 && reason == PopulationChangeReason.Growth)
+                _bandGrowth += delta;
+            else if (delta < 0)
+                _bandLoss[reason] = (_bandLoss.TryGetValue(reason, out int n) ? n : 0) - delta;
         }
 
         private void HandleClimaxEnded(ChapterRecord record)
@@ -1970,6 +2078,15 @@ namespace SpaceStation.Editor.Balance
             c.Population = _sim.Resources.Population;
             var tension = _sim.GetSystem<TensionSystem>();
             c.Tension = tension != null ? Mathf.RoundToInt(tension.Value) : -1;
+            if (_chapters.Current != null && _chapters.Current.Climax.Kind == ChapterClimaxKind.StellarStorm && HumanHeatMove)
+                c.Note += $" · 옮겨서 식힘 {_stats.HeatMoves}번";
+            if (_chapters.Current != null && _chapters.Current.Climax.Kind == ChapterClimaxKind.DebrisBand)
+            {
+                var loss = new List<string>();
+                foreach (var kv in _bandLoss)
+                    loss.Add($"{kv.Key} {kv.Value}");
+                c.Note += $" · 띠 동안 자연 증가 {_bandGrowth} · 줄어듦 {(loss.Count > 0 ? string.Join(" · ", loss) : "없음")} · 끝 인구 {_sim.Resources.Population}/{_sim.Resources.HousingCapacity}";
+            }
             if (_chapters.Current != null && _chapters.Current.Climax.Kind == ChapterClimaxKind.Armada) // 14-5e 판별 사유 뒤에
                 c.Note = $" · 카드 {(_stats.Trump.Length > 0 ? _stats.Trump : "-")}{(_stats.TrumpUsed ? " 씀" : "")} · 포수 명중 {_stats.GunnerHits} · 드론 끔 {_stats.DronesCleared} / 놓침 {_stats.DronesMissed}";
             if (tension != null && _chapters.Index >= 5) // 12-06 7장 끝 긴장도 100 까닭: 이 장에 원인별로 쌓인 양
