@@ -70,7 +70,11 @@ namespace SpaceStation.Simulation
         public static bool FreeUnlocked(StationSimulation sim)
         {
             var config = sim?.ResearchExpansion?.Config;
-            if (config == null || config.ImmigrationForecastGrade < 0 || sim.Progression == null)
+            if (config == null)
+                return false;
+            if (sim.Effects.BoardOpened(ConvenienceFeature.ImmigrationForecast)) // D-21 판이 엶 (포트 시계를 쓰는 판만 뜻이 있음)
+                return true;
+            if (config.ImmigrationForecastGrade < 0 || sim.Progression == null)
                 return false;
             return sim.Progression.HighestGradeIndex >= config.ImmigrationForecastGrade;
         }

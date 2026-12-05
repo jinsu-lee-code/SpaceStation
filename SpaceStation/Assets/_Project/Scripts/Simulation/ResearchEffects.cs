@@ -284,9 +284,38 @@ namespace SpaceStation.Simulation
         // ---------------- 계산 ----------------
 
         public float Get(ResearchStat stat, float fallback)
-            => _values.TryGetValue(stat, out var v) ? v : _linked.TryGetValue(stat, out var l) ? l : fallback;
+            => _values.TryGetValue(stat, out var v) ? v : _linked.TryGetValue(stat, out var l) ? l : _board.TryGetValue(stat, out var b) ? b : fallback;
 
         private readonly Dictionary<ResearchStat, float> _linked = new Dictionary<ResearchStat, float>();
+
+        // ---------------- 판이 여는 편의 (SPLIT 3-1 U1, 2026-12-05 서사판 D-21 '코어가 배운다') ----------------
+
+        private readonly Dictionary<ResearchStat, float> _board = new Dictionary<ResearchStat, float>();
+        private readonly HashSet<ConvenienceFeature> _boardFeatures = new HashSet<ConvenienceFeature>();
+
+        /// <summary>
+        /// 판이 연구 · 등급 없이 여는 편의로 통째로 바꿈 (서사판 = 지금 장까지 누적, 엔드리스 = 부르지 않음 → 지금 그대로).
+        /// features = 등급으로 열리던 무료 몫 (<see cref="BoardOpened"/>), effects = 연구로 켜지던 효과 — 레벨 · 연계 층에 값이 없을 때 읽힘
+        /// (다리 효과 <see cref="GetBridge"/>도 다리 값이 없거나 규칙이 닫혔을 때). 세이브 없음: 여는 쪽이 불러온 뒤 다시 부름. 모듈 가동 조건 없음 (판이 연 것 = 늘 켜짐, 자동 수리 <c>AutoRepairGranted</c>와 같음).
+        /// </summary>
+        public void SetBoardUnlocks(IEnumerable<ConvenienceFeature> features, IEnumerable<ResearchModifier> effects)
+        {
+            _boardFeatures.Clear();
+            _board.Clear();
+            if (features != null)
+                foreach (var f in features)
+                    _boardFeatures.Add(f);
+            if (effects != null)
+                foreach (var m in effects)
+                    _board[m.Stat] = _board.TryGetValue(m.Stat, out var old) ? Math.Max(old, m.Value) : m.Value; // 여러 장이 같은 효과를 주면 큰 값
+            Changed?.Invoke();
+        }
+
+        /// <summary>판이 그 무료 몫을 열었는지 (<see cref="SetBoardUnlocks"/>, 등급 판정 앞에서 봄).</summary>
+        public bool BoardOpened(ConvenienceFeature feature) => _boardFeatures.Contains(feature);
+
+        /// <summary>판이 연 효과 값 (없으면 fallback) — 시험 · 화면용.</summary>
+        public float BoardValue(ResearchStat stat, float fallback) => _board.TryGetValue(stat, out var v) ? v : fallback;
 
         /// <summary>12-4 지금 켜진 연계 연구 효과로 바꿈 (레벨 표와 다른 값 — 같은 값이 겹치면 레벨 쪽).</summary>
         public void SetLinked(IEnumerable<ResearchModifier> modifiers)
@@ -311,9 +340,9 @@ namespace SpaceStation.Simulation
         public float GetBridge(ResearchStat stat, float fallback)
         {
             if (!_bridges.TryGetValue(stat, out var v))
-                return fallback;
+                return _board.TryGetValue(stat, out var b) ? b : fallback; // D-21 판이 연 효과 (다리를 숨긴 판 — 서사판)
             if (BridgeRuleOpen != null && _bridgeRules.TryGetValue(stat, out var rule) && rule != StationRule.None && !BridgeRuleOpen(rule))
-                return fallback; // ⑥ 규칙 닫힘 = 효과 없음 (연구는 마친 채로 남음)
+                return _board.TryGetValue(stat, out var b2) ? b2 : fallback; // ⑥ 규칙 닫힘 = 효과 없음 (연구는 마친 채로 남음)
             return v;
         }
 
