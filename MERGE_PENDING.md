@@ -26,6 +26,8 @@
 
 | 15 | `553b7ea9` | **봇 측정 고리 넷** (서사판 14-5e 캠페인 봇을 사람처럼, 사용자 결정 2026-12-05 '게임 값 대신 봇부터') — `BalanceBot.ShowerBlocksFor` (유성우 예보 한 번에 장갑으로 막을 수, null = 6) · `DecoyArmor` (평소 외곽 미끼 장갑, 기본 켬) · `ResearchFirst` (성향 순서보다 먼저 할 연구 — 남은 단계가 있으면 그 몫을 기다림) · `HoldForUpkeep` (참이면 정비비를 못 낸 때처럼 저축) · `NightDeficit` (읽기). 연구 시작은 같은 동작을 `TryStartResearch`로 뺌 | `Editor/Balance/BalanceBot.cs` | 위 넷 (서사판 캠페인 봇이 채움 — 엔드리스는 비움) | 없음 (비우면 예전과 같음 — 엔드리스 봇 기준선 그대로). 엔드리스 봇도 정비 자동화를 연구하게 하려면 `ResearchFirst = { Automation }` + `HoldForUpkeep = 자동 정비 보호선 대기`를 채우면 됨 (서사판 측정: 재건축 3,417 → 31번) |
 
+| 16 | `611860f0` | **봇 합성 상한 고리** (서사판 14-5e 7장 끝 긴장도 100 까닭 = 봇이 보안청 1채만 지음, 2026-12-06) — `BalanceBot.SynthesisCap` (레시피마다 진화 모듈을 몇 개까지 합성할지, 진행 중 합성 포함 · null = 1) | `Editor/Balance/BalanceBotExpansion.cs` | `SynthesisCap` (서사판 캠페인 봇이 채움 — 치안이 모자라면 보안청을 하나씩 더. 엔드리스는 비움) | 없음 (비우면 예전과 같음 — 엔드리스 봇 기준선 그대로). 엔드리스에도 치안 요구가 있으면 같은 고리로 보안청을 늘릴 수 있음 |
+
 ## 옮김 (2026-12-01, 엔드리스 작업이 끝난 뒤 — `main` 3c480f3c → 207fdacf, `narrative`에 main 합침)
 
 | # | narrative 커밋 | main | 비고 |

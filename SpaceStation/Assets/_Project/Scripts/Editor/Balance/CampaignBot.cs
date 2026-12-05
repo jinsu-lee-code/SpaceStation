@@ -41,6 +41,8 @@ namespace SpaceStation.Editor.Balance
         public ModuleData Oxygen, Water, Farm;
         /// <summary>12-05 사람처럼 차폐실 위주: 5장 폭풍 대비.</summary>
         public ModuleData Shelter;
+        /// <summary>12-06 사람처럼 치안: 치안이 모자라면 더 합성하는 보안청 레시피.</summary>
+        public RecipeData SecurityBureau;
 
         private static readonly string[] ResearchFiles =
         {
@@ -81,6 +83,7 @@ namespace SpaceStation.Editor.Balance
             a.Water = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_WaterRecycler.asset");
             a.Farm = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_Farm.asset");
             a.Shelter = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_RadiationShelter.asset");
+            a.SecurityBureau = AssetDatabase.LoadAssetAtPath<RecipeData>("Assets/_Project/Data/Recipes/RC_SecurityBureau.asset");
             foreach (string file in new[] { "MD_Battery", "MD_Oxygen", "MD_WaterRecycler", "MD_Storage", "MD_Farm", "MD_Solar" })
             {
                 var m = AssetDatabase.LoadAssetAtPath<ModuleData>($"Assets/_Project/Data/Modules/{file}.asset");
@@ -161,6 +164,8 @@ namespace SpaceStation.Editor.Balance
         public int PowerBarSolar, PowerBarFusion;
         /// <summary>12-05 사람처럼 생명 유지 먼저: 보호선 대기 중 지은 산소 · 물 · 식량 생산 모듈 수.</summary>
         public int LifeFirstBuilds;
+        /// <summary>12-06 사람처럼 치안: 판 끝에 있는 보안청 수 (6장 목표 몫 포함).</summary>
+        public int SecurityBureaus;
         /// <summary>14-5e 7장 외부 접촉: 방문 대응 (실제로 처리된 것 — 해독 전 교역이 막히면 경계) · 시작한 습격 단계 · 침입 드론 · 포수석 명중.</summary>
         public int Trades, Negotiates, Guards, Scouts, Fleets, Flagships, DronesCleared, DronesMissed, GunnerHits;
         /// <summary>고른 비장의 카드 이름 (빈 값 = 안 고름) · 썼는지 · 7장 선택 목표 ('우호' · 함대 막아 냄).</summary>
@@ -311,6 +316,7 @@ namespace SpaceStation.Editor.Balance
             _nextPowerBuild = 0f;
             System.Array.Clear(_lifeShortFor, 0, _lifeShortFor.Length);
             _nextLifeBuild = 0f;
+            _securityShortFor = 0f;
         }
 
         private float _nextDiagAt;
@@ -390,7 +396,12 @@ namespace SpaceStation.Editor.Balance
             _lastDiagRebuilds = rebuilds;
             string dur = tracked > 0 ? $" · 내구도 평균 {durSum / tracked:0}/{maxSum / tracked:0} · 효율 떨어진 모듈 {weak}" : "";
             string storm = res.PowerSupplyMultiplier < 0.999f ? $" · 태양 폭풍 발전 ×{res.PowerSupplyMultiplier:0.00}" : "";
-            return $"{_chapters.ChapterSeconds / 60f:0.0}분 시도 {_attempt} · 등급 {_sim.Progression.GradeIndex} · 전력 효율 {res.PowerEfficiency:0.00}{storm} · 밤 부족 {(_bot != null ? _bot.NightDeficit : 0f):0}{dur} · 금속 {metal:0}/{res.GetCapacity(ResourceType.Metal):0}{flow} · 금속 생산 {res.GetProduction(ResourceType.Metal):0.0} · 소비 {res.GetConsumption(ResourceType.Metal):0.0}/초 · 봇 할 일 {(_bot != null ? _bot.LastNeed : "-")} · 자동 정비 {(!_sim.Effects.MaintenanceAutomation ? "없음" : _sim.Automation.WaitingForReserve ? "보호선 대기" : "켬")} · 모듈 {total} (장갑 {armor} · 배터리 {battery} · 핵융합로 {fusion} · 파손 {damaged}) · 산소 {res.GetStock(ResourceType.Oxygen):0} (생산 {res.GetProduction(ResourceType.Oxygen):0.0} · 소비 {res.GetConsumption(ResourceType.Oxygen):0.0}) · 과열 {over} (산소기 {oxyOver} · 핵융합 {fusionOver}) · 전력 {res.PowerSupply:0}/{res.PowerDemand:0} · 인구 {res.Population}/{res.HousingCapacity}";
+            var tension = _sim.GetSystem<TensionSystem>();
+            string tensionText = tension != null && _chapters.Index >= 5 ? $" · 긴장도 {tension.Value:0} (분당 {tension.NetPerMinute:+0.0;-0.0} · 오름 {tension.RisingCauses()})" : "";
+            float security = SecurityRatio();
+            if (security >= 0f)
+                tensionText += $" · 치안 {security:0.00} (보안청 {(_a.SecurityBureau != null ? CountModules(_a.SecurityBureau.Result) : 0)})";
+            return $"{_chapters.ChapterSeconds / 60f:0.0}분 시도 {_attempt} · 등급 {_sim.Progression.GradeIndex} · 전력 효율 {res.PowerEfficiency:0.00}{storm}{tensionText} · 밤 부족 {(_bot != null ? _bot.NightDeficit : 0f):0}{dur} · 금속 {metal:0}/{res.GetCapacity(ResourceType.Metal):0}{flow} · 금속 생산 {res.GetProduction(ResourceType.Metal):0.0} · 소비 {res.GetConsumption(ResourceType.Metal):0.0}/초 · 봇 할 일 {(_bot != null ? _bot.LastNeed : "-")} · 자동 정비 {(!_sim.Effects.MaintenanceAutomation ? "없음" : _sim.Automation.WaitingForReserve ? "보호선 대기" : "켬")} · 모듈 {total} (장갑 {armor} · 배터리 {battery} · 핵융합로 {fusion} · 파손 {damaged}) · 산소 {res.GetStock(ResourceType.Oxygen):0} (생산 {res.GetProduction(ResourceType.Oxygen):0.0} · 소비 {res.GetConsumption(ResourceType.Oxygen):0.0}) · 과열 {over} (산소기 {oxyOver} · 핵융합 {fusionOver}) · 전력 {res.PowerSupply:0}/{res.PowerDemand:0} · 인구 {res.Population}/{res.HousingCapacity}";
         }
 
         public void Decide(BalanceBot bot, float elapsed)
@@ -452,6 +463,7 @@ namespace SpaceStation.Editor.Balance
             BuildFirstLab(bot);
             WatchPowerBar(bot, dt);
             WatchLifeSupport(bot, dt);
+            WatchSecurity(dt);
             PrepareHousing(bot);
             PrepareBand(bot);
             GrowHousingInPlace();
@@ -869,6 +881,8 @@ namespace SpaceStation.Editor.Balance
             bot.MaintainAtFor = m => AutomationOn ? UrgentManualAt : Idle(m.Data) ? IdleMaintainAt : BalanceBot.DefaultMaintainAt;
             bot.RebuildBelowFor = m => AutomationOn ? 0f : Idle(m.Data) ? IdleRebuildBelow : BalanceBot.DefaultRebuildBelowMax;
             bot.SynthesisWanted = WantsSynthesis;
+            if (HumanSecurity)
+                bot.SynthesisCap = SynthesisCap;
             if (HumanArmor)
             {
                 bot.ShowerBlocksFor = ShowerBlocks;
@@ -913,6 +927,51 @@ namespace SpaceStation.Editor.Balance
                     _stats.LifeFirstBuilds++;
                 return;
             }
+        }
+
+        /// <summary>
+        /// 12-06 사람처럼 치안 (끄면 예전 봇): 긴장도 '치안 불안'이 <see cref="SecurityShortSeconds"/>초 넘게 오르면 보안청을 하나 더 합성 (한 번에 하나씩 — 진행 중 합성 포함).
+        /// '새 요구 치안' 알림 · 장 카드 '가장 큰 원인: 치안 불안 · 보안청 · 치안 본부 짓기'를 본 사람 흉내.
+        /// 측정 근거 (`20261206_005212` 시드 1): 공통 봇은 레시피마다 진화 모듈 1개 · 캠페인 봇은 필수 목표 레시피만 → 6장 목표 보안청 1채뿐.
+        /// 6장 등급이 오른 뒤 (인구 400) 치안이 모자라 7장에 쌓인 양 치안 불안 123 · 환경 불만 46 · 정책 반발 32 (가라앉음 분당 2.2) → 7장 34분에 100, 5판 모두 장 끝 100.
+        /// </summary>
+        public static bool HumanSecurity = true;
+        private const float SecurityShortSeconds = 20f;
+        private float _securityShortFor;
+
+        private bool SecurityShort => HumanSecurity && _securityShortFor >= SecurityShortSeconds;
+
+        private void WatchSecurity(float dt)
+        {
+            var tension = _sim.GetSystem<TensionSystem>();
+            bool rising = HumanSecurity && tension != null && tension.RatePerMinute(TensionSystem.Source.Security) > 0.01f;
+            _securityShortFor = rising ? _securityShortFor + dt : 0f;
+        }
+
+        private int SynthesisCap(RecipeData recipe)
+        {
+            if (recipe != null && recipe == _a.SecurityBureau && SecurityShort)
+                return CountModules(recipe.Result) + 1;
+            return 1;
+        }
+
+        private int CountModules(ModuleData data)
+        {
+            int n = 0;
+            if (data != null)
+                foreach (var m in _sim.Grid.Modules)
+                    if (m.Data == data)
+                        n++;
+            return n;
+        }
+
+        /// <summary>지금 치안 충족 비율 (치안 요구가 아직 없으면 -1).</summary>
+        private float SecurityRatio()
+        {
+            foreach (var s in _sim.Needs.Statuses)
+                if (s.Need == ResidentNeed.Security)
+                    return s.Ratio;
+            return -1f;
         }
 
         /// <summary>
@@ -1017,6 +1076,8 @@ namespace SpaceStation.Editor.Balance
             var syn = _sim.Synthesis;
             if (syn == null)
                 return false;
+            if (recipe == _a.SecurityBureau && SecurityShort)
+                return true; // 12-06 사람처럼 치안: 치안이 모자라면 보안청을 더
             // 14-4 필수 목표가 진화 모듈이면 그 레시피만 (6장 보안청 — 위 '첫 진화 모듈만' 규칙과 별개)
             var chapter = _chapters.Current;
             if (chapter != null)
@@ -1441,6 +1502,17 @@ namespace SpaceStation.Editor.Balance
             c.Tension = tension != null ? Mathf.RoundToInt(tension.Value) : -1;
             if (_chapters.Current != null && _chapters.Current.Climax.Kind == ChapterClimaxKind.Armada) // 14-5e 판별 사유 뒤에
                 c.Note = $" · 카드 {(_stats.Trump.Length > 0 ? _stats.Trump : "-")}{(_stats.TrumpUsed ? " 씀" : "")} · 포수 명중 {_stats.GunnerHits} · 드론 끔 {_stats.DronesCleared} / 놓침 {_stats.DronesMissed}";
+            if (tension != null && _chapters.Index >= 5) // 12-06 7장 끝 긴장도 100 까닭: 이 장에 원인별로 쌓인 양
+            {
+                var parts = new List<string>();
+                foreach (TensionSystem.Source s in System.Enum.GetValues(typeof(TensionSystem.Source)))
+                    if (tension.ChapterTotal(s) >= 0.5f)
+                        parts.Add($"{TensionSystem.SourceName(s)} {tension.ChapterTotal(s):0}");
+                c.Note += $" · 긴장도 쌓임: {(parts.Count > 0 ? string.Join(" · ", parts) : "없음")} (가라앉음 분당 {tension.CalmPerMinute:0.0})";
+                float security = SecurityRatio();
+                if (security >= 0f)
+                    c.Note += $" · 치안 {security:0.00} · 보안청 {(_a.SecurityBureau != null ? CountModules(_a.SecurityBureau.Result) : 0)}";
+            }
         }
 
         /// <summary>게임 오버: 이 장 절정 예고 체크포인트 → (두 번 무너진 뒤엔) 이 장 처음 체크포인트, 장마다 <see cref="RetryLimit"/>번까지.</summary>
@@ -1489,6 +1561,7 @@ namespace SpaceStation.Editor.Balance
                         if (m.Data != null && !kinds.Contains(m.Data) && _sim.Synthesis.IsRecipeResult(m.Data))
                             kinds.Add(m.Data);
                 _stats.EvolvedKinds = kinds.Count;
+                _stats.SecurityBureaus = _a.SecurityBureau != null ? CountModules(_a.SecurityBureau.Result) : 0;
             }
             result.Extra = _stats;
         }
@@ -1650,8 +1723,10 @@ namespace SpaceStation.Editor.Balance
             var powerBar = new List<float>();
             var powerBarFusion = new List<float>();
             var lifeFirst = new List<float>();
+            var bureaus = new List<float>();
             foreach (var x in all)
             {
+                bureaus.Add(x.SecurityBureaus);
                 powerBar.Add(x.PowerBarSolar);
                 powerBarFusion.Add(x.PowerBarFusion);
                 lifeFirst.Add(x.LifeFirstBuilds);
@@ -1665,6 +1740,7 @@ namespace SpaceStation.Editor.Balance
                 sb.AppendLine($"전력 막대 (12-05 사람처럼): 실제 전력이 모자라 더 지은 태양광 (판마다) {Spread(powerBar, minutes: false)} · 밤 부족이 커서 핵융합로 {Spread(powerBarFusion, minutes: false)}");
             if (CampaignBotExtension.HumanLifeFirst)
                 sb.AppendLine($"생명 유지 먼저 (12-05 사람처럼): 보호선 대기 중 지은 산소 · 물 · 식량 생산 모듈 (판마다) {Spread(lifeFirst, minutes: false)}");
+            sb.AppendLine($"치안 (12-06 사람처럼{(CampaignBotExtension.HumanSecurity ? "" : " · 꺼짐")}): 판 끝 보안청 (6장 목표 몫 포함, 판마다) {Spread(bureaus, minutes: false)}");
             if (all.Count > 0)
                 sb.AppendLine($"합성 (판 평균): 마침 {syntheses / (float)all.Count:0.0} · 있던 모듈을 그대로 합침 {inPlace / (float)all.Count:0.0} · 끝날 때 진화 모듈 {evolvedKinds / (float)all.Count:0.0}종 · 첫 합성 (판 시작부터) {Spread(firstSynthesis)} · {firstSynthesis.Count}판");
             int trades = 0, negotiates = 0, guards = 0, scouts = 0, fleets = 0, flagships = 0, cleared = 0, missed = 0, hits = 0, friendly = 0, held = 0, shield = 0, strike = 0, used = 0;
