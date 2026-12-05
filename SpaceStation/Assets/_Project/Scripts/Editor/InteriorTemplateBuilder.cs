@@ -4059,6 +4059,47 @@ namespace SpaceStation.Editor
         }
 
         /// <summary>
+        /// 처음 기본 모듈 내부만 다시 만들기 (메뉴 SpaceStation/Interior/Build Basic Templates, 2026-12-06 기본 내부 창 늘리기).
+        /// Blender `BlenderWork/Interior_Kit.blend`(텍스트 블록 `habitat_builder` 등) → `SM_Interior_X.fbx`. 새 기본 · 진화 방은 그대로
+        /// (전체 Build Templates는 모든 프리팹 ID를 새로 매김 — 손대지 않은 방의 프리팹 변경은 되돌릴 것).
+        /// </summary>
+        [MenuItem("SpaceStation/Interior/Build Basic Templates")]
+        public static void BuildBasicOnly()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.LogError("[InteriorTemplateBuilder] 플레이 모드를 끈 뒤 실행하세요.");
+                return;
+            }
+            InteriorSetup.CreateMaterials();
+            BuildCore();
+            BuildHabitat();
+            BuildFarm();
+            BuildOxygen();
+            BuildWaterRecycler();
+            BuildMedical();
+            BuildRecreation();
+            BuildRotatingRing();
+            BuildStorage();
+            BuildMiningDock();
+            BuildMaintenanceBay();
+            BuildRefinery();
+            BuildResearchLab();
+            BuildCargoTerminal();
+            BuildFusionReactor();
+            BuildSolar();
+            BuildTurret();
+            BuildShield();
+            BuildBattery();
+            BuildArmorBulkhead();
+            BuildDamageControl();
+            BuildFuelCell();
+            InteriorPlantSpots.SetAll();
+            AssetDatabase.SaveAssets();
+            InteriorSetup.Setup();
+        }
+
+        /// <summary>
         /// 12-5 새 기본 모듈 내부만 다시 만들기 (메뉴 SpaceStation/Interior/Build New Basic Templates).
         /// Blender `BlenderWork/Interior_NewBasic.blend`(텍스트 블록 `school_builder` 등) → `SM_Interior_X.fbx`.
         /// 전체 Build Templates는 모든 프리팹 ID를 새로 매기므로, 새 템플릿만 바꿀 때는 이 메뉴를 쓴다.
