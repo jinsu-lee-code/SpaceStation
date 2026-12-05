@@ -35,6 +35,10 @@ namespace SpaceStation.Editor.Balance
         public ModuleData Radiator, Armor;
         /// <summary>12-05 사람처럼 정비 자동화: 연구가 열리면 짓는 첫 연구소.</summary>
         public ModuleData Lab;
+        /// <summary>12-05 사람처럼 전력 막대: 실제 전력이 모자라면 더 짓는 태양광.</summary>
+        public ModuleData Solar;
+        /// <summary>12-05 사람처럼 생명 유지 먼저: 보호선 대기 중 줄어드는 자원의 생산 모듈.</summary>
+        public ModuleData Oxygen, Water, Farm;
 
         private static readonly string[] ResearchFiles =
         {
@@ -69,6 +73,10 @@ namespace SpaceStation.Editor.Balance
             a.Radiator = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_Radiator.asset");
             a.Armor = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_ArmorBulkhead.asset");
             a.Lab = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_ResearchLab.asset");
+            a.Solar = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_Solar.asset");
+            a.Oxygen = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_Oxygen.asset");
+            a.Water = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_WaterRecycler.asset");
+            a.Farm = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_Farm.asset");
             foreach (string file in new[] { "MD_Battery", "MD_Oxygen", "MD_WaterRecycler", "MD_Storage", "MD_Farm", "MD_Solar" })
             {
                 var m = AssetDatabase.LoadAssetAtPath<ModuleData>($"Assets/_Project/Data/Modules/{file}.asset");
@@ -143,6 +151,10 @@ namespace SpaceStation.Editor.Balance
         public float FirstSynthesisAt = float.NaN;
         /// <summary>12-05 사람처럼 정비 자동화: 첫 연구소를 지은 때 · 정비 자동화가 열린 때 (판 시작부터 초).</summary>
         public float FirstLab = float.NaN, AutomationAt = float.NaN;
+        /// <summary>12-05 사람처럼 전력 막대: 실제 전력이 모자라 더 지은 태양광 수.</summary>
+        public int PowerBarSolar;
+        /// <summary>12-05 사람처럼 생명 유지 먼저: 보호선 대기 중 지은 산소 · 물 · 식량 생산 모듈 수.</summary>
+        public int LifeFirstBuilds;
         /// <summary>14-5e 7장 외부 접촉: 방문 대응 (실제로 처리된 것 — 해독 전 교역이 막히면 경계) · 시작한 습격 단계 · 침입 드론 · 포수석 명중.</summary>
         public int Trades, Negotiates, Guards, Scouts, Fleets, Flagships, DronesCleared, DronesMissed, GunnerHits;
         /// <summary>고른 비장의 카드 이름 (빈 값 = 안 고름) · 썼는지 · 7장 선택 목표 ('우호' · 함대 막아 냄).</summary>
@@ -289,6 +301,10 @@ namespace SpaceStation.Editor.Balance
             _attempt++;
             _nextDiagAt = 0f;
             _lastDiagMetal = -1f;
+            _powerShortFor = 0f;
+            _nextPowerBuild = 0f;
+            System.Array.Clear(_lifeShortFor, 0, _lifeShortFor.Length);
+            _nextLifeBuild = 0f;
         }
 
         private float _nextDiagAt;
@@ -296,27 +312,40 @@ namespace SpaceStation.Editor.Balance
         private int _lastDiagRebuilds, _lastDiagAutoMaintain, _lastDiagAutoRebuild;
         private BalanceBot _bot;
 
-        /// <summary>2026-12-05 폭풍 장 준비 · 예고 중 90초마다 한 줄 (산소 · 산소 생성기 과열 · 핵융합로 과열 · 전력 · 금속) — 5장 산소 바닥 까닭 찾기.</summary>
+        /// <summary>2026-12-05 4장부터 준비 · 예고 중 2분마다 한 줄 (산소 · 과열 · 전력 · 금속 흐름) — 5장 산소 바닥 · 7장 시드 4 무너짐 까닭 찾기.</summary>
         private void DiagnoseStormPrep()
         {
             var c = Current;
-            var ch = _chapters.Current;
-            // 12-05 금속 흐름: 4장 (파편 띠)도 — 시드 1은 5장 시작에 금속 10, 4장부터 바닥
-            bool band = ch != null && ch.Climax.Kind == ChapterClimaxKind.DebrisBand;
-            if (c == null || ch == null || (ch.Climax.Kind != ChapterClimaxKind.StellarStorm && !band) || _chapters.Phase == ChapterPhase.Climax
-                || _chapters.Phase == ChapterPhase.Transition || _now < _nextDiagAt || c.Diag.Count >= 30)
+            // 12-05 금속 흐름: 4장 (파편 띠)부터 — 시드 1은 5장 시작에 금속 10, 4장부터 바닥 / 7장: 시드 4가 준비 중 산소 바닥 4번
+            if (c == null || _chapters.Current == null || _chapters.Index < 3 || _chapters.Phase == ChapterPhase.Climax
+                || _chapters.Phase == ChapterPhase.Transition || _now < _nextDiagAt || c.Diag.Count >= 40)
                 return;
             _nextDiagAt = _now + 120f;
+            c.Diag.Add(DiagLine());
+        }
+
+        /// <summary>진단 한 줄 (2분마다 · 무너진 순간). 금속 흐름은 지난 줄과의 차이.</summary>
+        private string DiagLine()
+        {
             var heat = _sim.Heat;
             bool heatOn = heat != null && heat.Active;
             if (heatOn)
                 heat.Recalculate();
-            int over = 0, oxy = 0, oxyOver = 0, fusion = 0, fusionOver = 0, armor = 0, battery = 0, total = 0, damaged = 0;
+            int over = 0, oxy = 0, oxyOver = 0, fusion = 0, fusionOver = 0, armor = 0, battery = 0, total = 0, damaged = 0, tracked = 0, weak = 0;
+            float durSum = 0f, maxSum = 0f;
             foreach (var m in _sim.Grid.Modules)
             {
                 if (m.Data == null)
                     continue;
                 total++;
+                if (_sim.Durability.TryGetInfo(m, out var info))
+                {
+                    tracked++;
+                    durSum += info.Current;
+                    maxSum += info.Max;
+                    if (_sim.Durability.EfficiencyFor(info.Current) < 1f)
+                        weak++; // 내구도가 낮아 생산이 줄어든 모듈
+                }
                 if (m.Data == _a.Armor)
                     armor++;
                 if (m.Data.name.Contains("Battery"))
@@ -353,7 +382,9 @@ namespace SpaceStation.Editor.Balance
             _lastDiagUpkeep = upkeep;
             _lastDiagRepair = repair;
             _lastDiagRebuilds = rebuilds;
-            c.Diag.Add($"{_chapters.ChapterSeconds / 60f:0.0}분 시도 {_attempt} · 금속 {metal:0}{flow} · 금속 생산 {res.GetProduction(ResourceType.Metal):0.0} · 소비 {res.GetConsumption(ResourceType.Metal):0.0}/초 · 봇 할 일 {(_bot != null ? _bot.LastNeed : "-")} · 자동 정비 {(!_sim.Effects.MaintenanceAutomation ? "없음" : _sim.Automation.WaitingForReserve ? "보호선 대기" : "켬")} · 모듈 {total} (장갑 {armor} · 배터리 {battery} · 핵융합로 {fusion} · 파손 {damaged}) · 산소 {res.GetStock(ResourceType.Oxygen):0} (생산 {res.GetProduction(ResourceType.Oxygen):0.0} · 소비 {res.GetConsumption(ResourceType.Oxygen):0.0}) · 과열 {over} (산소기 {oxyOver} · 핵융합 {fusionOver}) · 전력 {res.PowerSupply:0}/{res.PowerDemand:0} · 인구 {res.Population}");
+            string dur = tracked > 0 ? $" · 내구도 평균 {durSum / tracked:0}/{maxSum / tracked:0} · 효율 떨어진 모듈 {weak}" : "";
+            string storm = res.PowerSupplyMultiplier < 0.999f ? $" · 태양 폭풍 발전 ×{res.PowerSupplyMultiplier:0.00}" : "";
+            return $"{_chapters.ChapterSeconds / 60f:0.0}분 시도 {_attempt} · 등급 {_sim.Progression.GradeIndex} · 전력 효율 {res.PowerEfficiency:0.00}{storm} · 밤 부족 {(_bot != null ? _bot.NightDeficit : 0f):0}{dur} · 금속 {metal:0}/{res.GetCapacity(ResourceType.Metal):0}{flow} · 금속 생산 {res.GetProduction(ResourceType.Metal):0.0} · 소비 {res.GetConsumption(ResourceType.Metal):0.0}/초 · 봇 할 일 {(_bot != null ? _bot.LastNeed : "-")} · 자동 정비 {(!_sim.Effects.MaintenanceAutomation ? "없음" : _sim.Automation.WaitingForReserve ? "보호선 대기" : "켬")} · 모듈 {total} (장갑 {armor} · 배터리 {battery} · 핵융합로 {fusion} · 파손 {damaged}) · 산소 {res.GetStock(ResourceType.Oxygen):0} (생산 {res.GetProduction(ResourceType.Oxygen):0.0} · 소비 {res.GetConsumption(ResourceType.Oxygen):0.0}) · 과열 {over} (산소기 {oxyOver} · 핵융합 {fusionOver}) · 전력 {res.PowerSupply:0}/{res.PowerDemand:0} · 인구 {res.Population}/{res.HousingCapacity}";
         }
 
         public void Decide(BalanceBot bot, float elapsed)
@@ -413,6 +444,8 @@ namespace SpaceStation.Editor.Balance
                 return;
             UsePolicy(bot);
             BuildFirstLab(bot);
+            WatchPowerBar(bot, dt);
+            WatchLifeSupport(bot, dt);
             PrepareHousing(bot);
             PrepareBand(bot);
             GrowHousingInPlace();
@@ -758,6 +791,40 @@ namespace SpaceStation.Editor.Balance
         }
 
         /// <summary>
+        /// 12-05 사람처럼 생명 유지 먼저 (끄면 예전 봇): 보호선 대기로 건설을 멈춘 동안, 산소 · 물 · 식량 중 하나가 순수지 0 아래로 <see cref="LifeShortSeconds"/>초 넘게 이어지고
+        /// 재고가 저장 한도의 절반 아래면 그 생산 모듈만 하나씩 지음 (전력이 모자란 동안은 빼고 — 그땐 전력 막대 쪽). 줄어드는 물탱크를 본 사람 흉내.
+        /// 측정 근거 (`20261205_233930`): 시드 2 3장 준비 중 물 339 → 0 · 산소 바닥 148초 = 잃음 — 금속 70 ~ 170은 있었는데 보호선 대기로 물 재활용기를 안 지음.
+        /// 1차 (멈춤을 통째로 풂, `20261205_234858`): 캠페인 끝 5/5 → 3/5 · 4장 무너짐 7 (폭동 4) — 보호선 대기를 풀면 자동 정비가 굶음 (`20261205_215343`과 같은 꼴).
+        /// </summary>
+        public static bool HumanLifeFirst = true;
+        private const float LifeShortSeconds = 20f;
+        private const float LifeBuildInterval = 5f;
+        private readonly float[] _lifeShortFor = new float[3];
+        private float _nextLifeBuild;
+        private static readonly ResourceType[] LifeTypes = { ResourceType.Oxygen, ResourceType.Water, ResourceType.Food };
+
+        private void WatchLifeSupport(BalanceBot bot, float dt)
+        {
+            var r = _sim.Resources;
+            bool holding = HumanLifeFirst && AutomationOn && _sim.Automation.WaitingForReserve && r.PowerEfficiency >= 0.999f;
+            for (int i = 0; i < LifeTypes.Length; i++)
+            {
+                var type = LifeTypes[i];
+                bool falling = holding && r.GetNetRate(type) < 0f && r.GetStock(type) < r.GetCapacity(type) * 0.5f;
+                _lifeShortFor[i] = falling ? _lifeShortFor[i] + dt : 0f;
+                if (_lifeShortFor[i] < LifeShortSeconds || _now < _nextLifeBuild)
+                    continue;
+                var data = i == 0 ? _a.Oxygen : i == 1 ? _a.Water : _a.Farm;
+                if (data == null)
+                    continue;
+                _nextLifeBuild = _now + LifeBuildInterval;
+                if (bot.TryBuild(data))
+                    _stats.LifeFirstBuilds++;
+                return;
+            }
+        }
+
+        /// <summary>
         /// 12-05 사람처럼 정비 자동화 (사용자 결정 — 끄면 예전 봇): 연구가 열리면 연구소를 하나 짓고 (기록 복원 알림 "연구소를 지으면"), 정비 자동화(1단계 · 산소 40 · 물 40 · 금속 60)를 가장 먼저 연구.
         /// 끝나면 손 정비 · 재건축은 게임의 자동 정비(기본값 그대로: 기준 55% · 보호선 40% · 자동 재건축 · 캠페인 자동 수리)에 맡기고, 곧 부서질 모듈 (내구도 &lt; <see cref="UrgentManualAt"/>)만 직접 정비.
         /// 자동 정비가 보호선 때문에 기다리는 동안은 새 건설을 멈추고 모음 (예전 봇의 '정비비를 못 냈으면 저축'과 같은 순서 — 알림을 본 사람 흉내).
@@ -784,6 +851,36 @@ namespace SpaceStation.Editor.Balance
                     return;
             if (bot.TryBuild(_a.Lab))
                 _stats.FirstLab = float.IsNaN(_stats.FirstLab) ? _now : _stats.FirstLab;
+        }
+
+        /// <summary>
+        /// 12-05 사람처럼 전력 막대 보기 (끄면 예전 봇): 공통 봇의 전력 계산은 '정상 상태' (과열 · 낡음 효율 · 끊김을 빼고 이름표 출력)라 괜찮다고 보는데
+        /// 정비 자동화가 열린 뒤, 실제 전력 효율이 1 아래로 <see cref="PowerShortSeconds"/>초 넘게 이어지면 (태양 폭풍 동안은 빼고), 보호선 대기 중이어도 태양광을 하나씩 더 지음 — 전력 부족 경고를 본 사람 흉내.
+        /// 태양광 = 금속 20에 전력 10 (핵융합로 250에 40) · 정비비가 짓는 값에 비례해 전력당 유지비도 가장 쌈 · 열을 내지 않음.
+        /// 측정 근거 (`20261205_232315`): 시드 4는 6장 동안 효율 0.76 ~ 0.83이 이어졌는데 봇 계산은 밤 부족 0 ~ 19 → 금속 생산 21 → 13 ~ 18,
+        /// 금속이 자동 정비 보호선 (740)에 붙어 건설 멈춤 → 7장 시작 효율 0.84 · 낡아 효율 떨어진 모듈 210 → 태양 폭풍 (발전 ×0.6) 때마다 산소 바닥 4번 = 게임 오버.
+        /// 끝까지 간 네 판은 7장 시작에 효율 1.00 · 금속 한도 가까이.
+        /// </summary>
+        public static bool HumanPowerBar = true;
+        private const float PowerShortSeconds = 20f;
+        private const float PowerBuildInterval = 3f;
+        private float _powerShortFor, _nextPowerBuild;
+
+        private void WatchPowerBar(BalanceBot bot, float dt)
+        {
+            var r = _sim.Resources;
+            // 정비 자동화가 열린 뒤만 (보호선 대기 멈춤과 짝 — 그 전엔 공통 봇이 스스로 발전을 지음 · 1차 측정에서 켜 두니 2장 잃음 1판)
+            if (!HumanPowerBar || !AutomationOn || _a.Solar == null || r.PowerSupplyMultiplier < 0.999f || r.PowerEfficiency >= 0.999f)
+            {
+                _powerShortFor = 0f;
+                return;
+            }
+            _powerShortFor += dt;
+            if (_powerShortFor < PowerShortSeconds || _now < _nextPowerBuild)
+                return;
+            _nextPowerBuild = _now + PowerBuildInterval;
+            if (bot.TryBuild(_a.Solar))
+                _stats.PowerBarSolar++;
         }
 
         /// <summary>
@@ -1257,6 +1354,8 @@ namespace SpaceStation.Editor.Balance
                 return null;
             c.Falls++;
             c.FallReasons.Add($"{FailureMonitor.Describe(_sim.Session.Reason)} ({(_chapters.Phase == ChapterPhase.Climax ? "위기 중" : _chapters.Phase == ChapterPhase.Warning ? "예고 중" : "준비 중")})");
+            if (c.Diag.Count < 60)
+                c.Diag.Add("무너진 순간 " + DiagLine()); // 12-05 7장 시드 4: 무엇이 바닥났을 때 무너졌는지
             if (c.Retries >= RetryLimit)
                 return null;
             int index = _chapters.Index;
@@ -1450,14 +1549,22 @@ namespace SpaceStation.Editor.Balance
             }
             var firstLab = new List<float>();
             var automation = new List<float>();
+            var powerBar = new List<float>();
+            var lifeFirst = new List<float>();
             foreach (var x in all)
             {
+                powerBar.Add(x.PowerBarSolar);
+                lifeFirst.Add(x.LifeFirstBuilds);
                 if (!float.IsNaN(x.FirstLab))
                     firstLab.Add(x.FirstLab);
                 if (!float.IsNaN(x.AutomationAt))
                     automation.Add(x.AutomationAt);
             }
             sb.AppendLine($"정비 자동화 (12-05 사람처럼, 판 시작부터 분): 봇이 지은 첫 연구소 {Spread(firstLab)} · {firstLab.Count}판 / 정비 자동화 열림 {Spread(automation)} · {automation.Count}판");
+            if (CampaignBotExtension.HumanPowerBar)
+                sb.AppendLine($"전력 막대 (12-05 사람처럼): 실제 전력이 모자라 더 지은 태양광 (판마다) {Spread(powerBar, minutes: false)}");
+            if (CampaignBotExtension.HumanLifeFirst)
+                sb.AppendLine($"생명 유지 먼저 (12-05 사람처럼): 보호선 대기 중 지은 산소 · 물 · 식량 생산 모듈 (판마다) {Spread(lifeFirst, minutes: false)}");
             if (all.Count > 0)
                 sb.AppendLine($"합성 (판 평균): 마침 {syntheses / (float)all.Count:0.0} · 있던 모듈을 그대로 합침 {inPlace / (float)all.Count:0.0} · 끝날 때 진화 모듈 {evolvedKinds / (float)all.Count:0.0}종 · 첫 합성 (판 시작부터) {Spread(firstSynthesis)} · {firstSynthesis.Count}판");
             int trades = 0, negotiates = 0, guards = 0, scouts = 0, fleets = 0, flagships = 0, cleared = 0, missed = 0, hits = 0, friendly = 0, held = 0, shield = 0, strike = 0, used = 0;
@@ -1516,7 +1623,7 @@ namespace SpaceStation.Editor.Balance
                     foreach (var d in x.Chapters[i].Diag)
                     {
                         if (!diagHeader)
-                            sb.AppendLine("4 · 5장 준비 중 진단 (2분마다 — 금속 흐름 · 산소 · 전력):");
+                            sb.AppendLine("4장부터 준비 중 진단 (2분마다 · 무너진 순간: 금속 흐름 · 산소 · 전력):");
                         diagHeader = true;
                         sb.AppendLine($"    시드 {r.Seed} {i + 1}장 {d}");
                     }
