@@ -1596,6 +1596,7 @@ Claude Code에게는 "TASKS.md의 [현재 항목]을 진행해줘" 식으로 요
       - (전 계획) 지금 외형(단독 빌더 · 공용 슬롯)과 내부(키트 방 위 코드 이름 벽, 위아래 이웃이 있으면 승강 장치가 가림)를 기존 방식으로 바꿈. 순서: ① `docs/modeling/00-checklist.md` 처음부터 끝까지 (157줄부터 포함) + `04-exterior.md` 7-7 + `05-interior-templates.md` + 해당 주제 파일, 기본 모듈 외형 · 내부를 만든 방식 확인 (BlenderWork 빌더 · `InteriorTemplateBuilder` · Build Templates — Modules_Work.blend는 저장하지 않음) ② **시안** = 외형 2~3안 + 내부 1~2안 미리보기 → 사용자가 고름 ③ 고른 안으로 외형 모델 (기본 모듈 공통 언어) + 내부 템플릿 (이름 벽 = 방 표시 · 꺼지지 않는 등 · 문 예약 구역 · 위아래 이동 자리 · 걷기 · 뚫림 · 칸 밖 검증) → Unity 적용 (그 모듈 하나만) → 플레이 확인 → 지금 `MemorialRoom`(코드로 붙이는 이름 벽)은 템플릿 표시로 옮기거나 정리
     - (전 계획) 순서: ① `docs/modeling/00-checklist.md` 87줄부터 끝까지 + `04-exterior.md` 7-7 (외형) 읽기 ② `Modules_Work.blend`는 건드리지 않음 → 따로 빌더 `BlenderWork/Memorial/memorial_builder.py` (`-b --factory-startup -P`, 1칸 = 1, 낮은 돔 + 꺼지지 않는 등 하나, 공용 슬롯 Hull · HullDark · Accent + 발광 등) ③ `check` (열린 · 비다양체 · 뒤집힌 덩어리 0) · 미리보기 (정면 · 90° 돌린 모습) ④ Unity 적용 = 그 모듈 하나만 (`StationArtBuilder` — 모델 폴더 · 이름 규칙 · 재질 슬롯 확인 뒤, `_faceDepths` 다시 잼) ⑤ 게임 조명 렌더 확인 · 관계없는 프리팹 변경 되돌림
 - [ ] **14-8. 관문 ② 캠페인 전체 플레이 확인** — 새 게임 → 엔딩까지 (3~4시간), 판정표
+  - 빌드 (2026-12-06, `narrative` 951cddb5 — 14-5e 봇 ③ ~ ⑦ 뒤): `SpaceStation/Builds/Windows/AnotherEarth.exe` · 1059 MB · 109초 · 오류 0 (경고 37 = 외부 물 패키지 스크립트 빠짐 · 옛 API) · 작은 창으로 35초 실행 = Player.log 오류 0. 사용자 차례: 7장 문장 (`TONE_REVIEW_7.md`) 확인 · 캠페인 통플레이 (포수석 실제 앉은 몫 · 명중을 보면 봇 가안 30% · 60%를 맞춤)
 
 ## 업데이트 예정 목록 (2026-10-07 작성)
 차후 진행할 업데이트 후보. 진행할 때 항목별로 설계 결정을 먼저 묻고, 결정되면 해당 Phase로 옮기거나 여기서 세부 항목을 나눠 진행한다.
