@@ -77,6 +77,10 @@ namespace SpaceStation.UI
         /// <summary>건설 바 안쪽 불투명 판 · 탭 뒤 판의 색 · 들인 폭.</summary>
         public static readonly Color SolidColor = new Color(0.02f, 0.06f, 0.1f, 0.95f);
         public const float BarSolidInset = 6f, TabSolidInset = 3f;
+        /// <summary>탭 넘기기 안내 글 크기 (HUD 조작 안내 줄 18 · 최소 13 사이).</summary>
+        public const float TabHintSize = 16f;
+        /// <summary>탭 넘기기 안내 판의 좌우 여백.</summary>
+        public const float TabHintPad = 10f;
         private RectTransform _barSolid;
 
         /// <summary>
@@ -98,6 +102,9 @@ namespace SpaceStation.UI
             }
             foreach (var tab in _tabs)
                 SolidBacking.Attach((RectTransform)tab.transform, TabSolidInset, SolidColor);
+            var hintText = _tabHint != null ? _tabHint.GetComponent<TMPro.TMP_Text>() : null;
+            if (hintText != null) // 탭 넘기기 안내 = 위 조작 안내 줄과 같은 C안 (진한 판 + 밝은 테두리 + 밝게 채운 키 칸)
+                TextBacking.Attach(hintText, pad: new Vector2(TabHintPad, 3f), keycaps: true);
         }
 
         private void RefreshTabHint()
@@ -105,8 +112,17 @@ namespace SpaceStation.UI
             var text = _tabHint != null ? _tabHint.GetComponent<TMPro.TMP_Text>() : null;
             if (text != null)
             {
-                string key = KeyBindings.Label(GameAction.NextCategory);
-                text.SetText($"<color=#9AA3B2>{key} / Shift+{key}</color>");
+                // 2026-12-01: 흐린 회색 14px "` / Shift+`"가 탭 끝에 붙은 글 조각처럼 보였음 (사용자) → 위 조작 안내 줄과 같은 키 칸 (` = ~) + 짧은 말,
+                // 칸 너비는 글에 맞춤 (씬 LayoutElement 110 고정이면 잘림) + 판 여백 · 탭과의 틈
+                string key = ControlHints.CapLabel(KeyBindings.Label(GameAction.NextCategory));
+                text.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                text.fontSize = TabHintSize;
+                text.color = HoloUi.TextColor;
+                text.alignment = TMPro.TextAlignmentOptions.Center;
+                text.SetText($"{ControlHints.Key(key)} 다음 탭  {ControlHints.Key("Shift+" + key)} 이전");
+                var layout = _tabHint.GetComponent<UnityEngine.UI.LayoutElement>();
+                if (layout != null)
+                    layout.preferredWidth = Mathf.Ceil(text.GetPreferredValues(text.text).x) + TabHintPad * 2f + 10f;
             }
         }
 

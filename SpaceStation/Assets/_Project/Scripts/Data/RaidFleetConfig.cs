@@ -115,6 +115,8 @@ namespace SpaceStation.Data
         [SerializeField, Min(1f)] private float _sizeScaleMax = 2f;
         [Tooltip("크기 배율 × 방문 횟수 규모의 상한 (곱으로 끝없이 커지지 않게)")]
         [SerializeField, Min(1f)] private float _totalScaleMax = 3f;
+        [Tooltip("배 체력이 규모 배율을 따르는 몫 (1 = 포격과 같이 · 0.5 = 늘어난 배율의 절반만 · 0 = 체력은 안 커짐). 엔드리스 2026-12-02 사용자 결정 0.5 — 큰 정거장도 포탑으로 함대를 꺾을 수 있게")]
+        [SerializeField, Range(0f, 1f)] private float _hpScaleShare = 1f;
 
         public int FleetsToFlagship => _fleetsToFlagship;
         public float FlagshipPause => _flagshipPause;
@@ -148,6 +150,10 @@ namespace SpaceStation.Data
         public float ExteriorStep => _exteriorStep;
         public float SizeScaleMax => _sizeScaleMax;
         public float TotalScaleMax => _totalScaleMax;
+        public float HpScaleShare => _hpScaleShare;
+
+        /// <summary>규모 배율 → 배 체력 배율 (늘어난 몫에 <see cref="HpScaleShare"/>를 곱함, 1 아래로는 그대로).</summary>
+        public float HpScale(float scale) => scale <= 1f ? scale : 1f + (scale - 1f) * _hpScaleShare;
         public bool DetailedCombat => _detailedCombat;
         public float GunnerDamage => _gunnerDamage;
         public float GunnerCooldown => _gunnerCooldown;
