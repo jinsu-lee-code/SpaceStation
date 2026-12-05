@@ -168,6 +168,8 @@ namespace SpaceStation.Editor.Balance
         public int SecurityBureaus;
         /// <summary>12-06 사람처럼 집 식히기: 환경 불만이 오를 때 힘든 집에 붙인 방열판 · 차폐실.</summary>
         public int CoolRadiators, CoolShelters;
+        /// <summary>12-06 사람처럼 옮겨서 식히기: 5장 폭풍 앞 · 동안 묻힌 위험 모듈 (또는 맞닿은 발열원)을 옮긴 수.</summary>
+        public int HeatMoves;
         /// <summary>14-5e 7장 외부 접촉: 방문 대응 (실제로 처리된 것 — 해독 전 교역이 막히면 경계) · 시작한 습격 단계 · 침입 드론 · 포수석 명중.</summary>
         public int Trades, Negotiates, Guards, Scouts, Fleets, Flagships, DronesCleared, DronesMissed, GunnerHits;
         /// <summary>고른 비장의 카드 이름 (빈 값 = 안 고름) · 썼는지 · 7장 선택 목표 ('우호' · 함대 막아 냄).</summary>
@@ -302,9 +304,11 @@ namespace SpaceStation.Editor.Balance
                 _chapters.ClimaxEnded += HandleClimaxEnded;
             }
             sim.MeteorResolved += HandleMeteor;
+            sim.Damage.Damaged += HandleHeatDamage;
             _defendWarning = false;
             _stormNoted = false;
             _stormBlocked.Clear();
+            _moveBlocked.Clear();
             _fightRng = new System.Random(seed * 2741 + 17 + _attempt * 31);
             _lastDecide = float.NaN;
             _gunClock = _droneClock = 0f;
@@ -476,6 +480,7 @@ namespace SpaceStation.Editor.Balance
             BuildRadiatorGoal(bot);
             NoteStorm();
             PrepareRadiators();
+            MoveOutOfHeat();
             PrepareStorm();
             DefendShower(bot);
         }
@@ -770,6 +775,203 @@ namespace SpaceStation.Editor.Balance
             }
             if (bestCount > 0 && _sim.TryPlace(_a.Radiator, best, 0, out _))
                 _stats.PrepRadiators++;
+        }
+
+        /// <summary>
+        /// 12-06 사람처럼 옮겨서 식히기 (끄면 예전 봇): 5장 폭풍 예고 · 폭풍 동안 폭풍 배율로 위험선 (− 여유 <see cref="HeatMoveMargin"/>)에 닿는 모듈 중
+        /// 빈 면이 없어 방열판을 붙일 수 없는 것 — J 지도에서 '위험'을 보고 과열 알림 ('발열 모듈과 떨어뜨리거나 방열판을 붙이세요')대로 하는 사람 흉내:
+        /// 그 모듈을 (못 옮기면 맞닿은 발열원을 열이 큰 것부터) 발열원에서 2칸 넘게 떨어진 자리로 옮김 (이동 비용 = 건설비 20%, 결정마다 하나 · 옛 자리에 가장 가까운 곳).
+        /// 발열원은 옮긴 뒤 바깥 면이 남는 자리 (방열판을 붙일 수 있게) · 방출 센 모듈은 집과 1칸 넘게 떨어진 자리. 다른 모듈이 끊기면 되돌림. 자리가 없으면 그 장에서는 그 모듈을 다시 보지 않음.
+        /// 측정 근거 (`20261206_045651`): 5장 피해 2판 모두 과열 파손 1개 — 시드 4 핵융합로 (폭풍 288초째 열 12.2 / 위험 12, 빈 면 0, 2칸 안 핵융합로 8 · 제련소 3) ·
+        /// 시드 5 회전 링 (폭풍 시작부터 15.1 / 12, 빈 면 0, 핵융합로 12). 공통 봇이 핵융합로를 몰아 지어 묻힌 자리 — 방열판은 맞닿은 모듈만 식혀 손쓸 수 없었음.
+        /// </summary>
+        public static bool HumanHeatMove = true;
+        private const float HeatMoveMargin = 1f;
+        private readonly HashSet<ModuleInstance> _moveBlocked = new HashSet<ModuleInstance>();
+        private readonly List<ModuleInstance> _moveCandidates = new List<ModuleInstance>();
+        private readonly HashSet<Vector3Int> _hotCells = new HashSet<Vector3Int>();
+        private readonly HashSet<Vector3Int> _freeCells = new HashSet<Vector3Int>();
+        private readonly HashSet<(Vector3Int, int)> _moveTried = new HashSet<(Vector3Int, int)>();
+        private readonly List<Vector3Int> _moveCells = new List<Vector3Int>();
+
+        private void MoveOutOfHeat()
+        {
+            var chapter = _chapters.Current;
+            bool warning = _chapters.Phase == ChapterPhase.Warning;
+            var heat = _sim.Heat;
+            if (!HumanHeatMove || chapter == null || chapter.Climax.Kind != ChapterClimaxKind.StellarStorm || (!warning && _chapters.Phase != ChapterPhase.Climax) || !heat.Active)
+                return;
+            if (warning)
+            {
+                heat.OutputScale = chapter.Climax.StormHeatOutput;
+                heat.RemovalScale = chapter.Climax.StormHeatRemoval;
+            }
+            heat.Recalculate();
+            ModuleInstance worst = null;
+            float worstOver = float.MinValue;
+            foreach (var kv in heat.HeatMap)
+            {
+                var m = kv.Key;
+                if (m == _sim.Core || m.Data == null || _moveBlocked.Contains(m))
+                    continue;
+                float over = kv.Value - (heat.DangerOf(m) - HeatMoveMargin);
+                if (over < 0f || over <= worstOver || HasRadiatorSpot(m))
+                    continue;
+                worst = m;
+                worstOver = over;
+            }
+            if (warning)
+            {
+                heat.OutputScale = 1f;
+                heat.RemovalScale = 1f;
+                heat.Recalculate();
+            }
+            if (worst == null)
+                return;
+            _moveCandidates.Clear();
+            foreach (var s in _sim.Grid.Modules)
+                if (s != worst && s.Data != null && s.Data.HeatOutput > 0f && _sim.IsRunning(s) && CellDistance(s, worst) <= 1)
+                    _moveCandidates.Add(s);
+            _moveCandidates.Sort((a, b) => b.Data.HeatOutput.CompareTo(a.Data.HeatOutput));
+            _moveCandidates.Insert(0, worst);
+            foreach (var c in _moveCandidates)
+                if (!_moveBlocked.Contains(c) && _sim.CheckMovable(c) == MoveBlock.None && TryMoveCool(c))
+                {
+                    _stats.HeatMoves++;
+                    return;
+                }
+            _moveBlocked.Add(worst);
+        }
+
+        /// <summary>맞닿은 빈 칸 중 방열판이 동작할 자리 (놓은 뒤에도 바깥 면이 남음)가 있는지.</summary>
+        private bool HasRadiatorSpot(ModuleInstance m)
+        {
+            if (_a.Radiator == null)
+                return false;
+            var grid = _sim.Grid;
+            foreach (var cell in m.Cells)
+                foreach (var d in GridDirections.Faces)
+                {
+                    var p = cell + d;
+                    if (grid.IsOccupied(p))
+                        continue;
+                    bool open = false;
+                    foreach (var e in GridDirections.Faces)
+                        open |= !grid.IsOccupied(p + e);
+                    if (open && _sim.EvaluatePlacement(_a.Radiator, p, 0) == PlacementResult.Valid)
+                        return true;
+                }
+            return false;
+        }
+
+        private static int CellDistance(ModuleInstance a, ModuleInstance b)
+        {
+            int best = int.MaxValue;
+            foreach (var p in a.Cells)
+                foreach (var q in b.Cells)
+                    best = Mathf.Min(best, Mathf.Max(Mathf.Abs(p.x - q.x), Mathf.Max(Mathf.Abs(p.y - q.y), Mathf.Abs(p.z - q.z))));
+            return best;
+        }
+
+        /// <summary>발열원 (자신 빼고)에서 2칸 넘게 떨어진, 옛 자리에 가장 가까운 자리로 옮김. 끊기는 모듈이 생기면 되돌리고 false.</summary>
+        private bool TryMoveCool(ModuleInstance c)
+        {
+            var grid = _sim.Grid;
+            _hotCells.Clear();
+            _freeCells.Clear();
+            foreach (var m in grid.Modules)
+            {
+                if (m == c || m.Data == null)
+                    continue;
+                foreach (var cell in m.Cells)
+                {
+                    foreach (var d in GridDirections.Faces)
+                        if (!grid.TryGetModule(cell + d, out var o) || o == c)
+                            _freeCells.Add(cell + d);
+                    if (m.Data.HeatOutput > 0f && _sim.IsRunning(m))
+                        for (int dx = -2; dx <= 2; dx++)
+                        for (int dy = -2; dy <= 2; dy++)
+                        for (int dz = -2; dz <= 2; dz++)
+                            _hotCells.Add(new Vector3Int(cell.x + dx, cell.y + dy, cell.z + dz));
+                }
+            }
+            bool source = c.Data.HeatOutput > 0f;
+            bool emits = c.Data.RadiationOutput > _sim.Balance.RadiationComfort;
+            var offsets = c.Data.CellOffsets;
+            var from = c.Origin;
+            float bestScore = float.MaxValue;
+            Vector3Int bestOrigin = default;
+            int bestRotation = 0;
+            _moveTried.Clear();
+            foreach (var f in _freeCells)
+                for (int rotation = 0; rotation < 4; rotation++)
+                    foreach (var o in offsets)
+                    {
+                        var origin = f - GridDirections.Rotate(o, rotation);
+                        if (!_moveTried.Add((origin, rotation)))
+                            continue;
+                        float score = (origin - from).sqrMagnitude;
+                        if (score >= bestScore)
+                            continue;
+                        _moveCells.Clear();
+                        bool ok = true;
+                        foreach (var o2 in offsets)
+                        {
+                            var p = origin + GridDirections.Rotate(o2, rotation);
+                            if (_hotCells.Contains(p) || (grid.TryGetModule(p, out var occ) && occ != c))
+                            {
+                                ok = false;
+                                break;
+                            }
+                            _moveCells.Add(p);
+                        }
+                        if (!ok || (source && !HasFreeFace(_moveCells, c)) || (emits && NearHome(_moveCells, c))
+                            || _sim.EvaluateMove(c, origin, rotation) != PlacementResult.Valid)
+                            continue;
+                        bestScore = score;
+                        bestOrigin = origin;
+                        bestRotation = rotation;
+                    }
+            if (bestScore == float.MaxValue)
+                return false;
+            var oldOrigin = c.Origin;
+            int oldRotation = c.Rotation;
+            int active = _sim.Connectivity.ActiveCount;
+            if (!_sim.TryMove(c, bestOrigin, bestRotation))
+                return false;
+            if (_sim.Connectivity.ActiveCount < active)
+            {
+                _sim.TryMove(c, oldOrigin, oldRotation); // 끊기는 자리 — 되돌림 (다시 이동 비용)
+                _moveBlocked.Add(c);
+                return false;
+            }
+            _sim.Heat.Recalculate();
+            return true;
+        }
+
+        /// <summary>그 칸들 (옮길 모듈 c의 새 자리)에 바깥 면이 남는지 — c의 옛 칸은 빈 칸으로 봄.</summary>
+        private bool HasFreeFace(List<Vector3Int> cells, ModuleInstance c)
+        {
+            foreach (var cell in cells)
+                foreach (var d in GridDirections.Faces)
+                {
+                    var p = cell + d;
+                    if (!cells.Contains(p) && (!_sim.Grid.TryGetModule(p, out var o) || o == c))
+                        return true;
+                }
+            return false;
+        }
+
+        /// <summary>그 칸들에서 1칸 안 (대각 포함)에 집이 있는지 (방출 센 모듈을 옮길 때 — 바로 옆 집은 방사선 5).</summary>
+        private bool NearHome(List<Vector3Int> cells, ModuleInstance c)
+        {
+            foreach (var cell in cells)
+                for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                for (int dz = -1; dz <= 1; dz++)
+                    if (_sim.Grid.TryGetModule(new Vector3Int(cell.x + dx, cell.y + dy, cell.z + dz), out var m) && m != c && m.Data != null && m.Data.HousingCapacity > 0)
+                        return true;
+            return false;
         }
 
         private readonly Dictionary<Vector3Int, int> _radiatorSpots = new Dictionary<Vector3Int, int>();
@@ -1388,6 +1590,67 @@ namespace SpaceStation.Editor.Balance
         }
 
         /// <summary>절정 중 운석 집계 (격추 · 빗겨냄 · 면역 / 장갑 격벽이 대신 맞음 — 판정의 '막음'은 둘의 합).</summary>
+        /// <summary>
+        /// 12-06 5장 과열 파손 까닭 (측정 사유 줄): 폭풍 중 위험 수준에서 파손된 모듈 — 이름 · 열 / 위험선 · 폭풍 몇 초째 · 빈 면 · 방열판을 놓을 수 있는 면 ·
+        /// 맞닿은 방열판 (동작) · 2칸 안 발열원 · 금속.
+        /// </summary>
+        private void HandleHeatDamage(DamageInfo info)
+        {
+            var chapter = _chapters?.Current;
+            var c = Current;
+            if (info == null || info.Module == null || c == null || chapter == null || chapter.Climax.Kind != ChapterClimaxKind.StellarStorm
+                || _chapters.Phase != ChapterPhase.Climax || !_sim.Heat.IsDanger(info.Module))
+                return;
+            var m = info.Module;
+            var grid = _sim.Grid;
+            int free = 0, spots = 0, radiators = 0, working = 0;
+            _homeFaces.Clear();
+            _seen.Clear();
+            foreach (var cell in m.Cells)
+                foreach (var d in GridDirections.Faces)
+                {
+                    var p = cell + d;
+                    if (grid.TryGetModule(p, out var n))
+                    {
+                        if (n != m && n.Data != null && n.Data.HeatRemoval > 0f && _seen.Add(n))
+                        {
+                            radiators++;
+                            if (_sim.Heat.RadiatorWorking(n))
+                                working++;
+                        }
+                        continue;
+                    }
+                    if (!_homeFaces.Add(p))
+                        continue;
+                    free++;
+                    bool open = false;
+                    foreach (var e in GridDirections.Faces)
+                        open |= !grid.IsOccupied(p + e);
+                    if (open && _a.Radiator != null && _sim.EvaluatePlacement(_a.Radiator, p, 0) == PlacementResult.Valid)
+                        spots++;
+                }
+            _seen.Clear();
+            var sources = new Dictionary<string, int>();
+            foreach (var s in grid.Modules)
+            {
+                if (s.Data == null || s.Data.HeatOutput <= 0f || !_sim.IsRunning(s))
+                    continue;
+                int dist = int.MaxValue;
+                foreach (var a in s.Cells)
+                    foreach (var b in m.Cells)
+                        dist = Mathf.Min(dist, Mathf.Max(Mathf.Abs(a.x - b.x), Mathf.Max(Mathf.Abs(a.y - b.y), Mathf.Abs(a.z - b.z))));
+                if (dist > 2)
+                    continue;
+                string key = s == m ? "자신" : s.Data.DisplayName;
+                sources[key] = (sources.TryGetValue(key, out int k) ? k : 0) + 1;
+            }
+            var parts = new List<string>();
+            foreach (var kv in sources)
+                parts.Add($"{kv.Key} {kv.Value}");
+            c.Note += $" · 과열 파손 ({_now - _stormNotedAt:0}초째): {m.Data.DisplayName} 열 {_sim.Heat.HeatOf(m):0.0}/위험 {_sim.Heat.DangerOf(m):0.0} · 빈 면 {free} (방열판 놓을 곳 {spots}) · 맞닿은 방열판 {radiators} (동작 {working})"
+                      + $" · 2칸 안 발열 {string.Join(" · ", parts)} · 금속 {_sim.Resources.GetStock(ResourceType.Metal):0}";
+        }
+
         private void HandleMeteor(MeteorFlight flight)
         {
             if (_chapters == null || _chapters.Phase != ChapterPhase.Climax || flight == null)
@@ -1934,9 +2197,11 @@ namespace SpaceStation.Editor.Balance
             var bureaus = new List<float>();
             var coolRadiators = new List<float>();
             var coolShelters = new List<float>();
+            var heatMoves = new List<float>();
             foreach (var x in all)
             {
                 bureaus.Add(x.SecurityBureaus);
+                heatMoves.Add(x.HeatMoves);
                 coolRadiators.Add(x.CoolRadiators);
                 coolShelters.Add(x.CoolShelters);
                 powerBar.Add(x.PowerBarSolar);
@@ -1954,6 +2219,7 @@ namespace SpaceStation.Editor.Balance
                 sb.AppendLine($"생명 유지 먼저 (12-05 사람처럼): 보호선 대기 중 지은 산소 · 물 · 식량 생산 모듈 (판마다) {Spread(lifeFirst, minutes: false)}");
             sb.AppendLine($"치안 (12-06 사람처럼{(CampaignBotExtension.HumanSecurity ? "" : " · 꺼짐")}): 판 끝 보안청 (6장 목표 몫 포함, 판마다) {Spread(bureaus, minutes: false)}");
             sb.AppendLine($"집 식히기 (12-06 사람처럼{(CampaignBotExtension.HumanCooling ? "" : " · 꺼짐")}): 환경 불만이 오를 때 힘든 집에 붙인 방열판 (판마다) {Spread(coolRadiators, minutes: false)} · 차폐실 {Spread(coolShelters, minutes: false)}");
+            sb.AppendLine($"옮겨서 식히기 (12-06 사람처럼{(CampaignBotExtension.HumanHeatMove ? "" : " · 꺼짐")}): 5장 폭풍 앞 · 동안 묻힌 위험 모듈 · 맞닿은 발열원을 옮긴 수 (판마다) {Spread(heatMoves, minutes: false)}");
             if (all.Count > 0)
                 sb.AppendLine($"합성 (판 평균): 마침 {syntheses / (float)all.Count:0.0} · 있던 모듈을 그대로 합침 {inPlace / (float)all.Count:0.0} · 끝날 때 진화 모듈 {evolvedKinds / (float)all.Count:0.0}종 · 첫 합성 (판 시작부터) {Spread(firstSynthesis)} · {firstSynthesis.Count}판");
             int trades = 0, negotiates = 0, guards = 0, scouts = 0, fleets = 0, flagships = 0, cleared = 0, missed = 0, hits = 0, friendly = 0, held = 0, shield = 0, strike = 0, used = 0;
