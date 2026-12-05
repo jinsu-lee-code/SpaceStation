@@ -24,6 +24,8 @@
 |---|---|---|---|---|---|
 | 14 | `1f11935e` | **판이 연구 · 등급 없이 여는 편의** (서사판 D-21 '코어가 배운다', 사용자 결정 2026-12-05) — `ResearchEffects.SetBoardUnlocks(무료 몫, 효과)` · `BoardOpened` · `BoardValue` (효과 = 레벨 · 연계 값이 없을 때, 다리 효과도) · 새 enum `Data/ConvenienceFeature` (무료 몫 여섯) → 여섯 판정이 등급 앞에서 봄 · 습격 창 노림 줄 아래 [규칙 바꾸기] (방어 목표 규칙이 켜졌을 때 — 연구 카드가 없는 판도 고를 곳) · 시험 `BoardUnlocksTests` 3 | `Simulation/ResearchEffects.cs` · `Data/ConvenienceFeature.cs` (새) · `Simulation/ResearchStartable.cs` · `Interior/InteriorIncidentRules.cs` · `Simulation/RepairPriority.cs` · `Simulation/PowerPrioritySystem.cs` · `Simulation/ImmigrationForecast.cs` · `Simulation/DefensePriority.cs` · `UI/RaidFleetPanel.cs` · `Tests/EditMode/BoardUnlocksTests.cs` (새) | `ResearchEffects.SetBoardUnlocks` (판이 편의를 엶 — 엔드리스는 안 불러도 됨) | 없음 (부르지 않으면 그대로). 습격 창 [규칙 바꾸기]는 엔드리스에서도 요격 교범 뒤 보임 (연구 카드 단추와 같은 명령) |
 
+| 15 | `553b7ea9` | **봇 측정 고리 넷** (서사판 14-5e 캠페인 봇을 사람처럼, 사용자 결정 2026-12-05 '게임 값 대신 봇부터') — `BalanceBot.ShowerBlocksFor` (유성우 예보 한 번에 장갑으로 막을 수, null = 6) · `DecoyArmor` (평소 외곽 미끼 장갑, 기본 켬) · `ResearchFirst` (성향 순서보다 먼저 할 연구 — 남은 단계가 있으면 그 몫을 기다림) · `HoldForUpkeep` (참이면 정비비를 못 낸 때처럼 저축) · `NightDeficit` (읽기). 연구 시작은 같은 동작을 `TryStartResearch`로 뺌 | `Editor/Balance/BalanceBot.cs` | 위 넷 (서사판 캠페인 봇이 채움 — 엔드리스는 비움) | 없음 (비우면 예전과 같음 — 엔드리스 봇 기준선 그대로). 엔드리스 봇도 정비 자동화를 연구하게 하려면 `ResearchFirst = { Automation }` + `HoldForUpkeep = 자동 정비 보호선 대기`를 채우면 됨 (서사판 측정: 재건축 3,417 → 31번) |
+
 ## 옮김 (2026-12-01, 엔드리스 작업이 끝난 뒤 — `main` 3c480f3c → 207fdacf, `narrative`에 main 합침)
 
 | # | narrative 커밋 | main | 비고 |

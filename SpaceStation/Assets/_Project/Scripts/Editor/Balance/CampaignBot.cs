@@ -33,6 +33,8 @@ namespace SpaceStation.Editor.Balance
         public readonly List<ModuleData> BandReserve = new List<ModuleData>();
         /// <summary>14-2e 5장: 필수 목표 방열판 · 항성 폭풍 앞 집의 얇은 면을 덮는 장갑 격벽.</summary>
         public ModuleData Radiator, Armor;
+        /// <summary>12-05 사람처럼 정비 자동화: 연구가 열리면 짓는 첫 연구소.</summary>
+        public ModuleData Lab;
 
         private static readonly string[] ResearchFiles =
         {
@@ -66,6 +68,7 @@ namespace SpaceStation.Editor.Balance
             a.Turret = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_Turret.asset");
             a.Radiator = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_Radiator.asset");
             a.Armor = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_ArmorBulkhead.asset");
+            a.Lab = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_ResearchLab.asset");
             foreach (string file in new[] { "MD_Battery", "MD_Oxygen", "MD_WaterRecycler", "MD_Storage", "MD_Farm", "MD_Solar" })
             {
                 var m = AssetDatabase.LoadAssetAtPath<ModuleData>($"Assets/_Project/Data/Modules/{file}.asset");
@@ -138,6 +141,8 @@ namespace SpaceStation.Editor.Balance
         /// <summary>14-1e 합성: 마친 수 · 그중 있던 모듈을 그대로 합친 수 · 처음 시작한 때 · 끝날 때 진화 모듈 종류.</summary>
         public int Syntheses, InPlace, EvolvedKinds;
         public float FirstSynthesisAt = float.NaN;
+        /// <summary>12-05 사람처럼 정비 자동화: 첫 연구소를 지은 때 · 정비 자동화가 열린 때 (판 시작부터 초).</summary>
+        public float FirstLab = float.NaN, AutomationAt = float.NaN;
         /// <summary>14-5e 7장 외부 접촉: 방문 대응 (실제로 처리된 것 — 해독 전 교역이 막히면 경계) · 시작한 습격 단계 · 침입 드론 · 포수석 명중.</summary>
         public int Trades, Negotiates, Guards, Scouts, Fleets, Flagships, DronesCleared, DronesMissed, GunnerHits;
         /// <summary>고른 비장의 카드 이름 (빈 값 = 안 고름) · 썼는지 · 7장 선택 목표 ('우호' · 함대 막아 냄).</summary>
@@ -287,7 +292,8 @@ namespace SpaceStation.Editor.Balance
         }
 
         private float _nextDiagAt;
-        private float _lastDiagMetal = -1f, _lastDiagBuilt;
+        private float _lastDiagMetal = -1f, _lastDiagBuilt, _lastDiagUpkeep, _lastDiagRepair;
+        private int _lastDiagRebuilds, _lastDiagAutoMaintain, _lastDiagAutoRebuild;
         private BalanceBot _bot;
 
         /// <summary>2026-12-05 폭풍 장 준비 · 예고 중 90초마다 한 줄 (산소 · 산소 생성기 과열 · 핵융합로 과열 · 전력 · 금속) — 5장 산소 바닥 까닭 찾기.</summary>
@@ -334,10 +340,20 @@ namespace SpaceStation.Editor.Balance
             var res = _sim.Resources;
             float metal = res.GetStock(ResourceType.Metal);
             float built = _bot != null ? _bot.ModulesBuilt : 0f;
-            string flow = _lastDiagMetal >= 0f ? $" (2분 전 {_lastDiagMetal:0} · 그새 지은 모듈 {built - _lastDiagBuilt:0})" : "";
+            float upkeep = _bot != null ? _bot.MetalSpentOnUpkeep : 0f, repair = _bot != null ? _bot.MetalSpentOnRepairs : 0f;
+            int rebuilds = _bot != null ? _bot.Rebuilds : 0;
+            int autoMaintain = _sim.Automation.AutoMaintainCount, autoRebuild = _sim.Automation.AutoRebuildCount;
+            string flow = _lastDiagMetal >= 0f
+                ? $" (2분 전 {_lastDiagMetal:0} · 그새 지은 모듈 {built - _lastDiagBuilt:0} · 봇 손 정비 금속 {upkeep - _lastDiagUpkeep:0} (재건축 {rebuilds - _lastDiagRebuilds}번) · 자동 정비 {autoMaintain - _lastDiagAutoMaintain}번 · 자동 재건축 {autoRebuild - _lastDiagAutoRebuild}번 · 수리 금속 {repair - _lastDiagRepair:0})"
+                : "";
+            _lastDiagAutoMaintain = autoMaintain;
+            _lastDiagAutoRebuild = autoRebuild;
             _lastDiagMetal = metal;
             _lastDiagBuilt = built;
-            c.Diag.Add($"{_chapters.ChapterSeconds / 60f:0.0}분 시도 {_attempt} · 금속 {metal:0}{flow} · 금속 생산 {res.GetProduction(ResourceType.Metal):0.0} · 소비 {res.GetConsumption(ResourceType.Metal):0.0}/초 · 봇 할 일 {(_bot != null ? _bot.LastNeed : "-")} · 모듈 {total} (장갑 {armor} · 배터리 {battery} · 핵융합로 {fusion} · 파손 {damaged}) · 산소 {res.GetStock(ResourceType.Oxygen):0} (생산 {res.GetProduction(ResourceType.Oxygen):0.0} · 소비 {res.GetConsumption(ResourceType.Oxygen):0.0}) · 과열 {over} (산소기 {oxyOver} · 핵융합 {fusionOver}) · 전력 {res.PowerSupply:0}/{res.PowerDemand:0} · 인구 {res.Population}");
+            _lastDiagUpkeep = upkeep;
+            _lastDiagRepair = repair;
+            _lastDiagRebuilds = rebuilds;
+            c.Diag.Add($"{_chapters.ChapterSeconds / 60f:0.0}분 시도 {_attempt} · 금속 {metal:0}{flow} · 금속 생산 {res.GetProduction(ResourceType.Metal):0.0} · 소비 {res.GetConsumption(ResourceType.Metal):0.0}/초 · 봇 할 일 {(_bot != null ? _bot.LastNeed : "-")} · 자동 정비 {(!_sim.Effects.MaintenanceAutomation ? "없음" : _sim.Automation.WaitingForReserve ? "보호선 대기" : "켬")} · 모듈 {total} (장갑 {armor} · 배터리 {battery} · 핵융합로 {fusion} · 파손 {damaged}) · 산소 {res.GetStock(ResourceType.Oxygen):0} (생산 {res.GetProduction(ResourceType.Oxygen):0.0} · 소비 {res.GetConsumption(ResourceType.Oxygen):0.0}) · 과열 {over} (산소기 {oxyOver} · 핵융합 {fusionOver}) · 전력 {res.PowerSupply:0}/{res.PowerDemand:0} · 인구 {res.Population}");
         }
 
         public void Decide(BalanceBot bot, float elapsed)
@@ -366,6 +382,8 @@ namespace SpaceStation.Editor.Balance
             DiagnoseStormPrep();
             if (float.IsNaN(_stats.FirstSynthesisAt) && _sim.Synthesis != null && _sim.Synthesis.Jobs.Count > 0)
                 _stats.FirstSynthesisAt = elapsed;
+            if (float.IsNaN(_stats.AutomationAt) && _sim.Effects.MaintenanceAutomation)
+                _stats.AutomationAt = elapsed;
             if (_chapters.Phase == ChapterPhase.Transition)
             {
                 Choose();
@@ -394,6 +412,7 @@ namespace SpaceStation.Editor.Balance
             if (!Prepare)
                 return;
             UsePolicy(bot);
+            BuildFirstLab(bot);
             PrepareHousing(bot);
             PrepareBand(bot);
             GrowHousingInPlace();
@@ -723,9 +742,76 @@ namespace SpaceStation.Editor.Balance
             if (_policyBot == bot)
                 return;
             _policyBot = bot;
-            bot.MaintainAtFor = m => Idle(m.Data) ? IdleMaintainAt : BalanceBot.DefaultMaintainAt;
-            bot.RebuildBelowFor = m => Idle(m.Data) ? IdleRebuildBelow : BalanceBot.DefaultRebuildBelowMax;
+            bot.MaintainAtFor = m => AutomationOn ? UrgentManualAt : Idle(m.Data) ? IdleMaintainAt : BalanceBot.DefaultMaintainAt;
+            bot.RebuildBelowFor = m => AutomationOn ? 0f : Idle(m.Data) ? IdleRebuildBelow : BalanceBot.DefaultRebuildBelowMax;
             bot.SynthesisWanted = WantsSynthesis;
+            if (HumanArmor)
+            {
+                bot.ShowerBlocksFor = ShowerBlocks;
+                bot.DecoyArmor = false;
+            }
+            if (HumanAutomation)
+            {
+                bot.ResearchFirst = AutomationFirst;
+                bot.HoldForUpkeep = () => AutomationOn && _sim.Automation.WaitingForReserve;
+            }
+        }
+
+        /// <summary>
+        /// 12-05 사람처럼 정비 자동화 (사용자 결정 — 끄면 예전 봇): 연구가 열리면 연구소를 하나 짓고 (기록 복원 알림 "연구소를 지으면"), 정비 자동화(1단계 · 산소 40 · 물 40 · 금속 60)를 가장 먼저 연구.
+        /// 끝나면 손 정비 · 재건축은 게임의 자동 정비(기본값 그대로: 기준 55% · 보호선 40% · 자동 재건축 · 캠페인 자동 수리)에 맡기고, 곧 부서질 모듈 (내구도 &lt; <see cref="UrgentManualAt"/>)만 직접 정비.
+        /// 자동 정비가 보호선 때문에 기다리는 동안은 새 건설을 멈추고 모음 (예전 봇의 '정비비를 못 냈으면 저축'과 같은 순서 — 알림을 본 사람 흉내).
+        /// 1차 측정 (멈추지 않음, `20261205_215343`): 늘 보호선 대기 → 채굴 도킹이 낡아 금속 생산 8.0 → 3.1 → 4장 무너짐 9.
+        /// 측정 근거: 봇은 연구 순서에 정비 자동화가 없어 캠페인 내내 손 정비 — 시드 1은 148분에 정비 3,417번 · 재건축 1,028번 · 유지비 금속 51,454 (금속이 늘 바닥).
+        /// </summary>
+        public static bool HumanAutomation = true;
+        /// <summary>자동 정비를 쓰는 동안 봇이 직접 정비하는 내구도 (운석 한 발 -20에도 0이 안 되게 — 경보를 보고 손대는 사람 흉내).</summary>
+        public const float UrgentManualAt = 20f;
+        private static readonly ResearchCategory[] AutomationFirst = { ResearchCategory.Automation };
+
+        private bool AutomationOn => HumanAutomation && _sim != null && _sim.Effects.MaintenanceAutomation;
+
+        /// <summary>정비 자동화를 아직 못 열었고 연구소가 하나도 없으면, 연구가 열리는 대로 연구소 하나 (연구는 공통 봇이 <see cref="AutomationFirst"/>로 먼저 시작).</summary>
+        private void BuildFirstLab(BalanceBot bot)
+        {
+            if (!HumanAutomation || _a.Lab == null || _sim.Effects.MaintenanceAutomation)
+                return;
+            var category = _sim.Research.Find(ResearchCategory.Automation);
+            if (category == null || _sim.CanStartResearch(category) != ResearchStartResult.NoFreeLab)
+                return;
+            foreach (var m in _sim.Grid.Modules)
+                if (m.Data != null && m.Data.ResearchSlots > 0)
+                    return;
+            if (bot.TryBuild(_a.Lab))
+                _stats.FirstLab = float.IsNaN(_stats.FirstLab) ? _now : _stats.FirstLab;
+        }
+
+        /// <summary>
+        /// 12-05 사람처럼 장갑 줄이기 (사용자 결정 '봇부터 고침' — 게임 값 대신, 끄면 예전 봇): 평소 유성우는 가장 비싼 앞면 모듈 <see cref="CasualShowerBlocks"/>개만 막고,
+        /// 밤 전력이 모자라 핵융합로 몫을 모으는 중이면 막지 않음 · 막아도 거주 하나 값은 남김. 장 위기 유성우 · 포격(카드 "앞면을 가리세요")은 예전처럼 다 막음.
+        /// 외곽 미끼 장갑 격벽 (모듈 20개당 1개)은 짓지 않음. 측정 근거: 시드 1 4장 46분 동안 장갑 24 → 48 (유성우 예보마다 정확히 6개) ·
+        /// 장갑은 효율 모듈처럼 55에서 정비 · 재건축해 54개면 초당 금속 약 1.6 (수입 9 ~ 10의 15%)을 씀.
+        /// </summary>
+        public static bool HumanArmor = true;
+        public const int CasualShowerBlocks = 2;
+
+        private int ShowerBlocks(MeteorShowerSystem shower)
+        {
+            if (shower.IsRaid)
+                return BalanceBot.DefaultShowerBlocks;
+            if (_policyBot != null && _policyBot.NightDeficit >= _persona.FusionNightDeficit)
+                return 0; // 밤 전력부터 (핵융합로 몫)
+            float spare = MetalCost(_a.Armor) + (_a.Housing != null ? MetalCost(_a.Housing) * _persona.SafetySpareScale : 0f);
+            return _sim.Resources.GetStock(ResourceType.Metal) >= spare ? CasualShowerBlocks : 0;
+        }
+
+        private static float MetalCost(ModuleData data)
+        {
+            float metal = 0f;
+            if (data != null)
+                foreach (var c in data.BuildCost)
+                    metal += c.Type == ResourceType.Metal ? c.Amount : 0f;
+            return metal;
         }
 
         /// <summary>
@@ -1362,6 +1448,16 @@ namespace SpaceStation.Editor.Balance
                 if (!float.IsNaN(x.FirstSynthesisAt))
                     firstSynthesis.Add(x.FirstSynthesisAt);
             }
+            var firstLab = new List<float>();
+            var automation = new List<float>();
+            foreach (var x in all)
+            {
+                if (!float.IsNaN(x.FirstLab))
+                    firstLab.Add(x.FirstLab);
+                if (!float.IsNaN(x.AutomationAt))
+                    automation.Add(x.AutomationAt);
+            }
+            sb.AppendLine($"정비 자동화 (12-05 사람처럼, 판 시작부터 분): 봇이 지은 첫 연구소 {Spread(firstLab)} · {firstLab.Count}판 / 정비 자동화 열림 {Spread(automation)} · {automation.Count}판");
             if (all.Count > 0)
                 sb.AppendLine($"합성 (판 평균): 마침 {syntheses / (float)all.Count:0.0} · 있던 모듈을 그대로 합침 {inPlace / (float)all.Count:0.0} · 끝날 때 진화 모듈 {evolvedKinds / (float)all.Count:0.0}종 · 첫 합성 (판 시작부터) {Spread(firstSynthesis)} · {firstSynthesis.Count}판");
             int trades = 0, negotiates = 0, guards = 0, scouts = 0, fleets = 0, flagships = 0, cleared = 0, missed = 0, hits = 0, friendly = 0, held = 0, shield = 0, strike = 0, used = 0;
