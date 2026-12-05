@@ -4712,3 +4712,11 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 사용자: 다른 단추 (수리 R · 정비 F …)에는 단축키 칸이 있는데 [들어가기]만 없었음 → `SelectionActionsPanel`이 글에 "(키)"를 붙임 (`HoloButtonFx`가 오른쪽 위 칸으로 옮김). 키를 바꾸면 따라감. 씬 손 작업 없음.
 
 **확인 (tycoon)**: 3번 슬롯 거주 모듈 선택 — R · F · B · X · M · V · G 칸 모두 켜짐. main = 파일 복사 + csc 컴파일 오류 0.
+
+## M-448. 기본 모듈 내부 바깥 창 늘리기 — 창이 없던 8곳 + 학교 · 행정 관제소 (2026-12-06, `main` — tycoon 84b859b1과 같은 파일)
+
+- 사용자 (2026-10-29 요청 · 2026-12-06 결정): 범위 "8곳 + 학교 · 행정 관제소", 모양 "기능이 보이는 창". 바깥 창 (Window) 면적이 0이던 상업 구역 · 통신 중계소 · 데이터 센터 · 단백질 배양실 · 검역소 · 방열판 · 방사선 차폐실 · 물 추출기 + 적던 학교 · 행정 관제소에 벽 창 · 천창 (`BlenderWork/Tools/window_add.py` — 빌더 `WIN_WALLS` · `WIN_CEIL` + int_common `wall_window` · `ceiling_window`, `Interior_NewBasic.blend` 빌더 글에 표시 `WIN1206`). 상업 구역 아트리움 유리 → Window.
+- 통신 중계소 템플릿 `showOwnExterior` (`InteriorTemplateBuilder` 한 줄 — 천창 너머 자기 바깥 모델). 방열판 날개 (옆면 가운데 = 문 자리) · 물 추출기 탑 (방 부피 안)은 창으로 못 비춰 켜지 않음.
+- 바뀐 것: 내부 FBX 10 · 프리팹 10 · `IT_CommRelay` · `Interior_NewBasic.blend` · 문서 05 끝 · 체크리스트 268 (tycoon 271).
+
+**확인 (tycoon)**: 빌드 검사 비다양체 0 · 새 같은 평면 겹침 0 · 창 말고 다른 조각 면 수 같음, 내부 관련 EditMode 120 통과, 플레이에서 방 10곳 창마다 서서 본 사진. main = 파일 복사 (위 파일은 이 작업 전 두 판이 같았음) + 빌더 한 줄 patch.
