@@ -138,6 +138,34 @@ namespace SpaceStation.Tests
         }
 
         [Test]
+        public void Completed_FiresOnceAtFirstActivation_RecordsTime()
+        {
+            var sim = Sim(out var symbol);
+            int fired = 0;
+            symbol.Completed += () => fired++;
+            for (int i = 0; i < 30; i++)
+                sim.Tick(1f);
+            Assert.AreEqual(0, fired, "짓기 전엔 없음");
+            Assert.AreEqual(-1f, symbol.CompletedAtSeconds, Eps);
+            var prism = Place(sim, _prism, 1);
+            sim.Tick(1f);
+            sim.Tick(1f);
+            Assert.AreEqual(1, fired, "처음 가동 = 완성 배너 한 번");
+            for (int i = 0; i < 100; i++)
+                sim.Tick(1f);
+            sim.Damage.Damage(prism);
+            sim.Tick(1f);
+            Assert.AreEqual(1, fired, "멈춰도 다시 오지 않음");
+            Assert.AreEqual(30.5f, symbol.CompletedAtSeconds, 0.6f, "완성 시각 = 지은 때의 플레이 시간");
+            string state = symbol.Capture(_ => -1);
+            Sim(out var copy);
+            int copyFired = 0;
+            copy.Completed += () => copyFired++;
+            copy.Restore(state, _ => null);
+            Assert.AreEqual(0, copyFired, "불러오기엔 배너 없음");
+        }
+
+        [Test]
         public void NoHook_OldBehavior()
         {
             var sim = Sim(out _, attach: false);

@@ -12,6 +12,8 @@ namespace SpaceStation.UI
     /// 12-1 누적 결과 화면: 결과 등급(대형 · 국가급 · 지구급) 첫 도달 → "N구간 달성 · 등급" + 이번 구간 | 누적 기록 + [계속 플레이] [재시작].
     /// 12-1 ★ 등급(초대형 · 도시급 · 대륙급) 첫 도달 → 화면 위쪽 가운데 홀로그램 배너 (게임은 멈추지 않음, 런타임 생성).
     /// 게임 오버: 요약 + [재시작] [메인 메뉴] (5-9, 씬 전환은 SceneFader).
+    /// 타이쿤판 상징 모듈 (사용자 결정 2026-12-05 "기록 줄 + 완성 배너"): 처음 가동되면 같은 ★ 배너 "항성 프리즘 가동 · 엔드리스 시작",
+    /// 상징을 지은 판의 게임 오버 · 결과 화면에 "상징 완성 시각" · "엔드리스 단계 · 버틴 시간" 줄.
     /// 결과 화면 표시 중에는 시뮬레이션을 일시정지하고 배속 입력을 잠근다.
     /// </summary>
     public sealed class ResultScreen : MonoBehaviour
@@ -45,11 +47,16 @@ namespace SpaceStation.UI
         private TMP_Text _bannerBody;
         private HoloFx _bannerFx;
         private float _bannerUntil = -1f;
+        private SymbolSystem _symbol;
 
         private void Start()
         {
             _progression.Progression.MilestoneReached += HandleMilestone;
             _progression.Session.GameOver += HandleGameOver;
+            var host = FindFirstObjectByType<SimulationHost>();                       // 상징 시스템은 SimulationHost.Awake에서 붙음 (실행 순서 -100)
+            _symbol = host != null && host.Simulation != null ? host.Simulation.GetSystem<SymbolSystem>() : null;
+            if (_symbol != null)
+                _symbol.Completed += HandleSymbolCompleted;
             _primaryButton.onClick.AddListener(HandlePrimary);
             _secondaryButton.onClick.AddListener(HandleSecondary);
             _dimTween = new UiTween(null, _group, Vector2.zero, 0.3f, 0.25f);
@@ -88,6 +95,32 @@ namespace SpaceStation.UI
                 return;
             _progression.Progression.MilestoneReached -= HandleMilestone;
             _progression.Session.GameOver -= HandleGameOver;
+            if (_symbol != null)
+                _symbol.Completed -= HandleSymbolCompleted;
+        }
+
+        /// <summary>상징 모듈이 처음 가동됨 → ★ 배너 (게임은 멈추지 않음). 결과 화면 · 게임 오버 화면이 떠 있으면 배너는 생략 (기록 줄에 남음).</summary>
+        private void HandleSymbolCompleted()
+        {
+            if (_mode != Mode.Hidden || _bannerTween == null)
+                return;
+            var config = _symbol.Config;
+            string name = config.Symbol != null ? config.Symbol.DisplayName : "상징 모듈";
+            _bannerTitle.SetText($"<color={Gold}>{name} 가동</color>");
+            _bannerBody.SetText($"엔드리스 시작  ·  {config.LevelMinutes:0}분마다 방문이 잦아지고 습격이 커짐");
+            _bannerTween.Play();
+            _bannerFx?.Replay();
+            _bannerUntil = Time.unscaledTime + _bannerSeconds * 1.5f;
+        }
+
+        /// <summary>상징을 지은 판의 기록 줄 두 개 (게임 오버 · 결과 화면, 앞에 줄바꿈) — 짓기 전이면 빈 글.</summary>
+        private string SymbolLines(string tab)
+        {
+            if (_symbol == null || !_symbol.Started)
+                return "";
+            string name = _symbol.Config.Symbol != null ? _symbol.Config.Symbol.DisplayName : "상징 모듈";
+            return $"\n<color={Gold}>{name} 완성</color>{tab}{Duration(_symbol.CompletedAtSeconds)} 때\n" +
+                   $"<color={Gold}>엔드리스</color>{tab}{_symbol.Level}단계 · {Duration(_symbol.EndlessSeconds)} 버팀";
         }
 
         private void HandleMilestone(int grade, GradeMilestone milestone)
@@ -136,7 +169,8 @@ namespace SpaceStation.UI
                    $"현재 인구<pos=55%>{_resources.Simulation.Population}명\n" +
                    $"모듈 수<pos=55%>{_progression.ModuleCount}개\n" +
                    $"겪은 이벤트<pos=55%>{session.EventsExperienced}회\n" +
-                   $"파괴된 모듈<pos=55%>{session.ModulesDestroyed}개";
+                   $"파괴된 모듈<pos=55%>{session.ModulesDestroyed}개" +
+                   SymbolLines("<pos=55%>");
         }
 
         /// <summary>12-1: 이번 구간(직전 결과 화면 이후) | 누적 두 열.</summary>
@@ -151,7 +185,8 @@ namespace SpaceStation.UI
                    $"최대 인구{a}{seg.MaxPopulation}명{b}{session.MaxPopulation}명\n" +
                    $"모듈 수{a}{added}{b}{_progression.ModuleCount}개\n" +
                    $"겪은 이벤트{a}{seg.Events}회{b}{session.EventsExperienced}회\n" +
-                   $"파괴된 모듈{a}{seg.Destroyed}개{b}{session.ModulesDestroyed}개";
+                   $"파괴된 모듈{a}{seg.Destroyed}개{b}{session.ModulesDestroyed}개" +
+                   SymbolLines(b);
         }
 
         private static string Duration(float seconds)

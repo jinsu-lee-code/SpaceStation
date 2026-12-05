@@ -20,6 +20,8 @@ namespace SpaceStation.Simulation
         private float _endlessSeconds;
 
         public event Action Changed;
+        /// <summary>상징 모듈이 처음 가동된 순간 = 엔드리스 시작 (세이브를 불러올 때는 오지 않음) — 결과 화면 완성 배너 (2026-12-05).</summary>
+        public event Action Completed;
 
         public SymbolSystem(SymbolConfig config) => _config = config ? config : throw new ArgumentNullException(nameof(config));
 
@@ -58,6 +60,8 @@ namespace SpaceStation.Simulation
         public bool Active { get; private set; }
         /// <summary>엔드리스가 이어진 시간 (초).</summary>
         public float EndlessSeconds => _endlessSeconds;
+        /// <summary>상징 모듈이 처음 가동된 플레이 시각 (시뮬레이션 초) — 엔드리스 전이면 -1. 결과 화면 기록 줄 (2026-12-05).</summary>
+        public float CompletedAtSeconds => Started && Sim != null ? Math.Max(0f, Sim.ElapsedSeconds - _endlessSeconds) : -1f;
         /// <summary>엔드리스 단계 (시작 전 0, 완성 = 1).</summary>
         public int Level => Started ? 1 + (int)Math.Floor(_endlessSeconds / (_config.LevelMinutes * 60f)) : 0;
 
@@ -87,6 +91,7 @@ namespace SpaceStation.Simulation
             {
                 Started = true;
                 Sim.Report($"상징 모듈 '{_config.Symbol.DisplayName}' 완성 · 엔드리스 시작: 정거장 생산 +{_config.ProductionBonus * 100f:0}% · 만족도 상한 +{_config.SatisfactionBonus:0}, {_config.LevelMinutes:0}분마다 방문이 잦아지고 습격이 커집니다", true);
+                Completed?.Invoke();
             }
             if (active != Active)
             {
