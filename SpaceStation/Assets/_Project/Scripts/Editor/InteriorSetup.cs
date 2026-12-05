@@ -997,7 +997,7 @@ namespace SpaceStation.Editor
                 EditorUtility.SetDirty(m);
             }
             Clear(Evo2GlassPath, new Color(0.5f, 0.85f, 0.85f, 0.2f), 0.95f, Color.black);
-            Clear(Evo4PetalPath, new Color(0.56f, 0.5f, 1f, 0.16f), 0.55f, new Color(0.36f, 0.27f, 0.9f) * 0.6f);   // 빛 꽃잎: 막 한 장을 양면으로 (안에서도 보임)
+            Clear(Evo4PetalPath, new Color(0.56f, 0.5f, 1f, 0.09f), 0.55f, new Color(0.36f, 0.27f, 0.9f) * 0.28f);   // 빛 꽃잎: 막 한 장을 양면으로 (안에서도 보임) — 홀에서 올려다보면 18장이 겹쳐 하얗게 번졌음 (2026-12-05 알파 0.16 · 발광 0.6에서 낮춤)
             var petalMembrane = LoadOrCreate(Evo4PetalPath, lit);
             petalMembrane.SetFloat("_Cull", 0f);
             petalMembrane.doubleSidedGI = true;
