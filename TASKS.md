@@ -2561,4 +2561,7 @@ Claude Code에게는 "TASKS.md의 [현재 항목]을 진행해줘" 식으로 요
 - [x] 모드별 게임 씬 값 (SPLIT.md 6번 "모드별로 나눔"): `CombinedModeScene` (게임 씬 SimulationHost에 붙음) — 튜토리얼 카드 자리 (캠페인 = 왼쪽 위 · 엔드리스 = 자원 패널 아래) · 합성 창 위치 (-50, 40) / (-150, 40) · 정전의 밤 0.4 / 0. 추모관 내부 템플릿 IT_Memorial을 게임 씬 InteriorMode 목록에 (메뉴 Combined/Setup Modes)
 - [x] 고침 (사용자 확인 2026-12-06, 엔드리스): 자원 패널 아래 튜토리얼 카드와 1인칭 작은 X-ray 지도가 겹침 → 카드가 보이는 작은 지도(설명 줄까지) 아래로 내려감 (`InteriorXRayMap.VisibleSmallBottom` · `TutorialView.DockUnderResources` 자리 계산). 캠페인은 카드가 왼쪽 위라 겹치지 않았고, 장 카드는 1인칭에서 숨김(12-01). **타이쿤판 · main에도 같은 고침을 넣을 것**
 - [x] 버전 "v0.15 · 합본 (캠페인 + 엔드리스 + 자유 건설)" · 0.15.0
+- [x] 두 판이 같은 것을 따로 더해 겹친 줄 정리: PlacementResult 값 · GameStartOptions / SaveMeta 자유 건설 칸 · HudText 경우 · 봇 NightDeficit · BalanceRun 연구 확장 블록 · **StationSimulation 자동화 · 경험 시스템 두 번 등록** (EditMode 515개 실패 원인 → 서사판 순서 하나만)
+- [x] 고침 (합본 실행 확인): 메인 메뉴 [자유 건설] 칸 · [도전 과제] 칸과 창을 복제할 때 버튼 효과(HoloButtonFx)의 내부 참조가 빈 채로 복사돼 매 프레임 오류 → `MainMenuController.CloneDecorated` (10-30 모드 버튼 복제와 같은 방식: 꺼진 채 복제 → HoloSkin 장식 · 효과 뗌 → 켬). 타이쿤판에는 StripRuntimeDecor가 없어 같은 오류가 있을 수 있음 (확인할 것)
+- [x] 시험: EditMode 1225 / 1225 · PlayMode `CombinedModeSmokeTests` 5 / 5 (메인 메뉴 · 캠페인 · 엔드리스 · 자유 건설 · 데모 세이브 — 캠페인 / 엔드리스 씬 값도 확인)
 - 알아 둘 것: 캠페인 모드 설명 줄 "1~5장"은 서사판 `CampaignMenuSetup` 문구 그대로 (지금 7장까지 — 서사판에서 고칠 것)

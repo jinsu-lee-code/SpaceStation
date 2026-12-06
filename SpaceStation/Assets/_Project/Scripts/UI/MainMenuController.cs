@@ -128,7 +128,7 @@ namespace SpaceStation.UI
             if (_difficultyButtons.Length == 0 || _difficultyButtons[_difficultyButtons.Length - 1] == null)
                 return;
             var last = _difficultyButtons[_difficultyButtons.Length - 1];
-            _sandboxButton = Instantiate(last, last.transform.parent);
+            _sandboxButton = CloneDecorated(last, last.transform.parent);
             _sandboxButton.name = "Sandbox";
             _sandboxButton.transform.SetSiblingIndex(last.transform.GetSiblingIndex() + 1);
             _sandboxButton.onClick.RemoveAllListeners();
@@ -202,7 +202,7 @@ namespace SpaceStation.UI
             if (config == null || _loadButton == null || _difficultyPanel == null)
                 return;
             var book = new SpaceStation.Simulation.AchievementBook(config, SpaceStation.Simulation.AchievementBook.DefaultPath);
-            var button = Instantiate(_loadButton, _loadButton.transform.parent);
+            var button = CloneDecorated(_loadButton, _loadButton.transform.parent);
             button.name = "Achievements";
             button.transform.SetSiblingIndex(_loadButton.transform.GetSiblingIndex() + 1);
             button.onClick.RemoveAllListeners();
@@ -212,7 +212,7 @@ namespace SpaceStation.UI
             if (_achievementLabel != null)
                 _achievementLabel.SetText($"도전 과제  <size=62%><color=#AFC4D8>{book.UnlockedCount} / {config.Achievements.Count}</color></size>");
 
-            var panel = Instantiate(_difficultyPanel, _difficultyPanel.transform.parent);
+            var panel = CloneDecorated(_difficultyPanel, _difficultyPanel.transform.parent);
             panel.name = "AchievementPanel";
             _achievementPanel = panel;
             var prt = (RectTransform)panel.transform;
@@ -438,14 +438,23 @@ namespace SpaceStation.UI
         /// [새 게임] 버튼 복제 (모드가 둘 이상일 때 — 합본 [캠페인, 엔드리스]): 꺼진 채로 복제해 실행 중 장식 · 효과(<see cref="HoloSkin"/>가 원본에 만든 것)를 뗀 뒤 켬
         /// → 복제본의 HoloSkin이 새로 꾸밈. 그대로 복제하면 효과의 내부 참조가 빈 채로 복사돼 매 프레임 오류가 났음 (합본 실행 확인 2026-10-30).
         /// </summary>
-        private Button CloneModeButton(Transform parent)
+        private Button CloneModeButton(Transform parent) => CloneDecorated(_newGameButton, parent);
+
+        /// <summary>
+        /// 실행 중에 꾸민 버튼 · 창 복제 (모드 버튼 · 자유 건설 칸 · 도전 과제 칸과 창): 꺼진 채로 복제 → 안의 모든 <see cref="HoloSkin"/> 장식 · 효과를 뗌 → 켬.
+        /// 그대로 복제하면 <see cref="HoloButtonFx"/>의 내부 참조가 빈 채로 복사돼 매 프레임 오류 (합본 2차 실행 확인 2026-12-06 — 자유 건설 · 도전 과제 칸).
+        /// </summary>
+        private static T CloneDecorated<T>(T source, Transform parent) where T : Component
         {
-            var source = _newGameButton.gameObject;
-            bool active = source.activeSelf;
-            source.SetActive(false);
-            var clone = Instantiate(_newGameButton, parent);
-            source.SetActive(active);
-            HoloSkin.StripRuntimeDecor(clone.gameObject);
+            var go = source.gameObject;
+            bool active = go.activeSelf;
+            go.SetActive(false);
+            var clone = Instantiate(source, parent);
+            go.SetActive(active);
+            foreach (var skin in clone.GetComponentsInChildren<HoloSkin>(true))
+                HoloSkin.StripRuntimeDecor(skin.gameObject);
+            foreach (var fx in clone.GetComponentsInChildren<HoloButtonFx>(true))
+                DestroyImmediate(fx); // HoloSkin 없이 효과만 붙은 버튼 (HoloUi로 만든 것)
             clone.gameObject.SetActive(active);
             return clone;
         }
