@@ -413,8 +413,6 @@ namespace SpaceStation.Simulation
                 SetRules(Chapters);      // main 공통 판정 고리 (MERGE_NOTES M-1)
                 SetEventScale(Chapters); // main 공통 이벤트 규모 고리 (M-2)
             }
-            AutomationRules = AddSystem(new AutomationSystem(Automation), TickStepNames.Cargo); // 연구 화면 ⑨ 옛 자동화 단계 자리 (화물 뒤 · 이름도 "automation" — 합성이 이 뒤에 붙음)
-            AddSystem(Experience, null); // 연구 화면 ⑧ 해 봄 기록 (틱 없음 · 세이브만) — 연구 확장보다 먼저 붙어야 연구 확장이 기록을 들음
             if (settings.Recipes != null)
                 Synthesis = AddSystem(new SynthesisSystem(settings.Recipes), TickStepNames.Automation); // 요구 · 인구 계산 전에 교체가 끝나게
             MeteorShower = AddSystem(new MeteorShowerSystem(settings.HazardRandom01), TickStepNames.Events); // 도시급 전에는 아무것도 안 함 (기존 결과 그대로)
