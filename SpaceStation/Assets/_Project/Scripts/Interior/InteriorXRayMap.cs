@@ -389,12 +389,26 @@ namespace SpaceStation.Interior
         private Vector2 SmallPosition()
         {
             var fallback = new Vector2(-24f, -96f);
-            if (_resourcePanel == null || !_resourcePanel.gameObject.activeInHierarchy || _c.Hud == null)
+            if (_c.Hud == null)
                 return fallback;
-            _resourcePanel.GetWorldCorners(_corners); // 0 = 왼아래 · 2 = 오른위
             var hud = _c.Hud;
-            Vector3 bottomRight = hud.InverseTransformPoint(new Vector3(_corners[2].x, _corners[0].y, 0f));
             Rect r = hud.rect;
+            if (_resourcePanel == null || !_resourcePanel.gameObject.activeInHierarchy)
+            {
+                // 2026-12-06 (B1): 자원 창이 숨어도 오른쪽 위 튜토리얼 카드가 있으면 그 아래로
+                hud.GetWorldCorners(_corners);
+                float colMin = hud.TransformPoint(new Vector3(r.xMax - 480f, 0f, 0f)).x;
+                if (SpaceStation.UI.HudNotices.TryAboveBottom(colMin, _corners[2].x, float.MaxValue, out float cardBottom))
+                    return new Vector2(fallback.x, hud.InverseTransformPoint(new Vector3(0f, cardBottom, 0f)).y - r.yMax - 12f);
+                return fallback;
+            }
+            _resourcePanel.GetWorldCorners(_corners); // 0 = 왼아래 · 2 = 오른위
+            float bottomWorld = _corners[0].y;
+            // 2026-12-06 4번 검증 (사용자 고른 B1): 자원 창 아래 튜토리얼 카드 (알림 위 칸으로 등록)가 있으면 그 아래로 — 작은 지도가 카드 글을 가렸음 (판 1 · 3)
+            float slack = 40f * hud.lossyScale.y;
+            if (SpaceStation.UI.HudNotices.TryAboveBottom(_corners[0].x, _corners[2].x, bottomWorld + slack, out float below))
+                bottomWorld = Mathf.Min(bottomWorld, below);
+            Vector3 bottomRight = hud.InverseTransformPoint(new Vector3(_corners[2].x, bottomWorld, 0f));
             // 앵커 = 오른쪽 위 → 오른쪽 위 꼭짓점 기준 오프셋
             float x = Mathf.Min(-8f, bottomRight.x - r.xMax);
             float y = bottomRight.y - r.yMax - 12f;

@@ -160,10 +160,19 @@ namespace SpaceStation.UI
                 if (a.Type != ResourceType.Power)
                     chips.Add($"{HudTheme.Icon(a.Type)} -{a.Amount:0.##}/s");
             }
-            if (data.InputReserveRatio > 0f)
-                chips.Add($"{HudTheme.Icon("pause")} 저장 {data.InputReserveRatio * 100f:0}% 이하"); // 입력 자원이 저장 한도의 N% 이하면 정지
+            if (data.InputReserveRatio > 0f) // 입력 자원이 저장 한도의 N% 이하면 정지 — 2026-12-06 4번 검증: "저장 20% 이하"가 무엇인지 몰랐음 (판 1) → 자원 이름
+                chips.Add($"{HudTheme.Icon("pause")} {InputName(data)} {data.InputReserveRatio * 100f:0}% 아래면 정지");
             if (data.FoodKinds != FoodKind.None)
                 chips.Add($"{HudTheme.Icon("need_diet")} {data.FoodKinds.Text()}");
+        }
+
+        /// <summary>정지 기준이 걸린 입력 자원 이름 (전력이 아닌 첫 소비, 없으면 "입력 자원").</summary>
+        private static string InputName(ModuleData data)
+        {
+            foreach (var a in data.Consumption)
+                if (a.Type != ResourceType.Power)
+                    return ResourceName(a.Type);
+            return "입력 자원";
         }
 
         /// <summary>모듈 특성 칩 (<see cref="AppendEffects"/>와 같은 순서 · 같은 값, 문장 대신 아이콘 + 짧은 값).</summary>
@@ -283,7 +292,7 @@ namespace SpaceStation.UI
             if (data.OnDemandPower)
                 sb.Append($"<color={Yellow}>다른 발전·배터리로 모자랄 때만 모자란 만큼 발전 (소비도 그 비율만큼)</color>\n");
             if (data.InputReserveRatio > 0f)
-                sb.Append($"<color={Muted}>입력 자원이 저장 한도의 {data.InputReserveRatio * 100f:0}% 이하면 정지 (주민 몫 보호)</color>\n");
+                sb.Append($"<color={Muted}>{InputName(data)} 저장량이 한도의 {data.InputReserveRatio * 100f:0}% 이하면 정지 (주민 몫 보호)</color>\n");
             foreach (var a in data.Consumption)
             {
                 if (a.Type == ResourceType.Power)

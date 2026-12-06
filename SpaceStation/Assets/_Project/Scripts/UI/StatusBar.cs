@@ -191,7 +191,8 @@ namespace SpaceStation.UI
 
         /// <summary>대기 중 조작 안내 (현재 키 설정 반영) — 8번 HUD H8: 키 모양 칸 + 한 단어, 익숙해진 조작은 뺌 (고정이면 모두).</summary>
         private string IdleHint(bool pinned) => ControlHints.Line(pinned,
-            ("out.tab", K(GameAction.NextCategory), "건설 탭"), ("out.slot", "1~9", "모듈"), ("out.select", "클릭", "선택"), ("out.orbit", "휠 드래그", "회전"));
+            ("out.tab", K(GameAction.NextCategory), "건설 탭"), ("out.slot", "1~9", "모듈"), ("out.select", "클릭", "선택"),
+            ("out.orbit", $"휠 드래그{ControlHints.KeySeparator}{K(GameAction.CameraYawLeft)}{ControlHints.KeySeparator}{K(GameAction.CameraYawRight)}", "회전")); // 2026-12-06 4번 검증: 가운데 버튼만 적혀 있어 키 회전을 못 찾음
 
         private int _hintVersion = -1;
 
@@ -211,7 +212,7 @@ namespace SpaceStation.UI
             var mouse = UnityEngine.InputSystem.Mouse.current;
             if (mouse != null && mouse.leftButton.wasPressedThisFrame && _selection != null && _selection.Selected != null)
                 ControlHints.Used("out.select");
-            if (mouse != null && mouse.middleButton.wasPressedThisFrame)
+            if ((mouse != null && mouse.middleButton.wasPressedThisFrame) || KeyBindings.WasPressed(GameAction.CameraYawLeft) || KeyBindings.WasPressed(GameAction.CameraYawRight))
                 ControlHints.Used("out.orbit");
             if (_hintVersion != ControlHints.Version)
             {

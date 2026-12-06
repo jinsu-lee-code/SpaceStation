@@ -122,6 +122,7 @@ namespace SpaceStation.Building
             if (keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame)
             {
                 Select(null);
+                InputGate.ConsumeEscape(); // 같은 프레임에 일시정지 메뉴가 열리지 않게 (실행 순서와 무관하게)
                 return;
             }
 
@@ -235,6 +236,8 @@ namespace SpaceStation.Building
             }
             _group.Clear();
             bool changed = module != _selected;
+            if (changed && module == null)
+                InputGate.NoteSelectionEnded(); // 바로 뒤 Esc는 일시정지 메뉴를 열지 않음
             _selected = module;
             if (_selected != null)
             {
@@ -289,6 +292,8 @@ namespace SpaceStation.Building
             _selected = _group.Count > 0 ? _group[0] : null; // 뷰는 곧 파괴되므로 강조 해제 불필요
             if (_selected != null)
                 SetHighlight(_selected, true);
+            else
+                InputGate.NoteSelectionEnded(); // 철거 · 파괴로 선택이 풀림 — 바로 뒤 Esc가 메뉴를 열지 않게 (2026-12-06 판 1)
             SelectionChanged?.Invoke(_selected);
             GroupChanged?.Invoke();
         }

@@ -118,6 +118,20 @@ namespace SpaceStation.Simulation
                 Finish(true);
         }
 
+        /// <summary>마지막으로 넘어간 단계가 [이 단계 넘기기]로 넘긴 것인지 (완료 알림 대신 "넘김").</summary>
+        public bool LastStepSkipped { get; private set; }
+
+        /// <summary>
+        /// 2026-12-06 4번 검증 (사용자 고른 A1): 지금 단계만 넘김 — [건너뛰기]가 한 단계만 넘기는 줄 알고 눌렀다가 남은 단계가 통째로 꺼짐 (판 0 · 1),
+        /// 안에서 부탁 표시를 못 찾아 튜토리얼을 통째로 끔 (판 2). 마지막 단계를 넘기면 완료와 같음 (완료 카드).
+        /// </summary>
+        public void SkipStep()
+        {
+            if (!Active || Current == null)
+                return;
+            Advance(skipped: true);
+        }
+
         // ---------------- 진행 ----------------
 
         /// <summary>이번 틱에 시간을 멈출지 (시뮬레이션 틱 시작 때 판정).</summary>
@@ -308,8 +322,9 @@ namespace SpaceStation.Simulation
             return null;
         }
 
-        private void Advance()
+        private void Advance(bool skipped = false)
         {
+            LastStepSkipped = skipped;
             int done = StepIndex;
             StepIndex++;
             StepElapsed = 0f;

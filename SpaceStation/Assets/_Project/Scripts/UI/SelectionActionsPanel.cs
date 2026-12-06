@@ -673,6 +673,9 @@ namespace SpaceStation.UI
             return add > 0.0005f ? $" <color={HudTheme.GreenHex}>· 회수 +{add * 100f:0}%p</color>" : string.Empty;
         }
 
+        /// <summary>비용이 모자라면 " · 부족" (글로 — 색만으로 구분하지 않음). 단추는 눌리게 두고 누르면 이유 알림 (2026-12-06 4번 검증).</summary>
+        public static string Short(bool affordable) => affordable ? "" : $" · <color={HudText.Orange}><b>부족</b></color>";
+
         /// <summary>연구 화면 ⑧ 자재 회수로 줄어든 재건축 순비용 (" · 회수 -10%p", 없으면 빈 글 — 늘어난 환급으로 줄어든 몫은 비용 숫자에 이미 들어 있음). 순수 함수 (시험).</summary>
         public static string RebuildBonusNote(ResearchEffects effects)
         {
@@ -797,11 +800,12 @@ namespace SpaceStation.UI
             }
             else
             {
-                view.CanRepair = damaged && !repairing && sim.CanAfford(repairCost);
+                // 2026-12-06 4번 검증 판 1: 금속이 모자라면 단추가 꺼져 눌러도 아무 말이 없었음 → 눌리게 두고 "부족"을 글로 (누르면 이유 알림)
+                view.CanRepair = damaged && !repairing;
                 string slotNote = damage.HasFreeRepairSlot ? "" : $" · <color={HudText.Yellow}>대기</color>";
                 view.RepairLabel = !damaged ? "수리"
                     : repairing ? "수리 중"
-                    : $"수리 ({K(GameAction.Repair)})\n<size=80%>{HudText.Cost(repairCost)}{slotNote}</size>";
+                    : $"수리 ({K(GameAction.Repair)})\n<size=80%>{HudText.Cost(repairCost)}{Short(sim.CanAfford(repairCost))}{slotNote}</size>";
             }
 
             // 정비
@@ -809,9 +813,9 @@ namespace SpaceStation.UI
             {
                 bool atMax = dur.Current >= dur.Max - 0.5f;
                 var cost = durability.GetMaintenanceCost(module);
-                view.CanMaintain = !atMax && sim.CanAfford(cost);
+                view.CanMaintain = !atMax;
                 view.MaintainLabel = atMax ? "정비"
-                    : $"정비 ({K(GameAction.Maintain)}) →{durability.MaxAfterMaintenance(dur):0}\n<size=80%>{HudText.Cost(cost)}</size>";
+                    : $"정비 ({K(GameAction.Maintain)}) →{durability.MaxAfterMaintenance(dur):0}\n<size=80%>{HudText.Cost(cost)}{Short(sim.CanAfford(cost))}</size>";
             }
             else
             {
@@ -823,8 +827,8 @@ namespace SpaceStation.UI
             if (tracked && _station.Simulation.IsRemovableKind(module)) // 받침 모듈도 재건축은 가능 (같은 자리에 다시 지음)
             {
                 var net = _resources.GetRebuildCost(module);
-                view.CanRebuild = sim.CanAfford(net);
-                view.RebuildLabel = $"재건축 ({K(GameAction.Rebuild)}) → 100\n<size=80%>{HudText.Cost(net)}{RebuildBonusNote(_station.Simulation.Effects)}</size>";
+                view.CanRebuild = true;
+                view.RebuildLabel = $"재건축 ({K(GameAction.Rebuild)}) → 100\n<size=80%>{HudText.Cost(net)}{Short(sim.CanAfford(net))}{RebuildBonusNote(_station.Simulation.Effects)}</size>";
             }
             else
             {

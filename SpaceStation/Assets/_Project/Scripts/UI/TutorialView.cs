@@ -67,6 +67,8 @@ namespace SpaceStation.UI
         private TMP_Text _status;
         private Button _skipButton;
         private TMP_Text _skipLabel;
+        private Button _stepButton;
+        private const string SkipLabel = "튜토리얼 끝내기";
         private Button _closeButton;
         private RectTransform _frameA;
         private RectTransform _frameB;
@@ -100,6 +102,7 @@ namespace SpaceStation.UI
             _ui = HoloUi.For(_holoArt, _font, _fillSprite, _frameSprite, _buttonSprite);
             _research = FindFirstObjectByType<ResearchPanel>(); // 11-18 연구 진행 표시와 겹치지 않게 (한 번만 찾음)
             BuildCard();
+            HudNotices.RegisterAbove(_card); // 2026-12-06 4번 검증 (사용자 고른 B1): 알림 카드 · 1인칭 작은 지도가 튜토리얼 카드 아래로 비킴 (카드 글을 가렸음)
             _frameA = CreateHighlight("HighlightA");
             _frameB = CreateHighlight("HighlightB");
             _tween.HideNow();
@@ -123,11 +126,12 @@ namespace SpaceStation.UI
             _runner.Finished += HandleFinished;
             _finished = false;
             _flashUntil = _supplyUntil = _skipConfirmUntil = -1f;
-            _skipLabel.SetText("건너뛰기");
+            _skipLabel.SetText(SkipLabel);
             _cameraSampled = false;
             _rotated = _zoomed = _moved = 0f;
             _checklist.gameObject.SetActive(true);
             _skipButton.gameObject.SetActive(true);
+            _stepButton.gameObject.SetActive(true);
             _closeButton.gameObject.SetActive(false);
             _tween.Play(restart: true);
             Refresh();
@@ -144,7 +148,12 @@ namespace SpaceStation.UI
             _runner = null;
         }
 
-        private void OnDestroy() => Unbind();
+        private void OnDestroy()
+        {
+            Unbind();
+            if (_card != null)
+                HudNotices.UnregisterAbove(_card);
+        }
 
         // ---------------- 만들기 ----------------
 
@@ -178,12 +187,18 @@ namespace SpaceStation.UI
 
             var buttons = HoloUi.Rect("Buttons", _card);
             buttons.gameObject.AddComponent<LayoutElement>().preferredHeight = 34f;
-            _skipButton = _ui.Button(buttons, "건너뛰기", HudTheme.SmallSize, HandleSkipClicked);
+            // 2026-12-06 4번 검증 (사용자 고른 A1): [이 단계 넘기기] [튜토리얼 끝내기] 단추 둘 — 하나뿐이던 [건너뛰기]는 남은 단계를 통째로 껐음
+            _skipButton = _ui.Button(buttons, SkipLabel, HudTheme.SmallSize, HandleSkipClicked);
             var srt = (RectTransform)_skipButton.transform;
             srt.anchorMin = srt.anchorMax = srt.pivot = new Vector2(1f, 0.5f);
             srt.anchoredPosition = Vector2.zero;
-            srt.sizeDelta = new Vector2(150f, 32f);
+            srt.sizeDelta = new Vector2(168f, 32f);
             _skipLabel = _skipButton.GetComponentInChildren<TMP_Text>();
+            _stepButton = _ui.Button(buttons, "이 단계 넘기기", HudTheme.SmallSize, HandleStepSkipClicked);
+            var prt = (RectTransform)_stepButton.transform;
+            prt.anchorMin = prt.anchorMax = prt.pivot = new Vector2(1f, 0.5f);
+            prt.anchoredPosition = new Vector2(-176f, 0f);
+            prt.sizeDelta = new Vector2(150f, 32f);
             _closeButton = _ui.Button(buttons, "닫기", HudTheme.BodySize, HandleCloseClicked);
             var crt = (RectTransform)_closeButton.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1f, 0.5f);
@@ -251,7 +266,7 @@ namespace SpaceStation.UI
             if (_skipConfirmUntil > 0f && Time.unscaledTime > _skipConfirmUntil)
             {
                 _skipConfirmUntil = -1f;
-                _skipLabel.SetText("건너뛰기");
+                _skipLabel.SetText(SkipLabel);
             }
             Refresh();
         }
@@ -411,7 +426,7 @@ namespace SpaceStation.UI
             {
                 case TutorialGoal.Camera:
                     var done = _runner.CameraDone;
-                    _lines.Add(Check((done & TutorialRunner.CameraUse.Rotate) != 0, "회전: 마우스 가운데 버튼 드래그"));
+                    _lines.Add(Check((done & TutorialRunner.CameraUse.Rotate) != 0, $"회전: {KeyBindings.Label(GameAction.CameraYawLeft)} {KeyBindings.Label(GameAction.CameraYawRight)} 또는 마우스 가운데 버튼 드래그")); // 2026-12-06 4번 검증 판 0: 가운데 버튼이 없으면 막힘
                     _lines.Add(Check((done & TutorialRunner.CameraUse.Zoom) != 0, "확대/축소: 마우스 휠"));
                     _lines.Add(Check((done & TutorialRunner.CameraUse.Move) != 0, $"이동: {KeyBindings.Label(GameAction.CameraForward)} {KeyBindings.Label(GameAction.CameraLeft)} " +
                                                                                      $"{KeyBindings.Label(GameAction.CameraBack)} {KeyBindings.Label(GameAction.CameraRight)} 또는 Shift+가운데 드래그"));
@@ -515,9 +530,11 @@ namespace SpaceStation.UI
 
         private void HandleStepCompleted(int index)
         {
-            _flashText = $"★ 완료: {_runner.Data.Steps[index].Title}";
+            bool skipped = _runner.LastStepSkipped;
+            _flashText = skipped ? $"넘김: {_runner.Data.Steps[index].Title}" : $"★ 완료: {_runner.Data.Steps[index].Title}";
             _flashUntil = Time.unscaledTime + _completedFlashSeconds;
-            AudioService.TryPlay(l => l.EventPositive);
+            if (!skipped)
+                AudioService.TryPlay(l => l.EventPositive);
             _tween.Play(restart: true);
         }
 
@@ -546,10 +563,19 @@ namespace SpaceStation.UI
             if (_skipConfirmUntil < 0f)
             {
                 _skipConfirmUntil = Time.unscaledTime + _skipConfirmSeconds;
-                _skipLabel.SetText("한 번 더 눌러 건너뛰기");
+                int left = Mathf.Max(0, _runner.StepCount - _runner.StepIndex);
+                _skipLabel.SetText($"남은 {left}단계 끄기 · 한 번 더");
                 return;
             }
             _runner.Skip();
+        }
+
+        /// <summary>[이 단계 넘기기]: 지금 단계만 넘김 (확인 없이 — 되돌릴 일이 작음).</summary>
+        private void HandleStepSkipClicked()
+        {
+            _skipConfirmUntil = -1f;
+            _skipLabel.SetText(SkipLabel);
+            _runner.SkipStep();
         }
 
         private void HandleFinished(bool skipped)
@@ -584,6 +610,7 @@ namespace SpaceStation.UI
             _checklist.gameObject.SetActive(false);
             _status.gameObject.SetActive(false);
             _skipButton.gameObject.SetActive(false);
+            _stepButton.gameObject.SetActive(false);
             _closeButton.gameObject.SetActive(true);
             _tween.Play(restart: true);
         }

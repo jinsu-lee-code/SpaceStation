@@ -385,10 +385,11 @@ namespace SpaceStation.UI
                 var damage = _resources.Damage;
                 int repairing = damage.RepairingCount, capacity = damage.RepairCapacity, waiting = damage.Queue.Count;
                 string slotColor = waiting > 0 ? HudText.Red : repairing >= capacity && repairing > 0 ? HudText.Yellow : HudText.Muted;
-                _sb.Append("<size=88%>    <link=repair>").Append(HudTheme.Icon("repair")).Append(" <color=").Append(slotColor).Append('>')
+                // 2026-12-06 4번 검증 (판 1 · 2): 아이콘 + "0 / 1"만이라 수리 슬롯인 줄 몰랐고, 대기 수에 노후 칩과 같은 ⧗를 써 헷갈림 → 낱말로
+                _sb.Append("<size=88%>    <link=repair>").Append(HudTheme.Icon("repair")).Append(" <color=").Append(slotColor).Append(">수리 ")
                    .Append(repairing).Append(" / ").Append(capacity);
                 if (waiting > 0)
-                    _sb.Append("  · ").Append(HudTheme.Icon("worn")).Append(waiting);
+                    _sb.Append("  · 대기 ").Append(waiting);
                 _sb.Append("</color></link></size>\n");
             }
 
@@ -413,21 +414,22 @@ namespace SpaceStation.UI
             AppendFailureChip(sb, failure.OxygenRemaining, "warn.oxygen", "oxygen");
             AppendFailureChip(sb, failure.SatisfactionRemaining, "warn.riot", "satisfaction");
             AppendFailureChip(sb, failure.CoreRemaining, "warn.core", "module");
+            // 2026-12-06 4번 검증 (판 1 · 2): 아이콘 + 숫자만이라 노후(⧗)를 파손 수로 읽음 → 칩마다 한 낱말 (정지 · 분리 · 노후)
             if (_sim.StoppedModuleCount > 0)
-                Chip(sb, "warn.stop", HudText.Red, "pause", _sim.StoppedModuleCount.ToString());
+                Chip(sb, "warn.stop", HudText.Red, "pause", $"정지 {_sim.StoppedModuleCount}");
             var shedder = _station.Simulation.PowerPriority; // 연구 화면 ⑩-4 전력 배분으로 꺼 둔 모듈 (아이콘 + "끔 N" 글 — 색만으로 X)
             if (shedder != null && shedder.ShedCount > 0)
                 Chip(sb, "warn.shed", HudText.Yellow, "power", PowerPriorityUi.ChipText(shedder));
             int inactive = _station.Grid.ModuleCount - _station.Connectivity.ActiveCount;
             if (inactive > 0)
-                Chip(sb, "warn.unlink", HudText.Orange, "unlink", inactive.ToString());
+                Chip(sb, "warn.unlink", HudText.Orange, "unlink", $"분리 {inactive}");
             int worn = 0;
             var durability = _resources.Durability;
             foreach (var info in durability.Modules)
                 if (durability.EfficiencyFor(info.Current) < 1f)
                     worn++;
             if (worn > 0)
-                Chip(sb, "warn.worn", HudText.Yellow, "worn", worn.ToString());
+                Chip(sb, "warn.worn", HudText.Yellow, "worn", $"노후 {worn}");
             var pop = _population;
             if (pop.IsLosingFromOxygen || pop.IsLosingFromLowSatisfaction || pop.IsOvercrowded)
                 Chip(sb, "warn.poploss", HudText.Red, "population", "▼");

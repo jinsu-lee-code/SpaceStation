@@ -27,6 +27,17 @@ namespace SpaceStation.Core
 
         public static bool EscapeConsumedThisFrame => _escapeConsumedFrame == UnityEngine.Time.frameCount;
 
+        private static float _selectionEndedAt = -100f;
+
+        /// <summary>
+        /// 고른 모듈 · 배치를 막 끝냄 (Esc · 철거 · 배치 취소). 바로 뒤 Esc가 일시정지 메뉴를 열지 않게 — 2026-12-06 4번 검증:
+        /// 선택을 풀려고 Esc를 한 번 더 누르거나 철거로 선택이 이미 풀린 뒤 누른 Esc가 메뉴(저장 창까지)를 엶 (판 0 · 1 · 2).
+        /// </summary>
+        public static void NoteSelectionEnded() => _selectionEndedAt = UnityEngine.Time.unscaledTime;
+
+        /// <summary>선택 · 배치가 끝난 지 이 시간(실제 초) 안인지.</summary>
+        public static bool SelectionEndedWithin(float seconds) => UnityEngine.Time.unscaledTime - _selectionEndedAt < seconds;
+
         private static int _clickConsumedFrame = -1;
 
         /// <summary>12-3b: 이번 프레임 좌클릭을 써서 모드가 끝났음 (이동 확정) — 선택 클릭으로 다시 쓰지 않게.</summary>
