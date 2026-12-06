@@ -24,6 +24,7 @@ namespace SpaceStation.Simulation
         private int _nightCycleWarned = -1;
         private readonly HashSet<ModuleInstance> _decayWarned = new HashSet<ModuleInstance>();
         private readonly List<DurabilityInfo> _decayNew = new List<DurabilityInfo>();
+        private readonly List<ModuleInstance> _branch = new List<ModuleInstance>();
         private float _lastDecayWarnAt = float.NegativeInfinity;
         private bool _repairHinted, _defenseHinted;
         private int _lastDamagedCount;
@@ -171,7 +172,10 @@ namespace SpaceStation.Simulation
             }
             string name = lowest.Module.Data != null ? lowest.Module.Data.DisplayName : "모듈";
             string more = _decayNew.Count > 1 ? $" 외 {_decayNew.Count - 1}개" : "";
-            Guide($"곧 노후로 부서짐: {name}{more} (내구도 {lowest.Current:0}) · 0이 되면 파괴되고 받치던 모듈도 끊김 → 모듈을 골라 [정비]");
+            Sim.CollectBranch(lowest.Module, _branch); // X3: 받치는 모듈 수
+            int support = Mathf.Max(0, _branch.Count - 1);
+            string cut = support > 0 ? $" · 받치는 {support}개도 끊김" : "";
+            Guide($"곧 노후로 부서짐: {name}{more} (내구도 {lowest.Current:0}){cut} → 모듈을 골라 [정비]");
         }
 
         // ---------------- 한 번만 ----------------
