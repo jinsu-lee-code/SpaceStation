@@ -772,6 +772,14 @@ namespace SpaceStation.UI
             var applied = _resources.Adjacency.GetApplied(module);
             if (applied.Count > 0)
                 adjacencyLine = "\n<size=85%>" + AdjacencyIcons(applied) + "</size>";
+            // 4a ③ 밖 → 안: 이웃 때문에 이 방 안이 어떻게 달라지는지 (안쪽만 관계 · 허브 건너편 포함 — 사고 변형과 같은 판정)
+            _resources.Adjacency.InnerFor(_station.Grid, module, _innerHits);
+            var innerFaces = InnerFace.None;
+            foreach (var h in _innerHits)
+                innerFaces |= h.Face;
+            string inner = InnerLine(innerFaces, maxFaces: 2); // 창은 간략하게 (두 가지 + "외 N")
+            if (inner.Length > 0)
+                adjacencyLine += $"\n<size=80%>{inner}</size>";
             string guildText = SpecialistGuildUi.InfoLine(_station.Simulation, module); // 연구 화면 ⑪-1 전문가 조합: 전문가 일터 자신 · 일터 옆에서 더 받는 직업 효과 (없으면 줄 없음)
             if (!string.IsNullOrEmpty(guildText))
                 adjacencyLine += $"\n<size=85%>{guildText}</size>";
@@ -836,6 +844,52 @@ namespace SpaceStation.UI
                 view.RebuildLabel = "재건축";
             }
             return view;
+        }
+
+        /// <summary>
+        /// 4a ③ 밖 → 안 (2026-12-07, 4번 검증 판정 4 "바깥 배치 때문에 안이 달라졌다고 알았나" 불합격 — 바깥 화면에 안쪽 얼굴이 한 번도 안 보였음):
+        /// 적용 중인 인접 관계들의 안쪽 얼굴 (<see cref="AdjacencyRule.Inner"/>)을 한 줄로 — "안: 소음 민원 · 화재 때 문 옆 소화기 하나 더". 나쁜 것 먼저 · 주황, 좋은 것 초록
+        /// (글이 뜻을 말함 — 색만 X), 많으면 "외 N". 없으면 빈 글. 배치 미리보기 (상태 표시줄)도 씀.
+        /// </summary>
+        public static string InnerLine(IReadOnlyList<AppliedAdjacency> applied, int maxFaces = 3)
+        {
+            var all = InnerFace.None;
+            foreach (var a in applied)
+                if (a.Rule != null)
+                    all |= a.Rule.Inner;
+            return InnerLine(all, maxFaces);
+        }
+
+        private readonly List<InnerHit> _innerHits = new List<InnerHit>();
+
+        /// <summary>안쪽 얼굴 묶음 → 한 줄 (위 설명).</summary>
+        public static string InnerLine(InnerFace all, int maxFaces = 3)
+        {
+            if (all == InnerFace.None)
+                return string.Empty;
+            var faces = new List<InnerFace>();
+            foreach (bool badPass in new[] { true, false })
+                foreach (InnerFace f in System.Enum.GetValues(typeof(InnerFace)))
+                {
+                    int bits = (int)f;
+                    if (bits == 0 || (bits & (bits - 1)) != 0 || (all & f) == 0)
+                        continue; // 한 가지 얼굴만 (묶음 값 · 없음 빼고)
+                    if (((AdjacencyEffects.BadInner & f) != 0) == badPass)
+                        faces.Add(f);
+                }
+            var sb = new System.Text.StringBuilder();
+            sb.Append($"<color={HudText.Muted}>안:</color> ");
+            int shown = Mathf.Min(maxFaces, faces.Count);
+            for (int i = 0; i < shown; i++)
+            {
+                if (i > 0)
+                    sb.Append(" · ");
+                bool bad = (AdjacencyEffects.BadInner & faces[i]) != 0;
+                sb.Append("<color=").Append(bad ? HudText.Orange : "#7CFF9A").Append('>').Append(AdjacencyEffects.InnerText(faces[i])).Append("</color>");
+            }
+            if (faces.Count > shown)
+                sb.Append($" <color={HudText.Muted}>외 {faces.Count - shown}</color>");
+            return sb.ToString();
         }
 
         /// <summary>8번 HUD H3: 받는 인접 효과 = 배치 미리보기와 같은 모양 (아이콘 + 수치, 좋으면 초록 · 나쁘면 주황).</summary>

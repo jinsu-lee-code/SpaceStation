@@ -4755,3 +4755,13 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - [ ] narrative에 합침
 
 **확인 (tycoon)**: 에디터 플레이에서 모듈 다섯 줄 → 첫 모듈을 고르면 뒤 넷이 흰 테두리로 깜빡임 · 단추 "부서지면 4개 끊김" · 파손 표시 "받침 · 부서지면 4개 끊김" (사진), EditMode 1104 통과. main = 파일 복사 (여섯 파일 모두 작업 전 두 판이 같은 blob), 새로 부르는 `CollectBranch` · `Grid.ModuleMoved` · `TryGetView` · `HudText.Yellow`는 main에도 있음
+
+## M-455. 모듈 창 · 배치 미리보기에 안쪽 얼굴 한 줄 "안: …" (2026-12-07, `main` — tycoon 9411ec81과 같은 파일)
+
+- 4번 검증 뒤 "보이게 하기" ③ (판정 4 "바깥 배치 때문에 안이 달라졌다고 알았나" = 불합격): 인접 관계의 안쪽 얼굴 (CONNECT A5 · A8, M-373 ~ 376)이 1인칭 안에서만 보였음
+  - `SelectionActionsPanel.InnerLine(InnerFace)` · `InnerLine(IReadOnlyList<AppliedAdjacency>)`: "안: 소음 민원 · 화재 때 문 옆 소화기 하나 더 외 N" — 나쁜 것 (`AdjacencyEffects.BadInner`) 먼저 · 주황, 좋은 것 초록, 글이 뜻을 말함 (색만 X)
+  - 모듈 창: 인접 줄 아래 (`AdjacencySystem.InnerFor` — 사고 변형과 같은 판정, 안쪽만 관계 · 허브 건너편 포함), 두 가지 + "외 N"
+  - tycoon 배치 미리보기 (`StatusBar`, tycoon만)도 같은 함수 — 서사판 미리보기에 붙이려면 그쪽 상태 표시줄에서 `InnerLine(_previewSelf)`
+- [ ] narrative에 합침
+
+**확인 (tycoon)**: 거주 모듈 옆 정비 베이 · 의료실 · 연료전지 → 모듈 창 "안: 화재 때 문 옆 소화기 하나 더 · 놓친 사고의 만족도 손실 막음 …" (사진), EditMode 1104 통과. main = 파일 복사 (작업 전 두 판이 같은 blob), 새로 부르는 `InnerFor` · `InnerHit` · `BadInner` · `InnerText`는 main에도 있음
