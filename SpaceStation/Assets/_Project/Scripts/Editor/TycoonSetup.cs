@@ -182,6 +182,37 @@ namespace SpaceStation.Editor
             Debug.Log($"[TycoonSetup] 등급 중간 단계: 중형 확장 (모듈 {modules.Count}개) · 씬 연결 완료");
         }
 
+        private const string SurvivalGuidePath = "Assets/_Project/Data/Tycoon/SurvivalGuideConfig.asset";
+
+        /// <summary>
+        /// 4a 초반 생존 안내 (2026-12-06 4번 검증 뒤 사용자 결정 "안내로 먼저"): 설정 (정비 베이 · 장갑 격벽 · 실드 발생기) + 씬 SimulationHost 연결.
+        /// 안내 시점 값은 <see cref="SurvivalGuideConfig"/> 기본값 (게임 수치는 그대로).
+        /// </summary>
+        [MenuItem("SpaceStation/Tycoon/Setup Survival Guide")]
+        public static void SetupSurvivalGuide()
+        {
+            EnsureFolder();
+            var config = AssetDatabase.LoadAssetAtPath<SurvivalGuideConfig>(SurvivalGuidePath);
+            if (config == null)
+            {
+                config = ScriptableObject.CreateInstance<SurvivalGuideConfig>();
+                AssetDatabase.CreateAsset(config, SurvivalGuidePath);
+            }
+            config.Set(Module("MD_MaintenanceBay"), Module("MD_ArmorBulkhead"), Module("MD_Shield"));
+            EditorUtility.SetDirty(config);
+            AssetDatabase.SaveAssets();
+
+            var scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            var host = Object.FindFirstObjectByType<SpaceStation.Simulation.SimulationHost>();
+            var hso = new SerializedObject(host);
+            hso.FindProperty("_survivalGuide").objectReferenceValue = AssetDatabase.LoadAssetAtPath<SurvivalGuideConfig>(SurvivalGuidePath); // 저장 뒤 다시 불러온 것 (새로 만든 인스턴스를 그대로 넣으면 장면에 빈 값으로 저장됐음)
+            hso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(host);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[TycoonSetup] 초반 생존 안내: 설정 · 씬 연결 완료");
+        }
+
         private const string OreVeinPath = "Assets/_Project/Data/Tycoon/OreVeinConfig.asset";
         private const string EndlessExplorationPath = "Assets/_Project/Data/Tycoon/ExplorationConfig_Endless.asset";
 

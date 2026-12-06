@@ -11417,6 +11417,7 @@ MonoBehaviour:
   _interiorBonus: {fileID: 11400000, guid: 9053913b88b9b6142b0e1f56ae4778af, type: 2}
   _midGrade: {fileID: 11400000, guid: a5bfeb1d21fee6742a31a313b1608615, type: 2}
   _oreVeins: {fileID: 11400000, guid: 430ed004c7da5f24ca5e19ad87be4dd4, type: 2}
+  _survivalGuide: {fileID: 11400000, guid: 12cd4732f46fc0642ac1a8063384b65e, type: 2}
   _heatPower: {fileID: 11400000, guid: 2b2c98268545e1148a104999ac00e3f2, type: 2}
   _corruption: {fileID: 11400000, guid: 83373a0cc5a18634b8aae6cb2a87f05b, type: 2}
   _supplyChain: {fileID: 11400000, guid: 15a4930fa4a725b40b126f55f514e768, type: 2}

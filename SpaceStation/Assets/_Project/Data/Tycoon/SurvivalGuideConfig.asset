@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b675746fe39027f4fa886bbde55dedc9, type: 3}
+  m_Name: SurvivalGuideConfig
+  m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.SurvivalGuideConfig
+  _nightLead: 40
+  _nightWarnEfficiency: 0.9
+  _decayWarnDurability: 20
+  _decayWarnInterval: 30
+  _repairQueueHint: 2
+  _meteorHitsHint: 3
+  _repairBay: {fileID: 11400000, guid: baf883a30124ece408a78a2d102218bf, type: 2}
+  _decoy: {fileID: 11400000, guid: 4ab255fdd7b523f4c83419b6c491f16e, type: 2}
+  _shield: {fileID: 11400000, guid: 84154bcd603872b4484fcdf49e3cf090, type: 2}
