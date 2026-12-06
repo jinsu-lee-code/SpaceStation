@@ -94,6 +94,8 @@ namespace SpaceStation.UI
             if (_progression != null)
                 _progression.Progression.GradeChanged += HandleGradeChanged;
             _station.Simulation.Research.Completed += HandleResearchCompleted;
+            if (_station.Simulation.Supply != null)
+                _station.Simulation.Supply.ResearchPointsGained += HandleResearchPointsGained; // 4a R3: 연구소 없이 처음 포인트 → 건설 바 연구소 칸 깜빡임
             _station.Simulation.Automation.Performed += HandleAutomationPerformed;
             _station.Simulation.Automation.ReserveWaitStarted += HandleReserveWaitStarted;
             Save.SaveManager.Notice += HandleSaveNotice;
@@ -131,6 +133,8 @@ namespace SpaceStation.UI
                 _station.Simulation.Residents.Left -= HandleResidentLeft;
                 _station.Simulation.Residents.Promoted -= HandleResidentsPromoted;
             }
+            if (_station != null && _station.Simulation != null && _station.Simulation.Supply != null)
+                _station.Simulation.Supply.ResearchPointsGained -= HandleResearchPointsGained;
             if (_resources != null && _resources.Damage != null)
             {
                 _resources.Damage.Destroyed -= HandleDestroyed;
@@ -224,6 +228,24 @@ namespace SpaceStation.UI
         private void HandleSaveNotice(string message, bool warning)
         {
             ShowMessage($"<color={(warning ? HudText.Orange : "#7FD8FF")}>{message}</color>");
+        }
+
+        private bool _labNudged;
+
+        /// <summary>
+        /// 4a R3 (2026-12-07, 사용자 고른 "R3 둘 다"): 연구소가 없을 때 처음 연구 포인트를 받으면 건설 바 연구소 칸을 45초 깜빡임 (판에 한 번 · 튜토리얼 중엔 안 함).
+        /// 4번 검증 세 판 모두 등급 보상 포인트를 받고도 연구소를 짓지 않음. 알림 글의 다음 할 일은 등급 보상 쪽 (InteriorBonusSystem).
+        /// </summary>
+        private void HandleResearchPointsGained(SpaceStation.Simulation.ResearchPointSource source, int amount)
+        {
+            var sim = _station.Simulation;
+            if (_labNudged || amount <= 0 || sim.Research == null || sim.Research.LabSlots > 0 || !sim.Research.IsOpen || (sim.Tutorial != null && sim.Tutorial.Active))
+                return;
+            var lab = BuildAttention.FindLab(FindFirstObjectByType<SpaceStation.Building.BuildController>());
+            if (lab == null)
+                return;
+            _labNudged = true;
+            BuildAttention.Point(lab, 45f);
         }
 
         private void HandleResearchCompleted(ResearchCategoryData category, int level)
@@ -392,7 +414,7 @@ namespace SpaceStation.UI
                     : damageState == 3 ? $"  ·  <color={HudText.Yellow}>{K(GameAction.Repair)}: 우선 수리  ·  {K(GameAction.CancelRepair)}: 대기 취소</color>" : string.Empty;
                 string lab = selected.Data != null && selected.Data.ResearchSlots > 0 ? $"  ·  <color=#B79CFF>{K(GameAction.Research)}: 연구 창</color>" : string.Empty;
                 if (groupCount > 1) // CONNECT M7 묶음
-                    _hintText.SetText($"묶음 <b>{groupCount}개</b> (대표 {name})    {ControlHints.Key(K(GameAction.Move))} 묶음 옮기기    {ControlHints.Key(K(GameAction.SelectBranch))} 받침 고르기{ControlHints.Key("Shift+클릭")} 더하기 · 빼기    {ControlHints.Key("Esc")} 해제");
+                    _hintText.SetText($"묶음 <b>{groupCount}개</b> (대표 {name})    {ControlHints.Key(K(GameAction.Move))} 묶음 옮기기    {ControlHints.Key(K(GameAction.SelectBranch))} 받침 고르기    {ControlHints.Key("Shift+클릭")} 더하기 · 빼기    {ControlHints.Key("Esc")} 해제");
                 else
                     _hintText.SetText($"{ControlHints.Key("Shift+클릭")} 묶음    {ControlHints.Key("Esc")} 해제{state}"); // 8번 HUD H3: 동작은 모듈 옆 창 단추에 (같은 말 두 번 X)
             }
@@ -430,6 +452,9 @@ namespace SpaceStation.UI
                 first = false;
                 sb.Append($"<color={HudText.Muted}>이웃</color> ").Append(line);
             }
+            string inner = SelectionActionsPanel.InnerLine(_previewSelf); // 4a ③ 밖 → 안: 이 자리에 놓으면 안이 어떻게 달라지는지
+            if (inner.Length > 0)
+                sb.Append("\n").Append(inner);
             sb.Append("</size>");
             return sb.ToString();
         }
