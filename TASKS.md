@@ -2565,4 +2565,4 @@ Claude Code에게는 "TASKS.md의 [현재 항목]을 진행해줘" 식으로 요
 - [x] 고침 (합본 실행 확인): 메인 메뉴 [자유 건설] 칸 · [도전 과제] 칸과 창을 복제할 때 버튼 효과(HoloButtonFx)의 내부 참조가 빈 채로 복사돼 매 프레임 오류 → `MainMenuController.CloneDecorated` (10-30 모드 버튼 복제와 같은 방식: 꺼진 채 복제 → HoloSkin 장식 · 효과 뗌 → 켬). 타이쿤판에는 StripRuntimeDecor가 없어 같은 오류가 있을 수 있음 (확인할 것)
 - [x] 시험: EditMode 1225 / 1225 · PlayMode `CombinedModeSmokeTests` 5 / 5 (메인 메뉴 · 캠페인 · 엔드리스 · 자유 건설 · 데모 세이브 — 캠페인 / 엔드리스 씬 값도 확인)
 - [x] Windows 빌드 (batchmode `BuildSetup.BuildWindowsMenu`): Succeeded · 1077.3 MB · 121초 · 오류 0 · 경고 41 → `SpaceStation/Builds/Windows/AnotherEarth.exe`. 빌드 뒤 URP · 그래픽 설정은 줄 끝만 바뀌어 되돌림, 메인 메뉴 버전 글자만 커밋
-- 알아 둘 것: 캠페인 모드 설명 줄 "1~5장"은 서사판 `CampaignMenuSetup` 문구 그대로 (지금 7장까지 — 서사판에서 고칠 것)
+- 알아 둘 것: 캠페인 모드 설명 줄 "1~5장"은 서사판 `CampaignMenuSetup` 문구 그대로 → 서사판 3e572c9c에서 "1~7장"으로 고침 (CampaignMenuSetup · GM_Campaign.asset). 합본에는 다음 narrative 받기 때 들어옴 (v0.15 빌드는 아직 "1~5장")
