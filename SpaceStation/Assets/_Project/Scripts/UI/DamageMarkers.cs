@@ -38,6 +38,28 @@ namespace SpaceStation.UI
         private static readonly Color RepairAccent = new Color(0.5f, 0.85f, 1f, 0.85f);
         private WorldMarkerLayer _layer;
 
+        // 2026-12-06 4번 검증 뒤 사용자 고른 X3: 파손된 모듈이 받치는 모듈 수 ("받침 N" — 부서지면 N개가 코어와 끊김). 1초마다 다시 셈
+        private SpaceStation.Building.StationController _station;
+        private readonly System.Collections.Generic.Dictionary<ModuleInstance, (int count, float at)> _support = new System.Collections.Generic.Dictionary<ModuleInstance, (int, float)>();
+        private readonly System.Collections.Generic.List<ModuleInstance> _branch = new System.Collections.Generic.List<ModuleInstance>();
+
+        private int SupportCount(ModuleInstance module)
+        {
+            if (_station == null)
+                _station = FindFirstObjectByType<SpaceStation.Building.StationController>();
+            var sim = _station != null ? _station.Simulation : null;
+            if (sim == null || module == sim.Core)
+                return 0;
+            if (_support.TryGetValue(module, out var cached) && Time.unscaledTime - cached.at < 1f)
+                return cached.count;
+            if (_support.Count > 64)
+                _support.Clear(); // 부서진 모듈 몫이 쌓이지 않게 (다시 세면 그만)
+            sim.CollectBranch(module, _branch);
+            int n = Mathf.Max(0, _branch.Count - 1);
+            _support[module] = (n, Time.unscaledTime);
+            return n;
+        }
+
         private void Awake()
         {
             if (_camera == null)
@@ -83,7 +105,9 @@ namespace SpaceStation.UI
             int seconds = info.IsRepairing ? Mathf.CeilToInt(info.RepairRemaining) : info.NeverDestroyed ? 0 : Mathf.CeilToInt(info.TimeUntilDestroyed);
             int position = info.IsQueued ? _resources.Damage.GetQueuePosition(info.Module) : 0; // 4-6 대기 순번
             int spread = info.SpreadPending ? Mathf.CeilToInt(info.TimeUntilSpread) : 0; // 4-7 확산까지
-            int key = info.IsRepairing ? -1 - seconds : seconds + position * 100000 + spread * 1000;
+            int support = info.IsRepairing ? 0 : SupportCount(info.Module);
+            int key = info.IsRepairing ? -1 - seconds : seconds + position * 100000 + spread * 1000 + Mathf.Min(support, 199) * 10000000;
+            string supportText = support > 0 ? $"\n<size=85%><color={HudText.Yellow}>받침 · 부서지면 {support}개 끊김</color></size>" : "";
             string spreadText = spread <= 0 ? ""
                 : spread <= SpreadWarnSeconds ? $"\n<color={HudText.Orange}><b>확산 {SpaceStation.Core.TimeText.Clock(spread)}</b></color>"
                 : $"\n<size=85%><color={HudText.Muted}>확산 {SpaceStation.Core.TimeText.Clock(spread)}</color></size>";
@@ -93,8 +117,8 @@ namespace SpaceStation.UI
                 : info.NeverDestroyed
                     ? (position > 0 ? $"<color={HudText.Yellow}>대기 {position}</color> " : "") + $"<color={HudText.Muted}>장갑 파손</color>"
                 : position > 0
-                    ? $"<color={HudText.Yellow}>대기 {position}</color> <color={HudText.Red}>{SpaceStation.Core.TimeText.Clock(seconds)}</color>{spreadText}"
-                    : $"<color={HudText.Red}><b>!</b> {SpaceStation.Core.TimeText.Clock(seconds)}</color>{spreadText}");
+                    ? $"<color={HudText.Yellow}>대기 {position}</color> <color={HudText.Red}>{SpaceStation.Core.TimeText.Clock(seconds)}</color>{spreadText}{supportText}"
+                    : $"<color={HudText.Red}><b>!</b> {SpaceStation.Core.TimeText.Clock(seconds)}</color>{spreadText}{supportText}");
             _layer.Set(marker, key, text, info.IsRepairing ? RepairAccent : _lineColor);
         }
 

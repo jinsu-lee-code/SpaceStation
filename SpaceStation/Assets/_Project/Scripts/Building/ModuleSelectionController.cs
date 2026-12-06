@@ -60,6 +60,9 @@ namespace SpaceStation.Building
         {
             // StationController.Awake에서 그리드가 만들어진 뒤 구독
             _station.Grid.ModuleRemoved += HandleModuleRemoved;
+            _station.Grid.ModulePlaced += HandleGridChanged;
+            _station.Grid.ModuleMoved += HandleGridMoved;
+            GroupChanged += RefreshSupportPreview;
             _station.Simulation.Automation.ModuleRebuilt += HandleAutoRebuilt;
             if (_build != null)
             {
@@ -69,13 +72,52 @@ namespace SpaceStation.Building
             }
         }
 
+        // ---------------- 받침 미리보기 (2026-12-06 4번 검증 뒤 사용자 고른 X1) ----------------
+
+        private readonly System.Collections.Generic.List<ModuleInstance> _supported = new System.Collections.Generic.List<ModuleInstance>();
+        private readonly System.Collections.Generic.List<ModuleInstance> _branchScratch = new System.Collections.Generic.List<ModuleInstance>();
+
+        /// <summary>고른 모듈 하나가 부서지면 코어와 끊길 모듈 수 (묶음 선택 · 없음 = 0).</summary>
+        public int SupportedCount => _supported.Count;
+
+        private void HandleGridChanged(ModuleInstance _) => RefreshSupportPreview();
+        private void HandleGridMoved(ModuleInstance _, System.Collections.Generic.IReadOnlyList<Vector3Int> __) => RefreshSupportPreview();
+
+        /// <summary>
+        /// 모듈 하나를 고르면 그 모듈이 받치는 모듈 (부서지면 코어와 끊길 모듈)에 옅게 깜빡이는 흰 테두리 — 받치던 모듈이 부서져 통째로 끊긴 판이
+        /// 네 판 모두 있었고 "어디가 이어져 있는지 한눈에 안 보였다" (4번 검증). 묶음 선택이면 끔.
+        /// </summary>
+        private void RefreshSupportPreview()
+        {
+            foreach (var m in _supported)
+                if (m != null && _station.TryGetView(m, out var v))
+                    v.SetSupportPreview(false);
+            _supported.Clear();
+            if (_selected == null || _group.Count > 1 || _selected == _station.Simulation.Core)
+                return; // 코어는 부서지지 않음
+            _station.Simulation.CollectBranch(_selected, _branchScratch);
+            foreach (var m in _branchScratch)
+            {
+                if (m == _selected)
+                    continue;
+                _supported.Add(m);
+                if (_station.TryGetView(m, out var v))
+                    v.SetSupportPreview(true);
+            }
+        }
+
         /// <summary>12-3b: 옮긴(또는 이동을 취소한) 모듈을 계속 선택 (이동 모드에 들어가며 선택이 풀렸음).</summary>
         private void HandleMoved(ModuleInstance module) => Select(module);
 
         private void OnDestroy()
         {
             if (_station != null && _station.Grid != null)
+            {
                 _station.Grid.ModuleRemoved -= HandleModuleRemoved;
+                _station.Grid.ModulePlaced -= HandleGridChanged;
+                _station.Grid.ModuleMoved -= HandleGridMoved;
+            }
+            GroupChanged -= RefreshSupportPreview;
             if (_station != null && _station.Simulation != null)
                 _station.Simulation.Automation.ModuleRebuilt -= HandleAutoRebuilt;
             if (_build != null)
@@ -188,7 +230,7 @@ namespace SpaceStation.Building
             if (_branch.Count <= 1)
                 GroupNotice?.Invoke("이 모듈 너머로 끊기는 모듈이 없습니다 (다른 길로도 코어에 이어짐)", true);
             else
-                GroupNotice?.Invoke($"가지 선택 · 모듈 {_branch.Count}개 (묶음 {_group.Count}개)", false);
+                GroupNotice?.Invoke($"받침 고르기 · 모듈 {_branch.Count}개 (묶음 {_group.Count}개)", false);
         }
 
         /// <summary>CONNECT M7: 묶음째 옮기기가 끝나거나 취소되면 같은 묶음을 다시 고름 (pivot = 대표).</summary>
@@ -251,7 +293,7 @@ namespace SpaceStation.Building
             if (changed)
                 SelectionChanged?.Invoke(_selected);
             if (changed || hadGroup)
-                GroupChanged?.Invoke();
+                GroupChanged?.Invoke(); // → RefreshSupportPreview
         }
 
         public void RemoveSelected()

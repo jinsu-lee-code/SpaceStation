@@ -1021,9 +1021,10 @@ namespace SpaceStation.UI
                     missing++;
             }
             _branchButton.interactable = beyond > 0 && missing > 0;
-            _branchLabel.SetText(beyond <= 0 ? $"가지 선택 ({K(GameAction.SelectBranch)})\n<size=80%>너머 없음</size>"
-                : missing == 0 ? $"가지 선택 ({K(GameAction.SelectBranch)})\n<size=80%>너머 {beyond}개 · 다 고름</size>"
-                : $"가지 선택 ({K(GameAction.SelectBranch)})\n<size=80%>이 너머 {beyond}개</size>");
+            // 2026-12-06 4번 검증 (X1): "가지 선택 · 이 너머 N개"가 무슨 뜻인지 몰랐음 → 받침 (이 모듈이 부서지면 코어와 끊길 모듈)
+            _branchLabel.SetText(beyond <= 0 ? $"받침 고르기 ({K(GameAction.SelectBranch)})\n<size=80%>받치는 모듈 없음</size>"
+                : missing == 0 ? $"받침 고르기 ({K(GameAction.SelectBranch)})\n<size=80%>{beyond}개 · 다 고름</size>"
+                : $"받침 고르기 ({K(GameAction.SelectBranch)})\n<size=80%>부서지면 {beyond}개 끊김</size>");
         }
     }
 }

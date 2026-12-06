@@ -4743,3 +4743,15 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - [ ] narrative에 합침
 
 **확인 (tycoon)**: EditMode 전체 통과, 에디터 플레이에서 메뉴 · 튜토리얼 카드 · 알림 카드 · 안의 작은 지도 자리 사진. EditMode 1099 통과. main = 파일 복사 (열 파일 모두 이 작업 전 두 판이 같은 blob) — 새로 부르는 것은 같은 묶음 안 (`InputGate`)과 `GameEventData.DisplayName` · `HudText.Orange` (main에도 있음)뿐
+
+## M-454. 받침 보기 — 고른 모듈이 받치는 모듈 깜빡임 · 파손 표시 받침 수 (2026-12-07, `main` — tycoon f21527d6과 같은 파일)
+
+- 4번 검증 뒤 "보이게 하기" ② (사용자 고른 X1 + X3): 받치던 모듈이 부서져 통째로 끊긴 판이 네 판 모두 · "어디가 이어져 있는지 한눈에 안 보였다"
+  - `ModuleView.SetSupportPreview`: 선택 테두리 재질에 흰빛 (HDR 2.1 · 2.2 · 2.4) 밝기만 약 1.6초 주기로 오르내림 (가장 밝을 때 선택 테두리의 70%) — 선택 = 멈춘 테두리 · 노후 = 호박색, 색이 아니라 깜빡임 · 밝기로 구분
+  - `ModuleSelectionController.RefreshSupportPreview`: 모듈 하나를 고르면 `CollectBranch` (부서지면 코어와 끊길 모듈)에 켬 — 고를 때 · 묶음 · 배치 (`Grid.ModulePlaced`) · 옮김 (`ModuleMoved`) · 철거마다 다시, 코어 · 묶음 선택은 끔. `SupportedCount`
+  - `DamageMarkers`: 파손 표시에 "받침 · 부서지면 N개 끊김" (1초마다 다시 셈)
+  - [가지 선택] → [받침 고르기 (G) · 부서지면 N개 끊김 / 받치는 모듈 없음] (`SelectionActionsPanel`), 키 설정 글 (`KeyBindings`) · 처음 안내 (`SystemIntroTriggers`) · 알림 글 (`ModuleSelectionController`)도 "받침"
+- 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음 (서사판 안내 줄 · 튜토리얼 글에 "가지 선택"이 따로 있으면 맞출 것)
+- [ ] narrative에 합침
+
+**확인 (tycoon)**: 에디터 플레이에서 모듈 다섯 줄 → 첫 모듈을 고르면 뒤 넷이 흰 테두리로 깜빡임 · 단추 "부서지면 4개 끊김" · 파손 표시 "받침 · 부서지면 4개 끊김" (사진), EditMode 1104 통과. main = 파일 복사 (여섯 파일 모두 작업 전 두 판이 같은 blob), 새로 부르는 `CollectBranch` · `Grid.ModuleMoved` · `TryGetView` · `HudText.Yellow`는 main에도 있음
