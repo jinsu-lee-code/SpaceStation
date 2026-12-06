@@ -4765,3 +4765,15 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - [ ] narrative에 합침
 
 **확인 (tycoon)**: 거주 모듈 옆 정비 베이 · 의료실 · 연료전지 → 모듈 창 "안: 화재 때 문 옆 소화기 하나 더 · 놓친 사고의 만족도 손실 막음 …" (사진), EditMode 1104 통과. main = 파일 복사 (작업 전 두 판이 같은 blob), 새로 부르는 `InnerFor` · `InnerHit` · `BadInner` · `InnerText`는 main에도 있음
+
+## M-456. 검증용 빌드 "뒤에서 조작" — 가상 마우스 · 키보드 + 명령 파일 (2026-12-07, `main` — tycoon과 같은 파일)
+
+- 사용자 (2026-12-07): 검증 판이 판 내내 게임 창을 앞으로 가져오고 진짜 커서를 움직임 → 창이 뒤에 있어도 조작되게 (PLAYCHECK_CONNECT 4번 "뒤에서 조작")
+  - 새 `PlayCheck/PlayCheckRemote`: 검증용 빌드 (`PlayCheckLog.Enabled`) + 실행 인자 `-remoteinput`일 때만 생김. 진짜 마우스 · 키보드를 끄고 (다시 꽂혀도) 가상 장치를 현재 장치로, Input System background 동작 = IgnoreFocus (영상 녹화용 `Teaser.VirtualInput`과 같은 방식 — 그건 에디터 전용이라 따로)
+  - 명령 = `{persistentDataPath}/PlayCheck/remote/*.cmd` (이름 순서 · 한 줄 한 명령: hover · click · wheel · key · look · drag · text · shot · wait) → 다 하면 `.done`에 결과. 좌표 = `shot` 그림 픽셀 (왼쪽 위 0,0). `text`는 선택된 TMP 입력 칸에 바로 넣음 (가상 키보드는 IMGUI 글자 이벤트를 만들지 않음)
+  - 도우미 `tools/playcheck/gameinput.ps1` (-Launch · -Shot · -Click · -Wheel · -Tap · -Hold · -Look · -MDrag · -Drag · -Text · -Close)
+  - 시험 `PlayCheckRemoteTests` (키 이름)
+- 제품 빌드 · 일반 실행에는 아무 영향 없음 (제품 이름이 다르거나 인자가 없으면 생기지 않음)
+- [ ] narrative에 합침 (검증 판을 서사판으로 돌릴 때만 필요)
+
+**확인 (tycoon)**: 검증용 빌드를 `-remoteinput`으로 켜고 메모장을 앞에 둔 채 메뉴 클릭 · 튜토리얼 1단계 (가운데 끌기 · 휠 · W) · Esc · 끄기 요청 → 끝 질문에 한글 입력 · [건너뛰기]. 앞 창 · 커서 그대로
