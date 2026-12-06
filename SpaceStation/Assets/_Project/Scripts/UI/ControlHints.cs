@@ -68,7 +68,10 @@ namespace SpaceStation.UI
         /// <summary>안내 줄 낱말 색 (흐린 회색보다 밝게 — 우주 · 정거장 위에서도 읽히게).</summary>
         public const string WordHex = "#D6E6F5";
 
-        /// <summary>안내 줄: (조작 id, 키 글자, 한 단어). 익숙해진 조작은 뺌 (고정이면 모두).</summary>
+        /// <summary>한 조작에 키가 여럿일 때 키 글자를 이 문자로 나눔 ("휠 드래그|Q|E" → 칸 셋 + 한 단어).</summary>
+        public const char KeySeparator = '|';
+
+        /// <summary>안내 줄: (조작 id, 키 글자, 한 단어). 익숙해진 조작은 뺌 (고정이면 모두). 키 글자에 <see cref="KeySeparator"/>가 있으면 칸을 여럿 그림.</summary>
         public static string Line(bool pinned, params (string id, string key, string word)[] items)
         {
             Sb.Clear();
@@ -78,7 +81,9 @@ namespace SpaceStation.UI
                     continue;
                 if (Sb.Length > 0)
                     Sb.Append("    ");
-                Sb.Append(Key(key)).Append(' ').Append(word); // 안내 줄 (상태 표시줄 · 1인칭) = 키 칸 모드 판이 붙음
+                foreach (var part in key.Split(KeySeparator))
+                    Sb.Append(Key(part)); // 안내 줄 (상태 표시줄 · 1인칭) = 키 칸 모드 판이 붙음
+                Sb.Append(' ').Append(word);
             }
             return Sb.ToString();
         }

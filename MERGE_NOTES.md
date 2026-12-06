@@ -4728,3 +4728,18 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 의무실 · 태양광 프리팹: 위아래 이동 장치 벽 자리에 남아 있던 상태 화면 자리 (11-20 가구는 뺐는데 프리팹에 남음)가 다시 지으며 빠짐.
 
 **확인 (tycoon)**: 빌드 검사 비다양체 0 · 새 같은 평면 겹침 0 · 창 말고 다른 조각 면 수 같음, 내부 관련 EditMode 120 통과, 플레이에서 6곳 창마다 서서 본 사진. main = 파일 복사 (작업 전 두 판이 같았음) + 빌더 patch.
+
+## M-453. 4번 검증 고칠 거리 — 사건 알림 이름 · Esc 겹침 · 알림 위 칸 (2026-12-07, `main` — tycoon과 같은 파일)
+
+- 처음 보는 Claude 세션 판정 뒤 (PLAYCHECK_CONNECT 12번 고칠 거리 · 사용자 결정 "알림 · 조작" 묶음):
+  - `StationEventEffects`: 산소 누출 · 태양 폭풍 알림에 사건 이름 ("산소 누출 · 저장 산소 -61.7 (55% 유출)") — 숫자만 떠서 무슨 일인지 몰랐음 (판 1 · 2)
+  - `InputGate.NoteSelectionEnded` · `SelectionEndedWithin` + `ModuleSelectionController` · `BuildController` (선택 · 배치가 끝날 때 적고, Esc로 풀면 `ConsumeEscape`) + `PauseMenu.EscapeGraceSeconds` (1초): 선택을 풀려던 Esc · 철거 뒤 Esc가 일시정지 메뉴(저장 창까지)를 열었음 (판 0 · 1 · 2)
+  - `HudNotices.TryAboveBottom`: 알림 위 칸으로 등록된 칸 (튜토리얼 카드)의 아래 끝 — 같은 세로 줄의 다른 칸 (1인칭 작은 지도)이 그 아래로 비킴 (사용자 고른 B1). tycoon은 `TutorialView`가 카드를 등록하고 `InteriorXRayMap`이 씀
+  - `SelectionActionsPanel`: 수리 · 정비 · 재건축 단추가 금속이 모자라도 눌리고 " · 부족" 글 (`Short`) → 누르면 이유 알림 (꺼진 단추를 눌러도 아무 말이 없었음, 판 1)
+  - `ModuleFocus`: 파손 · 열 표시를 누르면 화면 밖 (가장자리 12% 띠 포함) 모듈일 때만 카메라가 감 (보이는 모듈까지 휙 옮겨 가 헷갈림, 판 0 · 1 · 3)
+  - `TimeControlPanel`: 멈춘 동안 재개될 배속 단추를 반쯤 밝게 (멈추면 모두 꺼져 2배속인 줄 몰랐음, 판 1)
+  - `ControlHints.Line`: 키 글자에 `|`가 있으면 키 칸을 여럿 ("휠 드래그|Q|E" — tycoon 안내 줄 회전에 Q · E)
+- 서사판에 합칠 때: 위 파일들은 바닥 파일 그대로라 충돌 없음. 서사판 장 카드가 `HudNotices.RegisterAbove`를 쓰면 1인칭 작은 지도도 그 아래로 감 (같은 줄일 때) — 원하지 않으면 지도 쪽에서 장 카드를 빼기
+- [ ] narrative에 합침
+
+**확인 (tycoon)**: EditMode 전체 통과, 에디터 플레이에서 메뉴 · 튜토리얼 카드 · 알림 카드 · 안의 작은 지도 자리 사진. EditMode 1099 통과. main = 파일 복사 (열 파일 모두 이 작업 전 두 판이 같은 blob) — 새로 부르는 것은 같은 묶음 안 (`InputGate`)과 `GameEventData.DisplayName` · `HudText.Orange` (main에도 있음)뿐

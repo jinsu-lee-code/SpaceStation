@@ -60,8 +60,9 @@ namespace SpaceStation.UI
             var presets = _clock.SpeedPresets;
             for (int i = 0; i < _speedButtons.Length; i++)
             {
-                bool active = !paused && i < presets.Length && Mathf.Approximately(presets[i], _tickClock.Speed);
-                SetColor(_speedButtons[i], active ? HudTheme.ButtonSelected : HudTheme.ButtonNormal);
+                bool current = i < presets.Length && Mathf.Approximately(presets[i], _tickClock.Speed);
+                // 2026-12-06 4번 검증 판 1: 멈춘 동안 배속 단추가 모두 꺼져 2배속인 줄 모르고 다시 돌림 → 멈춤 중에도 재개될 배속을 반쯤 밝게 (색이 아니라 밝기)
+                SetColor(_speedButtons[i], !current ? HudTheme.ButtonNormal : paused ? Color.Lerp(HudTheme.ButtonNormal, HudTheme.ButtonSelected, 0.5f) : HudTheme.ButtonSelected);
                 var label = _speedButtons[i].GetComponentInChildren<TMP_Text>();
                 if (label != null && i < presets.Length)
                     label.SetText($"{presets[i]:0}x ({KeyBindings.Label(SpeedAction(i))})");

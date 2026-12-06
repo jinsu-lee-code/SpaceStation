@@ -241,6 +241,9 @@ namespace SpaceStation.Building
                 var cancelled = _moving;
                 var cancelledGroup = _movingGroup;
                 Select(null);
+                InputGate.NoteSelectionEnded(); // 2026-12-06: 배치를 막 끝낸 바로 뒤 Esc는 일시정지 메뉴를 열지 않음
+                if (keyboard.escapeKey.wasPressedThisFrame)
+                    InputGate.ConsumeEscape(); // 같은 프레임 일시정지 메뉴도 (실행 순서와 무관하게)
                 if (cancelled != null)
                 {
                     InputGate.ConsumeEscape(); // 다시 선택한 모듈을 같은 Esc로 풀지 않게 (일시정지 메뉴도 안 열림)

@@ -27,11 +27,26 @@ namespace SpaceStation.Building
                 Vector3 sum = Vector3.zero;
                 foreach (var c in module.Cells)
                     sum += GridConfig.CellToWorld(c);
-                _orbit.Restore(sum / module.Cells.Count, rig.Yaw, rig.Pitch, Mathf.Min(rig.Distance, MaxDistance));
+                var center = sum / module.Cells.Count;
+                if (!OnScreen(center)) // 2026-12-06 4번 검증 (판 0 · 1 · 3): 화면에 보이는 모듈까지 카메라가 휙 옮겨 가 어디가 어딘지 헷갈림 → 화면 밖일 때만 옮김
+                    _orbit.Restore(center, rig.Yaw, rig.Pitch, Mathf.Min(rig.Distance, MaxDistance));
             }
             if (_selection != null)
                 _selection.Select(module);
             InputGate.ConsumeClick();
         }
+
+        /// <summary>화면 가장자리 띠(<see cref="EdgeMargin"/>)를 뺀 안쪽에 보이는지 (카메라 뒤면 아님).</summary>
+        private static bool OnScreen(Vector3 world)
+        {
+            var cam = Camera.main;
+            if (cam == null)
+                return false;
+            var v = cam.WorldToViewportPoint(world);
+            return v.z > 0f && v.x > EdgeMargin && v.x < 1f - EdgeMargin && v.y > EdgeMargin && v.y < 1f - EdgeMargin;
+        }
+
+        /// <summary>뷰포트 가장자리 띠 — HUD(자원 창 · 건설 바)에 가린 자리는 화면 밖으로 침.</summary>
+        private const float EdgeMargin = 0.12f;
     }
 }

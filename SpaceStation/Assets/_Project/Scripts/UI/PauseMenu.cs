@@ -17,6 +17,9 @@ namespace SpaceStation.UI
     [DefaultExecutionOrder(-200)]
     public sealed class PauseMenu : MonoBehaviour
     {
+        /// <summary>선택 · 배치를 끝낸 뒤 이 시간(실제 초) 안의 Esc는 메뉴를 열지 않음 (2026-12-06 4번 검증 — 선택을 풀려던 Esc가 메뉴를 엶).</summary>
+        public const float EscapeGraceSeconds = 1f;
+
         [SerializeField] private SimulationClock _clock;
         [SerializeField] private SimulationHost _host;
         [SerializeField] private BuildController _build;
@@ -109,7 +112,7 @@ namespace SpaceStation.UI
             if (_open)
                 Close();
             else if (!_clock.InputLocked && (_build == null || _build.Selected == null) && (_selection == null || _selection.Selected == null)
-                     && (_synthesis == null || !_synthesis.Active))
+                     && (_synthesis == null || !_synthesis.Active) && !InputGate.SelectionEndedWithin(EscapeGraceSeconds))
                 Open();
         }
 
