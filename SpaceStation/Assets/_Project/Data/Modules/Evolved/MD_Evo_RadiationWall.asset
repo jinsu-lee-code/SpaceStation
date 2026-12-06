@@ -21,73 +21,174 @@ MonoBehaviour:
   - {x: 0, y: 0, z: 1}
   - {x: 1, y: 0, z: 1}
   _prefab: {fileID: 7305411174312610238, guid: 5d7776249aa6a3d41a13f92686ac3309, type: 3}
-  _icon: {fileID: 0}
+  _icon: {fileID: -4670090736658303963, guid: ede6f698c79c3064892dd8fc874266f4, type: 3}
   _removable: 1
   _terminalOnly: 0
   _dockFront: {x: 0, y: 0, z: 1}
   _approachLaneLength: 2
+  _keepClearCells: []
   _upperSidesNeedSupport: 0
   _faceDepths:
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: -1, y: 0, z: 0}
     Depth: 0.37219533
+    Linked: 1
+    Deck: 0.42000005
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: 0, y: 1, z: 0}
-    Depth: 0.05
+    Depth: 0.22519532
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: 0, y: -1, z: 0}
     Depth: 0.42019528
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 0}
     Direction: {x: 0, y: 0, z: -1}
     Depth: 0.07760221
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.09237778
+    LandMin: 0.09237778
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 0, y: 1, z: 0}
     Depth: 0.22519535
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 0, y: -1, z: 0}
     Depth: 0.42019528
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 0}
     Direction: {x: 0, y: 0, z: -1}
     Depth: 0.05
+    Linked: 1
+    Deck: 0.43000004
+    Land: -0.17808594
+    LandDepth: 0.05
+    LandMin: 0.05
   - Cell: {x: 2, y: 0, z: 0}
     Direction: {x: 1, y: 0, z: 0}
     Depth: 0.37219524
+    Linked: 1
+    Deck: 0.42000005
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 2, y: 0, z: 0}
     Direction: {x: 0, y: 1, z: 0}
-    Depth: 0.05
+    Depth: 0.22519532
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 2, y: 0, z: 0}
     Direction: {x: 0, y: -1, z: 0}
     Depth: 0.4201953
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 2, y: 0, z: 0}
     Direction: {x: 0, y: 0, z: 1}
     Depth: 0.2581953
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.2581953
+    LandMin: 0.2581953
   - Cell: {x: 2, y: 0, z: 0}
     Direction: {x: 0, y: 0, z: -1}
     Depth: 0.07760218
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.09237775
+    LandMin: 0.09237775
   - Cell: {x: 0, y: 0, z: 1}
     Direction: {x: -1, y: 0, z: 0}
     Depth: 0.18019533
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.30876005
+    LandMin: 0.30876005
   - Cell: {x: 0, y: 0, z: 1}
     Direction: {x: 0, y: 1, z: 0}
     Depth: 0.11019531
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 1}
     Direction: {x: 0, y: -1, z: 0}
     Depth: 0.42019528
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 0, y: 0, z: 1}
     Direction: {x: 0, y: 0, z: 1}
     Depth: 0.05
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.3287601
+    LandMin: 0.3287601
   - Cell: {x: 1, y: 0, z: 1}
     Direction: {x: 1, y: 0, z: 0}
     Depth: 0.18019539
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.30876
+    LandMin: 0.30876
   - Cell: {x: 1, y: 0, z: 1}
     Direction: {x: 0, y: 1, z: 0}
-    Depth: 0.05
+    Depth: 0.024195313
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 1}
     Direction: {x: 0, y: -1, z: 0}
     Depth: 0.4201953
+    Linked: 1
+    Deck: 0
+    Land: 0
+    LandDepth: 0
+    LandMin: 0
   - Cell: {x: 1, y: 0, z: 1}
     Direction: {x: 0, y: 0, z: 1}
     Depth: 0.10519537
+    Linked: 1
+    Deck: 0.42000005
+    Land: -0.16978516
+    LandDepth: 0.3287601
+    LandMin: 0.3287601
   _closedFaces: []
   _buildCost:
   - Type: 4
@@ -99,6 +200,7 @@ MonoBehaviour:
   _housingCapacity: 0
   _storageBonus: 0
   _solarPowered: 0
+  _tiltingPanels: 0
   _batteryCapacity: 0
   _batteryRate: 0
   _onDemandPower: 0
@@ -108,12 +210,15 @@ MonoBehaviour:
   _spreadTimeMultiplier: 1
   _heatOutput: 0
   _heatRemoval: 0
+  _radiationOutput: 0
+  _radiationLayers: 2
+  _radiationRemoval: 3
+  _shelterCapacity: 12
   _relayPower: 0
   _recipeSlots: 0
-  _comingSoon: 1
-  _comingSoonNote: "\uBC29\uC0AC\uC120 \uCC28\uD3D0 \uC2DC\uC2A4\uD15C (\uAD6D\uAC00\uAE09
-    \uC774\uD6C4 \uC791\uC5C5)"
-  _requiredRule: 0
+  _comingSoon: 0
+  _comingSoonNote: 
+  _requiredRule: 512
   _adjacencyRelay: 0
   _warningBonus: 0
   _researchSpeedBonus: 0
@@ -141,3 +246,4 @@ MonoBehaviour:
   _serviceRadius: 0
   _serviceCapacity: 0
   _extraServiceNeeds: 
+  _adjacencyTags: []

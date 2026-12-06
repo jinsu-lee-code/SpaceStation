@@ -11,7 +11,7 @@ namespace SpaceStation.UI
     /// <summary>
     /// Phase 10 주민 명단 창. U 키 또는 왼쪽 위 [주민] 버튼으로 연다. 게임 시간은 멈추지 않는다.
     /// 창 내용은 패드 주민 탭과 같은 <see cref="RosterView"/> (11-15 ②: 인원 · 특성 효과 요약, 명단 · 이사, 쪽 넘김)를 조금 크게, 한 쪽에 더 많이 넣는다.
-    /// 내용은 코드로 만든다 (씬에는 글꼴·스프라이트·테마 아트만 연결된 빈 오브젝트). ESC로 닫으면 다른 ESC 처리는 건너뛴다 (이사 고르는 중이면 그것만 취소).
+    /// 내용은 코드로 만든다 (씬에는 글꼴·스프라이트·테마 아트만 연결된 빈 오브젝트). Esc로 닫으면 다른 Esc 처리는 건너뛴다 (이사 고르는 중이면 그것만 취소).
     /// </summary>
     [DefaultExecutionOrder(-250)]
     public sealed class RosterPanel : MonoBehaviour
@@ -74,7 +74,7 @@ namespace SpaceStation.UI
                 return;
             _tween.Update();
             var keyboard = Keyboard.current;
-            if (keyboard != null && !InputGate.Blocked)
+            if (keyboard != null && !InputGate.WindowKeysBlocked) // 패드 바로가기: 1인칭 내부에서 띄운 동안도
             {
                 if (KeyBindings.WasPressed(GameAction.Roster))
                     Toggle();
@@ -147,6 +147,7 @@ namespace SpaceStation.UI
             {
                 Key = "roster", Order = HudLauncher.Order.Roster, Name = "주민",
                 KeyLabel = () => KeyBindings.Label(GameAction.Roster), IsOpen = () => _open, Click = Toggle,
+                Owner = this, Shortcut = GameAction.Roster, // 패드 바로가기 (2026-12-01)
             });
         }
 
@@ -163,7 +164,7 @@ namespace SpaceStation.UI
             // 내용 (패드 주민 탭과 같은 구성, 배율만 크게) — 높이를 알아야 창 크기가 정해지므로 먼저 만든다
             var content = HoloUi.Rect("Content", _window);
             content.localScale = new Vector3(ContentScale, ContentScale, 1f);
-            _view = new RosterView(_ui, content, ContentWidth, _roster, top: 0f, rowsPerPage: Mathf.Max(1, _pageRows));
+            _view = new RosterView(_ui, content, ContentWidth, _roster, top: 0f, rowsPerPage: Mathf.Max(1, _pageRows), exile: _station.Simulation.Exile);
             const float head = 96f, foot = 30f, side = 33f;
             _window.sizeDelta = new Vector2(ContentWidth * ContentScale + side * 2f, head + _view.Height * ContentScale + foot);
             HoloUi.Place(content, new Vector2(side, -head), new Vector2(ContentWidth, _view.Height));
@@ -176,7 +177,7 @@ namespace SpaceStation.UI
             HoloUi.Glow(title, 0.5f);
 
             // 닫기는 아래 쪽 넘김 줄 오른쪽 끝
-            var close = _ui.Button(_window, "닫기 (ESC)", 19f, Close);
+            var close = _ui.Button(_window, "닫기 (Esc)", 19f, Close);
             var crt = (RectTransform)close.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1f, 0f);
             crt.anchoredPosition = new Vector2(-40f, 26f);

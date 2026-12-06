@@ -15,7 +15,7 @@ namespace SpaceStation.Editor
 {
     /// <summary>
     /// 5-9 메뉴 구성. 여러 번 실행해도 결과가 같다.
-    /// - Build Pause Menu: 게임 씬(Main) HUD에 ESC 일시정지 메뉴 생성·연결
+    /// - Build Pause Menu: 게임 씬(Main) HUD에 Esc 일시정지 메뉴 생성·연결
     /// - Build Main Menu Scene: 게임 씬을 복사해 연출(정거장·조명·배경·후처리)만 남기고 전시 정거장·궤도 카메라·메뉴 UI를 얹음.
     ///   빌드 설정 = [MainMenu, Main]
     /// - Save/Setup (Phase 6): 두 씬에 세이브/로드 버튼·저장 창·SaveManager 연결
@@ -67,7 +67,7 @@ namespace SpaceStation.Editor
             title.fontStyle = FontStyles.Bold;
             var info = Text(panel.transform, "Info", "난이도", font, 17f, TextAlignmentOptions.Center, 30f);
             Spacer(panel.transform, 6f);
-            var resume = MakeButton(panel.transform, "Resume", "재개  <size=70%><color=#AFC4D8>ESC</color></size>", font, 22f, 58f);
+            var resume = MakeButton(panel.transform, "Resume", "재개  <size=70%><color=#AFC4D8>Esc</color></size>", font, 22f, 58f);
             var settings = MakeButton(panel.transform, "Settings", "설정", font, 22f, 58f);
             var restart = MakeButton(panel.transform, "Restart", "재시작", font, 22f, 58f);
             var menu = MakeButton(panel.transform, "MainMenu", "메인 메뉴로", font, 22f, 58f);
@@ -99,7 +99,7 @@ namespace SpaceStation.Editor
         // ---------------- 세이브/로드 (Phase 6) ----------------
 
         /// <summary>
-        /// 기존 씬에 세이브/로드 연결 (여러 번 실행해도 같음): 게임 씬 = SaveManager·난이도 목록·ESC 메뉴 [저장][불러오기]·저장 창,
+        /// 기존 씬에 세이브/로드 연결 (여러 번 실행해도 같음): 게임 씬 = SaveManager·난이도 목록·Esc 메뉴 [저장][불러오기]·저장 창,
         /// 메인 메뉴 씬 = [이어하기][불러오기]·저장 창.
         /// </summary>
         [MenuItem("SpaceStation/Save/Setup")]
@@ -143,7 +143,7 @@ namespace SpaceStation.Editor
             return list.ToArray();
         }
 
-        /// <summary>ESC 메뉴: [재개] 아래에 [저장] [불러오기], HUD에 저장 창.</summary>
+        /// <summary>Esc 메뉴: [재개] 아래에 [저장] [불러오기], HUD에 저장 창.</summary>
         private static void AddPauseSaveButtons(PauseMenu pause, Transform hud, TMP_FontAsset font)
         {
             var panel = pause.transform.Find("Panel");
@@ -315,7 +315,7 @@ namespace SpaceStation.Editor
                 labels.Add(label);
             }
             Spacer(diff.transform, 4f);
-            var back = MakeButton(diff.transform, "Back", "뒤로  <size=70%><color=#AFC4D8>ESC</color></size>", font, 20f, 50f);
+            var back = MakeButton(diff.transform, "Back", "뒤로  <size=70%><color=#AFC4D8>Esc</color></size>", font, 20f, 50f);
             back.GetComponent<LayoutElement>().preferredWidth = 220f;
 
             var version = Text(canvasGo.transform, "Version", BuildSetup.VersionLabel, font, 15f, TextAlignmentOptions.BottomRight, 30f);

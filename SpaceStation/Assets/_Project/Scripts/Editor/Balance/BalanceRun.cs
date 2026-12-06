@@ -40,6 +40,21 @@ namespace SpaceStation.Editor.Balance
         private int _damaged;
         private UnlockChoiceSystem _choices;
         private readonly Func<int, int> _pickChoice;
+        private SupplyChainSystem _supply; // CONNECT 7번 ③ (합본: 다시 시작한 시뮬레이션에서 새로)
+        private float _supplyShortSeconds;
+        private SymbolSystem _symbol; // CONNECT 7번 ④
+        // 제자리 봇 (CONNECT_1121 0번, 2026-11-26)
+        private readonly int _holdGrade;
+        private float _holdStart = float.NaN;
+        private float _holdReach = float.NaN;
+        private float _stableSince = float.NaN;
+        private const float HoldStableSeconds = 60f;
+        private const float HoldSettleMaxSeconds = 600f;
+        private int _holdTicks;
+        private float _holdIncomeSum, _holdNetSum;
+        private int _holdDamaged0, _holdDestroyed0;
+        private float _holdRepair0, _holdUpkeep0;
+        public bool Holding => !float.IsNaN(_holdStart);
 
         public BalanceRunResult Result { get; }
         public bool Done { get; private set; }
@@ -50,8 +65,11 @@ namespace SpaceStation.Editor.Balance
         /// <summary>시작 상태를 복원할 때 찾지 못해 건너뛴 항목 수 (데이터가 바뀌었다는 신호).</summary>
         public int RestoreMissing { get; }
         public float Elapsed => _sim.ElapsedSeconds - _t0 + _lost;
+        /// <summary>진단용 (봇 선택 추적 — 한 판을 직접 돌리며 <see cref="BalanceBot.LastNeed"/> · 지은 모듈을 볼 때).</summary>
+        public BalanceBot Bot => _bot;
+        public StationSimulation Simulation => _sim;
 
-        public BalanceRun(BalanceRunSettings s, int seed, StringBuilder series, BalanceStartState start = null)
+        public BalanceRun(BalanceRunSettings s, int seed, StringBuilder series, BalanceStartState start = null, int holdGrade = -1)
         {
             _s = s;
             _series = series;
@@ -70,14 +88,15 @@ namespace SpaceStation.Editor.Balance
                 RestoreMissing = StationStateSerializer.Restore(_sim, start.Station);
                 StartGrade = start.Grade;
             }
-            var persona = BalanceBot.Persona ? BalanceBotPersona.FromSeed(seed) : BalanceBotPersona.Neutral; // 13-7 시드에 묶인 봇 성향
+            var persona = BalanceBot.Persona && !s.NeutralPersona ? BalanceBotPersona.FromSeed(seed) : BalanceBotPersona.Neutral; // 13-7 시드에 묶인 봇 성향
             _persona = persona;
-            _bot = new BalanceBot(_sim, s.Buildable, persona);
+            _bot = new BalanceBot(_sim, s.Buildable, persona) { IgnoreAdjacency = s.IgnoreAdjacency };
             _milestones = new BalanceMilestones(_sim, s.Buildable, seed); // 13-7 새 일 간격 · 위기 빈도 · 여유 자원
             _t0 = _sim.ElapsedSeconds;
             _nextSample = _t0;
             // 구간 측정: 다음 등급에서 멈춤. 그 밖에는 설정값 (-1 = 시간 끝까지)
-            _stopAtGrade = start != null ? start.Grade + 1 : s.StopAtGrade;
+            _stopAtGrade = start != null && !s.ContinueFromStart ? start.Grade + 1 : s.StopAtGrade;
+            _holdGrade = holdGrade; // 제자리 봇 (CONNECT_1121 0번): 이 등급에 오르면 확장을 멈추고 HoldSeconds 동안
 
             Result = new BalanceRunResult
             {
@@ -86,6 +105,7 @@ namespace SpaceStation.Editor.Balance
                 Persona = BalanceBot.Persona ? persona.Describe() : "",
                 PersonaGrowth = persona.Growth,
                 PersonaSaving = persona.Saving,
+                HoldGrade = holdGrade,
             };
             int reached = _sim.Progression.GradeIndex;
             for (int i = 1; i < Result.GradeReachSeconds.Length; i++)
@@ -126,6 +146,7 @@ namespace SpaceStation.Editor.Balance
                 Recipes = s.Recipes != null && s.Recipes.Count > 0 ? s.Recipes : null,
                 ResearchExpansion = s.ResearchExpansion,
                 CrateSeed = BalanceBotPersona.CrateSeedFor(seed) + attempt, // 13-7 보급 상자 · 내부 결과도 시드 고정 (같은 시드 = 같은 결과)
+                Contact = s.Contact, // X1 ⑥ 외부 위협 측정만 (null = 기존 측정 그대로)
             };
             _ext?.Configure(settings, seed);
             var sim = new StationSimulation(settings);
@@ -138,18 +159,108 @@ namespace SpaceStation.Editor.Balance
                 InteriorBonusSystem.AttachTo(sim, s.InteriorBonus); // 13-6
             if (s.MidGrade != null)
                 MidGradeSystem.AttachTo(sim, s.MidGrade); // 13-7
+            if (s.OreVeins != null)
+            {
+                var veinRng = new Random(seed * 7349 + 11 + attempt * 13); // CONNECT 1번 광맥 난수 분리 (시드별 고정 — 다른 난수 순서를 건드리지 않게)
+                OreVeinSystem.AttachTo(sim, s.OreVeins, () => (float)veinRng.NextDouble());
+            }
+            if (s.HeatPower != null && sim.Heat != null)
+                sim.Heat.Comfort = s.HeatPower; // CONNECT A10 온기 · A11 과부하
+            if (s.HeatPower != null)
+                EndlessHomeComfort.AttachTo(sim, s.HeatPower); // CONNECT 7번 ① 방사선 힘든 주민
+            if (s.Corruption != null)
+                CorruptionSystem.AttachTo(sim, s.Corruption, () => 1f); // CONNECT 7번 ② 파업 연결만 (난수 1 = 비리는 안 일어남)
+            if (s.SupplyChain != null)
+                _supply = SupplyChainSystem.AttachTo(sim, s.SupplyChain); // CONNECT 7번 ③ 공급 사슬 (광맥 뒤)
+            if (s.Symbol != null)
+                _symbol = SymbolSystem.AttachTo(sim, s.Symbol); // CONNECT 7번 ④ 상징 모듈 (공급 사슬 뒤)
             _ext?.Attach(sim, seed);
             return sim;
         }
 
         private void Wire()
         {
-            _sim.Damage.Damaged += _ => _damaged++;
+            _sim.Damage.Damaged += _ =>
+            {
+                _damaged++;
+                if (_sim.RaidFleet != null && _sim.RaidFleet.Active)
+                    Result.RaidDamaged++; // X1 ⑥ 습격 중 파손
+            };
+            HookRaids();
+            // 연구 화면 ⑪-2 (R6-10): 연구 포인트 출처별 · 쓴 곳별 · 가장 많이 쌓인 보유 (기록만 — 값 · 순서 · 난수 그대로). 시작 보유 = 복원한 판이면 그 값
+            var supply = _sim.Supply;
+            Result.PointsMax = supply.ResearchPoints;
+            supply.ResearchPointsGained += (source, n) =>
+            {
+                Result.PointsGained[(int)source] += n;
+                Result.PointsMax = Math.Max(Result.PointsMax, supply.ResearchPoints);
+            };
+            supply.ResearchPointsSpent += (use, n) => Result.PointsSpent[(int)use] += n;
             _sim.Progression.GradeChanged += (prev, next) =>
             {
                 if (float.IsNaN(Result.GradeReachSeconds[next]))
                     Result.GradeReachSeconds[next] = Elapsed;
             };
+        }
+
+        // ---------------- X1 ⑥ 외부 위협 측정 ----------------
+        private int _visits0;
+
+        /// <summary>함대 습격 · 방문 · 침입 드론 기록 고리 (외부 접촉 설정이 없으면 아무것도 안 함).</summary>
+        private void HookRaids()
+        {
+            var contact = _sim.Contact;
+            if (contact == null)
+                return;
+            _visits0 = contact.Visits;
+            contact.BoardingFinished += (_, stopped) =>
+            {
+                Result.ContactBoardings++;
+                if (stopped)
+                    Result.ContactBoardingsStopped++;
+            };
+            var raid = _sim.RaidFleet;
+            if (raid == null)
+                return;
+            raid.Ended += (stage, outcome) =>
+            {
+                int si = (int)stage - 1, oi = (int)outcome - 1;
+                if (si >= 0 && si < Result.RaidsByStage.Length)
+                    Result.RaidsByStage[si]++;
+                if (oi >= 0 && oi < Result.RaidOutcomes.Length)
+                    Result.RaidOutcomes[oi]++;
+            };
+            raid.ShipDestroyed += _ => Result.RaidShipsDestroyed++;
+            raid.PartDestroyed += _ => Result.RaidPartsDestroyed++;
+        }
+
+        /// <summary>
+        /// X1 ⑥ 침입 드론 세기 (2026-12-04, 기록만): 보통 침입 (방문 세력 습격 · 함대 · 기함 드론)은 끝날 때 <see cref="ContactSystem.BoardingFinished"/>를
+        /// 부르지 않음 (그 알림은 '방주 방패' 같은 특별한 침입만) → 예전 칸 (ContactBoardings)은 늘 0. 그래서 틱마다 침입 대상이 새로 생겼는지 봄.
+        /// 습격이 그 틱 시작에 진행 중이었으면 함대 · 기함 침입 (함대는 포격이 끝나는 틱에 드론을 보내고 바로 물러감).
+        /// </summary>
+        private bool CountBoarding(SpaceStation.Core.ModuleInstance before, bool raidBefore)
+        {
+            var contact = _sim.Contact;
+            if (contact == null || contact.BoardingTarget == null || contact.BoardingTarget == before)
+                return false;
+            Result.Boardings++;
+            Result.BoardingDrones += contact.DronesTotal;
+            if (raidBefore)
+                Result.RaidBoardings++;
+            return true;
+        }
+
+        /// <summary>해금 선택 후보 가운데 함대 습격 규칙을 여는 첫 칸 (없으면 -1).</summary>
+        private int FleetRaidPick()
+        {
+            var offer = _choices.Offer;
+            for (int i = 0; i < offer.Count; i++)
+            {
+                if (offer[i].Option != null && (offer[i].Option.Rules & StationRule.FleetRaid) != 0)
+                    return i;
+            }
+            return -1;
         }
 
         /// <summary>SplitMix64 섞기 (13-1 해금 선택 난수).</summary>
@@ -168,7 +279,7 @@ namespace SpaceStation.Editor.Balance
             _carry.Add(_bot);
             _sim = CreateSim(_seed, Result.Retries);
             StationStateSerializer.Restore(_sim, state);
-            _bot = new BalanceBot(_sim, _s.Buildable, _persona);
+            _bot = new BalanceBot(_sim, _s.Buildable, _persona) { IgnoreAdjacency = _s.IgnoreAdjacency };
             _milestones = null;
             Array.Clear(_wasDepleted, 0, _wasDepleted.Length);
             Wire();
@@ -197,7 +308,8 @@ namespace SpaceStation.Editor.Balance
         {
             for (int n = 0; n < maxTicks && !Done; n++)
             {
-                if (Elapsed >= _s.DurationSeconds - 1e-4f)
+                // 제자리 봇: 멈춘 뒤에는 멈춘 때부터 HoldSeconds까지 (전체 상한 대신), 멈추기 전에는 전체 상한 = 그 등급에 못 감
+                if (Holding ? _sim.ElapsedSeconds - _holdStart >= _s.HoldSeconds - 1e-4f : Elapsed >= _s.DurationSeconds - 1e-4f)
                 {
                     Finish();
                     return;
@@ -214,18 +326,45 @@ namespace SpaceStation.Editor.Balance
             while (_choices != null && _choices.Pending)
             {
                 int grade = _choices.OfferGrade;
-                int pick = _pickChoice(_choices.Offer.Count);
+                int pick = s.PreferFleetRaid ? FleetRaidPick() : -1; // X1 ⑥: 함대 습격을 여는 칸 먼저
+                if (pick < 0)
+                    pick = _pickChoice(_choices.Offer.Count);
                 result.Choices.Add($"{grade}:{_choices.Offer[pick].Option.Key}");
                 _choices.Choose(pick);
             }
             _bot.Decide();
             _ext?.Decide(_bot, Elapsed);
+            _bot.GunnerStep(s.TickInterval); // X1 ⑥ 포수석 (끄면 아무것도 안 함)
+            int destroyed0 = sim.Session.ModulesDestroyed;
+            bool raidBefore = sim.RaidFleet != null && sim.RaidFleet.Active;
+            bool flagshipBefore = raidBefore && sim.RaidFleet.Stage == RaidStage.Flagship;
+            var boardingBefore = sim.Contact?.BoardingTarget;
             sim.Tick(s.TickInterval);
+            if (CountBoarding(boardingBefore, raidBefore) && flagshipBefore)
+                result.FlagshipBoardings++;
+            var flagship = sim.RaidFleet?.Flagship;
+            if (flagship != null && flagship.MaxHp > 0f)
+            {
+                float hp = flagship.Hp / flagship.MaxHp;
+                if (float.IsNaN(result.FlagshipMinHp) || hp < result.FlagshipMinHp)
+                    result.FlagshipMinHp = hp;
+            }
+            if (sim.RaidFleet != null && sim.RaidFleet.Active) // X1 ⑥ 습격 시간 · 습격 중 파괴 · 첫 습격
+            {
+                result.RaidSeconds += s.TickInterval;
+                result.RaidDestroyed += sim.Session.ModulesDestroyed - destroyed0;
+                if (float.IsNaN(result.FirstRaidAt))
+                    result.FirstRaidAt = Elapsed;
+            }
             _milestones?.Tick(Elapsed, s.TickInterval);
             _ticks++;
 
             var r = sim.Resources;
             _effSum += r.PowerEfficiency;
+            if (_supply != null)
+                _supplyShortSeconds += _supply.ShortCount * s.TickInterval; // CONNECT 7번 ③ 공급이 모자란 모듈 · 초
+            if (_symbol != null && _symbol.Started && float.IsNaN(result.SymbolAt))
+                result.SymbolAt = Elapsed; // CONNECT 7번 ④
             if (r.PowerEfficiency < 1f - 1e-4f)
                 result.LowPowerSeconds += s.TickInterval;
             for (int i = 0; i < 4; i++)
@@ -282,8 +421,90 @@ namespace SpaceStation.Editor.Balance
                 return;
             }
             CaptureReachedGrades();
+            TickHold();
             if (_stopAtGrade >= 0 && sim.Progression.HighestGradeIndex >= _stopAtGrade)
                 Finish();
+        }
+
+        /// <summary>제자리 봇: 멈출 등급에 처음 오른 틱에 칸 수 상한을 걸고, 그 뒤 지표를 모은다.</summary>
+        private void TickHold()
+        {
+            if (_holdGrade < 0)
+                return;
+            var sim = _sim;
+            var result = Result;
+            var r = sim.Resources;
+            if (!Holding)
+            {
+                if (sim.Progression.HighestGradeIndex < _holdGrade)
+                    return;
+                // 사용자 결정 2026-11-26 "안정된 뒤 고정": 오른 뒤 생존 자원 · 밤 전력이 1분 이어서 안정되면 고정 (최대 10분 — 그때는 그대로 고정)
+                // 첫 측정: 오른 순간 인구가 막 늘어 밤 전력이 모자란 채로 고정되면 몇 분 만에 무너짐 (중형 시드 2)
+                if (float.IsNaN(_holdReach))
+                {
+                    _holdReach = sim.ElapsedSeconds;
+                    result.HoldReachSeconds = Elapsed;
+                }
+                if (_bot.HoldStable())
+                {
+                    if (float.IsNaN(_stableSince))
+                        _stableSince = sim.ElapsedSeconds;
+                }
+                else
+                {
+                    _stableSince = float.NaN;
+                }
+                bool settled = !float.IsNaN(_stableSince) && sim.ElapsedSeconds - _stableSince >= HoldStableSeconds;
+                if (!settled && sim.ElapsedSeconds - _holdReach < HoldSettleMaxSeconds)
+                    return;
+                result.HoldSettled = settled;
+                _holdStart = sim.ElapsedSeconds;
+                _bot.StartHold();
+                result.HoldStartSeconds = Elapsed;
+                result.HoldCells = _bot.HoldCellCap;
+                result.HoldStartPopulation = r.Population;
+                result.HoldStartHousing = r.HousingCapacity;
+                result.HoldStartModules = sim.Grid.ModuleCount;
+                result.HoldMinPopulation = r.Population;
+                result.HoldMinGrade = sim.Progression.GradeIndex;
+                _holdDamaged0 = _damaged;
+                _holdDestroyed0 = sim.Session.ModulesDestroyed;
+                _holdRepair0 = _bot.MetalSpentOnRepairs;
+                _holdUpkeep0 = _bot.MetalSpentOnUpkeep;
+                return;
+            }
+            _holdTicks++;
+            if (_bot.LastNeed.StartsWith("hold")) // 지을 것이 있는데 칸 수 상한에 막힌 틱
+                result.HoldBlockedSeconds += _s.TickInterval;
+            _holdIncomeSum += r.GetProduction(ResourceType.Metal);
+            _holdNetSum += r.GetNetRate(ResourceType.Metal);
+            if (r.GetStock(ResourceType.Metal) < BalanceRunResult.HoldLowMetal)
+                result.HoldLowMetalSeconds += _s.TickInterval;
+            result.HoldMinPopulation = Math.Min(result.HoldMinPopulation, r.Population);
+            result.HoldMinGrade = Math.Min(result.HoldMinGrade, sim.Progression.GradeIndex);
+        }
+
+        private void FinishHold()
+        {
+            var result = Result;
+            if (!Holding)
+                return;
+            float minutes = Math.Max(1e-3f, (_sim.ElapsedSeconds - _holdStart) / 60f);
+            result.HoldSeconds = _sim.ElapsedSeconds - _holdStart;
+            result.HoldEndCells = _bot.OccupiedCells();
+            result.HoldDemolished = _bot.HoldDemolished;
+            result.HoldBlocked = _bot.HoldBlocked;
+            result.HoldCrisisDemolished = _bot.HoldCrisisDemolished;
+            result.HoldHousingTrimmed = _bot.HoldHousingTrimmed;
+            result.HoldEvents.AddRange(_bot.HoldEvents);
+            foreach (var kv in _bot.HoldDemolishedKinds)
+                result.HoldDemolishedKinds[kv.Key] = kv.Value;
+            result.HoldMetalIncome = _holdTicks > 0 ? _holdIncomeSum / _holdTicks : 0f;
+            result.HoldMetalNet = _holdTicks > 0 ? _holdNetSum / _holdTicks : 0f;
+            result.HoldRepairMetalPerMin = (_bot.MetalSpentOnRepairs - _holdRepair0) / minutes;
+            result.HoldUpkeepMetalPerMin = (_bot.MetalSpentOnUpkeep - _holdUpkeep0) / minutes;
+            result.HoldDamaged = _damaged - _holdDamaged0;
+            result.HoldDestroyed = _sim.Session.ModulesDestroyed - _holdDestroyed0;
         }
 
         /// <summary>12-2: 캡처할 등급에 처음 도달한 틱 직후의 상태를 저장 (한 번에 여러 등급을 넘으면 같은 상태를 각 등급으로).</summary>
@@ -323,11 +544,20 @@ namespace SpaceStation.Editor.Balance
             var result = Result;
             var bot = _bot;
             result.EndSeconds = Elapsed;
+            FinishHold();
+            if (sim.Contact != null) // X1 ⑥
+            {
+                result.ContactVisits = sim.Contact.Visits - _visits0;
+                for (int f = 0; f < result.Reputation.Length; f++)
+                    result.Reputation[f] = sim.Contact.Reputation((ContactFaction)f);
+            }
             result.FinalGrade = sim.Progression.GradeIndex;
             result.FinalPopulation = sim.Resources.Population;
             result.MaxPopulation = sim.Session.MaxPopulation;
             result.FinalModules = sim.Grid.ModuleCount;
             result.ModulesBuilt = bot.ModulesBuilt + _carry.ModulesBuilt;
+            result.RadiatorsBuilt = bot.RadiatorsBuilt;
+            result.GunnerHits = bot.GunnerHits;
             result.Events = sim.Session.EventsExperienced;
             result.ModulesDamaged = _damaged;
             result.ModulesDestroyed = sim.Session.ModulesDestroyed;
@@ -339,6 +569,64 @@ namespace SpaceStation.Editor.Balance
             result.MetalSpentOnRepairs = bot.MetalSpentOnRepairs + _carry.MetalSpentOnRepairs;
             result.Maintenances = bot.Maintenances + _carry.Maintenances;
             result.Rebuilds = bot.Rebuilds + _carry.Rebuilds;
+            var ex = sim.ResearchExpansion; // 연구 화면 ⑦ · ⑧ (2026-12-01 봇 측정)
+            if (ex != null)
+            {
+                foreach (var l in ex.Linked)
+                    if (l != null && ex.IsDone(l))
+                    {
+                        result.LinkedDone++;
+                        if (l.IsExperience)
+                            result.LinkedDoneExperience++;
+                    }
+                foreach (var b in ex.Bridges)
+                    if (b != null)
+                        result.BridgeStages += ex.StageOf(b);
+            }
+            result.LinkedStarted = bot.LinkedResearched;
+            result.BridgesStarted = bot.BridgesResearched;
+            result.PointsFinal = sim.Supply.ResearchPoints; // 연구 화면 ⑪-2
+            var veins = sim.GetSystem<OreVeinSystem>(); // CONNECT_1121 1번 광맥
+            if (veins != null)
+            {
+                result.VeinRounds = veins.Round;
+                result.VeinsExhausted = veins.ExhaustedCount;
+                result.VeinFrames = bot.VeinFrames;
+                result.VeinDocksBuilt = bot.VeinDocksBuilt;
+                result.VeinDocksMoved = bot.VeinDocksMoved;
+                result.VeinReconnects = bot.VeinReconnects;
+                result.VeinFramesFolded = bot.VeinFramesFolded;
+                foreach (var m in sim.Grid.Modules)
+                    if (m.Data != null && m.Data.name == "MD_StructureFrame")
+                        result.VeinFramesFinal++;
+                veins.DockSummary(out result.VeinDocksFinal, out result.InPlaceScaleFinal);
+            }
+            if (_symbol != null)
+                result.EndlessLevel = _symbol.Level; // CONNECT 7번 ④ 끝 상태
+            if (_supply != null) // CONNECT 7번 ③ 끝 상태
+            {
+                result.SupplyModules = _supply.SuppliedCount;
+                result.SupplyShort = _supply.ShortCount;
+                result.SupplyMetal = _supply.DemandOf(ResourceType.Metal);
+                result.SupplyFood = _supply.DemandOf(ResourceType.Food);
+                result.SupplyWater = _supply.DemandOf(ResourceType.Water);
+                result.SupplyShortModuleSeconds = _supplyShortSeconds;
+            }
+            var heat = sim.Heat;
+            if (heat != null && heat.Comfort != null) // CONNECT ⑤ 끝 상태
+            {
+                foreach (var m in sim.Grid.Modules)
+                {
+                    if (heat.PreferenceOf(m) == HeatPreference.Warm)
+                        result.WarmModules++;
+                    if (heat.IsWarm(m))
+                        result.WarmInBand++;
+                    if (heat.IsOverheated(m))
+                        result.Overheated++;
+                    if (heat.IsOverloaded(m))
+                        result.Overloaded++;
+                }
+            }
             result.ResearchStarted = bot.ResearchStarted + _carry.ResearchStarted;
             foreach (var c in sim.Research.Categories)
                 result.ResearchLevels[(int)c.Category] = sim.Research.GetLevel(c);

@@ -168,7 +168,7 @@ namespace SpaceStation.Simulation
             Phase = ShowerPhase.Warning;
             _timer = Math.Max(0.01f, warningSeconds);
             _facingDirty = true;
-            Sim.Report($"유성우 예보: {DirectionName(Direction)}에서 {_timer:0}초 뒤 {Waves}파 · 붉은 면이 맞습니다 (가리거나 실드 · 포탑으로 보강)", false);
+            Sim.Report($"유성우 예보: {DirectionName(Direction)}에서 {SpaceStation.Core.TimeText.Clock(_timer)} 뒤 {Waves}파 · 붉은 면이 맞습니다 (가리거나 실드 · 포탑으로 보강)", false);
             Changed?.Invoke();
         }
 
@@ -177,7 +177,7 @@ namespace SpaceStation.Simulation
         /// 유성우가 진행 중이면 시작하지 않음 (false — 동시에 일어나지 않게 부르는 쪽이 다시 시도).
         /// M-20: <paramref name="label"/> = 화면 이름(서사판 절정 "큰 유성우" 등), <paramref name="avoid"/> = 이 방향은 고르지 않음 (0이면 아무 방향).
         /// </summary>
-        public bool BeginRaid(float warningSeconds, int waves, int hitsPerWave, string source, string label = "포격", Vector3Int avoid = default)
+        public bool BeginRaid(float warningSeconds, int waves, int hitsPerWave, string source, string label = "포격", Vector3Int avoid = default, Vector3Int toward = default)
         {
             if (Active)
                 return false;
@@ -186,14 +186,14 @@ namespace SpaceStation.Simulation
             IsRaid = true;
             _raidLabel = string.IsNullOrEmpty(label) ? "포격" : label;
             _raidWaves = Math.Max(1, waves);
-            Direction = PickDirection(avoid);
+            Direction = toward != default ? toward : PickDirection(avoid); // REVIEW_1115 6번: 같은 함대는 같은 쪽에서 (0이면 예전과 같은 난수)
             HitsPerWave = Math.Max(1, hitsPerWave);
             WavesDone = 0;
             Phase = ShowerPhase.Warning;
             _timer = Math.Max(0.01f, warningSeconds + Sim.SensorWarningBonus); // 12-5 센서 어레이
             _facingDirty = true;
             string from = string.IsNullOrEmpty(source) ? "" : source + " ";
-            Sim.Report($"{from}{_raidLabel} 예보: {DirectionName(Direction)}에서 {_timer:0}초 뒤 {_raidWaves}파 · 붉은 면이 맞습니다 (가리거나 실드 · 포탑으로 보강)", false);
+            Sim.Report($"{from}{_raidLabel} 예보: {DirectionName(Direction)}에서 {SpaceStation.Core.TimeText.Clock(_timer)} 뒤 {_raidWaves}파 · 붉은 면이 맞습니다 (가리거나 실드 · 포탑으로 보강)", false);
             Changed?.Invoke();
             return true;
         }
@@ -221,6 +221,21 @@ namespace SpaceStation.Simulation
             Phase = ShowerPhase.Idle;
             _currentWaves = 0;
             _timer = NextInterval();
+            _facingDirty = true;
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// REVIEW_1115 6번 공통 고리: 진행 중인 포격(<see cref="BeginRaid"/>)을 남은 파 없이 끝냄 (쏘던 함선이 꺾이거나 물러감). 유성우 시계는 포격 전 그대로. 포격이 아니면 false.
+        /// </summary>
+        public bool EndRaid()
+        {
+            if (!IsRaid || Phase == ShowerPhase.Idle)
+                return false;
+            Phase = ShowerPhase.Idle;
+            IsRaid = false;
+            _timer = _resumeTimer;
             _facingDirty = true;
             Changed?.Invoke();
             return true;
@@ -271,8 +286,27 @@ namespace SpaceStation.Simulation
             Changed?.Invoke();
         }
 
+        /// <summary>REVIEW_1115 6번 공통 고리 (비장의 카드 '방주 방패'): 포격 한 파를 통째로 막는 쪽의 이름 (null = 막지 않음). 포격일 때만 봄.</summary>
+        public Func<string> RaidBlocker { get; set; }
+
+        /// <summary>REVIEW_1115 6번 공통 고리 (비장의 카드 '궤도 포격' 발사대): 포격 탄이 몰리는 모듈 (null = 없음) · 한 파 중 그 모듈로 가는 몫.</summary>
+        public Func<ModuleInstance> RaidFocus { get; set; }
+        public float RaidFocusShare { get; set; } = 0.5f;
+
+        /// <summary>외부 위협 세부 전투 공통 고리: 포격 한 파 크기 배율 (null = 1 — 손상된 호위함 · 꺾인 주포만큼 줄어듦). 포격일 때만 봄.</summary>
+        public Func<float> RaidHitScale { get; set; }
+
         private void FireWave()
         {
+            if (IsRaid && RaidBlocker != null)
+            {
+                string blocker = RaidBlocker();
+                if (!string.IsNullOrEmpty(blocker))
+                {
+                    Sim.Report($"{Label} {WavesDone + 1}/{Waves}파: {blocker}{(HasFinalConsonant(blocker) ? "이" : "가")} 모두 막았습니다", true);
+                    return;
+                }
+            }
             RefreshFacing();
             _pool.Clear();
             foreach (var m in _facing)
@@ -281,7 +315,10 @@ namespace SpaceStation.Simulation
                     _pool.Add(m);
             }
             _targets.Clear();
-            while (_targets.Count < HitsPerWave && _pool.Count > 0)
+            int hits = HitsPerWave;
+            if (IsRaid && RaidHitScale != null)
+                hits = Math.Max(1, (int)Math.Round(HitsPerWave * Math.Max(0f, RaidHitScale())));
+            while (_targets.Count < hits && _pool.Count > 0)
             {
                 // 가중치 = 보이는 칸 수 × 모듈 배율 (8-5 장갑 격벽은 미끼라 더 잘 맞음)
                 float total = 0f;
@@ -302,15 +339,30 @@ namespace SpaceStation.Simulation
                 _targets.Add(_pool[pick]);
                 _pool.RemoveAt(pick);
             }
+            var focus = IsRaid && RaidFocus != null ? RaidFocus() : null;
+            if (focus != null && !Sim.Damage.IsDamaged(focus))
+            {
+                // 몫만큼은 그 모듈로 (앞면이 아니어도) — 나머지는 앞면에서 뽑은 그대로
+                int n = Math.Max(1, (int)Math.Round(HitsPerWave * RaidFocusShare));
+                while (_targets.Count > 0 && _targets.Count > HitsPerWave - n)
+                    _targets.RemoveAt(_targets.Count - 1);
+                for (int i = 0; i < n; i++)
+                    _targets.Add(focus);
+            }
             Sim.ShowerMeteors(_targets, _random01, Direction, $"{Label} {WavesDone + 1}/{Waves}파");
             _facingDirty = true; // 파괴로 모양이 바뀌었을 수 있음
         }
 
         private float Weight(ModuleInstance m)
-            => (_facingCells.TryGetValue(m, out int n) ? n : 1) * (m.Data != null ? m.Data.MeteorWeightMultiplier : 1f);
+            => (_facingCells.TryGetValue(m, out int n) ? n : 1) * (m.Data != null ? m.Data.MeteorWeightMultiplier : 1f)
+               * Sim.Adjacency.Multiplier(m, AdjacencyEffect.HitWeight); // CONNECT A8 요격 ← 장갑
 
         private float NextInterval()
-            => Sim.Balance.ShowerIntervalMin + _random01() * (Sim.Balance.ShowerIntervalMax - Sim.Balance.ShowerIntervalMin);
+            => (Sim.Balance.ShowerIntervalMin + _random01() * (Sim.Balance.ShowerIntervalMax - Sim.Balance.ShowerIntervalMin))
+               * (IntervalScale != null ? Mathf.Max(0.05f, IntervalScale()) : 1f);
+
+        /// <summary>12-12 자유 건설 공통 고리 (위기 약하게 = 2): 유성우 사이 간격 배율. null이면 1.</summary>
+        public Func<float> IntervalScale { get; set; }
 
         /// <summary>한글 마지막 글자에 받침이 있는지 (조사 이/가).</summary>
         private static bool HasFinalConsonant(string text)

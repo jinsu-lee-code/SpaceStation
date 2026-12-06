@@ -13,6 +13,9 @@ namespace SpaceStation.Simulation
     /// - 후보가 하나면 바로 열고, 둘 이상이면 플레이어가 고를 때까지 기다린다 (게임은 멈추지 않음).
     /// - 고르면: 남은 새 후보 → 다음 등급 후보로, 남은 넘어온 후보 → 다음 등급에 자동. 마지막 등급이면 남은 것을 모두 연다.
     /// - 등급이 내려가도 열린 규칙은 그대로. 고르기 전에 등급을 여러 개 넘으면 낮은 등급부터 차례로 고른다.
+    /// - 연구 화면 ⑤ 해금 줄: 열린 것마다 고름 / 저절로 + 연 등급 기록 (<see cref="OpenedByChoice"/> · <see cref="OpenedGrade"/>).
+    ///   저절로 = <see cref="OptionOpened"/>의 고름 = false와 같은 세 길: 넘어온 후보를 또 안 고름 (AutoNext) · 고를 것이 하나뿐 · 마지막 등급의 나머지.
+    ///   옛 세이브 (기록 없음) = 고름 · 등급 모름 (-1)
     /// </summary>
     public sealed class UnlockChoiceSystem : StationSystem, IStationRules
     {
@@ -37,6 +40,9 @@ namespace SpaceStation.Simulation
         private readonly List<UnlockOption> _carry = new List<UnlockOption>();
         private readonly List<UnlockOption> _autoNext = new List<UnlockOption>();
         private readonly List<string> _opened = new List<string>();
+        // ⑤ _opened와 같은 순서: 고름 (false = 저절로) · 연 등급 (-1 = 모름)
+        private readonly List<bool> _openedChosen = new List<bool>();
+        private readonly List<int> _openedGrade = new List<int>();
 
         /// <summary>후보가 바뀜 (새 선택 대기 · 고름).</summary>
         public event Action OfferChanged;
@@ -78,6 +84,32 @@ namespace SpaceStation.Simulation
 
         public bool IsOpened(UnlockOption option) => option != null && _opened.Contains(option.Key);
 
+        /// <summary>⑤ 열린 후보를 플레이어가 골랐는지 (false = 저절로 열림). 안 열렸거나 기록 없는 옛 세이브 = true.</summary>
+        public bool OpenedByChoice(UnlockOption option)
+        {
+            int i = option != null ? _opened.IndexOf(option.Key) : -1;
+            return i < 0 || i >= _openedChosen.Count || _openedChosen[i];
+        }
+
+        /// <summary>⑤ 열린 등급 (안 열림 · 기록 없는 옛 세이브 = -1).</summary>
+        public int OpenedGrade(UnlockOption option)
+        {
+            int i = option != null ? _opened.IndexOf(option.Key) : -1;
+            return i >= 0 && i < _openedGrade.Count ? _openedGrade[i] : -1;
+        }
+
+        /// <summary>⑤ 지금 고를 후보인지.</summary>
+        public bool IsOffered(UnlockOption option)
+        {
+            for (int i = 0; i < _offer.Count; i++)
+                if (_offer[i].Option == option)
+                    return true;
+            return false;
+        }
+
+        /// <summary>⑤ 다음에 처리할 등급 (선택 대기 중이면 그 등급의 다음 — 넘어간 후보 · 저절로 열릴 것 · 그 등급 새 후보가 걸리는 곳).</summary>
+        public int NextGrade => (Pending ? OfferGrade : ProcessedGrade) + 1;
+
         public override void Tick(float dt) => Advance();
 
         /// <summary>도달한 등급까지 처리 (선택 대기가 생기면 멈춤). 틱마다 · 고른 뒤 호출.</summary>
@@ -96,13 +128,13 @@ namespace SpaceStation.Simulation
             var picked = _offer[index];
             int grade = OfferGrade;
             bool last = grade >= Sim.Progression.GradeCount - 1;
-            OpenOption(picked.Option, true);
+            OpenOption(picked.Option, true, grade);
             foreach (var c in _offer)
             {
                 if (c.Option == picked.Option)
                     continue;
                 if (last)
-                    OpenOption(c.Option, false); // 마지막 등급: 다음이 없으므로 모두 엶 (엔드리스)
+                    OpenOption(c.Option, false, grade); // 마지막 등급: 다음이 없으므로 모두 엶 (엔드리스)
                 else if (c.Carried)
                     _autoNext.Add(c.Option);
                 else
@@ -122,7 +154,7 @@ namespace SpaceStation.Simulation
             if (entry != null)
                 Open |= entry.AutoRules;
             foreach (var o in _autoNext)
-                OpenOption(o, false);
+                OpenOption(o, false, grade);
             _autoNext.Clear();
 
             var candidates = new List<Candidate>();
@@ -143,15 +175,17 @@ namespace SpaceStation.Simulation
                 return; // 고를 때까지 ProcessedGrade는 그대로
             }
             if (candidates.Count == 1)
-                OpenOption(candidates[0].Option, false); // 고를 것이 하나뿐이면 바로
+                OpenOption(candidates[0].Option, false, grade); // 고를 것이 하나뿐이면 바로
             ProcessedGrade = grade;
         }
 
-        private void OpenOption(UnlockOption option, bool chosen)
+        private void OpenOption(UnlockOption option, bool chosen, int grade)
         {
             if (option == null || IsOpened(option))
                 return;
             _opened.Add(option.Key);
+            _openedChosen.Add(chosen);
+            _openedGrade.Add(grade);
             Open |= option.Rules;
             OptionOpened?.Invoke(option, chosen);
         }
@@ -169,12 +203,17 @@ namespace SpaceStation.Simulation
             public List<bool> OfferCarried = new List<bool>();
             public List<string> Carry = new List<string>();
             public List<string> AutoNext = new List<string>();
+            // ⑤ (끝에 더함) Opened와 같은 순서 — 옛 세이브엔 없음 = 모두 고름 · 등급 모름
+            public List<bool> OpenedChosen = new List<bool>();
+            public List<int> OpenedGrade = new List<int>();
         }
 
         public override string Capture(Func<ModuleInstance, int> indexOf)
         {
             var s = new State { Open = (int)Open, Processed = ProcessedGrade, OfferGrade = OfferGrade };
             s.Opened.AddRange(_opened);
+            s.OpenedChosen.AddRange(_openedChosen);
+            s.OpenedGrade.AddRange(_openedGrade);
             foreach (var c in _offer)
             {
                 s.Offer.Add(c.Option.Key);
@@ -199,6 +238,13 @@ namespace SpaceStation.Simulation
             OfferGrade = s.OfferGrade;
             _opened.Clear();
             _opened.AddRange(s.Opened);
+            _openedChosen.Clear();
+            _openedGrade.Clear();
+            for (int i = 0; i < _opened.Count; i++)
+            {
+                _openedChosen.Add(s.OpenedChosen == null || i >= s.OpenedChosen.Count || s.OpenedChosen[i]); // 기록 없음 = 고름
+                _openedGrade.Add(s.OpenedGrade != null && i < s.OpenedGrade.Count ? s.OpenedGrade[i] : -1);
+            }
             _offer.Clear();
             for (int i = 0; i < s.Offer.Count; i++)
             {

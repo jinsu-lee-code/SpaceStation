@@ -19,6 +19,8 @@ namespace SpaceStation.Interior
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         private static readonly Color EyeColor = new Color(1f, 0.32f, 0.2f);
+        /// <summary>드론이 떠 있는 높이 (바닥에서) — 자리 고를 때 이 높이가 플레이어 눈에서 보여야 함.</summary>
+        private const float HoverHeight = 1.3f;
 
         private sealed class Drone
         {
@@ -26,7 +28,12 @@ namespace SpaceStation.Interior
             public Renderer Eye;
             public Vector3 Home;
             public float Phase;
+            public ObjectLoop Hover;   // 2026-11-26 날개 웅 (드론 3D, 지금 있는 방일 때만)
         }
+
+        // 2026-11-26 사운드 개편 4-3: 들어오기 전부터 있던 습격 대상 (그 습격은 "뚫음" 소리 없이 — 새 습격만)
+        private ModuleInstance _known;
+        private float _nextHoverCheck;
 
         private StationController _station;
         private InteriorBuilder _builder;
@@ -51,6 +58,7 @@ namespace SpaceStation.Interior
             b._block = new MaterialPropertyBlock();
             var contact = b.Contact;
             b._holdSeconds = contact != null ? contact.Config.DroneHoldSeconds : 1.5f;
+            b._known = contact != null && contact.Boarding ? contact.BoardingTarget : null;
             builder.RoomBuilt += b.HandleRoomBuilt;
             return b;
         }
@@ -81,6 +89,17 @@ namespace SpaceStation.Interior
         {
             Sync();
             float t = Time.unscaledTime;
+            if (t >= _nextHoverCheck)
+            {
+                // 날개 웅은 지금 있는 방일 때만 (D-4 — 옆 방도 켜져 있어 벽 너머로 들리지 않게), 0.25초마다
+                _nextHoverCheck = t + 0.25f;
+                bool here = InteriorRoomDisplay.PlayerIn(_room);
+                foreach (var d in _drones)
+                {
+                    if (d.Hover != null)
+                        d.Hover.Level = here ? 1f : 0f;
+                }
+            }
             foreach (var d in _drones)
             {
                 if (d.Root == null)
@@ -108,6 +127,16 @@ namespace SpaceStation.Interior
             {
                 Clear();
                 _room = target;
+                // 2026-11-26 새 습격 = 선체를 뚫고 들어오는 소리 (대상 방 자리 3D, 25 m까지 — 다른 방이면 방향만, 알림은 경보 위계 위험이 맡음)
+                if (target == null)
+                    _known = null;   // 습격이 끝남 — 같은 방에 다음 습격이 와도 새 습격
+                else if (InteriorDeviceSound.BreachIsNew(_known, target))
+                {
+                    _known = target;
+                    var svc = AudioService.Instance;
+                    if (svc != null && svc.Library != null && target.Cells.Count > 0)
+                        svc.PlayAt(svc.Library.DroneBreach, _builder.FloorPoint(target.Cells[0]) + Vector3.up * 1.6f, 1f, 3f, 25f);
+                }
             }
             if (_room == null || !_builder.IsBuilt(_room))
                 return;
@@ -143,10 +172,11 @@ namespace SpaceStation.Interior
             var rng = new System.Random(_room.Origin.x * 73856093 ^ _room.Origin.z * 83492791 ^ 0xD20);
             for (int i = 0; i < count; i++)
             {
-                if (!InteriorSpots.Floor(_builder, _room, rng, new Vector3(0.3f, 0.6f, 0.3f), _used, 1.4f, out var spot, 0.8f, 2.8f))
+                // 상자 = 떠 있는 몸 (1.3m ± 0.38, 테 반지름 0.35)까지 바닥에서 1.76m, 시선 = 몸 가운데 1.3m (2026-11-26: 0.6m 상자 · 0.6m 시선이라 물 추출기 유리 탱크 안쪽에 놓였음)
+                if (!InteriorSpots.Floor(_builder, _room, rng, new Vector3(0.4f, 0.86f, 0.4f), _used, 1.4f, out var spot, 0.8f, 2.8f, sightHeight: HoverHeight))
                     spot = _builder.FloorPoint(_room.Cells[i % _room.Cells.Count]) + new Vector3(0.6f * i, 0f, 0f);
                 _used.Add(spot);
-                _drones.Add(Build(parent, spot + Vector3.up * 1.3f, i * 1.7f));
+                _drones.Add(Build(parent, spot + Vector3.up * HoverHeight, i * 1.7f));
                 _shown++;
             }
         }
@@ -162,18 +192,22 @@ namespace SpaceStation.Interior
             var col = root.gameObject.AddComponent<SphereCollider>();
             col.radius = 0.38f;
             var drone = new Drone { Root = root, Eye = eye, Home = position, Phase = phase };
+            drone.Hover = AudioService.AttachLoop(l => l.DroneHoverLoop, root);
+            if (drone.Hover != null)
+                drone.Hover.Level = 0f;   // 지금 있는 방이면 다음 확인 (0.25초)에서 켬
             var use = root.gameObject.AddComponent<InteriorInteractable>();
             use.HoldSeconds = _holdSeconds;
             use.Prompt = () =>
             {
                 var c = Contact;
-                return c != null ? $"침입 드론 끄기  <color=#AFC4D8>남은 {c.DronesLeft}기 · {Mathf.CeilToInt(c.BoardingTimeLeft)}초</color>" : "침입 드론 끄기";
+                return c != null ? $"침입 드론 끄기  <color=#AFC4D8>남은 {c.DronesLeft}기 · {SpaceStation.Core.TimeText.Clock(c.BoardingTimeLeft)}</color>" : "침입 드론 끄기";
             };
             use.Completed = () =>
             {
                 _drones.Remove(drone);
+                var at = root.position;
                 Destroy(root.gameObject);
-                AudioService.TryPlay(l => l.StormSpark);
+                AudioService.TryPlayAt(l => l.DroneDown, at);   // 2026-11-26 날개가 잦아듦 + 지직 + 툭 (드론 자리 3D, 스파크를 빌려 쓰던 자리)
                 Contact?.DisableDrone();
             };
             return drone;

@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb62ba3c3de152d4ea51cf1d8227dae1, type: 3}
+  m_Name: LR_SpecialistGuild
+  m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.LinkedResearchData
+  _displayName: "\uC804\uBB38\uAC00 \uC870\uD569"
+  _category: 4
+  _requiredModule: {fileID: 0}
+  _level:
+    StartCost: []
+    PowerDemand: 0
+    Duration: 1
+    Description: "\uC9C1\uD568 (\uC120\uC784 \xB7 \uC218\uC11D)\uC774 \uC788\uB294
+      \uAE30\uC220\uC790 \xB7 \uC6D0\uC608\uAC00 \xB7 \uC815\uBE44\uACF5\uB9C8\uB2E4
+      \uC9D1\uC5D0\uC11C \uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uC77C\uD130 (\uC190\uC0C1
+      \uD1B5\uC81C\uC2E4 \uACC4\uD1B5 \xB7 \uC2DD\uB7C9 \uBAA8\uB4C8 \xB7 \uC815\uBE44
+      \uBCA0\uC774 \uACC4\uD1B5)\uC640 \uADF8 \uC606 \uBAA8\uB4C8\uC774 \uC9C1\uC5C5
+      \uD6A8\uACFC\uB97C 50% \uB354 \uBC1B\uC74C (\uC218\uB9AC \uC2DC\uAC04 \xB7
+      \uC2DD\uB7C9 \uC0DD\uC0B0 \xB7 \uB178\uD6C4 \uC18D\uB3C4)"
+    Modifiers:
+    - Stat: 57
+      Value: 0.5
+  _kind: 1
+  _experienceKey: promotion
+  _experienceCount: 3
+  _experienceText: "\uC8FC\uBBFC \uC9C1\uD568 \uC2B9\uC9C4 3\uD68C (\uC120\uC784
+    \xB7 \uC218\uC11D\uC73C\uB85C \uC624\uB984)"
+  _row: 0
+  _comingSoon: 0
+  _bracket: 4
+  _lineModules: []
+  _afterLinked: {fileID: 0}
+  _moduleCount: 1

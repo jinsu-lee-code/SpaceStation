@@ -34,6 +34,58 @@ namespace SpaceStation.Simulation
         public bool Has(ResidentTrait trait) => _traits.Contains(trait);
     }
 
+    /// <summary>REVIEW_1115 5번: 추방 대가가 작은 '문제 주민'의 이유 (불만 점수와 같은 재료).</summary>
+    [Flags]
+    public enum ResidentProblem
+    {
+        None = 0,
+        /// <summary>집 없음.</summary>
+        Homeless = 1,
+        /// <summary>불평꾼 특성.</summary>
+        Complainer = 2,
+        /// <summary>집이 힘듦 (열 · 방사선 — 집 환경 고리, 방사선 민감 주민의 핵융합로 옆 집).</summary>
+        HardHome = 4,
+    }
+
+    /// <summary>연구 화면 ⑧ 상담 창구: 주민 불만 원인의 종류 (주민 명단 아이콘, 세이브에 남지 않음).</summary>
+    public enum ResidentComplaint
+    {
+        None = 0,
+        /// <summary>집 없음 (이탈 순서 점수가 가장 큼 — 늘 맨 앞 원인).</summary>
+        Homeless = 1,
+        /// <summary>집이 힘듦 (M-120 집 환경 고리 — 판이 정하는 열 · 방사선 견딤).</summary>
+        HardHome = 2,
+        /// <summary>특성 하나가 만족도를 깎음 (<see cref="ComplaintCause.Trait"/>).</summary>
+        Trait = 3,
+    }
+
+    /// <summary>연구 화면 ⑧ 상담 창구: 한 주민의 가장 큰 불만 원인 (<see cref="ResidentRoster.ComplaintOf"/>).</summary>
+    public readonly struct ComplaintCause
+    {
+        public readonly ResidentComplaint Kind;
+        /// <summary><see cref="ResidentComplaint.Trait"/>일 때 그 특성.</summary>
+        public readonly ResidentTrait Trait;
+        /// <summary>그 원인이 깎는 본인 만족도 보정 (0 이하, 집 없음은 0).</summary>
+        public readonly float Mood;
+
+        public ComplaintCause(ResidentComplaint kind, ResidentTrait trait, float mood)
+        {
+            Kind = kind;
+            Trait = trait;
+            Mood = mood;
+        }
+
+        public bool Any => Kind != ResidentComplaint.None;
+    }
+
+    /// <summary>REVIEW_1115 5번: 새로 도착하는 주민 대신 들어올 주민 (떠났던 주민의 귀환).</summary>
+    public sealed class ResidentTemplate
+    {
+        public string Name;
+        public string Kind = "";
+        public List<ResidentTrait> Traits = new List<ResidentTrait>();
+    }
+
     /// <summary>집 주변 환경 (특성 조건).</summary>
     [Flags]
     public enum HomeEnvironment
@@ -82,6 +134,8 @@ namespace SpaceStation.Simulation
         // 시뮬레이션이 연결
         internal StationGrid Grid;
         internal StationConnectivity Connectivity;
+        /// <summary>연구 화면 ⑧ 가동 판정 (<see cref="StationSimulation.IsRunning"/> — 비상 연결 유예 중도 가동). null이면 연결만 봄.</summary>
+        internal Func<ModuleInstance, bool> Running;
         internal Func<ModuleInstance, float> Housing;
         internal Func<ModuleInstance, float> Strength;
         internal ResearchEffects Effects;
@@ -161,7 +215,70 @@ namespace SpaceStation.Simulation
             return n;
         }
 
-        /// <summary>만족도 상한 보정 합계 (특성별 상한을 적용한 뒤 더함).</summary>
+        // ---------------- M-120 공통 고리: 집 환경 ----------------
+
+        /// <summary>이 주민이 이 집에서 힘든 정도 (0 = 괜찮음, null = 없음). 서사판 = 종족 견딤 × 집의 열 · 방사선.</summary>
+        public Func<Resident, ModuleInstance, float> HomeStress { get; set; }
+
+        /// <summary>힘든 주민 1명당 만족도 상한 감소 · 합계 최대 (<see cref="HomeStress"/>를 붙이는 쪽이 정함).</summary>
+        public float StressMoodPerResident { get; set; }
+        public float StressMoodMax { get; set; }
+
+        /// <summary>힘든 주민 중 세지 않는 수 (폭풍 때 대피 정원).</summary>
+        public int StressExempt { get; set; }
+
+        /// <summary>지금 힘든 주민 수 (<see cref="StressExempt"/>를 뺀 뒤).</summary>
+        public int StressedCount { get; private set; }
+
+        /// <summary>힘든 주민 때문에 깎인 만족도 상한 (0 이하, <see cref="MoodTotal"/>에 포함).</summary>
+        public float StressMood { get; private set; }
+
+        public float StressAt(Resident r, ModuleInstance home) => HomeStress != null && home != null ? HomeStress(r, home) : 0f;
+
+        /// <summary>한 틱에 더 나은 집으로 옮기는 힘든 주민 수 (명단이 커도 틱이 무겁지 않게).</summary>
+        private const int MaxStressMovesPerTick = 8;
+
+        /// <summary>
+        /// 힘든 주민을 덜 힘든 빈자리로 옮김 (고정한 주민은 그대로). 주민이 수백 명이라 손으로 옮길 수 없어,
+        /// 플레이어가 좋은 집을 지으면 저절로 채워지게. 바뀌었으면 true.
+        /// </summary>
+        private bool MoveStressed()
+        {
+            if (HomeStress == null)
+                return false;
+            int moves = 0;
+            foreach (var r in _residents)
+            {
+                if (r.Pinned || r.Home == null)
+                    continue;
+                float now = HomeStress(r, r.Home);
+                if (now <= 0f)
+                    continue;
+                ModuleInstance best = null;
+                float bestStress = now - 1e-3f;
+                foreach (var home in _homes)
+                {
+                    if (home == r.Home || GetCapacity(home) - GetOccupantCount(home) <= 0)
+                        continue;
+                    float s = HomeStress(r, home);
+                    if (s < bestStress)
+                    {
+                        bestStress = s;
+                        best = home;
+                    }
+                }
+                if (best == null)
+                    continue;
+                _occupants[r.Home] = GetOccupantCount(r.Home) - 1;
+                _occupants[best] = GetOccupantCount(best) + 1;
+                r.Home = best;
+                if (++moves >= MaxStressMovesPerTick)
+                    break;
+            }
+            return moves > 0;
+        }
+
+        /// <summary>만족도 상한 보정 합계 (특성별 상한을 적용한 뒤 더함, M-120 힘든 주민 감소 포함).</summary>
         public float MoodTotal { get; private set; }
 
         /// <summary>특성별 만족도 보정 (상한 적용 후, UI).</summary>
@@ -204,6 +321,8 @@ namespace SpaceStation.Simulation
                     continue;
                 sum += t == ResidentTrait.Optimist || t == ResidentTrait.Complainer ? def.PerResident : EnvironmentMood(t, env);
             }
+            if (StressAt(r, home) > 0f)
+                sum -= StressMoodPerResident;
             return sum;
         }
 
@@ -229,17 +348,99 @@ namespace SpaceStation.Simulation
             return sum / _residents.Count;
         }
 
+        /// <summary>REVIEW_1115 5번: 문제 주민의 이유 (없으면 None — 이유 없는 추방).</summary>
+        public ResidentProblem ProblemOf(Resident r)
+        {
+            if (r == null)
+                return ResidentProblem.None;
+            var p = ResidentProblem.None;
+            if (r.Home == null)
+                p |= ResidentProblem.Homeless;
+            if (r.Has(ResidentTrait.Complainer))
+                p |= ResidentProblem.Complainer;
+            if (r.Home != null && (StressAt(r, r.Home) > 0f || (r.Has(ResidentTrait.RadiationSensitive) && (GetEnvironment(r.Home) & HomeEnvironment.Radiation) != 0)))
+                p |= ResidentProblem.HardHome;
+            return p;
+        }
+
+        /// <summary>이 이름의 주민이 지금 명단에 있는지 (귀환 주민의 이름이 겹치지 않게).</summary>
+        public bool NameInUse(string name) => !string.IsNullOrEmpty(name) && _usedNames.Contains(name);
+
+        /// <summary>REVIEW_1115 5번 정책(추방령): 새 주민이 특성을 받을 가중치 배율 (null = 그대로).</summary>
+        public Func<ResidentTrait, float> TraitWeightScale { get; set; }
+
+        /// <summary>REVIEW_1115 5번 정책(귀환 허가): 새 주민 대신 들어올 주민 (사유를 받아, null = 새 주민). 이름은 명단에 없는 것만.</summary>
+        public Func<PopulationChangeReason?, ResidentTemplate> ArrivalTemplate { get; set; }
+
+        private Resident _forcedLeaving;
+
+        /// <summary>REVIEW_1115 5번 추방: 다음 인원 줄이기에서 이 주민이 먼저 떠남 (명단에 없으면 false).</summary>
+        internal bool MarkLeaving(Resident r)
+        {
+            if (r == null || !_residents.Contains(r))
+                return false;
+            _forcedLeaving = r;
+            return true;
+        }
+
+        /// <summary>표시해 둔 추방 주민을 지움 (인원이 줄지 않았을 때).</summary>
+        internal void ClearLeaving() => _forcedLeaving = null;
+
         /// <summary>이탈 순서 점수 (높을수록 먼저 떠남).</summary>
         public float Discontent(Resident r)
         {
             float d = r.Home == null ? _config.HomelessDiscontent : 0f;
             var env = GetEnvironment(r.Home);
-            if (r.Has(ResidentTrait.Complainer) || (r.Has(ResidentTrait.RadiationSensitive) && (env & HomeEnvironment.Radiation) != 0))
+            if (r.Has(ResidentTrait.Complainer) || (r.Has(ResidentTrait.RadiationSensitive) && (env & HomeEnvironment.Radiation) != 0) || StressAt(r, r.Home) > 0f)
                 d += _config.LeaveFirstDiscontent;
             float mood = PersonalMood(r);
             if (mood < 0f)
                 d -= mood;
             return d;
+        }
+
+        /// <summary>연구 화면 ⑧ 상담 창구 (연계 연구)가 켜져 주민 명단에 불만 원인을 보이는지.</summary>
+        public bool ShowComplaintCause => Effects != null && Effects.ResidentComplaintCause;
+
+        /// <summary>
+        /// 연구 화면 ⑧ 상담 창구: 만족도가 낮은 주민의 가장 큰 불만 원인 — 지금 만족도 계산의 재료 그대로 (<see cref="Discontent"/> · <see cref="PersonalMood"/>).
+        /// 집 없음 → 맨 앞. 아니면 본인 보정 가운데 가장 크게 깎는 것 (특성 하나 · 집이 힘듦). 본인 보정 합이 0 이상이고 집이 힘들지 않으면 원인 없음.
+        /// 정거장 전체 만족도 상한 (요구 · 서비스)은 주민 한 명의 원인이 아니라 여기서 다루지 않음. 읽기만 함.
+        /// </summary>
+        public ComplaintCause ComplaintOf(Resident r)
+        {
+            if (r == null)
+                return default;
+            if (r.Home == null)
+                return new ComplaintCause(ResidentComplaint.Homeless, default, 0f);
+            float total = 0f, worst = 0f;
+            var kind = ResidentComplaint.None;
+            ResidentTrait trait = default;
+            foreach (var t in r.Traits)
+            {
+                float v = MoodContribution(r, t);
+                total += v;
+                if (v < worst - 1e-4f)
+                {
+                    worst = v;
+                    kind = ResidentComplaint.Trait;
+                    trait = t;
+                }
+            }
+            bool stressed = StressAt(r, r.Home) > 0f;
+            if (stressed)
+            {
+                float v = -StressMoodPerResident;
+                total += v;
+                if (kind == ResidentComplaint.None || v <= worst)
+                {
+                    worst = v;
+                    kind = ResidentComplaint.HardHome;
+                }
+            }
+            if (!stressed && total >= -1e-4f)
+                return default; // 만족도가 낮지 않음 (깎는 특성이 있어도 다른 특성이 메움)
+            return kind == ResidentComplaint.None ? default : new ComplaintCause(kind, trait, Math.Min(0f, worst));
         }
 
         private float Value(ResidentTrait trait) => _config.Get(trait)?.PerResident ?? 0f;
@@ -290,8 +491,12 @@ namespace SpaceStation.Simulation
             changed |= ValidateHomes();
             while (_residents.Count < population)
             {
-                var r = CreateResident();
-                r.Kind = _pendingKinds.Count > 0 ? _pendingKinds.Dequeue() : KindPicker?.Invoke() ?? "";
+                var template = ArrivalTemplate?.Invoke(reason);
+                if (template != null && (string.IsNullOrEmpty(template.Name) || _usedNames.Contains(template.Name)))
+                    template = null;
+                var r = template != null ? FromTemplate(template) : CreateResident();
+                string queued = _pendingKinds.Count > 0 ? _pendingKinds.Dequeue() : null; // 귀환 주민도 이민선 한 자리를 씀
+                r.Kind = template != null ? template.Kind ?? "" : queued ?? KindPicker?.Invoke() ?? "";
                 r.JoinedAt = Now?.Invoke() ?? 0f;
                 _residents.Add(r);
                 AssignHome(r);
@@ -300,6 +505,7 @@ namespace SpaceStation.Simulation
             }
             _pendingKinds.Clear();
             RecountOccupants();
+            changed |= MoveStressed();
             RecalculateMood();
             changed |= UpdateRanks();
             if (changed)
@@ -467,7 +673,7 @@ namespace SpaceStation.Simulation
             return true;
         }
 
-        private bool IsActive(ModuleInstance m) => Connectivity == null || Connectivity.IsActive(m);
+        private bool IsActive(ModuleInstance m) => Running != null ? Running(m) : Connectivity == null || Connectivity.IsActive(m);
 
         private static bool Contains(IReadOnlyList<ModuleData> list, ModuleData data)
         {
@@ -537,7 +743,7 @@ namespace SpaceStation.Simulation
                 int free = cap - GetOccupantCount(home);
                 if (free <= 0)
                     continue;
-                float score = Preference(r, GetEnvironment(home)) * 10f + (float)free / cap;
+                float score = (Preference(r, GetEnvironment(home)) - StressAt(r, home)) * 10f + (float)free / cap;
                 if (score > bestScore)
                 {
                     bestScore = score;
@@ -580,6 +786,13 @@ namespace SpaceStation.Simulation
 
         private Resident PickLeaving()
         {
+            if (_forcedLeaving != null)
+            {
+                var forced = _forcedLeaving;
+                _forcedLeaving = null;
+                if (_residents.Contains(forced))
+                    return forced;
+            }
             Resident pick = null;
             float best = float.NegativeInfinity;
             foreach (var r in _residents) // 같은 점수면 뒤(최근)가 이김
@@ -621,49 +834,130 @@ namespace SpaceStation.Simulation
                 _moodByTrait[t] = clamped;
                 total += clamped;
             }
+            StressedCount = 0;
+            StressMood = 0f;
+            if (HomeStress != null)
+            {
+                int stressed = 0;
+                foreach (var r in _residents)
+                    if (StressAt(r, r.Home) > 0f)
+                        stressed++;
+                StressedCount = Math.Max(0, stressed - StressExempt);
+                StressMood = -Math.Min(StressedCount * StressMoodPerResident, StressMoodMax);
+                total += StressMood;
+            }
             MoodTotal = total;
         }
 
         // ---------------- 새 주민 ----------------
 
+        /// <summary>
+        /// 연구 화면 ⑩-5 이민선 예보: 이 명단의 난수가 복사할 수 있는 것이면 (시뮬레이션이 만든 난수 · 설정의 <c>ResidentRng</c>) 그 난수. null = 미리 굴릴 수 없음
+        /// (밸런스 봇처럼 설정이 난수 함수만 준 판 — 예보는 승객 수까지).
+        /// </summary>
+        internal CopyableRandom RandomSource;
+        private CopyableRandom _previewRng;
+        private Func<float> _previewRandom01;
+        private readonly HashSet<string> _previewNames = new HashSet<string>();
+
+        /// <summary>새 주민의 특성을 미리 굴릴 수 있는지 (<see cref="PreviewArrivals"/>).</summary>
+        public bool CanPreview => RandomSource != null;
+
+        /// <summary>
+        /// 연구 화면 ⑩-5 이민선 예보 (정시 운행): 다음에 새로 올 주민 count명의 특성을 지금 난수 상태의 <b>복사본</b>으로 미리 굴림 — 새 주민을 만들 때와 같은 순서로
+        /// 뽑음 (특성 → 둘째 특성 → 이름 고르기까지 — 이름은 버리지만 뽑는 수가 같아야 뒤 사람도 맞음). 명단 · 난수 · 쓴 이름 목록은 하나도 바꾸지 않아
+        /// 예보를 켜든 끄든 결과가 같음 (⑩-2 사고 예고와 같은 방식). result[i] = i번째 새 주민의 특성 (목록을 다시 씀, 모자라면 늘림).
+        /// "지금 그대로면": 그 전에 자연 증가로 주민이 늘거나 (같은 난수를 먼저 씀) 정책 (불평꾼 무게)이 바뀌면 달라짐, 귀환 허가로 떠났던 주민이 대신 오는 자리는 모름.
+        /// 미리 굴릴 수 없으면 (<see cref="CanPreview"/>) false.
+        /// </summary>
+        public bool PreviewArrivals(int count, List<List<ResidentTrait>> result)
+        {
+            if (RandomSource == null || result == null)
+                return false;
+            if (_previewRng == null)
+            {
+                _previewRng = new CopyableRandom(0);
+                _previewRandom01 = () => (float)_previewRng.NextDouble();
+            }
+            _previewRng.CopyFrom(RandomSource);
+            _previewNames.Clear();
+            int nextId = _nextId;
+            for (int i = 0; i < count; i++)
+            {
+                while (result.Count <= i)
+                    result.Add(new List<ResidentTrait>(2));
+                var traits = result[i];
+                traits.Clear();
+                RollTraits(_previewRandom01, traits);
+                nextId++; // CreateResident와 같이 번호를 먼저 올린 뒤 이름 (이름이 모자라면 번호를 붙임)
+                string name = RollName(_previewRandom01, nextId, preview: true, out bool record);
+                if (record)
+                    _previewNames.Add(name);
+            }
+            _previewNames.Clear();
+            return true;
+        }
+
         private Resident CreateResident()
         {
             var traits = new List<ResidentTrait>(2);
-            var first = PickTrait(traits);
+            RollTraits(_random01, traits);
+            return new Resident(_nextId++, PickName(), traits); // 번호 먼저 (_nextId++) → 이름 (PickName이 올린 번호를 씀) — 순서 그대로
+        }
+
+        /// <summary>특성 하나 + 확률로 둘째 (뽑는 순서 = 첫 특성 → 둘째 여부 → 둘째 특성). random01 = 명단 난수 또는 예보의 복사본.</summary>
+        private void RollTraits(Func<float> random01, List<ResidentTrait> traits)
+        {
+            var first = PickTrait(traits, random01);
             if (first != null)
             {
                 traits.Add(first.Trait);
-                if (_random01() < _config.SecondTraitChance)
+                if (random01() < _config.SecondTraitChance)
                 {
-                    var second = PickTrait(traits);
+                    var second = PickTrait(traits, random01);
                     if (second != null)
                         traits.Add(second.Trait);
                 }
             }
-            return new Resident(_nextId++, PickName(), traits);
         }
 
-        private TraitDefinition PickTrait(List<ResidentTrait> already)
+        private Resident FromTemplate(ResidentTemplate t)
+        {
+            _usedNames.Add(t.Name);
+            return new Resident(_nextId++, t.Name, t.Traits ?? new List<ResidentTrait>());
+        }
+
+        private TraitDefinition PickTrait(List<ResidentTrait> already, Func<float> random01)
         {
             _pool.Clear();
             float total = 0f;
             foreach (var t in _config.Traits)
             {
-                if (t == null || t.Weight <= 0f || already.Contains(t.Trait) || Conflicts(t, already))
+                if (t == null || WeightOf(t) <= 0f || already.Contains(t.Trait) || Conflicts(t, already))
                     continue;
                 _pool.Add(t);
-                total += t.Weight;
+                total += WeightOf(t);
             }
             if (_pool.Count == 0)
                 return null;
-            float roll = _random01() * total;
+            float roll = random01() * total;
             foreach (var t in _pool)
             {
-                if (roll < t.Weight)
+                float w = WeightOf(t);
+                if (roll < w)
                     return t;
-                roll -= t.Weight;
+                roll -= w;
             }
             return _pool[_pool.Count - 1];
+        }
+
+        /// <summary>특성 가중치 × 정책 배율 (배율이 없거나 1이면 원래 값 — 기존 결과 그대로).</summary>
+        private float WeightOf(TraitDefinition t)
+        {
+            if (TraitWeightScale == null)
+                return t.Weight;
+            float scale = TraitWeightScale(t.Trait);
+            return scale == 1f ? t.Weight : t.Weight * Math.Max(0f, scale);
         }
 
         private bool Conflicts(TraitDefinition t, List<ResidentTrait> already)
@@ -681,25 +975,40 @@ namespace SpaceStation.Simulation
 
         private string PickName()
         {
+            string name = RollName(_random01, _nextId, preview: false, out bool record);
+            if (record)
+                _usedNames.Add(name);
+            return name;
+        }
+
+        /// <summary>
+        /// 이름 고르기 (뽑는 수 = 겹치지 않을 때까지 최대 8번). id = 이름이 모자랄 때 붙이는 번호. preview = 예보의 복사본 (이번 예보에서 앞사람이 고른 이름도 쓴 것으로).
+        /// record = 쓴 이름 목록에 넣을 이름인지 (이름 목록이 비어 "주민 N"이면 넣지 않음 — 옛 코드 그대로).
+        /// </summary>
+        private string RollName(Func<float> random01, int id, bool preview, out bool record)
+        {
             var given = _config.GivenNames;
             var sur = _config.Surnames;
+            record = false;
             if (given.Count == 0)
-                return $"주민 {_nextId}";
+                return $"주민 {id}";
             string name = null;
             for (int attempt = 0; attempt < 8; attempt++)
             {
                 // 성 목록이 비면 이름만 (11-11d 동물 주민: "두부" + 직함은 표시할 때)
-                name = sur.Count == 0 ? given[Index(given.Count)] : $"{given[Index(given.Count)]} {sur[Index(sur.Count)]}";
-                if (!_usedNames.Contains(name))
+                name = sur.Count == 0 ? given[Index(given.Count, random01)] : $"{given[Index(given.Count, random01)]} {sur[Index(sur.Count, random01)]}";
+                if (!NameTaken(name, preview))
                     break;
             }
-            if (_usedNames.Contains(name))
-                name += $" {_nextId}";
-            _usedNames.Add(name);
+            if (NameTaken(name, preview))
+                name += $" {id}";
+            record = true;
             return name;
         }
 
-        private int Index(int count) => Math.Min(count - 1, (int)(_random01() * count));
+        private bool NameTaken(string name, bool preview) => _usedNames.Contains(name) || (preview && _previewNames.Contains(name));
+
+        private static int Index(int count, Func<float> random01) => Math.Min(count - 1, (int)(random01() * count));
 
         // ---------------- 세이브 ----------------
 

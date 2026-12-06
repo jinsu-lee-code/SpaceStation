@@ -14,10 +14,19 @@ namespace SpaceStation.Data
         Industry,
         /// <summary>실드·포탑 예정 (모듈이 없으면 탭 숨김)</summary>
         Defense,
+        // 12-12 자유 건설 (사용자 결정 2026-11-29 — 진화 모듈을 건설 메뉴에 바로): 진화 모듈 탭 (에셋에는 쓰지 않음 — 탭 계산만, BuildCategories.TabOf)
+        EvolvedPower,
+        EvolvedLife,
+        EvolvedIndustry,
+        EvolvedDefense,
     }
 
     public static class ModuleCategoryExtensions
     {
+        /// <summary>12-12 같은 분류의 진화 탭 (생산 → 진화 생산 …). 이미 진화 탭이면 그대로.</summary>
+        public static ModuleCategory Evolved(this ModuleCategory category)
+            => category <= ModuleCategory.Defense ? ModuleCategory.EvolvedPower + (int)category : category;
+
         public static string DisplayName(this ModuleCategory category)
         {
             switch (category)
@@ -26,6 +35,10 @@ namespace SpaceStation.Data
                 case ModuleCategory.Life: return "생활";
                 case ModuleCategory.Industry: return "산업";
                 case ModuleCategory.Defense: return "방어";
+                case ModuleCategory.EvolvedPower: return "진화 생산";
+                case ModuleCategory.EvolvedLife: return "진화 생활";
+                case ModuleCategory.EvolvedIndustry: return "진화 산업";
+                case ModuleCategory.EvolvedDefense: return "진화 방어";
                 default: return category.ToString();
             }
         }

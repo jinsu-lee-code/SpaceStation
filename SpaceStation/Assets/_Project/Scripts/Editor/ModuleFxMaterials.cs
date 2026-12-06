@@ -43,7 +43,7 @@ namespace SpaceStation.Editor
                 case "FarmGlass": return Glass("M_FarmGlass", new Color(0.62f, 1f, 0.84f, 0.03f), Color.black, 0.92f, 0.7f);
                 case "EvoGlass": return Glass("M_EvoGlass", new Color(0.82f, 0.86f, 1f, 0.015f), Color.black, 0.92f, 0.6f); // 진화 모듈 공통 유리 (흰 패널 · 유리 = 고급 재질, 사용자 결정 2026-10-22)
                 case "FarmGrow": return Emissive("M_FarmGrow", new Color(0.35f, 0.9f, 0.4f, 1f), new Color(0.5f, 2.6f, 0.7f, 1f));
-                case "FusionPlasma": return Emissive("M_FusionPlasma", new Color(0.3f, 0.75f, 1f, 1f), new Color(0.3f, 1.3f, 3.0f, 1f));
+                case "FusionPlasma": return PlasmaOpaque("M_FusionPlasma", new Color(0.6f, 1.5f, 3f, 1f), new Color(0.15f, 0.45f, 1.7f, 1f));   // 기본 핵융합로 (사용자 2026-11-02 "내부에 노이즈 — 제대로 된 플라즈마")
                 case "RefineryGlow": return Emissive("M_RefineryGlow", new Color(0.9f, 0.22f, 0.03f, 1f), new Color(1.9f, 0.26f, 0.02f, 1f)); // 초록 성분이 크면 톤매핑 뒤 노랗게 보임
                 case "ControlLamp": return Emissive("M_ControlLamp", new Color(1f, 0.55f, 0.08f, 1f), new Color(2.0f, 0.6f, 0.04f, 1f)); // 8-3 경광등·상황창
                 case "FuelCellGlow": return Emissive("M_FuelCellGlow", new Color(0.2f, 0.9f, 0.8f, 1f), new Color(0.15f, 1.5f, 1.35f, 1f)); // 8-5 연료전지 (보조 발전 중에만 켜짐)
@@ -87,17 +87,17 @@ namespace SpaceStation.Editor
                 // 2단계 후속 (사용자 2026-10-27): 모델마다 다른 재질은 StationArtBuilder.FxOverrides가 슬롯에 연결
                 case "PlasmaBlue": return Plasma("M_PlasmaBlue", new Color(0.9f, 1.6f, 2.6f, 1f), new Color(0.35f, 0.45f, 1.8f, 1f));   // 융합 발전소 (파랑)
                 case "PlasmaViolet": return Plasma("M_PlasmaViolet", new Color(1.7f, 1.1f, 2.6f, 1f), new Color(0.9f, 0.3f, 1.8f, 1f)); // 융합 플랜트 (보라)
-                case "AuroraCurtainGreen": return AuroraCurtain("M_AuroraCurtainGreen", new Color(0.4f, 1.4f, 0.8f, 1f), new Color(0.25f, 0.8f, 0.75f, 1f), 0.33f);
-                case "AuroraCurtainViolet": return AuroraCurtain("M_AuroraCurtainViolet", new Color(0.45f, 0.75f, 1.3f, 1f), new Color(0.7f, 0.3f, 1.2f, 1f), 0.43f);
-                // 궤도 방어망 긴 커튼 (UV 모드, 3 · 4단계 반영 ② 2026-10-29): 초록 = 커튼 전체, 보라 = 위쪽 65% 겹 (Blender og_final _curtain_sheet)
-                case "AuroraCurtainGreenUV": return AuroraCurtainUV("M_AuroraCurtainGreenUV", new Color(0.4f, 1.4f, 0.8f, 1f), new Color(0.25f, 0.8f, 0.75f, 1f), 0f);
-                case "AuroraCurtainVioletUV": return AuroraCurtainUV("M_AuroraCurtainVioletUV", new Color(0.45f, 0.75f, 1.3f, 1f), new Color(0.7f, 0.3f, 1.2f, 1f), 0.35f);
-                case "LightShaft": return CustomShader("M_LightShaft", "SpaceStation/LightShaft", new Color(1.5f, 1.3f, 0.85f, 1f));    // 궤도 미러 빛기둥 (LightBeamFx)
+                case "AuroraCurtain": return AuroraCurtain();                                            // 실드 돔 · 궤도 방어망 오로라 커튼 (AuroraFx, 사용자 2026-11-02 슬라이더)
+                case "MilkyRiver": return MilkyRiver();                                                  // 방사선 차폐벽 은하수 강 (사용자 2026-11-02)
+                case "LightShaft": return CustomShader("M_LightShaft", "SpaceStation/LightShaft", new Color(1.5f, 1.3f, 0.85f, 1f));    // 궤도 미러 빛기둥 (LightBeamFx — 바깥 모듈 · 내부 템플릿)
                 case "Hidden": return Glow("M_Hidden", Color.clear);                                                                // 모델 연출을 코드 연출로 바꿀 때 슬롯을 비움
                 case "Ripple": return Ripple();                                                                                     // 후룸 큰 낙하 물결 고리 (FlumeRideFx, 수평 입자)
                 // 진화 3단계 (진주 · 금 몸체 · 살아 있는 행성 정원 + 빛과 수정, 2026-10-27) · 4단계 (우주 · 별빛, 2026-10-28) — 값은 Blender evo_builder
                 //   (s3_fx_mats · glow_mat · RAINBOW)와 맞춤. 물 · 떨어지는 물 · 구름 · 빗줄기 · 무지개 · 수정은 몸체 텍스처에 굽지 않은 따로 재질 (사용자 2026-10-27)
                 case "FluorGold": return Fluorescent("M_FluorGold", new Color(1f, 0.8f, 0.42f));   // 금빛 등불 · 창 · 꽃가루 · 금빛 신경
+                case "SunCore": return Emissive("M_SunCore", new Color(1f, 0.86f, 0.6f, 1f) * 0.5f, new Color(3.4f, 2.4f, 1.1f, 1f)); // 지구급 상징 항성 프리즘 꼭대기 작은 해 (형광 금빛 × 0.85는 블룸이 거의 없어 달처럼 보였음 — 2026-12-05)
+                case "SunHalo": return Additive("M_SunHalo", new Color(1f, 0.7f, 0.34f, 0.62f));                          // 해 빛무리 (SunHaloFx — 화면을 향하는 부드러운 점)
+                case "SunRays": return AdditiveTexture("M_SunRays", new Color(1f, 0.84f, 0.52f, 0.5f), SunRaysTexture());   // 해 빛살 (SunHaloFx — 천천히 도는 코로나)
                 //   ④ (2026-10-29) 움직임: 수정 = 도는 빛에 무지개빛 반짝, 물 = 잔물결 · 윤슬, 폭포 = 흘러내리는 물줄기, 무지개 = 빛 물결, 비 = 떨어지는 물방울
                 case "Prism": return GlassMotion(Glass("M_Prism", new Color(0.86f, 0.96f, 1f, 0.22f), new Color(0.12f, 0.16f, 0.22f), 0.96f, 0.9f), "_GLINT", "_Glint"); // 수정 · 프리즘 (맑고 은은히 빛남)
                 case "Rainbow0": case "Rainbow1": case "Rainbow2": case "Rainbow3": case "Rainbow4": case "Rainbow5": case "Rainbow6":
@@ -349,34 +349,30 @@ namespace SpaceStation.Editor
             return m;
         }
 
-        /// <summary>실드 돔 오로라 커튼 (SpaceStation/AuroraCurtain): 등대(모델 0.4, 0.6) 둘레로 일렁이고 아랫단이 밝고 위로 옅어짐. 커튼 아래 높이 = baseY.</summary>
-        private static Material AuroraCurtain(string name, Color low, Color high, float baseY)
+        /// <summary>같은 플라즈마를 불투명으로: 뒤가 비치면 안 되는 자리 (기본 핵융합로 관찰창).</summary>
+        private static Material PlasmaOpaque(string name, Color core, Color edge)
         {
-            var m = Load(name, UnityEngine.Shader.Find("SpaceStation/AuroraCurtain"));
-            m.SetColor("_BaseColor", Color.white);
-            m.SetColor("_LowColor", low);
-            m.SetColor("_HighColor", high);
-            m.SetVector("_Center", new Vector4(0.4f, 0f, 0.6f, 0f));
-            m.SetFloat("_BaseY", baseY);
-            m.SetFloat("_Height", 0.36f);
+            var m = Plasma(name, core, edge);
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.Zero);
+            m.SetFloat("_ZWrite", 1f);
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>오로라 커튼 (SpaceStation/AuroraCurtain, AuroraFx 띠 메시): 값은 셰이더 기본값 — 사용자가 재질 슬라이더로 맞추므로 이미 있는 재질은 그대로 둠.</summary>
+        private static Material AuroraCurtain()
+        {
+            var m = Load("M_AuroraCurtain", UnityEngine.Shader.Find("SpaceStation/AuroraCurtain"));
             m.enableInstancing = true;
             EditorUtility.SetDirty(m);
             return m;
         }
 
-        /// <summary>궤도 방어망 긴 커튼 (AuroraCurtain UV 모드): u = 길이, v = 아랫단 → 위, 커튼 면 수직 = 접선 × 위. vStart = 이 겹이 시작하는 v.</summary>
-        private static Material AuroraCurtainUV(string name, Color low, Color high, float vStart)
+        /// <summary>방사선 차폐벽 은하수 강 (SpaceStation/MilkyRiver): 값은 셰이더 기본값 — 사용자가 재질 슬라이더로 맞추므로 이미 있는 재질은 그대로 둠.</summary>
+        private static Material MilkyRiver()
         {
-            var m = Load(name, UnityEngine.Shader.Find("SpaceStation/AuroraCurtain"));
-            m.SetColor("_BaseColor", Color.white);
-            m.SetColor("_LowColor", low);
-            m.SetColor("_HighColor", high);
-            m.SetFloat("_UVMode", 1f);
-            m.EnableKeyword("_UVMODE");
-            m.SetFloat("_Length", 2.5f);
-            m.SetFloat("_VStart", vStart);
-            m.SetFloat("_Sway", 0.035f);
-            m.SetFloat("_Intensity", 0.48f); // 초록 · 보라 두 겹이 겹치는 띠가 하얗게 날지 않게 실드 돔(0.6)보다 옅게
+            var m = Load("M_MilkyRiver", UnityEngine.Shader.Find("SpaceStation/MilkyRiver"));
             m.enableInstancing = true;
             EditorUtility.SetDirty(m);
             return m;
@@ -611,6 +607,52 @@ namespace SpaceStation.Editor
                     float dx = (x + 0.5f) / size * 2f - 1f, dy = (y + 0.5f) / size * 2f - 1f;
                     float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
                     a = a * a * (3f - 2f * a); // 부드러운 가장자리
+                    t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            t.Apply();
+            System.IO.File.WriteAllBytes(path, t.EncodeToPNG());
+            Object.DestroyImmediate(t);
+            AssetDatabase.ImportAsset(path);
+            if (AssetImporter.GetAtPath(path) is TextureImporter ti)
+            {
+                ti.alphaIsTransparency = true;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.mipmapEnabled = true;
+                ti.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static Material AdditiveTexture(string name, Color hdr, Texture2D texture)
+        {
+            var m = Additive(name, hdr);
+            m.SetTexture("_BaseMap", texture);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>해 빛살 텍스처 (SunHaloFx): 가운데 밝은 원 + 긴 빛살 여섯 · 짧은 빛살 여섯이 번갈아, 끝으로 갈수록 흐려짐. 없으면 만든다.</summary>
+        private static Texture2D SunRaysTexture()
+        {
+            string path = $"{Folder}/T_SunRays.png";
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (tex != null)
+                return tex;
+            const int size = 256;
+            var t = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x + 0.5f) / size * 2f - 1f, dy = (y + 0.5f) / size * 2f - 1f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy), th = Mathf.Atan2(dy, dx);
+                    float longRay = Mathf.Pow(Mathf.Abs(Mathf.Cos(th * 3f)), 18f);                    // 여섯 갈래
+                    float shortRay = Mathf.Pow(Mathf.Abs(Mathf.Cos(th * 3f + Mathf.PI / 2f)), 24f);   // 사이 여섯 갈래
+                    float reachL = Mathf.Clamp01(1f - r), reachS = Mathf.Clamp01(1f - r / 0.62f);
+                    float rays = longRay * reachL * reachL + 0.7f * shortRay * reachS * reachS;
+                    float core = Mathf.Clamp01(1f - r / 0.36f); core = core * core * (3f - 2f * core);
+                    float a = Mathf.Clamp01(rays * Mathf.Clamp01(r / 0.12f) + 0.35f * core);
                     t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
                 }
             }

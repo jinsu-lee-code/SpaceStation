@@ -36,6 +36,16 @@ namespace SpaceStation.Editor.Balance
         [SerializeField] private InteriorBonusConfig _interiorBonus;
         [Tooltip("13-7 타이쿤판 등급 중간 단계 (비우면 없음)")]
         [SerializeField] private MidGradeConfig _midGrade;
+        [Tooltip("CONNECT_1121 1번 타이쿤판 광맥 (비우면 없음)")]
+        [SerializeField] private OreVeinConfig _oreVeins;
+        [Tooltip("CONNECT_1121 A10 · A11 타이쿤판 열 온기 · 과부하 (비우면 예전 열)")]
+        [SerializeField] private HeatPowerConfig _heatPower;
+        [Tooltip("CONNECT_1121 7번 ② 비리 · 파업 연결 (비우면 없음 — 봇 판은 파업 연결만)")]
+        [SerializeField] private CorruptionConfig _corruption;
+        [Tooltip("CONNECT_1121 7번 ③ 대륙급 공급 사슬 (비우면 없음)")]
+        [SerializeField] private SupplyChainConfig _supplyChain;
+        [Tooltip("CONNECT_1121 7번 ④ 지구급 상징 모듈 (비우면 없음)")]
+        [SerializeField] private SymbolConfig _symbol;
         [SerializeField] private float _durationMinutes = 30f;
 
         /// <summary>Phase 10 비교 측정용: true면 기본 에셋 실행에서도 주민 특성을 끈다.</summary>
@@ -238,6 +248,11 @@ namespace SpaceStation.Editor.Balance
                 GrowthThreat = _growthThreat,
                 InteriorBonus = _interiorBonus,
                 MidGrade = _midGrade,
+                OreVeins = _oreVeins,
+                HeatPower = _heatPower,
+                Corruption = _corruption,
+                SupplyChain = _supplyChain,
+                Symbol = _symbol,
                 Residents = DisableResidents ? null : _residents,
                 DurationSeconds = _durationMinutes * 60f,
                 Runs = Mathf.Max(1, _runs),
@@ -316,6 +331,48 @@ namespace SpaceStation.Editor.Balance
             return BalanceJob.Start(s, $"구간 측정: {s.Grades.Grades[startGrade].DisplayName} → 다음 등급 (상한 {capMinutes:0}분, {starts.Count}개)");
         }
 
+        /// <summary>
+        /// X1 ⑥ 외부 위협 측정 (백그라운드, 2026-12-02): 늦은 세이브 (기본 = 수동 저장 3, 대륙급 · 지구급 바로 앞)에서 시드마다 이어 돌림 —
+        /// 다음 등급에서 멈추지 않고 <paramref name="minutes"/>분, 방문 세력 · 함대 습격 켬 (해금 선택은 함대 습격 칸 먼저).
+        /// 봇은 방문 선택을 하지 않아 '경계' · 비장의 카드도 안 씀 = 포탑만으로 막는 최악 쪽 기준. 같은 세이브 · 다른 시드 = 난수만 다름.
+        /// </summary>
+        public static BalanceJob StartRaidFromSave(string slot = "slot3", float minutes = 90f, int runs = 12, int baseSeed = 1)
+        {
+            var s = RaidSettingsFromSave(slot, minutes, runs, baseSeed);
+            return BalanceJob.Start(s, $"외부 위협: {slot} ({s.Starts[0].GradeName})에서 {minutes:0}분 × {runs}판"
+                                       + (BalanceBot.ManageHeat ? "" : " · 봇 열 관리 끔")
+                                       + (BalanceBot.UseGunner ? " · 봇 포수석" : ""));
+        }
+
+        /// <summary><see cref="StartRaidFromSave"/>의 설정 (세이브는 읽기만 — 판마다 따로 복사). 열 추적 (<see cref="BalanceHeatTrace"/>)도 같은 설정.</summary>
+        public static BalanceRunSettings RaidSettingsFromSave(string slot, float minutes, int runs, int baseSeed)
+        {
+            if (SpaceStation.Save.SaveService.TryRead(slot, out var file) != SpaceStation.Save.SaveSlotStatus.Ok || file?.Station == null)
+                throw new InvalidOperationException($"{slot} 세이브를 읽을 수 없습니다");
+            var s = DefaultSettings(minutes, runs, baseSeed);
+            s.Contact = AssetDatabase.LoadAssetAtPath<ContactConfig>("Assets/_Project/Data/Contact/ContactConfig.asset");
+            if (s.Contact == null)
+                throw new InvalidOperationException("ContactConfig 에셋이 없습니다");
+            s.PreferFleetRaid = true;
+            s.ContinueFromStart = true;
+            s.SampleInterval = 60f;
+            string json = JsonUtility.ToJson(file.Station);
+            int grade = Mathf.Max(0, file.Station.HighestGrade);
+            var starts = new List<BalanceStartState>();
+            for (int i = 0; i < runs; i++)
+            {
+                starts.Add(new BalanceStartState
+                {
+                    Seed = baseSeed + i,
+                    Grade = grade,
+                    GradeName = s.Grades.Grades[Mathf.Min(grade, s.Grades.Grades.Count - 1)].DisplayName,
+                    Station = JsonUtility.FromJson<SpaceStation.Simulation.StationState>(json), // 판마다 따로 (복원이 손대도 다른 판에 안 번짐)
+                });
+            }
+            s.Starts = starts;
+            return s;
+        }
+
         /// <summary>긴 세션 (백그라운드): 처음부터 마지막 등급(지구급)까지, 최대 <paramref name="maxMinutes"/>분. 시드 수는 줄여서 (D1).</summary>
         public static BalanceJob StartLongSession(float maxMinutes = 300f, int runs = 3, int baseSeed = 1)
         {
@@ -323,6 +380,21 @@ namespace SpaceStation.Editor.Balance
             s.StopAtGrade = s.Grades.Grades.Count - 1;
             s.SampleInterval = 60f;
             return BalanceJob.Start(s, $"긴 세션 (최대 {maxMinutes:0}분 × {runs}판)");
+        }
+
+        /// <summary>
+        /// 제자리 봇 (CONNECT_1121 0번 기준선, 사용자 결정 2026-11-26, 백그라운드): 등급마다 <paramref name="seedsPerGrade"/>판씩 처음부터 플레이하다
+        /// 그 등급에 오르면 칸 수를 고정하고 <paramref name="holdMinutes"/>분 — "넓히지 않아도 사는가". 기본 = 소형 · 중형 · 대형 · 도시급 × 3판.
+        /// 봇 성향은 끔 (판 차이 = 사건만). <paramref name="reachCapMinutes"/> = 그 등급에 오르기까지의 상한.
+        /// </summary>
+        public static BalanceJob StartHold(int[] grades = null, int seedsPerGrade = 3, float holdMinutes = 120f, float reachCapMinutes = 180f, int baseSeed = 1)
+        {
+            var s = DefaultSettings(reachCapMinutes, seedsPerGrade, baseSeed);
+            s.HoldGrades = grades ?? new[] { 1, 2, 3, 4 };
+            s.HoldSeconds = holdMinutes * 60f;
+            s.NeutralPersona = true;
+            s.SampleInterval = 60f;
+            return BalanceJob.Start(s, $"제자리 봇 ({s.HoldGrades.Length}등급 × {seedsPerGrade}판, 멈춘 뒤 {holdMinutes:0}분)");
         }
 
         /// <summary>일반 측정을 백그라운드로 (창의 "백그라운드로 실행").</summary>
@@ -375,6 +447,16 @@ namespace SpaceStation.Editor.Balance
                 _interiorBonus = AssetDatabase.LoadAssetAtPath<InteriorBonusConfig>($"{DataRoot}/Tycoon/InteriorBonusConfig.asset"); // 13-6 (없으면 null)
             if (overwrite || _midGrade == null)
                 _midGrade = AssetDatabase.LoadAssetAtPath<MidGradeConfig>($"{DataRoot}/Tycoon/MidGradeConfig.asset"); // 13-7 (없으면 null)
+            if (overwrite || _oreVeins == null)
+                _oreVeins = AssetDatabase.LoadAssetAtPath<OreVeinConfig>($"{DataRoot}/Tycoon/OreVeinConfig.asset"); // CONNECT 1번 광맥 (없으면 null)
+            if (overwrite || _heatPower == null)
+                _heatPower = AssetDatabase.LoadAssetAtPath<HeatPowerConfig>($"{DataRoot}/Tycoon/HeatPowerConfig.asset"); // CONNECT A10 · A11 (없으면 null)
+            if (overwrite || _corruption == null)
+                _corruption = AssetDatabase.LoadAssetAtPath<CorruptionConfig>($"{DataRoot}/Tycoon/CorruptionConfig.asset"); // CONNECT 7번 ② (없으면 null)
+            if (overwrite || _supplyChain == null)
+                _supplyChain = AssetDatabase.LoadAssetAtPath<SupplyChainConfig>($"{DataRoot}/Tycoon/SupplyChainConfig.asset"); // CONNECT 7번 ③ (없으면 null)
+            if (overwrite || _symbol == null)
+                _symbol = AssetDatabase.LoadAssetAtPath<SymbolConfig>($"{DataRoot}/Tycoon/SymbolConfig.asset"); // CONNECT 7번 ④ (없으면 null)
             if (overwrite || _buildable.Count == 0)
             {
                 _buildable.Clear();

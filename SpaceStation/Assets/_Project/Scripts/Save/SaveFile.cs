@@ -34,6 +34,10 @@ namespace SpaceStation.Save
         public string Mode;
         /// <summary>13-7d 진행 표시 (<see cref="StationSimulation.ProgressLabel"/> — 캠페인 = "3장 · 무리 합류"). 비면 등급 이름을 씀.</summary>
         public string Progress;
+        /// <summary>12-12 자유 건설 판 (예전 저장 = false).</summary>
+        public bool Sandbox;
+        /// <summary>12-12 자유 건설 위기 세기 (<see cref="SpaceStation.Data.SandboxCrisis"/> 숫자).</summary>
+        public int SandboxCrisis;
 
         public DateTime SavedAt => new DateTime(SavedAtTicks, DateTimeKind.Local);
         /// <summary>이어하기 · 저장 목록 · 로딩 화면 머리말: 진행 표시가 있으면 그것, 없으면 등급 이름.</summary>

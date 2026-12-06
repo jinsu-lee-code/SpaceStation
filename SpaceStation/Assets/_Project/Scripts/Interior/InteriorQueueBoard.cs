@@ -17,6 +17,9 @@ namespace SpaceStation.Interior
     /// - 통로는 한 번에 한 명: 걷는 민원인이 없을 때만 다음 사람이 움직임 (볼일 끝난 사람 돌려보내기 → 창구 호출 → 번호표 뽑기 순).
     ///   여럿이 같은 통로를 오가면 서로 겹쳐 지나갔음 (2026-10-20 플레이 검수)
     /// 바뀐 번호는 1.5초 밝기 깜빡임 (색약), 실제 시간(unscaled). 모듈이 꺼지면 "---".
+    /// 틀 (<see cref="_frameYaw"/>, 진화 보안청 2026-10-31): 창구 · 의자 · 통로 값(직원 의자 · 창구 앞 · 발권기 앞 · 통로 · 꺾는 곳 · 민원인 통로)은
+    /// 프리팹 로컬을 y축으로 −틀 각만큼 돌린 좌표 — 창구 줄이 x축과 나란한 방(보안청 = 90°)도 같은 길 규칙(통로 z · 줄 기둥 앞 x)을 씀.
+    /// 번호판 · 발권기 글자 칸(<see cref="Panel"/>)은 늘 프리팹 로컬. 행정 관제소 = 0 (그대로).
     /// </summary>
     public sealed class InteriorQueueBoard : InteriorRoomDisplay, InteriorSpots.IFloorKeepClear
     {
@@ -40,9 +43,9 @@ namespace SpaceStation.Interior
         public struct Window
         {
             public Panel Board;
-            [Tooltip("직원 의자 (여기 앉은 주민 = 직원)")]
+            [Tooltip("직원 의자 (여기 앉은 주민 = 직원, 틀 좌표)")]
             public Vector3 StaffSeat;
-            [Tooltip("민원인이 서는 곳 (x, y, z) · 보는 방향(도)")]
+            [Tooltip("민원인이 서는 곳 (x, y, z) · 보는 방향(도), 틀 좌표")]
             public Vector4 Counter;
         }
 
@@ -65,6 +68,10 @@ namespace SpaceStation.Interior
         [Tooltip("민원인이 오가는 통로 (프리팹 로컬 x0, z0, x1, z1) — 보급 상자 · 부탁 물건을 두지 않음")]
         [SerializeField] private Vector4[] _lanes = Array.Empty<Vector4>();
         [SerializeField] private float _laneHalfWidth = 0.35f;
+        [Tooltip("창구 · 통로 값의 틀 (도, 프리팹 로컬 y축) — 틀 좌표 = 프리팹 로컬을 −이 각만큼 돌린 것. 번호판 · 발권기 글자 칸은 프리팹 로컬 그대로")]
+        [SerializeField] private float _frameYaw;
+        [Tooltip("민원인 구역 (틀 좌표 x, z) — 비면 방 안 쉬는 주민 모두, 있으면 이 안 의자에 앉은 주민만 민원인 (넓은 방에서 다른 구역 주민은 그대로 돌아다님)")]
+        [SerializeField] private Rect _visitorArea;
 
         private sealed class Visitor
         {
@@ -85,6 +92,7 @@ namespace SpaceStation.Interior
         private float[] _windowSince;  // 지금 손님을 부른 때
         private float _machineSince;
         private float _laneBusyUntil;
+        private int _nextWindow;
         private readonly List<Visitor> _visitors = new List<Visitor>();
         private readonly List<ResidentFigure> _figures = new List<ResidentFigure>();
         private readonly List<Vector3> _route = new List<Vector3>();
@@ -113,13 +121,35 @@ namespace SpaceStation.Interior
             _laneHalfWidth = halfWidth;
         }
 
+        /// <summary>창구 · 통로 값의 틀 (도) — 창구 줄이 x축과 나란한 방 (진화 보안청 = 90°).</summary>
+        public void ConfigureFrame(float yaw) => _frameYaw = yaw;
+
+        /// <summary>민원인 구역 (틀 좌표 x, z) — 이 안 의자에 앉은 주민만 민원인 (치안 본부 = 광장 벤치, 청사 안 주민은 그대로 돌아다님).</summary>
+        public void ConfigureVisitorArea(Rect area) => _visitorArea = area;
+
+        private bool InVisitorArea(ResidentWander w)
+        {
+            if (_visitorArea.width <= 0f)
+                return true;
+            var p = ToFrame(w.transform.position);
+            return w.Seated && _visitorArea.Contains(new Vector2(p.x, p.z));
+        }
+
+        private Quaternion Frame => Quaternion.Euler(0f, _frameYaw, 0f);
+
+        /// <summary>월드 점 → 틀 좌표.</summary>
+        private Vector3 ToFrame(Vector3 world) => Quaternion.Inverse(Frame) * transform.InverseTransformPoint(world);
+
+        /// <summary>틀 좌표 → 월드 점.</summary>
+        private Vector3 FromFrame(Vector3 local) => transform.TransformPoint(Frame * local);
+
         private void OnEnable() => InteriorSpots.KeepClear(transform.parent, this);
 
         private void OnDisable() => InteriorSpots.KeepClear(transform.parent, null);
 
         public bool Blocks(Vector3 world, float radius)
         {
-            var p = transform.InverseTransformPoint(world);
+            var p = ToFrame(world);
             var q = new Vector2(p.x, p.z);
             foreach (var l in _lanes)
             {
@@ -180,7 +210,7 @@ namespace SpaceStation.Interior
             {
                 if (f == null || f.GetComponent<ResidentWander>() != null)
                     continue;
-                var local = transform.InverseTransformPoint(f.transform.position);
+                var local = ToFrame(f.transform.position);
                 for (int i = 0; i < _windows.Length; i++)
                 {
                     var d = local - _windows[i].StaffSeat;
@@ -202,7 +232,7 @@ namespace SpaceStation.Interior
             foreach (var f in _figures)
             {
                 var w = f != null ? f.GetComponent<ResidentWander>() : null;
-                if (w == null || _visitors.Exists(x => x.Wander == w))
+                if (w == null || _visitors.Exists(x => x.Wander == w) || !InVisitorArea(w))
                     continue;
                 w.Hold = true;
                 var v = new Visitor { Wander = w, NextTicket = now + Range(3f, _restSeconds.y * 0.5f) };
@@ -236,10 +266,16 @@ namespace SpaceStation.Interior
                 // 통로는 한 번에 한 명 (여럿이 같은 통로를 오가면 서로 겹쳐 지나갔음 — 2026-10-20 플레이 검수):
                 // 걷는 사람이 없을 때만 볼일 끝난 사람을 돌려보냄 → 창구가 부름 → 번호표 뽑으러 감 순서로 한 명씩
                 bool moving = Moving() || TryEndStay(now);
-                for (int i = 0; i < _windows.Length && !moving; i++)
+                // 창구를 돌아가며 부름 (앞에서부터 찾으면 통로가 한 명씩이라 늘 첫 창구만 번호가 바뀌었음 — 치안 본부 2026-11-03 관찰)
+                for (int k = 0; k < _windows.Length && !moving; k++)
                 {
+                    int i = (_nextWindow + k) % _windows.Length;
                     if (_open[i] && _atWindow[i] == null && now >= _windowFree[i])
+                    {
                         moving = TryCall(i, now);
+                        if (moving)
+                            _nextWindow = i + 1;
+                    }
                 }
                 if (!moving && anyOpen)
                     TryTakeTicket(now);
@@ -286,7 +322,7 @@ namespace SpaceStation.Interior
                     continue;
                 BuildRoute(v.Wander, _ticketLaneZ, _ticketVia, _ticketStand, toCounter: false);
                 var visitor = v;
-                bool started = v.Wander.StartErrand(_route, _ticketStand.w + transform.eulerAngles.y, float.PositiveInfinity,
+                bool started = v.Wander.StartErrand(_route, _ticketStand.w + _frameYaw + transform.eulerAngles.y, float.PositiveInfinity,
                     onArrive: () => visitor.StayUntil = Time.unscaledTime + 1.4f,
                     onLeave: () =>
                     {
@@ -327,7 +363,7 @@ namespace SpaceStation.Interior
             BuildRoute(next.Wander, _aisleZ, new Vector3(_laneX, c.y, c.z), c, toCounter: true);
             var visitor = next;
             float serve = Range(_serveSeconds.x, _serveSeconds.y);
-            bool started = next.Wander.StartErrand(_route, c.w + transform.eulerAngles.y, float.PositiveInfinity,
+            bool started = next.Wander.StartErrand(_route, c.w + _frameYaw + transform.eulerAngles.y, float.PositiveInfinity,
                 onArrive: () => visitor.StayUntil = Time.unscaledTime + serve,
                 onLeave: () =>
                 {
@@ -349,6 +385,8 @@ namespace SpaceStation.Interior
             }
             _serving[window] = next.Ticket;
             _flash[window] = now + FlashSeconds;
+            if (PlayerInRoom)   // 번호 부름 "띵동" (그 창구 번호판 자리 3D — 4-4, 2026-11-26)
+                SpaceStation.Audio.AudioService.TryPlayAt(l => l.ObjQueueChime, transform.TransformPoint(_windows[window].Board.Center));
             next.Ticket = 0;
             next.Busy = true;
             _atWindow[window] = next;
@@ -356,12 +394,12 @@ namespace SpaceStation.Interior
             return true;
         }
 
-        /// <summary>의자 앞 → 통로(z = <paramref name="laneZ"/>) → (창구: 줄 기둥 앞 통로) → 꺾는 곳 → 목적지 (월드 점, <see cref="_route"/>).</summary>
+        /// <summary>의자 앞 → 통로(z = <paramref name="laneZ"/>) → (창구: 줄 기둥 앞 통로) → 꺾는 곳 → 목적지 (틀 좌표로 셈 → 월드 점, <see cref="_route"/>).</summary>
         private void BuildRoute(ResidentWander w, float laneZ, Vector3 via, Vector4 goal, bool toCounter)
         {
             _route.Clear();
-            var seat = transform.InverseTransformPoint(w.transform.position);
-            var forward = transform.InverseTransformDirection(w.transform.forward);
+            var seat = ToFrame(w.transform.position);
+            var forward = Quaternion.Inverse(Frame) * transform.InverseTransformDirection(w.transform.forward);
             var front = seat + forward * _seatFront;
             Add(new Vector3(front.x, goal.y, laneZ));
             if (toCounter)
@@ -372,7 +410,7 @@ namespace SpaceStation.Interior
 
         private void Add(Vector3 local)
         {
-            var p = transform.TransformPoint(local);
+            var p = FromFrame(local);
             if (_route.Count > 0)
             {
                 var d = p - _route[_route.Count - 1];

@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb62ba3c3de152d4ea51cf1d8227dae1, type: 3}
+  m_Name: LR_MaterialRecovery
+  m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.LinkedResearchData
+  _displayName: "\uC790\uC7AC \uD68C\uC218"
+  _category: 5
+  _requiredModule: {fileID: 11400000, guid: e2b8ffa3989673140b2f6903d9e8f7d7, type: 2}
+  _level:
+    StartCost: []
+    PowerDemand: 0
+    Duration: 1
+    Description: "\uC790\uC7AC \uC7AC\uC0DD \uD50C\uB79C\uD2B8\uAC00 \uCCA0\uAC70
+      \uC790\uC7AC\uB97C \uB418\uC0B4\uB824 \uCCA0\uAC70 \uD658\uAE09 +10%p (\uCD5C\uB300
+      90%) \xB7 \uC7AC\uAC74\uCD95 \uBE44\uC6A9 -10%p"
+    Modifiers:
+    - Stat: 42
+      Value: 0.1
+    - Stat: 43
+      Value: -0.1
+  _kind: 0
+  _experienceKey: 
+  _experienceCount: 1
+  _experienceText: 
+  _row: 0
+  _comingSoon: 0
+  _bracket: 2
+  _lineModules: []
+  _afterLinked: {fileID: 0}
+  _moduleCount: 1

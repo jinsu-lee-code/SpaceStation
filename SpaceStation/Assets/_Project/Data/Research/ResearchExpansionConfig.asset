@@ -57,4 +57,114 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 7855b13f9abdf4e4a8e4564cc9e41fee, type: 2}
   - {fileID: 11400000, guid: 5402d32c490c73146b91a7478785f64a, type: 2}
   - {fileID: 11400000, guid: 61cacbd92367c984db1a719d54739cde, type: 2}
+  - {fileID: 11400000, guid: 574aaf8d8d9a4a57bcfe038878c59327, type: 2}
+  - {fileID: 11400000, guid: 6d4b057f0d8142068039dbff96bd7314, type: 2}
+  - {fileID: 11400000, guid: b60c38205f3244a88aeeac2a34e4f9b6, type: 2}
+  - {fileID: 11400000, guid: 86eca36abaed41f0bae987fff14a2144, type: 2}
+  - {fileID: 11400000, guid: 8d7dffca0b624693b01f9ebeaaf6a2e5, type: 2}
+  - {fileID: 11400000, guid: 031f53d5510c40469855a6fadd034502, type: 2}
+  - {fileID: 11400000, guid: c3f1a7d25e8b4f6091a2b3c4d5e6f701, type: 2}
+  - {fileID: 11400000, guid: 1e72898506db4eaaaef59dce3320c1ac, type: 2}
+  - {fileID: 11400000, guid: a31a243c5a98400f9755b155a6f406ee, type: 2}
+  - {fileID: 11400000, guid: d15bea8eaf9b4d7eadbc8a7c3105e3b2, type: 2}
+  - {fileID: 11400000, guid: 85aac64f2c16454080a1dde50e976b34, type: 2}
+  - {fileID: 11400000, guid: a30c8d3264ca43fe844def792abd9ff9, type: 2}
+  - {fileID: 11400000, guid: 33d13c87233245329fda97e505aa9acc, type: 2}
+  - {fileID: 11400000, guid: 030fe62cdbe678942a3e76d299d9bb20, type: 2}
+  - {fileID: 11400000, guid: 7808b4a58f81cf248b1025a73dd967da, type: 2}
+  - {fileID: 11400000, guid: 8a7e5308980a07b45824e67d9dca8b15, type: 2}
+  - {fileID: 11400000, guid: cedcebc0c8e9ed24ab9025fa7831c4ec, type: 2}
+  - {fileID: 11400000, guid: 07c3f07b356b4a04a764f6bd4923acd2, type: 2}
+  - {fileID: 11400000, guid: 58cfba96d1144ec9a1b6fc358432ff46, type: 2}
+  - {fileID: 11400000, guid: afbea0a7adca4b6bb070c0fca9290552, type: 2}
+  _bridges:
+  - {fileID: 11400000, guid: a3c71387a6724ff4f9c8430d9c00bb94, type: 2}
+  - {fileID: 11400000, guid: 73fbbe1a2b0a3094386abb444edc7328, type: 2}
+  - {fileID: 11400000, guid: bf0cfd1aa3e5a054e8f6d1e36f222c38, type: 2}
+  - {fileID: 11400000, guid: 56c7aae5b9948c2478748342db3c0952, type: 2}
+  - {fileID: 11400000, guid: d82fb6e4e8411d54fb82f9e905ae09e7, type: 2}
+  - {fileID: 11400000, guid: b000d8840b930524086850599c8a448d, type: 2}
+  - {fileID: 11400000, guid: d18e0231cd953ab4f88b78c41b6c8bc0, type: 2}
   _shadowLevelOffset: 1
+  _linkedBrackets:
+  - Grade: 2
+    Row: 3
+    StartCost:
+    - Type: 1
+      Amount: 60
+    - Type: 2
+      Amount: 60
+    - Type: 4
+      Amount: 120
+    PowerDemand: 10
+    Duration: 150
+  - Grade: 4
+    Row: 5
+    StartCost:
+    - Type: 1
+      Amount: 80
+    - Type: 2
+      Amount: 80
+    - Type: 4
+      Amount: 200
+    PowerDemand: 14
+    Duration: 180
+  - Grade: 6
+    Row: 7
+    StartCost:
+    - Type: 1
+      Amount: 120
+    - Type: 2
+      Amount: 120
+    - Type: 4
+      Amount: 320
+    PowerDemand: 20
+    Duration: 240
+  - Grade: 7
+    Row: 8
+    StartCost:
+    - Type: 1
+      Amount: 160
+    - Type: 2
+      Amount: 160
+    - Type: 4
+      Amount: 420
+    PowerDemand: 26
+    Duration: 300
+  _experienceWaitsForRow: 1
+  _automationReach: 6
+  _automationHub: {fileID: 11400000, guid: 63d9698a18f185a4d932133d1670f558, type: 2}
+  _idleLabNoticeGrade: 1
+  _incidentNoticeGrade: 2
+  _repairListGrade: 2
+  _powerOrderGrade: 2
+  _immigrationForecastGrade: 4
+  _defenseTargetGrade: 6
+  _incidentFrequentWeight: 2
+  _incidentForecastBlinkSeconds: 10
+  _repairListBlinkSeconds: 30
+  _repairListRows: 6
+  _powerLookAheadSeconds: 20
+  _powerRestoreHoldSeconds: 30
+  _powerRestoreMargin: 0.05
+  _powerBatteryReserve: 0.1
+  _powerTrendSeconds: 5
+  _powerNoticeSeconds: 60
+  _immigrationNoticeSeconds: 30
+  _remoteRepairCooldown: 90
+  _eventVenues:
+  - {fileID: 11400000, guid: 2366cc1a458ced047af4c58229c1882a, type: 2}
+  - {fileID: 11400000, guid: 420b5a178897e274ea7e85f45a4614d4, type: 2}
+  _eventCost:
+  - Type: 4
+    Amount: 60
+  - Type: 3
+    Amount: 30
+  _eventSeconds: 120
+  _eventSatisfaction: 4
+  _eventCapBonus: 8
+  _eventCooldown: 360
+  _eventStrikeExtend: 30
+  _eventFestivalPolicy: {fileID: 11400000, guid: a4241dc2e7299c141a0ce99b12c215f9, type: 2}
+  _eventFestivalCooldownScale: 0.75
+  _ridePassengerMax: 4

@@ -11,7 +11,7 @@ namespace SpaceStation.Save
 {
     /// <summary>
     /// 게임 씬의 저장 담당 (Phase 6 세이브/로드).
-    /// - 수동 저장: <see cref="SaveTo"/> (ESC 메뉴 → 저장 창)
+    /// - 수동 저장: <see cref="SaveTo"/> (Esc 메뉴 → 저장 창)
     /// - 자동 저장: 게임 시간 N분마다(설정, 기본 3분), 메인 메뉴로 나갈 때, 게임을 끌 때. 게임 오버면 자동 저장을 지운다.
     ///   나갈 때는 게임 시간이 짧은 판(새 게임을 열자마자 나감)이면 건너뛰어 이전 판의 자동 저장을 남긴다.
     /// - 불러온 판: 카메라를 저장 당시로 되돌리고 일시정지 상태로 시작, 알림 표시.
@@ -128,6 +128,8 @@ namespace SpaceStation.Save
                 TopGradeName = _sim.Progression.GetGrade(_sim.Progression.HighestGradeIndex).DisplayName,
                 Mode = _modeId,
                 Progress = _sim.ProgressLabel?.Invoke(), // 13-7d (캠페인 = 장 번호 · 이름)
+                Sandbox = _sim.FreeBuild, // 12-12 자유 건설 판 (붙이는 쪽이 FreeBuild를 켬)
+                SandboxCrisis = (int)GameStartOptions.SandboxCrisis,
             };
             if (_cameraController != null && _cameraController.Rig != null)
             {

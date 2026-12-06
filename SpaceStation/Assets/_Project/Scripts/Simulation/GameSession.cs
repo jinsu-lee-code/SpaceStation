@@ -28,9 +28,12 @@ namespace SpaceStation.Simulation
         public bool IsGameOver { get; private set; }
         public GameOverReason Reason { get; private set; }
 
+        /// <summary>12-12 자유 건설 공통 고리: true면 어떤 이유로도 게임 오버가 되지 않음. 기본 false.</summary>
+        public bool NoGameOver { get; set; }
+
         public void Fail(GameOverReason reason)
         {
-            if (IsGameOver || reason == GameOverReason.None)
+            if (IsGameOver || NoGameOver || reason == GameOverReason.None)
                 return;
             IsGameOver = true;
             Reason = reason;

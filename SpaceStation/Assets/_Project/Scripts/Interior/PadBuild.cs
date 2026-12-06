@@ -17,7 +17,7 @@ namespace SpaceStation.Interior
     /// <summary>
     /// 11-14 내부 건설 (휴대 패드 건설 탭): 바깥 건설 메뉴와 같은 모듈 목록 · 분류 · 비용 · 해금을 패드 화면에 두고,
     /// 지을 자리는 홀로그램 모형 위에서 고른다 — 지금 층의 후보 칸(빈 · 닿은 칸, 고른 모듈 · 회전으로 지을 수 있으면 초록),
-    /// 마우스가 가리킨 칸에 반투명 미리보기, R 회전, 클릭 건설, 우클릭 · ESC 고르기 취소, Q/E 층(맨 위 위 · 맨 아래 아래 빈 층 포함).
+    /// 마우스가 가리킨 칸에 반투명 미리보기, R 회전, 클릭 건설, 우클릭 · Esc 고르기 취소, Q/E 층(맨 위 위 · 맨 아래 아래 빈 층 포함).
     /// 판정 · 건설은 바깥과 같은 <see cref="StationController.EvaluatePlacement"/> · <see cref="StationController.TryPlace"/>,
     /// 원점은 바깥처럼 붙는 면 바깥쪽으로 민다(<see cref="PlacementRules.AnchorOnFace"/>), 도킹은 입구 방향을 자동으로 맞춘다.
     /// 인접 효과 미리보기 = 패드 글 + 효과가 생기는 이웃을 모형에서 초록(좋음) · 주황(나쁨)으로.
@@ -226,7 +226,7 @@ namespace SpaceStation.Interior
 
         // ---------------- 매 프레임 ----------------
 
-        /// <summary>고른 모듈 취소 (ESC — 패드 축소보다 먼저). 취소했으면 true.</summary>
+        /// <summary>고른 모듈 취소 (Esc — 패드 축소보다 먼저). 취소했으면 true.</summary>
         public bool Cancel()
         {
             if (!Active || _selected == null)
@@ -349,7 +349,7 @@ namespace SpaceStation.Interior
             {
                 sb.Append($"<color={HudText.Muted}>이 모듈</color>  ");
                 foreach (var a in _self)
-                    Effect(sb, a.Rule, a.Total);
+                    Effect(sb, a.Rule, a.Target, a.Total);
                 sb.Append('\n');
             }
             if (_neighbors.Count > 0)
@@ -358,7 +358,7 @@ namespace SpaceStation.Interior
                 foreach (var n in _neighbors)
                 {
                     sb.Append(n.Module.Data != null ? n.Module.Data.DisplayName : "").Append(' ');
-                    Effect(sb, n.Rule, n.Total);
+                    Effect(sb, n.Rule, n.Module.Data, n.Total);
                     bool good = AdjacencySystem.IsBeneficial(n.Rule, n.Total);
                     // 좋은 효과와 나쁜 효과가 겹치면 나쁜 쪽(주황)을 보임
                     if (!_holo.Highlight.TryGetValue(n.Module, out var shown) || shown != Bad)
@@ -368,12 +368,12 @@ namespace SpaceStation.Interior
             _adjacencyText = sb.ToString();
         }
 
-        private static void Effect(StringBuilder sb, AdjacencyRule rule, float total)
+        private static void Effect(StringBuilder sb, AdjacencyRule rule, SpaceStation.Data.ModuleData target, float total)
         {
-            var resource = AdjacencySystem.EffectResource(rule);
+            var resource = AdjacencySystem.EffectResource(rule, target);
             bool good = AdjacencySystem.IsBeneficial(rule, total);
             sb.Append("<color=").Append(good ? HudTheme.GreenHex : HudText.Orange).Append('>')
-              .Append(resource.HasValue ? resource.Value.DisplayName() : "주민").Append(' ')
+              .Append(resource.HasValue ? resource.Value.DisplayName() : rule.Effect == SpaceStation.Data.AdjacencyEffect.Housing ? "주민" : SpaceStation.Data.AdjacencyEffects.Name(rule.Effect)).Append(' ')
               .Append(AdjacencySystem.ShortValue(rule, total)).Append("</color>  ");
         }
 
@@ -387,8 +387,12 @@ namespace SpaceStation.Interior
             }
             if (_station.TryPlace(_selected, _target, _rotation, out var placed))
             {
-                AudioService.TryPlay(l => l.BuildPlace);
-                AudioService.TryPlay(l => l.BuildConnect, 1f);
+                if (BuildSound.AdmitPlace(Time.unscaledTime))   // 2026-11-25 사운드 개편 1-1: 모듈 크기 3갈래 · 0.15초 안 여러 번 = 한 번
+                {
+                    var size = BuildSound.SizeOf(placed, _station.Simulation != null ? _station.Simulation.Synthesis : null);
+                    AudioService.TryPlay(l => BuildSound.PlaceCue(l, size));
+                    AudioService.TryPlay(l => l.BuildConnect, 1f);
+                }
                 _message($"{_selected.DisplayName} 건설 · {HudText.Cost(_station.Simulation.GetBuildCost(_selected))}", false); // "—"은 글꼴에 없음
                 _dirty = true;
                 _hasTarget = false;
@@ -416,7 +420,7 @@ namespace SpaceStation.Interior
             string adjacency = _adjacencyText.Length > 0 ? "\n" + _adjacencyText : string.Empty;
             _detail.SetText($"<b><size=118%>{_selected.DisplayName}</size></b>  <color={HudText.Muted}>{_selected.CellOffsets.Count}칸</color>\n" +
                             $"비용 {HudText.BigIcons(HudText.Cost(sim.GetBuildCost(_selected)))}\n{state}{adjacency}\n" +
-                            $"<color={HudText.Muted}>클릭 건설 · {KeyBindings.Label(GameAction.Rotate)} 회전 · 우클릭/ESC 취소</color>");
+                            $"<color={HudText.Muted}>클릭 건설 · {KeyBindings.Label(GameAction.Rotate)} 회전 · 우클릭/Esc 취소</color>");
         }
     }
 }

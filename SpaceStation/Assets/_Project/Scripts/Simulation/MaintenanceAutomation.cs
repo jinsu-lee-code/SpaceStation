@@ -14,6 +14,8 @@ namespace SpaceStation.Simulation
     /// - 자동 실행은 자원 보호선을 지킨다: 낸 뒤에도 각 자원이 저장 한도 × 보호 비율 이상 남아야 한다.
     ///   못 내면 그 자리에서 멈추고 다음 검사 때 다시 시도 (가장 급한 모듈부터 자원을 모음).
     /// - 일괄 정비(<see cref="RunBatch"/>)는 보호선을 무시하고 지금 낼 수 있는 만큼 처리한다.
+    /// - 연구 화면 ⑨ (2026-11-30): 자동화 규칙 시스템 (<see cref="AutomationSystem"/>)의 "정비 규칙" 하나로 감싸짐 — 틱 · 세이브 (<see cref="AutomationState"/>)는 그대로.
+    ///   정비 규칙 확장 (모듈 분류마다 다른 기준)은 <see cref="ThresholdFor"/> 고리로만 들어옴 (비어 있으면 모든 모듈 = <see cref="Threshold"/> — 지금과 같은 계산).
     /// </summary>
     public sealed class MaintenanceAutomation
     {
@@ -67,6 +69,15 @@ namespace SpaceStation.Simulation
             set => _threshold = Math.Max(MinThreshold, Math.Min(MaxThreshold, value));
         }
 
+        /// <summary>
+        /// 연구 화면 ⑨ 정비 규칙 확장 고리: 모듈마다 기준 % (null = 모든 모듈 <see cref="Threshold"/> — 지금 그대로). <see cref="AutomationSystem"/>이 분류 규칙이 돌 때만 넣음.
+        /// 정비 대상 · 재건축 판정 (<see cref="Plan"/>) 둘 다 그 모듈의 기준으로.
+        /// </summary>
+        public Func<ModuleInstance, float> ThresholdFor { get; set; }
+
+        /// <summary>그 모듈의 기준 % (고리가 없으면 <see cref="Threshold"/>).</summary>
+        public float ThresholdOf(ModuleInstance module) => ThresholdFor != null ? ThresholdFor(module) : _threshold;
+
         /// <summary>자동 실행 후에도 남겨야 할 자원 (저장 한도 대비 비율).</summary>
         public float ReserveRatio
         {
@@ -103,13 +114,13 @@ namespace SpaceStation.Simulation
             _candidates.Clear();
             foreach (var info in _sim.Durability.Modules)
             {
-                if (NeedsWork(info, _threshold) && !_sim.Damage.IsDamaged(info.Module) && _sim.IsRemovableKind(info.Module))
+                if (NeedsWork(info, ThresholdOf(info.Module)) && !_sim.Damage.IsDamaged(info.Module) && _sim.IsRemovableKind(info.Module))
                     _candidates.Add(info);
             }
             _candidates.Sort((a, b) => Ratio(a).CompareTo(Ratio(b)));
             foreach (var info in _candidates)
             {
-                bool rebuild = ShouldRebuild(_sim.Durability.MaxAfterMaintenance(info), _threshold);
+                bool rebuild = ShouldRebuild(_sim.Durability.MaxAfterMaintenance(info), ThresholdOf(info.Module));
                 if (rebuild && _sim.CanRebuildKind(info.Module))
                     _jobs.Add(new Job(info.Module, true));
                 else if (info.Current < info.Max - 1e-4f)

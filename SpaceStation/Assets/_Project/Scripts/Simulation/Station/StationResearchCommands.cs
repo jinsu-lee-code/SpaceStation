@@ -45,7 +45,7 @@ namespace SpaceStation.Simulation
             if (!_sim.Resources.TrySpend(GetStartCost(category, usePoint)))
                 return ResearchStartResult.InsufficientResources;
             if (usePoint)
-                supply.SetCounts(supply.ResearchPoints - 1, supply.FreeRepairs);
+                supply.SpendResearchPoints(1, ResearchPointUse.LevelDiscount);
             _sim.Research.Begin(category);
             _sim.EvaluateProgression(); // UI 갱신 트리거
             return ResearchStartResult.Ok;

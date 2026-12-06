@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7322f215b33e151479af6344b6f597e8, type: 3}
+  m_Name: BR_LoadBalancing
+  m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.BridgeResearchData
+  _displayName: "\uBD80\uD558 \uBD84\uC0B0"
+  _icon: adj_charge
+  _a: 3
+  _b: 0
+  _answer: 8
+  _tiers:
+  - RequiredLevel: 3
+    CostLevel: 4
+    Description: "\uBC30\uC804 \uBC94\uC704 3 \u2192 4\uCE78 \xB7 \uB044\uB294 \uC21C\uC11C
+      \uC790\uB3D9"
+    Modifiers:
+    - Stat: 33
+      Value: 1
+    - Stat: 39
+      Value: 1
+  - RequiredLevel: 6
+    CostLevel: 7
+    Description: "\uBC30\uC804 \uBC94\uC704 5\uCE78"
+    Modifiers:
+    - Stat: 33
+      Value: 2
+  _requiredRule: 0
+  _crossRecipes: []

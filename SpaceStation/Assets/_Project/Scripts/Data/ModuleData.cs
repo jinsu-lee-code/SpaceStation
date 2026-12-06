@@ -30,6 +30,8 @@ namespace SpaceStation.Data
         [SerializeField] private Vector3Int _dockFront = new Vector3Int(0, 0, 1);
         [Tooltip("앞쪽 접근로 길이 (칸). 이 칸들에는 아무것도 지을 수 없다")]
         [SerializeField, Min(1)] private int _approachLaneLength = 2;
+        [Tooltip("비워 둘 칸 (회전 0 기준 오프셋, 모듈 칸 밖): 모델이 지나가는 칸 (대형 토러스 고리 안쪽 대각선 4칸). 지을 · 합성할 때 비어 있어야 하고 이후에도 그 칸에는 아무것도 못 지음")]
+        [SerializeField] private List<Vector3Int> _keepClearCells = new List<Vector3Int>();
 
         [Tooltip("7-7 받침 규칙: 이 모듈 맨 위층의 옆면에 맞닿는 칸은 바로 아래에 모듈이 있어야 설치 가능 (코어 2층 = 연결점 없는 탑). 나머지 칸은 자유")]
         [SerializeField] private bool _upperSidesNeedSupport;
@@ -53,6 +55,9 @@ namespace SpaceStation.Data
         [Header("Power (BALANCE 14번)")]
         [Tooltip("전력 생산이 낮/밤 주기를 따름 (태양광)")]
         [SerializeField] private bool _solarPowered;
+        [Tooltip("바깥 패널이 해를 따라 기욺 (SunFacingPanel — 기본 태양광 · 태양광 어레이) — 수평 통로는 패널 회전축과 나란한 옆면에만. " +
+                 "태양광으로 발전해도 패널이 기울지 않는 모듈 (궤도 미러 · 항성 발전망)은 끔 (2026-11-20: 항성 발전망 긴 면에 통로가 안 생겼음), 태양광 어레이도 끔 (사용자 \"앞뒤로도 생기게\")")]
+        [SerializeField] private bool _tiltingPanels;
         [Tooltip("배터리 저장 용량 (전력×초)")]
         [SerializeField, Min(0f)] private float _batteryCapacity;
         [Tooltip("배터리 충·방전 최대 속도 (초당)")]
@@ -75,6 +80,16 @@ namespace SpaceStation.Data
         [SerializeField, Min(0f)] private float _heatOutput;
         [Tooltip("방열량 — 면이 맞닿은 모듈마다 이만큼 열을 뺌 (우주로 노출된 면이 있을 때만). 0이면 방열판 아님")]
         [SerializeField, Min(0f)] private float _heatRemoval;
+
+        [Header("Radiation (M-120 칸 단위 방사선, BALANCE 칸 단위 방사선)")]
+        [Tooltip("방사선 방출 — 가동 중이면 1칸 안 집에 이 값, 2칸 집에 비율만큼 (합산 없이 가장 센 값). 0이면 방출 없음")]
+        [SerializeField, Min(0f)] private float _radiationOutput;
+        [Tooltip("우주 방사선을 막는 두께 (겹). 0 = 보통 모듈 1겹 — 장갑 격벽 · 외벽 2겹")]
+        [SerializeField, Min(0)] private int _radiationLayers;
+        [Tooltip("차폐 — 가동 중이면 면이 맞닿은 집의 방사선을 이만큼 뺌")]
+        [SerializeField, Min(0f)] private float _radiationRemoval;
+        [Tooltip("대피 정원 — 가동 중이면 폭풍 때 이만큼의 주민이 힘들지 않음")]
+        [SerializeField, Min(0)] private int _shelterCapacity;
 
         [Header("External contact (12-3c 지구급)")]
         [Tooltip("통신 세기 — 가동 중인 모듈의 합이 방문 세력 계급 해독 기준(1 · 2 · 4 · 8)을 넘으면 그 계급까지 해독. 0이면 중계소 아님")]
@@ -157,6 +172,10 @@ namespace SpaceStation.Data
         [Tooltip("12-3 종합 복지: 같은 반경 · 담당 인원으로 함께 맡는 요구 (요구마다 담당 인원을 따로 씀)")]
         [SerializeField] private List<ResidentNeed> _extraServiceNeeds = new List<ResidentNeed>();
 
+        [Header("Adjacency Tags (CONNECT A2 · A8)")]
+        [Tooltip("인접 태그 (성질, 모듈마다 1~2개 — 예: 수원 · 녹지 · 소음원). 규칙이 태그 쌍으로 걸림. 표 = CONNECT_1121 A8")]
+        [SerializeField] private List<AdjacencyTag> _adjacencyTags = new List<AdjacencyTag>();
+
         public ResidentNeed ServiceNeed => _serviceCapacity > 0 ? _serviceNeed : ResidentNeed.None;
 
         /// <summary>이 요구를 맡는 서비스 모듈인지 (주 요구 + 12-3 추가 요구).</summary>
@@ -209,6 +228,7 @@ namespace SpaceStation.Data
         public bool TerminalOnly => _terminalOnly;
         public Vector3Int DockFront => _dockFront;
         public int ApproachLaneLength => Mathf.Max(1, _approachLaneLength);
+        public IReadOnlyList<Vector3Int> KeepClearCells => _keepClearCells;
         public bool UpperSidesNeedSupport => _upperSidesNeedSupport;
         public IReadOnlyList<FaceDepth> FaceDepths => _faceDepths;
 
@@ -226,11 +246,47 @@ namespace SpaceStation.Data
                 if (_faceDepths[i].Cell == localCell && _faceDepths[i].Direction == localDir)
                 {
                     depth = _faceDepths[i].Depth;
-                    return depth >= 0f;
+                    return _faceDepths[i].HasLink;
                 }
             }
             depth = DefaultFaceDepth;
             return true;
+        }
+
+        /// <summary>
+        /// ⑪ 3 · 4단계 다리 데크 높이에서 잰 깊이 (섬 · 받침 가장자리). 따로 잰 값이 없으면 <see cref="TryGetFaceDepth"/>의 깊이.
+        /// </summary>
+        public float DeckDepth(Vector3Int localCell, Vector3Int localDir, float fallback)
+        {
+            for (int i = 0; i < _faceDepths.Count; i++)
+            {
+                if (_faceDepths[i].Cell == localCell && _faceDepths[i].Direction == localDir)
+                    return _faceDepths[i].Deck > 0f ? _faceDepths[i].Deck : fallback;
+            }
+            return fallback;
+        }
+
+        /// <summary>
+        /// ⑪ 1 · 2단계 얇은 받침 위에 옆 통로 끝을 내려앉히는 면이면 true (height = 칸 가운데 기준 음수 높이, depth = 그 높이의 끝 깊이,
+        /// minDepth = 경사가 가파를 때 받침 위로 밀어 넣을 수 있는 가장 안쪽 깊이).
+        /// </summary>
+        public bool TryGetLanding(Vector3Int localCell, Vector3Int localDir, out float height, out float depth, out float minDepth)
+        {
+            for (int i = 0; i < _faceDepths.Count; i++)
+            {
+                var f = _faceDepths[i];
+                if (f.Cell == localCell && f.Direction == localDir && f.Lands)
+                {
+                    height = f.Land;
+                    depth = f.LandDepth;
+                    minDepth = f.LandMin;
+                    return true;
+                }
+            }
+            height = 0f;
+            depth = 0f;
+            minDepth = 0f;
+            return false;
         }
 
         /// <summary>12-5 연결점을 두지 않는 면인지 (회전 0 기준).</summary>
@@ -257,18 +313,27 @@ namespace SpaceStation.Data
         public int HousingCapacity => _housingCapacity;
         public float StorageBonus => _storageBonus;
         public bool SolarPowered => _solarPowered;
+        public bool TiltingPanels => _tiltingPanels;
         public float BatteryCapacity => _batteryCapacity;
         public float BatteryRate => _batteryRate;
         public bool OnDemandPower => _onDemandPower;
         public float MeteorWeightMultiplier => Mathf.Max(0f, _meteorWeightMultiplier);
         public float HeatOutput => _heatOutput;
         public float HeatRemoval => _heatRemoval;
+        public float RadiationOutput => _radiationOutput;
+        /// <summary>우주 방사선을 막는 두께 (겹, 최소 1).</summary>
+        public int RadiationLayers => _radiationLayers > 0 ? _radiationLayers : 1;
+        public float RadiationRemoval => _radiationRemoval;
+        public int ShelterCapacity => _shelterCapacity;
         public int RelayPower => _relayPower;
         public int RecipeSlots => _recipeSlots;
         public bool ComingSoon => _comingSoon;
         public string ComingSoonNote => _comingSoonNote;
         public StationRule RequiredRule => _requiredRule;
         public bool AdjacencyRelay => _adjacencyRelay;
+        /// <summary>CONNECT A2 인접 태그 (성질).</summary>
+        public IReadOnlyList<AdjacencyTag> AdjacencyTags => _adjacencyTags;
+        public bool HasAdjacencyTag(AdjacencyTag tag) => tag != null && _adjacencyTags != null && _adjacencyTags.Contains(tag);
         public float WarningBonus => _warningBonus;
         public float ResearchSpeedBonus => _researchSpeedBonus;
         public bool ImmigrationPort => _immigrationPort;
@@ -291,6 +356,11 @@ namespace SpaceStation.Data
                 Debug.LogWarning($"{name}: 점유 셀 오프셋이 비어 있음", this);
             else if (!_cellOffsets.Contains(Vector3Int.zero))
                 Debug.LogWarning($"{name}: 오프셋에 원점(0,0,0)이 없음. 피벗 셀이 모듈 밖에 있게 됨", this);
+            foreach (var c in _keepClearCells)
+            {
+                if (_cellOffsets.Contains(c))
+                    Debug.LogWarning($"{name}: 비워 둘 칸 {c}이 모듈 칸과 겹침", this);
+            }
         }
     }
 }

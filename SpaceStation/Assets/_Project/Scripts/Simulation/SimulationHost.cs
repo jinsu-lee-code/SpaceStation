@@ -85,11 +85,25 @@ namespace SpaceStation.Simulation
         public GameModeData Mode { get; private set; }
         /// <summary>이번 판이 캠페인 모드인지 (장 · 코어 · 이민선 · 탐사 · 기록 · 긴장도를 붙임). 아니면 엔드리스 (해금 선택 · 성장 비례 위협 등).</summary>
         public bool IsCampaign => Mode != null && Mode.Id == CampaignModeId;
+        [Tooltip("타이쿤판 광맥 — 중형부터 제자리 채굴 도킹 고갈 · 광맥 2배 (메뉴 SpaceStation/Tycoon/Setup Ore Veins가 채움, CONNECT_1121 1번). 비면 없음")]
+        [SerializeField] private OreVeinConfig _oreVeins;
+        [Tooltip("타이쿤판 열 온기 · 과부하 — 모듈마다 알맞은 온도 · 배전 범위 (메뉴 SpaceStation/Tycoon/Setup Heat Comfort가 채움, CONNECT_1121 A10 · A11). 비면 예전 열")]
+        [SerializeField] private HeatPowerConfig _heatPower;
+        [Tooltip("타이쿤판 국가급 사회 사건 '비리' (메뉴 SpaceStation/Tycoon/Setup Corruption이 채움, CONNECT_1121 7번 ②). 비면 없음")]
+        [SerializeField] private CorruptionConfig _corruption;
+        [Tooltip("타이쿤판 대륙급 공급 사슬 — 고급 모듈이 금속 · 식량 · 물을 먹어야 제 성능 (메뉴 SpaceStation/Tycoon/Setup Supply Chain이 채움, CONNECT_1121 7번 ③). 비면 없음")]
+        [SerializeField] private SupplyChainConfig _supplyChain;
+        [Tooltip("타이쿤판 지구급 상징 모듈 · 엔드리스 시작 (메뉴 SpaceStation/Tycoon/Setup Symbol이 채움, CONNECT_1121 7번 ④). 비면 없음")]
+        [SerializeField] private SymbolConfig _symbol;
 
         public StationSimulation Simulation { get; private set; }
         public SimulationClock Clock => _clock;
-        /// <summary>이번 판에 적용된 난이도 (없으면 null = 에셋 값 그대로).</summary>
+        /// <summary>이번 판에 적용된 난이도 (없으면 null = 에셋 값 그대로). 자유 건설이면 노멀 바탕 판 전용 복사본.</summary>
         public DifficultyPreset Difficulty { get; private set; }
+        /// <summary>12-12 이번 판이 자유 건설인지 (게임 씬만).</summary>
+        public bool Sandbox { get; private set; }
+        /// <summary>12-12 자유 건설 위기 세기.</summary>
+        public SandboxCrisis SandboxCrisis { get; private set; }
         /// <summary>이번 판을 저장에서 불러왔으면 그 저장 (카메라 복원·알림용), 새 게임이면 null.</summary>
         public Save.SaveFile LoadedSave { get; private set; }
         /// <summary>불러올 때 찾지 못해 건너뛴 항목 수.</summary>
@@ -106,12 +120,19 @@ namespace SpaceStation.Simulation
                 if (saved != null)
                     GameStartOptions.Difficulty = saved; // 재시작해도 같은 난이도
                 GameStartOptions.Mode = FindMode(pending.Meta?.Mode); // 합본: 저장의 모드로 (모드 없는 예전 저장 = 엔드리스)
+                GameStartOptions.Sandbox = pending.Meta.Sandbox; // 12-12 자유 건설은 저장 정보로 (예전 저장 = 엔드리스)
+                GameStartOptions.SandboxCrisis = (SandboxCrisis)pending.Meta.SandboxCrisis;
             }
             else if (GameStartOptions.Mode == null && gameObject.scene.name == SceneNames.Game)
                 GameStartOptions.Mode = _defaultMode;
             Mode = gameObject.scene.name == SceneNames.Game ? GameStartOptions.Mode : null; // 메인 메뉴 전시 정거장 = 엔드리스 틀
             bool campaign = IsCampaign;
             Difficulty = GameStartOptions.Difficulty != null ? GameStartOptions.Difficulty : _defaultDifficulty;
+            // 12-12 자유 건설 (게임 씬만 — 메인 메뉴 전시 정거장은 그대로): 노멀 바탕 + 위기 세기 · 게임 오버 끔
+            Sandbox = GameStartOptions.Sandbox && gameObject.scene.name == SceneNames.Game && !campaign; // 합본: 자유 건설은 엔드리스 모드만
+            SandboxCrisis = Sandbox ? GameStartOptions.SandboxCrisis : SandboxCrisis.Normal;
+            if (Sandbox && Difficulty != null)
+                Difficulty = Difficulty.ForSandbox(SandboxCrisis, _balance, _grades);
             var balance = Difficulty != null ? Difficulty.ApplyTo(_balance) : _balance;
             var grades = Difficulty != null ? Difficulty.ApplyTo(_grades) : _grades;
             var chapterSource = campaign ? _chapters : null; // 합본: 장 틀은 캠페인에서만 (비면 등급 방식 = 엔드리스)
@@ -135,16 +156,35 @@ namespace SpaceStation.Simulation
                 Chapters = chapters,
             });
             // 합본: 엔드리스(타이쿤판) 시스템은 캠페인이 아닐 때만
-            if (_unlockChoices != null && !campaign)
-                UnlockChoiceSystem.AttachTo(Simulation, _unlockChoices); // 13-1 타이쿤판 (세이브 복원 전에)
+            if (_unlockChoices != null && !campaign && !Sandbox)
+                UnlockChoiceSystem.AttachTo(Simulation, _unlockChoices); // 13-1 타이쿤판 (세이브 복원 전에) · 자유 건설은 규칙 모두 열림 (SandboxSystem)
             if (_growthThreat != null && !campaign)
                 GrowthThreatSystem.AttachTo(Simulation, _growthThreat, Difficulty != null ? _grades : null); // 13-2 타이쿤판 (13-7 난이도 간격 배율도 곡선에)
+            PlagueSystem plague = null;
             if (_plague != null && !campaign)
-                PlagueSystem.AttachTo(Simulation, _plague, () => Random.value * 0.99999f); // 13-3 타이쿤판
+                plague = PlagueSystem.AttachTo(Simulation, _plague, () => Random.value * 0.99999f); // 13-3 타이쿤판
             if (_interiorBonus != null && !campaign)
                 InteriorBonusSystem.AttachTo(Simulation, _interiorBonus); // 13-6 타이쿤판
             if (_midGrade != null && !campaign)
                 MidGradeSystem.AttachTo(Simulation, _midGrade); // 13-7 타이쿤판
+            CorruptionSystem corruption = null;
+            if (!campaign)
+            {
+                if (_oreVeins != null)
+                    OreVeinSystem.AttachTo(Simulation, _oreVeins, () => Random.value * 0.99999f); // CONNECT_1121 1번 타이쿤판 광맥 (세이브 복원 전에)
+                if (_heatPower != null && Simulation.Heat != null)
+                    Simulation.Heat.Comfort = _heatPower; // CONNECT_1121 A10 온기 · A11 과부하 (타이쿤판)
+                if (_heatPower != null)
+                    EndlessHomeComfort.AttachTo(Simulation, _heatPower); // CONNECT_1121 7번 ① 방사선 힘든 주민 (보통 한도 + 특성)
+                if (_corruption != null)
+                    corruption = CorruptionSystem.AttachTo(Simulation, _corruption, () => Random.value * 0.99999f); // CONNECT_1121 7번 ② 비리 · 파업 연결 (성장 위협 뒤 — 파업 기준 고리를 감쌈)
+                if (_supplyChain != null)
+                    SupplyChainSystem.AttachTo(Simulation, _supplyChain); // CONNECT_1121 7번 ③ 공급 사슬 (광맥 뒤 — 생산 · 정보 창 고리를 감쌈)
+                if (_symbol != null)
+                    SymbolSystem.AttachTo(Simulation, _symbol); // CONNECT_1121 7번 ④ 상징 모듈 · 엔드리스 (공급 사슬 뒤)
+            }
+            if (Sandbox)
+                SandboxSystem.AttachTo(Simulation, SandboxCrisis, plague, corruption); // 12-12 자유 건설 (모든 붙이기 뒤 — 규칙 · 해금 · 위기 고리를 덮음, 합본: 엔드리스만)
             // 13-2 서사판 코어 성격 (공통 틀 시스템으로 위에 얹음 — 세이브 복원 전에 붙여야 상태가 돌아옴, 합본: 캠페인에서만)
             if (_core != null && campaign && gameObject.scene.name == SceneNames.Game)
                 Simulation.AddSystem(new CorePersonalitySystem(_core), TickStepNames.Progression);
@@ -167,7 +207,7 @@ namespace SpaceStation.Simulation
                 Simulation.AddSystem(new TensionSystem(_society), TickStepNames.Population);
             // Phase 9: 새 게임은 설정 값, 불러온 판은 저장에 진행 중 튜토리얼이 있을 때만 (게임 씬에서만). 합본: 모드마다 튜토리얼
             var tutorial = campaign && _campaignTutorial != null ? _campaignTutorial : _tutorial;
-            if (tutorial != null && gameObject.scene.name == SceneNames.Game)
+            if (tutorial != null && gameObject.scene.name == SceneNames.Game && !Sandbox) // 12-12 자유 건설은 튜토리얼 없음
             {
                 bool start = pending != null
                     ? pending.Station != null && pending.Station.Tutorial != null && pending.Station.Tutorial.Active
@@ -185,6 +225,13 @@ namespace SpaceStation.Simulation
                 LoadMissingCount = StationStateSerializer.Restore(Simulation, pending.Station); // 뷰·UI가 생기기 전에 복원
                 if (LoadMissingCount > 0)
                     Debug.LogWarning($"[Save] 불러오기: 찾을 수 없는 항목 {LoadMissingCount}개 건너뜀");
+            }
+            // 12-13 도전 과제 (판을 넘어 누적 · 자유 건설 판은 꺼짐 — 사용자 결정 2026-11-29): 목록 = Resources/AchievementConfig. 합본: 엔드리스 모드만 (캠페인은 장 진행)
+            if (!Sandbox && !campaign && gameObject.scene.name == SceneNames.Game)
+            {
+                var achievements = Resources.Load<AchievementConfig>(AchievementConfig.ResourcePath);
+                if (achievements != null)
+                    gameObject.AddComponent<AchievementTracker>().Init(Simulation, new AchievementBook(achievements, AchievementBook.DefaultPath));
             }
             if (Debug.isDebugBuild) // 진단 로그는 개발 빌드에서만
             {

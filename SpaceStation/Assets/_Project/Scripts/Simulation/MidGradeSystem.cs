@@ -77,7 +77,7 @@ namespace SpaceStation.Simulation
             if (step.ResearchPoints > 0)
             {
                 var supply = Sim.Supply;
-                supply.SetCounts(supply.ResearchPoints + step.ResearchPoints, supply.FreeRepairs);
+                supply.GainResearchPoints(step.ResearchPoints, ResearchPointSource.MidGrade);
             }
             string reward = step.ResearchPoints > 0 ? $" · 연구 포인트 +{step.ResearchPoints}" : "";
             Sim.Report($"{step.DisplayName}: {names} 건설 가능{reward}", true);

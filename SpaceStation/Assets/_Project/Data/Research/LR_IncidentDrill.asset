@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb62ba3c3de152d4ea51cf1d8227dae1, type: 3}
+  m_Name: LR_IncidentDrill
+  m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.LinkedResearchData
+  _displayName: "\uC0AC\uACE0 \uB300\uC751 \uD6C8\uB828"
+  _category: 0
+  _requiredModule: {fileID: 0}
+  _level:
+    StartCost: []
+    PowerDemand: 0
+    Duration: 1
+    Description: "\uBC29 \uC0C1\uD0DC \uD654\uBA74\uC5D0 \uB2E4\uC74C \uC0AC\uACE0
+      \uC885\uB958 \uC544\uC774\uCF58 + \uB0A8\uC740 \uC2DC\uAC04"
+    Modifiers:
+    - Stat: 46
+      Value: 1
+  _kind: 1
+  _experienceKey: incident:leak,incident:breaker,incident:fire,incident:filter
+  _experienceCount: 1
+  _experienceText: "\uB0B4\uBD80 \uAE30\uBCF8 \uC0AC\uACE0 \uB124 \uC885\uB958 (\uB204\uCD9C
+    \xB7 \uCC28\uB2E8\uAE30 \xB7 \uD654\uC7AC \xB7 \uD658\uAE30) \uAC01 1\uD68C \uCC98\uB9AC"
+  _row: 0
+  _comingSoon: 0
+  _bracket: 2
+  _lineModules: []
+  _afterLinked: {fileID: 0}
+  _moduleCount: 1

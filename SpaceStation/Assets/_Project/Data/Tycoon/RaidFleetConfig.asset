@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d73e1018b88087142ac12ed6bd3e48bf, type: 3}
+  m_Name: RaidFleetConfig
+  m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.RaidFleetConfig
+  _fleetsToFlagship: 2
+  _flagshipPause: 600
+  _warning: 30
+  _scoutShips: 2
+  _scoutHp: 3
+  _scoutWaves: 1
+  _scoutHits: 3
+  _fleetShips: 4
+  _fleetHp: 4
+  _fleetWaves: 2
+  _fleetHits: 4
+  _fleetDrones: 2
+  _flagshipHp: 40
+  _flagshipEscorts: 2
+  _volleyWaves: 2
+  _volleyHits: 5
+  _volleyGap: 30
+  _flagshipSeconds: 420
+  _retreatHits: 10
+  _flagshipDrones: 3
+  _counterDamage: 1
+  _droneSeconds: 150
+  _shieldSeconds: 45
+  _shieldDrones: 3
+  _shieldDroneSeconds: 20
+  _strikeCharge: 60
+  _strikeDamage: 0.5
+  _strikeFocus: 0.5
+  _detailedCombat: 1
+  _damagedFirepower: 0.7
+  _burningFirepower: 0.4
+  _gunHp: 0.25
+  _shieldGenHp: 0.3
+  _hangarHp: 0.25
+  _engineHp: 0.3
+  _gunFirepowerLoss: 0.35
+  _shieldHullFactor: 0.4
+  _partHitChance: 0.6
+  _gunnerDamage: 1.5
+  _gunnerCooldown: 0.6
+  _gunnerAimTolerance: 2.5
+  _exteriorReference: 40
+  _exteriorStep: 0.5
+  _sizeScaleMax: 6
+  _totalScaleMax: 8
+  _hpScaleShare: 1

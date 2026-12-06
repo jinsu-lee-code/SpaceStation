@@ -19,7 +19,7 @@ namespace SpaceStation.Interior
     /// - 표시: 소품 위 경고 말풍선(남은 시간) · 알림 · 경고음 · 패드 홀로그램 빨간 표시(<see cref="CountIn"/>). 사고 중에는 새 주민 요청이 쉼.
     /// 모델: BlenderWork/InteriorProps/incident_builder.py. 내부를 다시 만들면 진행 중 사고는 손실 없이 사라짐.
     /// </summary>
-    public sealed class InteriorIncidents : MonoBehaviour
+    public sealed partial class InteriorIncidents : MonoBehaviour
     {
         [Serializable]
         public sealed class Settings
@@ -34,6 +34,35 @@ namespace SpaceStation.Interior
             public GameObject Extinguisher;
             [Tooltip("공기 정화 필터함 (자식 FilterUnit · FilterLed · Cartridge)")]
             public GameObject Filter;
+            [Tooltip("CONNECT A6 2단계 장식 조명 꺼짐: 바닥에 세우는 조명 분전함 (자식 IncDecoBox · DecoLed)")]
+            public GameObject DecoBox;
+            [Tooltip("CONNECT A6 2단계 놀이기구 멈춤: 바닥에 세우는 운행 조작반 (자식 IncRideConsole · Switch0~5 · Led0~5, 레버 = 스위치 누르는 시간)")]
+            public GameObject RideConsole;
+            [Tooltip("CONNECT A6 2단계 놀이 소품 흩어짐: 바구니 · 소품 한 벌 (자식 ToyBasket · ToyBall · ToyStar · ToyRing, 줍기 · 넣기 = 소화기 들기 시간)")]
+            public GameObject Toys;
+            [Tooltip("CONNECT A6 3단계 물길 막힘: 물가 물꼬 판 (자식 IncSluice · Wheel0~2 · Gate0~2 · Notch00~24, 바퀴 = 스위치 누르는 시간)")]
+            public GameObject Sluice;
+            [Tooltip("CONNECT A6 3단계 등불 순서: 정원 등불 (자식 IncLantern · LampGlass)")]
+            public GameObject Lantern;
+            [Tooltip("CONNECT A6 4단계 별빛 등불: 별빛 등불 (자식 IncStarLantern · StarGlass)")]
+            public GameObject StarLantern;
+            [Tooltip("CONNECT A6 3단계 덩굴 웃자람: 덩굴 덤불 (자식 IncVines, 쳐내기 = 불 끄기 시간)")]
+            public GameObject Vines;
+            [Tooltip("CONNECT A6 4단계 신호 흐트러짐: 다이얼 조작반 (자식 IncSignalConsole · Screen · Dial0~1 · Tick00~14)")]
+            public GameObject SignalConsole;
+            [Tooltip("CONNECT A6 1단계 홀로 패널 오류: 벽 홀로 판 (자식 IncHoloPanel · Cell0~5 · Warn0~5, 칸 = 스위치 누르는 시간)")]
+            public GameObject HoloPanel;
+            [Tooltip("CONNECT A6 1단계 냉각 코어 과열: 벽 냉각 장치 (자식 IncCoolantCore · Cartridge · GaugeFill · CoolLed, 갈기 = 필터 시간)")]
+            public GameObject CoolantCore;
+            [Tooltip("CONNECT A6 1단계 정비 로봇 멈춤: 바닥 로봇 팔 (관절 계층 IncRobotArm > ArmTurret > ArmUpper > ArmFore > ArmHead)")]
+            public GameObject RobotArm;
+            [Tooltip("CONNECT A6 1단계 소품의 발광 유리 (M_IncGlow 칸을 이것으로 바꿔 끼워 물들임 — 반투명 · 발광 URP Lit)")]
+            public Material Glow;
+            [Tooltip("정비 로봇 다시 켜는 시간(초)")]
+            public float BotHold = 2f;
+            [Tooltip("1단계 벽 소품 가운데 높이 (바닥에서, m): 홀로 패널 · 냉각 코어")]
+            public float HoloHeight = 1.45f;
+            public float CoolantHeight = 1.35f;
             [Tooltip("경고 말풍선 재질 (주민 요청과 같은 것)")]
             public Material Bubble;
             [Tooltip("F 누르는 시간(초): 밸브 · 불 끄기 · 필터 · 소화기 들기 · 함 문 · 스위치")]
@@ -43,6 +72,8 @@ namespace SpaceStation.Interior
             public float PickupHold = 0.4f;
             public float DoorHold = 0.3f;
             public float SwitchHold = 0.15f;
+            [Tooltip("분전함 하나 고치는 시간(초)")]
+            public float DecoHold = 1.5f;
             [Tooltip("소품 가운데 높이 (바닥에서, m): 누출 · 차단기 · 화재 · 필터 · 소화기")]
             public float LeakHeight = 1.2f;
             public float BreakerHeight = 1.4f;
@@ -53,7 +84,7 @@ namespace SpaceStation.Interior
             public float BubbleRange = 25f;
         }
 
-        private sealed class Incident
+        private sealed partial class Incident
         {
             public IncidentKind Kind;
             public ModuleInstance Room;
@@ -67,6 +98,10 @@ namespace SpaceStation.Interior
             /// <summary>11-18 튜토리얼 사고: 제한 시간 없음 · 나가도 손해 없음.</summary>
             public bool Tutorial;
             public readonly List<GameObject> Extra = new List<GameObject>();
+            // 사운드 개편 4-3 (2026-11-25): 계속 나는 소리 (누출 쉬익 · 불 타닥 — 지금 방일 때만) · F를 누르는 동안 손 동작과 맞춘 소리 (밸브 · 분사 · 필터)
+            public ObjectLoop Loop;
+            public HeldSound Held;
+            public bool WasHolding;
             // 누출
             public Transform Wheel;
             public Quaternion WheelRest;
@@ -113,7 +148,8 @@ namespace SpaceStation.Interior
         private IncidentKind? _last;
         private Incident _active;
         private bool _quitting;
-        private readonly System.Random _rng = new System.Random();
+        /// <summary>사고 난수 — System.Random과 같은 수열 (씨앗 = 시각), 연구 화면 ⑩-2 예고가 복사본으로 미리 굴려 봄 (원래 수열은 그대로, InteriorIncidents.Forecast.cs).</summary>
+        private readonly CopyableRandom _rng = new CopyableRandom();
         private readonly List<ModuleInstance> _neighbors = new List<ModuleInstance>();
         private readonly List<(Vector3 Position, Vector3 Normal)> _walls = new List<(Vector3, Vector3)>();
         private MaterialPropertyBlock _block;
@@ -128,6 +164,8 @@ namespace SpaceStation.Interior
         public bool TutorialHold { get; set; }
         /// <summary>11-18: 사고 하나를 해결함 (튜토리얼 진행용).</summary>
         public event Action Resolved;
+        /// <summary>사고가 끝남 (제목, 해결했는지 — 놓치면 false). 플레이 기록(CONNECT_1121 V3 ③)이 센다.</summary>
+        public static event Action<string, bool> IncidentFinished;
 
         private StationSimulation Sim => _station.Simulation;
 
@@ -146,6 +184,7 @@ namespace SpaceStation.Interior
             r._spark = spark;
             r._block = new MaterialPropertyBlock();
             r._timer = station.Simulation.Balance.IncidentFirstDelay;
+            Current = r; // 연구 화면 ⑩-2 방 상태 화면이 읽음 (사고 잦음 · 다음 사고 예고)
             return r;
         }
 
@@ -179,6 +218,8 @@ namespace SpaceStation.Interior
 
         private void OnDestroy()
         {
+            if (Current == this)
+                Current = null;
             if (_active != null && !_quitting)
                 RestoreLights(_active);
         }
@@ -203,6 +244,29 @@ namespace SpaceStation.Interior
         }
 
         /// <summary>11-18 화면 표시용: 처리 중인 사고 (남은 초 — 튜토리얼 사고는 -1). 없으면 false.</summary>
+        /// <summary>8번 HUD H7: X-레이 지도 도구 아이콘 자리 (월드) — 사고 소품 + 쓸 도구 (소화기 등 "Ext" 소품). 없으면 false.</summary>
+        public bool TryGetToolSpots(List<Vector3> spots, out IncidentKind kind)
+        {
+            spots.Clear();
+            kind = default;
+            if (_active == null || _active.Done)
+                return false;
+            kind = _active.Kind;
+            if (_active.Prop != null)
+                spots.Add(_active.Prop.transform.position);
+            foreach (var x in _active.Extra)
+                if (x != null && x.name.Contains("Ext"))
+                    spots.Add(x.transform.position);
+            return spots.Count > 0;
+        }
+
+        /// <summary>진행 중인 사고의 종류 (8번 HUD H6 — 위 방 표지 아이콘).</summary>
+        public bool TryGetActiveKind(out IncidentKind kind)
+        {
+            kind = _active != null && !_active.Done ? _active.Kind : default;
+            return _active != null && !_active.Done;
+        }
+
         public bool TryGetActive(out string title, out ModuleInstance room, out int secondsLeft)
         {
             if (_active == null || _active.Done)
@@ -212,9 +276,9 @@ namespace SpaceStation.Interior
                 secondsLeft = 0;
                 return false;
             }
-            title = InteriorIncidentRules.Title(_active.Kind);
+            title = Title(_active);
             room = _active.Room;
-            secondsLeft = _active.Tutorial ? -1 : Mathf.Max(0, Mathf.CeilToInt(Sim.Balance.IncidentWindow - _active.Age));
+            secondsLeft = _active.Tutorial ? -1 : Mathf.Max(0, Mathf.CeilToInt(_active.Window - _active.Age));
             return true;
         }
 
@@ -247,6 +311,7 @@ namespace SpaceStation.Interior
                 {
                     PlaceBubble(a);
                     AnimateDoor(a, dt);
+                    AnimateStageDone(a, dt); // CONNECT A6 (분전함 내려감 등)
                 }
                 return;
             }
@@ -256,15 +321,21 @@ namespace SpaceStation.Interior
                 Animate(a, dt);
                 return;
             }
-            if (a.Age > b.IncidentWindow)
+            if (a.Age > a.Window)
             {
-                Miss(a, left: false);
+                // CONNECT A5 결과 단계 (사용자 결정 2026-11-28): 나쁜 이웃 옆에서만 그 이웃 방으로 한 번 번짐 (손상 통제실이 옆이면 안 번짐)
+                var spreadTo = SpreadTarget(a, out bool blocked, out _);
+                Miss(a, left: false, spreadTo, blocked);
+                var kind = a.Kind;
+                string from = RoomName(a.Room);
                 End(a, rebuilt: false);
                 _active = null;
                 _timer = ResidentRequestRules.NextDelay(b.IncidentIntervalMin, b.IncidentIntervalMax, _rng.NextDouble());
+                if (spreadTo != null)
+                    SpawnSpread(kind, spreadTo, from);
                 return;
             }
-            int left = Mathf.CeilToInt(b.IncidentWindow - a.Age);
+            int left = Mathf.CeilToInt(a.Window - a.Age);
             if (left != a.ShownSeconds && a.Bubble != null)
             {
                 a.ShownSeconds = left;
@@ -278,45 +349,123 @@ namespace SpaceStation.Interior
 
         private bool TrySpawn(IncidentKind? forced, bool tutorial = false)
         {
-            if (_layout == null || CurrentRoom == null || !_layout.Contains(CurrentRoom))
-                return false;
-            // 지금 방 먼저(60%), 아니면 옆방 중 하나
+            // 지금 방 먼저(60%), 아니면 옆방 중 하나 — 순서 · 뽑기는 예고 (InteriorIncidents.Forecast.cs)와 같은 함수 (연구 화면 ⑩-2, 뽑는 수 · 순서는 11-17 ④ 그대로)
             var rooms = new List<ModuleInstance>();
-            _station.Grid.GetNeighborModules(CurrentRoom, _neighbors);
-            foreach (var n in _neighbors)
-            {
-                if (_layout.Contains(n) && n != CurrentRoom && _builder.RoomParent(n) != null)
-                    rooms.Add(n);
-            }
-            for (int i = rooms.Count - 1; i > 0; i--)
-            {
-                int j = _rng.Next(i + 1);
-                (rooms[i], rooms[j]) = (rooms[j], rooms[i]);
-            }
-            if (forced != null || _rng.NextDouble() < 0.6)
-                rooms.Insert(0, CurrentRoom);
-            else
-                rooms.Add(CurrentRoom);
+            if (!SpawnRooms(_rng, forced != null, rooms, _neighbors))
+                return false;
             foreach (var room in rooms)
             {
-                var kind = forced ?? InteriorIncidentRules.Pick(InteriorIncidentRules.CanTrip(room.Data), _last, _rng.NextDouble());
-                if (forced == IncidentKind.Breaker && !InteriorIncidentRules.CanTrip(room.Data))
-                    continue;
-                var a = new Incident { Kind = kind, Room = room, Resource = InteriorIncidentRules.LeakResource(room.Data), Tutorial = tutorial };
-                if (!Place(a))
+                // CONNECT A6 단계별 상황: 방의 진화 단계에 맞는 상황만 (트인 방에 벽 상황이 붙지 않게)
+                var kinds = KindsFor(room);
+                HitsFor(room, _hitScratch); // CONNECT A5 이웃 관계 (안쪽 얼굴)
+                bool canTrip = InteriorIncidentRules.CanTrip(room.Data);
+                IncidentKind kind;
+                if (forced != null)
                 {
-                    End(a, rebuilt: false);
-                    continue;
+                    if (!Contains(kinds, forced.Value))
+                        continue;
+                    kind = forced.Value;
                 }
-                _active = a;
-                _last = kind;
-                a.Bubble = SpeechBubble.Create(transform, _font, _s.Bubble);
-                a.ShownSeconds = Mathf.CeilToInt(Sim.Balance.IncidentWindow);
-                a.Bubble.Set(BubbleText(a, a.ShownSeconds), Warn);
-                string where = room == CurrentRoom ? "이 방" : RoomName(room);
-                Message?.Invoke($"사고 · {where}: {InteriorIncidentRules.Title(kind)} · {InteriorIncidentRules.Hint(kind)}", true);
-                AudioService.TryPlay(l => l.EarlyWarning);
+                else
+                {
+                    var picked = PickIn(room, kinds, _hitScratch, canTrip, _rng); // 환기 경보가 잦은 방 = 환기 2배 · 과열 방 = 화재 2배 · 서늘한 방 = 차단기 절반 · 배전 범위 밖 = 차단기 2배
+                    if (picked == null)
+                        continue;
+                    kind = picked.Value;
+                }
+                // 뽑힌 상황을 이 방에 못 놓으면 (자리 · 멈출 기구 없음) 같은 방의 다른 상황부터 — CONNECT A6 (2026-11-27)
+                _tryKinds.Clear();
+                _tryKinds.Add(kind);
+                if (forced == null)
+                {
+                    int first = _tryKinds.Count;
+                    foreach (var k in kinds)
+                    {
+                        if (k != kind)
+                            _tryKinds.Add(k);
+                    }
+                    for (int i = _tryKinds.Count - 1; i > first; i--)
+                    {
+                        int j = first + _rng.Next(i - first + 1);
+                        (_tryKinds[i], _tryKinds[j]) = (_tryKinds[j], _tryKinds[i]);
+                    }
+                }
+                Incident a = null;
+                foreach (var k in _tryKinds)
+                {
+                    if (k == IncidentKind.Breaker && !canTrip)
+                        continue;
+                    var tryA = new Incident { Kind = k, Room = room, Resource = InteriorIncidentRules.LeakResource(room.Data), Tutorial = tutorial };
+                    Prepare(tryA, _hitScratch);
+                    if (Place(tryA))
+                    {
+                        a = tryA;
+                        break;
+                    }
+                    End(tryA, rebuilt: false);
+                }
+                if (a == null)
+                    continue;
+                Activate(a, null);
                 return true;
+            }
+            return false;
+        }
+
+        /// <summary>놓은 사고를 진행 중으로: 원인 한 줄 · 말풍선 · 알림 · 경보 (note = 번져 왔을 때 등 앞에 붙일 말).</summary>
+        private void Activate(Incident a, string note)
+        {
+            _active = a;
+            _last = a.Kind;
+            WriteCause(a); // CONNECT A5 원인 한 줄 (이웃이 중립이면 없음)
+            a.Bubble = SpeechBubble.Create(transform, _font, _s.Bubble);
+            a.ShownSeconds = Mathf.CeilToInt(a.Window);
+            if (a.CauseIcon != null) // 사용자 2026-11-29: 원인 문장 대신 [원인 이웃 그림] → 원인 아이콘 (해 = 세모 · 도움 = 웃음, 모양으로) → [이 방 그림]
+            {
+                string sign = SpaceStation.UI.HudTheme.Icon(a.CauseHelps ? "satisfaction" : "warning");
+                string icon = SpaceStation.UI.HudTheme.Icon(a.CauseIcon);
+                a.Bubble.SetRow(a.CauseFrom != null && a.CauseFrom.Data != null ? a.CauseFrom.Data.Icon : null,
+                    (a.CauseFrom != null ? "→ " : "") + $"{icon}<size=70%>{sign}</size> →",
+                    a.Room != null && a.Room.Data != null ? a.Room.Data.Icon : null);
+            }
+            a.Bubble.Set(BubbleText(a, a.ShownSeconds), Warn);
+            string where = a.Room == CurrentRoom ? "" : RoomName(a.Room) + "에 "; // 8번 HUD H6: 이 방이면 말머리 없이 (위 방 표지 아이콘과 겹쳤음)
+            string extra = (note != null ? " · " + note : "") + (a.Cause != null ? " · " + a.Cause : "")
+                           + (!a.Tutorial && InteriorEmergencyKit.AvailableNear(Sim.Grid, a.Room, _neighbors) ? " · 옆 통로에 비상 공구함" : ""); // CONNECT A8 완충
+            Message?.Invoke($"<size=150%>{SpaceStation.UI.HudTheme.Icon(InteriorIncidentRules.IconName(a.Kind))}</size> {where}{Title(a)} · {InteriorIncidentRules.Hint(a.Kind)}{extra}", true);
+            AlertSound.TryPlay(AlertLevel.Danger); // 경보 위계 (2026-11-25, D-3): 내부 사고 생김 = 위험 (예전 조기 경보 빌림)
+        }
+
+        private readonly List<IncidentKind> _ready = new List<IncidentKind>();
+        private readonly List<IncidentKind> _tryKinds = new List<IncidentKind>();
+
+        /// <summary>
+        /// CONNECT A6: 이 방에서 지금 낼 수 있는 상황 = 그 단계 표 가운데 만든 것 (<see cref="Implemented"/>).
+        /// 1단계(닫힌 방)는 그 단계 상황을 만들기 전까지 기본 넷, 2단계 이상(트인 방)은 만든 것만 — 없으면 상황 없음.
+        /// </summary>
+        private IReadOnlyList<IncidentKind> KindsFor(ModuleInstance room)
+        {
+            int stage = _builder.StageFor(room);
+            _ready.Clear();
+            foreach (var k in IncidentCatalog.KindsForStage(stage))
+            {
+                if (Implemented(k))
+                    _ready.Add(k);
+            }
+            if (_ready.Count == 0 && stage <= 1)
+                return IncidentCatalog.KindsForStage(0);
+            return _ready;
+        }
+
+        /// <summary>놓는 코드가 있는 상황 (단계 상황은 U2 ~ U4에서 하나씩 더함).</summary>
+        private static bool Implemented(IncidentKind kind) => IncidentCatalog.StageOf(kind) == 0 || StageImplemented(kind);
+
+        private static bool Contains(IReadOnlyList<IncidentKind> kinds, IncidentKind kind)
+        {
+            for (int i = 0; i < kinds.Count; i++)
+            {
+                if (kinds[i] == kind)
+                    return true;
             }
             return false;
         }
@@ -328,7 +477,8 @@ namespace SpaceStation.Interior
                 case IncidentKind.Leak: return PlaceLeak(a);
                 case IncidentKind.Breaker: return PlaceBreaker(a);
                 case IncidentKind.Fire: return PlaceFire(a);
-                default: return PlaceFilter(a);
+                case IncidentKind.Filter: return PlaceFilter(a);
+                default: return PlaceStage(a); // CONNECT A6 단계 상황 (InteriorIncidents.Stage.cs)
             }
         }
 
@@ -368,18 +518,30 @@ namespace SpaceStation.Interior
             // 새는 이음 (가운데 왼쪽 — Unity는 가로가 뒤집혀 +x) 앞에서 김이 뿜어 나옴
             var leak = t.TransformPoint(new Vector3(0.055f, 0f, 0.13f));
             a.Plume = InteriorFx.Plume(t, leak, t.forward + Vector3.up * 0.3f, _smoke, new Color(0.82f, 0.86f, 0.9f, 0.8f), 30f, 0.1f, 1.6f); // 가늘고 빠른 분사 (크고 느리면 네모 입자가 판처럼 보였음)
+            // 소리: 새는 이음에서 김 "쉬이익" (작은 누출) · 밸브 바퀴를 돌리는 "드르륵 → 툭" (누르는 2초에 맞춤)
+            a.Loop = AudioService.AttachLoop(l => l.PipeBurstLoop, t);
+            if (a.Loop != null)
+            {
+                a.Loop.transform.localPosition = new Vector3(0.055f, 0f, 0.13f);
+                a.Loop.Level = 0f;
+            }
+            a.Held = AudioService.AttachHeld(l => l.ValveTurn, a.Wheel != null ? a.Wheel : t);
             var col = a.Prop.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.02f, 0.13f);
             col.size = new Vector3(0.7f, 0.3f, 0.26f);
             var use = a.Prop.AddComponent<InteriorInteractable>();
             use.HoldSeconds = _s.ValveHold;
-            use.Prompt = () => $"밸브 잠그기  <color=#FF8A5C>{InteriorIncidentRules.Title(a.Kind)}</color>";
+            use.Work = true;
+            use.Prompt = () => $"밸브 잠그기  <color=#FF8A5C>{Title(a)}</color>";
             use.Holding = p =>
             {
                 a.Holding = true;
                 a.HoldProgress = p;
+                a.HoldWheel = a.Wheel;
             };
             use.Completed = () => Resolve(a);
+            if (Is(a, InnerFace.LeakNeighborValve))
+                PlaceNeighborValve(a); // CONNECT A5 좋은 이웃: 옆 수원 방 문가에 차단 밸브
             return true;
         }
 
@@ -399,16 +561,19 @@ namespace SpaceStation.Interior
                 FitCollider(dc, a.Door.gameObject);
                 var du = a.Door.gameObject.AddComponent<InteriorInteractable>();
                 du.HoldSeconds = _s.DoorHold;
-                du.Prompt = () => $"차단기 함 열기  <color=#FF8A5C>{InteriorIncidentRules.Title(a.Kind)}</color>";
+                du.Prompt = () => $"차단기 함 열기  <color=#FF8A5C>{Title(a)}</color>";
                 du.Completed = () =>
                 {
                     a.DoorTarget = 1f;
                     Destroy(du);
                     Destroy(dc);
-                    AudioService.TryPlay(l => l.UiOpen);
+                    AudioService.TryPlayAt(l => l.BreakerDoor, a.Door.position);
                 };
             }
-            a.Pattern = InteriorIncidentRules.TripPattern(_rng);
+            int extra = a.Overload && Sim.Heat != null && Sim.Heat.Comfort != null ? Sim.Heat.Comfort.OverloadExtraSwitches : 0; // CONNECT A11 배전 범위 밖 = 하나 더
+            a.Pattern = Is(a, InnerFace.BreakerOneSwitch) ? InteriorIncidentRules.TripPattern(_rng, 1) // CONNECT A5 배터리 옆 = 하나만
+                : extra > 0 ? InteriorIncidentRules.TripPattern(_rng, 2 + _rng.Next(2) + extra)
+                : InteriorIncidentRules.TripPattern(_rng);
             a.Lit = (bool[])a.Pattern.Clone();
             for (int i = 0; i < InteriorIncidentRules.Switches; i++)
             {
@@ -439,7 +604,8 @@ namespace SpaceStation.Interior
                         a.RoomLights.Add((l, l.intensity));
                 }
             }
-            AudioService.TryPlay(l => l.StormSpark);
+            // 차단기 내려감 = 차단기 함 자리 스파크 (3D, 2026-11-25) — 알림은 사고 생김 위험 경보 하나 (예전 2D 스파크는 다른 방에서도 경보와 겹쳐 들렸음)
+            AudioService.TryPlayAt(l => l.StormSpark, a.Prop.transform.position);
             return true;
         }
 
@@ -465,13 +631,24 @@ namespace SpaceStation.Interior
                 if (lever != null)
                     InteriorFx.Spark(transform, lever.position, a.Prop.transform.forward, _spark, 10, 18, 1.0f);
                 AudioService.TryPlay(l => l.UiError);
-                AudioService.TryPlay(l => l.StormSpark);
+                AudioService.TryPlayAt(l => l.StormSpark, lever != null ? lever.position : a.Prop.transform.position);
+                if (Is(a, InnerFace.BreakerForgiving)) // CONNECT A5 연구소 옆 = 틀려도 처음으로 안 돌아감 (사용자 결정 2026-11-28)
+                {
+                    Message?.Invoke($"정상 스위치예요 · 옆 {RoomName(NeighborWith(a, InnerFace.BreakerForgiving))} 덕에 진행은 그대로 (경고등 켜진 것만)", true);
+                    ShowSwitches(a);
+                    return;
+                }
                 Message?.Invoke("틀렸어요! 스파크 · 처음 상태로 돌아갔어요 (경고등 켜진 것만)", true);
                 Array.Copy(a.Pattern, a.Lit, a.Lit.Length);
                 ShowSwitches(a);
                 return;
             }
-            AudioService.TryPlay(l => l.BuildRotate, 0.6f);
+            // 사운드 개편 4-3: 스위치마다 큰 "딸깍" (BuildRotate 대신), 마지막 = 같은 딸깍 + 전기 방 웅이 돌아옴
+            var at = a.Levers[index] != null ? a.Levers[index].position : a.Prop.transform.position;
+            if (result == SwitchPress.AllDone)
+                AudioService.TryPlayAt(l => l.BreakerFlip, at);
+            else
+                AudioService.TryPlayAt(l => l.BreakerSwitch, at);
             ShowSwitches(a);
             if (result == SwitchPress.AllDone)
             {
@@ -502,42 +679,52 @@ namespace SpaceStation.Interior
             a.Glow.color = new Color(1f, 0.55f, 0.25f);
             a.Glow.range = 2.6f;
             a.Glow.intensity = 0.35f; // 11-17 ① 피드백: 은은하게
+            // 소리: 불꽃 자리에서 작은 불 "타닥" (지금 방일 때만) · 소화기 분사 "쉬익"은 들고 있는 소화기 = 눈 앞 (누르는 2초에 맞춤)
+            a.Loop = AudioService.AttachLoop(l => l.FireLoop, t);
+            if (a.Loop != null)
+            {
+                a.Loop.transform.localPosition = new Vector3(0f, 0.125f, 0.07f);
+                a.Loop.Level = 0f;
+            }
+            a.Held = AudioService.AttachHeld(l => l.Extinguish, _eye);
             var col = a.Prop.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.05f, 0.08f);
             col.size = new Vector3(0.4f, 0.5f, 0.2f);
             var use = a.Prop.AddComponent<InteriorInteractable>();
             use.HoldSeconds = _s.FireHold;
-            use.Prompt = () => $"소화기로 불 끄기  <color=#FF8A5C>{InteriorIncidentRules.Title(a.Kind)}</color>";
+            use.Work = true;
+            use.Prompt = () => $"소화기로 불 끄기  <color=#FF8A5C>{(a.Fire2 != null ? "불길 두 곳" : Title(a))}</color>";
             use.Blocked = () => a.Carrying ? null : "벽에 걸린 소화기를 먼저 드세요";
             use.Holding = p =>
             {
                 a.Holding = true;
                 a.HoldProgress = p;
+                a.SprayAt = t;
             };
-            use.Completed = () => Resolve(a);
+            use.Completed = () => PutOut(a, main: true);
 
             // 소화기: 같은 방 다른 벽 (불에서 1.4m 이상) — 자리가 없으면 들고 있는 것으로
-            var ext = Mount(_s.Extinguisher, a.Room, _s.ExtinguisherHeight, "IncidentExtinguisher", a.Prop.transform.position);
-            if (ext == null)
+            if (Is(a, InnerFace.FireTwoFlames))
             {
-                a.Carrying = true;
-                return true;
+                PlaceSecondFire(a); // CONNECT A5 나쁜 이웃 (인화 위험): 불길 두 곳 — 소화기보다 먼저 (좁은 방에서 자리를 뺏기지 않게)
+                if (a.Fire2 == null) // 자리가 없으면 한 곳 · 보통 시간 (알림도 안 함)
+                {
+                    a.Inner &= ~InnerFace.FireTwoFlames;
+                    a.Window = Sim.Balance.IncidentWindow;
+                }
             }
-            a.Extra.Add(ext);
-            var bottle = ext.transform.Find("ExtBottle");
-            a.Bottle = bottle != null ? bottle.gameObject : ext;
-            var bc = a.Bottle.AddComponent<BoxCollider>();
-            FitCollider(bc, a.Bottle);
-            var bu = a.Bottle.AddComponent<InteriorInteractable>();
-            bu.HoldSeconds = _s.PickupHold;
-            bu.Prompt = () => "소화기 들기";
-            bu.Completed = () =>
-            {
+            var ext = a.Inner == InnerFace.None
+                ? Mount(_s.Extinguisher, a.Room, _s.ExtinguisherHeight, "IncidentExtinguisher", a.Prop.transform.position)
+                : MountExtinguisherTight(a); // CONNECT A5: 이웃 변형이 있으면 불길 둘을 다 피하고, 좁은 방에서도 (예전 방은 그대로)
+            if (ext == null)
                 a.Carrying = true;
-                a.Bottle.SetActive(false);
-                Message?.Invoke("소화기를 들었어요 · 불에 대고 F를 길게 누르세요", false);
-                AudioService.TryPlay(l => l.BuildSelect);
-            };
+            else
+            {
+                a.Extra.Add(ext);
+                AddBottle(a, ext);
+            }
+            if (!a.Carrying && Is(a, InnerFace.FireDoorExtinguisher))
+                PlaceDoorExtinguisher(a); // CONNECT A5 좋은 이웃: 정비 베이 쪽 문 옆에 하나 더 (둘째 불길 다음 — 좁은 방은 불이 먼저)
             return true;
         }
 
@@ -554,22 +741,40 @@ namespace SpaceStation.Interior
                 a.CartridgeRest = a.Cartridge.localPosition;
             var led = t.Find("FilterLed");
             a.FilterLed = led != null ? led.GetComponent<Renderer>() : null;
-            Tint(a.Prop, "M_IncFilter", FilterDirty);
-            a.Plume = InteriorFx.Plume(t, t.TransformPoint(new Vector3(0f, 0.12f, 0.16f)), t.forward, _smoke, new Color(0.5f, 0.46f, 0.38f, 0.6f), 8f, 0.12f, 0.35f);
+            Tint(a.Prop, "M_IncFilter", DirtyColor(a));
+            a.Plume = InteriorFx.Plume(t, t.TransformPoint(new Vector3(0f, 0.12f, 0.16f)), t.forward, _smoke,
+                Is(a, InnerFace.FilterRadiation) ? new Color(0.78f, 0.74f, 0.32f, 0.6f) : new Color(0.5f, 0.46f, 0.38f, 0.6f), 8f, 0.12f, 0.35f); // 방사선 경보 = 노란 먼지
+            a.Held = AudioService.AttachHeld(l => l.FilterSwap, a.Cartridge != null ? a.Cartridge : t); // 걸쇠 · 미끄러짐 · 딸깍 (누르는 1.8초에 맞춤)
             var col = a.Prop.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0f, 0.08f);
             col.size = new Vector3(0.62f, 0.52f, 0.16f);
             var use = a.Prop.AddComponent<InteriorInteractable>();
-            use.HoldSeconds = _s.FilterHold;
-            use.Prompt = () => $"필터 교체  <color=#FF8A5C>{InteriorIncidentRules.Title(a.Kind)}</color>";
+            use.HoldSeconds = _s.FilterHold * (a.VentOnly ? EasyFilterHold : 1f); // CONNECT A5 녹지 옆 = 환기구만 (짧게)
+            use.Work = true;
+            use.Prompt = () => a.VentOnly ? $"환기구 청소 (필터 그대로)  <color=#FF8A5C>{Title(a)}</color>"
+                : a.FiltersLeft > 1 ? $"필터 교체 (두 장 중 첫 장)  <color=#FF8A5C>{Title(a)}</color>"
+                : $"필터 교체  <color=#FF8A5C>{Title(a)}</color>";
             use.Holding = p =>
             {
                 a.Holding = true;
                 a.HoldProgress = p;
             };
-            use.Completed = () => Resolve(a);
+            use.Completed = () =>
+            {
+                if (a.FiltersLeft > 1) // CONNECT A5 소음원 옆 = 필터 두 장
+                {
+                    a.FiltersLeft--;
+                    Tint(a.Prop, "M_IncFilter", DirtyColor(a));
+                    AudioService.TryPlayAt(l => l.BreakerSwitch, t.position);
+                    Message?.Invoke("필터 한 장을 갈았어요 · 한 장 더 (F를 다시 길게)", false);
+                    return;
+                }
+                Resolve(a);
+            };
             return true;
         }
+
+        private static Color DirtyColor(Incident a) => (a.Inner & InnerFace.FilterRadiation) != 0 ? new Color(0.86f, 0.74f, 0.18f) : FilterDirty;
 
         // ---------------- 진행 · 연출 ----------------
 
@@ -578,11 +783,22 @@ namespace SpaceStation.Interior
             float now = Time.unscaledTime;
             bool holding = a.Holding;
             a.Holding = false;
+            // 소리 (사운드 개편 4-3): 손 동작 소리는 누르기 시작할 때 처음부터 · 다 누르기 전에 떼면 꺼짐, 계속 나는 소리는 지금 방 (또는 손이 닿는 곳)일 때만 · 누르는 만큼 줄어듦
+            if (a.Held != null)
+            {
+                if (holding && !a.WasHolding)
+                    a.Held.Begin();
+                else if (!holding && a.WasHolding)
+                    a.Held.Release();
+            }
+            a.WasHolding = holding;
+            if (a.Loop != null && !a.MainOut) // 불길 두 곳: 먼저 끈 불은 조용히 (CONNECT A5)
+                a.Loop.Level = holding || InteriorRoomDisplay.PlayerIn(a.Room) ? (holding ? 1f - 0.7f * a.HoldProgress : 1f) : 0f;
             switch (a.Kind)
             {
                 case IncidentKind.Leak:
-                    if (a.Wheel != null && holding)
-                        a.Wheel.localRotation = Quaternion.AngleAxis(-a.HoldProgress * 540f, Vector3.forward) * a.WheelRest;
+                    if (holding && a.HoldWheel != null) // 이 방 밸브 또는 옆방 차단 밸브 (CONNECT A5)
+                        a.HoldWheel.localRotation = Quaternion.AngleAxis(-a.HoldProgress * 540f, Vector3.forward) * (a.HoldWheel == a.Wheel2 ? a.Wheel2Rest : a.WheelRest);
                     SetRate(a.Plume, 30f * (holding ? 1f - a.HoldProgress : 1f));
                     break;
                 case IncidentKind.Breaker:
@@ -595,33 +811,55 @@ namespace SpaceStation.Interior
                     }
                     break;
                 case IncidentKind.Fire:
+                {
+                    float glow = 0.3f + 0.08f * Mathf.Sin(now * 9f) + 0.05f * Mathf.Sin(now * 23f);
                     if (a.Glow != null)
-                        a.Glow.intensity = 0.3f + 0.08f * Mathf.Sin(now * 9f) + 0.05f * Mathf.Sin(now * 23f);
-                    if (holding)
+                        a.Glow.intensity = glow;
+                    var f2 = a.Fire2; // CONNECT A5 불길 두 곳
+                    if (f2 != null && !f2.Out)
                     {
-                        SetRate(a.Flames, 60f * (1f - a.HoldProgress));
+                        if (f2.Glow != null)
+                            f2.Glow.intensity = glow;
+                        if (f2.Loop != null)
+                            f2.Loop.Level = InteriorRoomDisplay.PlayerIn(a.Room) ? 1f : 0f;
+                    }
+                    bool onSecond = f2 != null && a.SprayAt != null && f2.Prop != null && a.SprayAt == f2.Prop.transform;
+                    if (holding && a.SprayAt != null)
+                    {
+                        SetRate(onSecond ? f2.Flames : a.Flames, 60f * (1f - a.HoldProgress));
                         if (now >= a.NextSpray)
                         {
                             a.NextSpray = now + 0.12f;
                             var from = _eye.position + _eye.right * 0.18f - _eye.up * 0.3f + _eye.forward * 0.3f;
-                            InteriorFx.Spray(transform, from, a.Prop.transform.TransformPoint(new Vector3(0f, 0.12f, 0.1f)), _smoke);
+                            InteriorFx.Spray(transform, from, a.SprayAt.TransformPoint(new Vector3(0f, 0.12f, 0.1f)), _smoke);
                         }
                     }
                     else
-                        SetRate(a.Flames, 60f);
+                    {
+                        if (!a.MainOut)
+                            SetRate(a.Flames, 60f);
+                        if (f2 != null && !f2.Out)
+                            SetRate(f2.Flames, 60f);
+                    }
+                    if (!holding)
+                        a.SprayAt = null;
                     break;
-                default:
+                }
+                case IncidentKind.Filter:
                     if (a.FilterLed != null)
                         TintRenderer(a.FilterLed, "M_IncLed", Mathf.Repeat(now, 0.8f) < 0.4f ? LedRed : new Color(0.25f, 0.05f, 0.04f));
-                    if (a.Cartridge != null)
+                    if (a.Cartridge != null && !a.VentOnly) // 환기구만 = 필터를 뽑지 않음
                     {
                         float p = holding ? a.HoldProgress : 0f;
                         a.Cartridge.localPosition = a.CartridgeRest + Vector3.forward * (0.17f * Mathf.Sin(p * Mathf.PI));
                         if (holding && p > 0.5f)
                             Tint(a.Prop, "M_IncFilter", FilterClean);
                         else if (!holding)
-                            Tint(a.Prop, "M_IncFilter", FilterDirty);
+                            Tint(a.Prop, "M_IncFilter", DirtyColor(a));
                     }
+                    break;
+                default:
+                    AnimateStage(a, now, holding); // CONNECT A6 단계 상황
                     break;
             }
             AnimateDoor(a, dt);
@@ -642,12 +880,17 @@ namespace SpaceStation.Interior
                 return;
             a.Done = true;
             a.DoneAge = a.Age;
+            if (a.Loop != null)
+                a.Loop.Level = 0f; // 김 · 불이 멎음 (손 동작 소리는 끝 "툭" · "딸깍"까지 그대로)
             string reward = Sim.ResolveIncident();
+            Sim.Experience.Mark(ExperienceKeys.Incident(a.Kind)); // 연구 화면 ⑧ 해 봄 기록 (사고 대응 훈련 = 기본 넷 각 1회)
             switch (a.Kind)
             {
                 case IncidentKind.Leak:
                     if (a.Wheel != null)
                         a.Wheel.localRotation = Quaternion.AngleAxis(-540f, Vector3.forward) * a.WheelRest;
+                    if (a.Wheel2 != null)
+                        a.Wheel2.localRotation = Quaternion.AngleAxis(-540f, Vector3.forward) * a.Wheel2Rest;
                     StopFx(a.Plume);
                     break;
                 case IncidentKind.Breaker:
@@ -660,10 +903,11 @@ namespace SpaceStation.Interior
                         Destroy(a.Glow.gameObject);
                     if (a.Soot != null)
                         a.Soot.SetActive(true);
-                    if (a.Bottle != null)
-                        a.Bottle.SetActive(true); // 다 쓴 소화기는 제자리에
+                    Douse(a.Fire2);
+                    if (a.TakenBottle != null)
+                        a.TakenBottle.SetActive(true); // 다 쓴 소화기는 제자리에 (든 것만)
                     break;
-                default:
+                case IncidentKind.Filter:
                     StopFx(a.Plume);
                     if (a.Cartridge != null)
                         a.Cartridge.localPosition = a.CartridgeRest;
@@ -671,24 +915,48 @@ namespace SpaceStation.Interior
                     if (a.FilterLed != null)
                         TintRenderer(a.FilterLed, "M_IncLed", LedGreen);
                     break;
+                default:
+                    ResolveStage(a); // CONNECT A6 단계 상황 (기구 다시 움직임 등)
+                    break;
             }
             foreach (var use in a.Prop.GetComponentsInChildren<InteriorInteractable>())
                 Destroy(use);
+            foreach (var x in a.Extra) // 옆방 차단 밸브 · 문 옆 소화기 · 둘째 불길 (CONNECT A5)
+            {
+                if (x == null)
+                    continue;
+                foreach (var use in x.GetComponentsInChildren<InteriorInteractable>(true))
+                    Destroy(use);
+            }
             if (a.Bubble != null)
-                a.Bubble.Set($"<b>해결!</b>\n<size=80%>{InteriorIncidentRules.Title(a.Kind)}</size>", new Color(0.35f, 0.8f, 0.45f));
-            Message?.Invoke($"{InteriorIncidentRules.Title(a.Kind)} 해결 · {reward}", false);
-            AudioService.TryPlay(l => l.RepairDone);
+                a.Bubble.Set($"<b>해결!</b>\n<size=80%>{Title(a)}</size>", new Color(0.35f, 0.8f, 0.45f));
+            string line = ResolveLine(a); // CONNECT A5 결과 한 줄 (도와준 이웃 · "옆에 ○○가 있었다면")
+            Message?.Invoke($"{Title(a)} 해결 · {reward}{(line != null ? " · " + line : "")}", false);
+            // 해결 = 좋은 소식 (위계 밖). F 길게 누르기로 끝냈으면 (밸브 · 소화기 · 필터) 그 완료 화음 하나만 — 해결음과 겹치지 않게 (2026-11-25)
+            if (!AlertSound.PlayedThisFrame(l => l.HoldDone))
+                AudioService.TryPlay(l => l.RepairDone);
             Resolved?.Invoke();
+            IncidentFinished?.Invoke(InteriorIncidentRules.Title(a.Kind), true);
         }
 
-        private string Miss(Incident a, bool left)
+        /// <summary>놓침: 이웃이 바꾼 손실 (CONNECT A5 결과 단계) · 번짐 한 줄.</summary>
+        private string Miss(Incident a, bool left, ModuleInstance spreadTo = null, bool spreadBlocked = false)
         {
-            string loss = Sim.MissIncident(a.Kind, a.Room, a.Resource);
+            string help = null;
+            var mods = a.Tutorial ? IncidentMiss.None : MissMods(a, out help);
+            string loss = Sim.MissIncident(a.Kind, a.Room, a.Resource, mods);
+            if (a.Tutorial)
+                help = null;
             string why = left ? "밖으로 나가는 동안" : "시간 안에 못 막아";
-            string text = $"{InteriorIncidentRules.Title(a.Kind)} · {why} 정비 인력이 처리했어요 · {loss}";
+            string text = $"{Title(a)} · {why} 정비 인력이 처리했어요 · {loss}{(help != null ? " · " + help : "")}";
+            if (spreadTo != null)
+                text += $" · 옆방 {RoomName(spreadTo)}{Josa(RoomName(spreadTo), "으로", "로")} 번졌어요";
+            else if (spreadBlocked)
+                text += $" · 옆 {RoomName(NeighborWith(a, InnerFace.NoSpread))} 덕에 번지지 않았어요";
             if (!left)
                 Message?.Invoke(text, true);
-            AudioService.TryPlay(l => l.EventNegative, 0.6f);
+            AlertSound.TryPlay(AlertLevel.Caution); // 경보 위계 (2026-11-25): 사고 놓침 = 주의 (손실은 상한 있게 끝남 · 예전 나쁜 사건 소리 0.6)
+            IncidentFinished?.Invoke(InteriorIncidentRules.Title(a.Kind), false);
             return text;
         }
 
@@ -696,9 +964,14 @@ namespace SpaceStation.Interior
         private void End(Incident a, bool rebuilt)
         {
             RestoreLights(a);
+            RestoreStage(a); // CONNECT A6: 꺼 둔 장식 등
+
             if (a.Bubble != null)
                 Destroy(a.Bubble.gameObject);
             a.Bubble = null;
+            if (a.Held != null && (a.Prop == null || !a.Held.transform.IsChildOf(a.Prop.transform)))
+                Destroy(a.Held.gameObject); // 눈에 붙인 소화기 분사 (소품 밖) — 소품 아래 소리는 소품과 함께 지워짐
+            a.Held = null;
             if (rebuilt)
                 return; // 방 오브젝트 아래 소품은 이미 지워짐
             if (!a.Done)
@@ -733,7 +1006,7 @@ namespace SpaceStation.Interior
         {
             if (a.Bubble == null || a.Prop == null)
                 return;
-            var t = a.Prop.transform;
+            var t = a.BubbleAt != null ? a.BubbleAt : a.Prop.transform; // 바닥에 세운 소품은 위쪽 빈 자리 (CONNECT A6)
             var tip = t.position + Vector3.up * 0.5f + t.forward * 0.2f;
             bool show = (tip - _eye.position).sqrMagnitude < _s.BubbleRange * _s.BubbleRange;
             if (a.Bubble.gameObject.activeSelf != show)
@@ -742,9 +1015,10 @@ namespace SpaceStation.Interior
                 a.Bubble.Place(tip, _eye, 0.4f); // 소품 앞에서 조작할 때 화면을 가리지 않게
         }
 
-        private static string BubbleText(Incident a, int secondsLeft) =>
-            $"<color=#C8401A><b>{InteriorIncidentRules.Title(a.Kind)}!</b></color>\n{InteriorIncidentRules.Hint(a.Kind)}" +
-            (a.Tutorial ? "" : $"\n<size=75%><color=#7A6A60>남은 시간 {secondsLeft}초</color></size>");
+        private string BubbleText(Incident a, int secondsLeft) =>
+            $"<color=#C8401A><b>{Title(a)}!</b></color>\n{InteriorIncidentRules.Hint(a.Kind)}" +
+            (a.CauseShort != null && a.CauseIcon == null ? $"\n<size=75%><color=#3A5A78>{a.CauseShort}</color></size>" : "") + // CONNECT A5 원인 (그림 줄이 있으면 글 대신 그림 — 사용자 2026-11-29)
+            (a.Tutorial ? "" : $"\n<size=75%><color=#7A6A60>남은 시간 {SpaceStation.Core.TimeText.Clock(secondsLeft)}</color></size>");
 
         // ---------------- 도우미 ----------------
 

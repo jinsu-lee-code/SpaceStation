@@ -180,10 +180,16 @@ namespace SpaceStation.Simulation
             Changed?.Invoke();
         }
 
+        /// <summary>
+        /// 12-12 자유 건설 공통 고리 (사용자 결정 2026-11-29): true면 저장 자원 (산소 · 물 · 식량 · 금속)이 틱마다 가득 차고
+        /// 비용은 늘 낼 수 있으며 깎이지 않음 (전력은 흐름이라 그대로). 기본 false = 예전 그대로.
+        /// </summary>
+        public bool Unlimited { get; set; }
+
         /// <summary>비용 전체를 현재 재고로 낼 수 있는지.</summary>
         public bool CanAfford(IReadOnlyList<ResourceAmount> cost)
         {
-            if (cost == null)
+            if (cost == null || Unlimited)
                 return true;
             // 같은 자원이 여러 줄로 나뉘어 있어도 합산해 판정
             for (int i = 0; i < ResourceCount; i++)
@@ -205,7 +211,7 @@ namespace SpaceStation.Simulation
         {
             if (!CanAfford(cost))
                 return false;
-            if (cost == null)
+            if (cost == null || Unlimited)
                 return true;
             foreach (var a in cost)
             {
@@ -234,6 +240,9 @@ namespace SpaceStation.Simulation
             Changed?.Invoke();
         }
 
+        /// <summary>CONNECT A8 축전 ← 발전: 인접으로 늘어난 충방전 속도 합 (StationModuleStats가 활성 모듈을 모을 때 정함).</summary>
+        public float ExtraBatteryRate { get; set; }
+
         /// <summary>저장 한도와 수용 인구만 다시 계산한다 (틱 사이 건설 직후 조회용).</summary>
         public void RefreshCapacities(IReadOnlyList<ModuleData> activeModules)
         {
@@ -258,7 +267,7 @@ namespace SpaceStation.Simulation
             }
             HousingCapacity = Math.Max(0, housing + ExtraHousing);
             BatteryCapacity = batteryCapacity;
-            BatteryRate = batteryRate;
+            BatteryRate = batteryRate + ExtraBatteryRate; // CONNECT A8 축전 ← 발전 (직결 충전)
             if (BatteryCharge > BatteryCapacity)
                 BatteryCharge = BatteryCapacity; // 배터리 철거·분리 시 초과분 손실
             Changed?.Invoke();
@@ -282,6 +291,13 @@ namespace SpaceStation.Simulation
         public void Tick(IReadOnlyList<ModuleData> activeModules, IReadOnlyList<float> productionMultipliers,
             IReadOnlyList<float> consumptionMultipliers, float deltaSeconds)
         {
+            Tick(activeModules, productionMultipliers, consumptionMultipliers, null, deltaSeconds);
+        }
+
+        /// <param name="powerMultipliers">모듈별 전력 소비 배율 (CONNECT A10 온기 = 난방 전력 ↓). null이면 모두 1.</param>
+        public void Tick(IReadOnlyList<ModuleData> activeModules, IReadOnlyList<float> productionMultipliers,
+            IReadOnlyList<float> consumptionMultipliers, IReadOnlyList<float> powerMultipliers, float deltaSeconds)
+        {
             RefreshCapacities(activeModules);
 
             // 입력 자원(전력 제외)이 이전 틱 재고 기준 0이면 정지. 정지한 모듈은 전력도 쓰지 않는다.
@@ -298,7 +314,7 @@ namespace SpaceStation.Simulation
                     stoppedCount++;
                     continue;
                 }
-                demand += Sum(m.Consumption, ResourceType.Power);
+                demand += Sum(m.Consumption, ResourceType.Power) * Multiplier(powerMultipliers, k);
                 if (m.OnDemandPower) // 8-5 보조 발전: 최대 출력만 모아 두고 부족분이 있을 때만 쓴다
                 {
                     onDemandMax += Sum(m.Production, ResourceType.Power) * Multiplier(productionMultipliers, k);
@@ -311,6 +327,8 @@ namespace SpaceStation.Simulation
             demand += Mathf.Max(0f, ExtraPowerDemand); // 진행 중인 연구 (Phase 6)
             supply *= PowerSupplyMultiplier; // 태양 폭풍 등 전역 배율
             onDemandMax *= PowerSupplyMultiplier;
+            if (PowerShedding != null && PowerShedding.Active) // 연구 화면 ⑩-4 전력 배분: 차례대로 끄기를 켠 판만 (아니면 지금 그대로 — 모두 함께 효율 저하)
+                demand = ShedPower(activeModules, powerMultipliers, supply, onDemandMax, demand, deltaSeconds);
             StoppedModuleCount = stoppedCount;
             PowerDemand = demand;
 
@@ -392,12 +410,61 @@ namespace SpaceStation.Simulation
                 if (!IsStock((ResourceType)i))
                     continue;
                 float next = _stock[i] + (_production[i] - _consumption[i]) * deltaSeconds;
-                _stock[i] = Mathf.Clamp(next, 0f, _capacity[i]); // 한도 초과분은 버림, 0 미만은 0
+                _stock[i] = Unlimited ? _capacity[i] : Mathf.Clamp(next, 0f, _capacity[i]); // 한도 초과분은 버림, 0 미만은 0 (자유 건설 = 늘 가득)
             }
 
             UpdateDepletion();
             Ticked?.Invoke();
             Changed?.Invoke();
+        }
+
+        // ---------------- 연구 화면 ⑩-4 전력 배분 (2026-11-30) ----------------
+
+        /// <summary>
+        /// 전력이 모자랄 때 끌 모듈을 정하는 쪽 (<see cref="PowerPrioritySystem"/> — 연구 확장이 있는 판이 끼움). null이거나 꺼짐 (<see cref="IPowerShedder.Active"/> = false)이면
+        /// 지금 그대로 (전력을 쓰는 모든 모듈의 효율이 함께 떨어짐). 끈 모듈은 그 틱에 입력 부족으로 멈춘 모듈처럼 전력 · 생산 · 소비 0 (정지 수 <see cref="StoppedModuleCount"/>에는 안 셈).
+        /// </summary>
+        public IPowerShedder PowerShedding { get; set; }
+
+        private readonly List<float> _shedDemand = new List<float>();
+        private readonly List<bool> _shedFlags = new List<bool>();
+
+        /// <summary>끌 모듈을 정해 정지 목록에 얹고 남은 수요를 돌려줌. 하나도 끄지 않으면 demand 그대로 (= 지금 값).</summary>
+        private float ShedPower(IReadOnlyList<ModuleData> activeModules, IReadOnlyList<float> powerMultipliers, float supply, float onDemandMax, float demand, float deltaSeconds)
+        {
+            _shedDemand.Clear();
+            _shedFlags.Clear();
+            for (int k = 0; k < activeModules.Count; k++)
+            {
+                _shedDemand.Add(_stopped[k] ? 0f : Sum(activeModules[k].Consumption, ResourceType.Power) * Multiplier(powerMultipliers, k));
+                _shedFlags.Add(false);
+            }
+            var budget = new PowerBudget
+            {
+                Supply = supply,
+                OnDemandMax = onDemandMax,
+                BatteryCharge = BatteryCharge,
+                BatteryCapacity = BatteryCapacity,
+                BatteryRate = BatteryRate,
+                FixedDemand = Mathf.Max(0f, ExtraPowerDemand),
+                DemandScale = Effects.Policy(PolicyStat.PowerDemand),
+                Dt = deltaSeconds,
+            };
+            if (!PowerShedding.Decide(budget, _shedDemand, _shedFlags))
+                return demand;
+            float kept = 0f;
+            for (int k = 0; k < activeModules.Count; k++)
+            {
+                if (_stopped[k])
+                    continue;
+                if (_shedFlags[k])
+                {
+                    _stopped[k] = true; // 이번 틱 생산 · 소비 0 (아래 반영 고리가 건너뜀)
+                    continue;
+                }
+                kept += _shedDemand[k]; // 위 수요 합과 같은 순서 · 같은 값
+            }
+            return kept * Effects.Policy(PolicyStat.PowerDemand) + Mathf.Max(0f, ExtraPowerDemand);
         }
 
         private static float Multiplier(IReadOnlyList<float> multipliers, int index)

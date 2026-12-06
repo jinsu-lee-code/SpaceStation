@@ -18,6 +18,8 @@ namespace SpaceStation.Interior
     {
         private const float ReachStep = 0.25f;     // 바닥 격자 간격
         private const float ReachSpan = 4f;        // 칸 가운데에서 훑는 범위 (칸 크기 8의 반 → 이웃 칸과 이어짐)
+        private const float RaisedFloorMin = 0.5f;  // 시작 자리가 칸 바닥에서 이만큼 넘게 위 · 아래면 바닥 높이를 옮겨 지은 층 (RaisedFloor)
+        private const float RaisedFloorMax = 3f;
         private const float PlayerRadius = 0.3f;   // FirstPersonController
         private const float PlayerHeight = 1.75f;
         private const float PlayerEye = 1.6f;
@@ -80,6 +82,10 @@ namespace SpaceStation.Interior
         public static void Walls(InteriorBuilder builder, ModuleInstance module, System.Random rng, float height, List<(Vector3 Position, Vector3 Normal)> result)
         {
             result.Clear();
+            // CONNECT A6 (사용자 결정 2026-11-27): 2단계 이상 트인 방엔 벽 자리가 없음 — 건물 외벽 · 바위처럼 세로로 평평한 면이
+            // 벽으로 잡혀 사고 · 현장 수리 · 환풍구 부탁이 붙었음 (REVIEW_1115 3번 "벽 없는 곳에도 벽면 상황"). 그 방 상황은 단계별 상황이 맡음
+            if (IsOpenStage(builder, module))
+                return;
             builder.EnsureActive(module); // 12-3c-opt: 아직 안 지었거나 꺼 둔 방은 광선에 안 맞음
             CollectPanels(builder.RoomParent(module));
             var walk = ReachOf(builder, module);
@@ -123,6 +129,19 @@ namespace SpaceStation.Interior
         private static readonly HashSet<Vector3Int> _taken = new HashSet<Vector3Int>();   // 받은 자리 (SpotBucket 칸)
         private static readonly HashSet<Vector3Int> _tried = new HashSet<Vector3Int>();   // 이미 잰 점 (0.1m 칸 — 떨어진 점 옆의 붙일 수 있는 점은 다시 봄)
 
+        /// <summary>CONNECT A6: 2단계 이상 진화 모듈 방 (트인 방 — 벽 상황 대신 단계별 상황).</summary>
+        public static bool IsOpenStage(InteriorBuilder builder, ModuleInstance module) => builder != null && module != null && builder.StageFor(module) >= 2;
+
+        /// <summary>CONNECT A6: 문 패널(문 · 통로 입구) 둘레 <paramref name="margin"/>m 안 — 바닥에 세우는 상황 소품이 문길을 막지 않게.</summary>
+        public static bool NearDoor(InteriorBuilder builder, ModuleInstance module, Vector3 p, float margin)
+        {
+            CollectPanels(builder.RoomParent(module));
+            return InDoorPanel(p, margin);
+        }
+
+        /// <summary>CONNECT A6: 소품 자리를 잴 때 빼는 것 (해치 · 이동 장치 · 주민 · 상호작용 물건 · 문 · 유리 · 창) — 벽 자리와 같은 기준.</summary>
+        public static bool IgnoredForSpots(Collider c) => c is CharacterController || Excluded(c);
+
         /// <summary>광선 하나가 맞은 곳을 벽 자리로 쓸 수 있으면 넣음 (같은 자리는 한 번).</summary>
         private static void TryWall(Reach walk, int level, Vector3 origin, Vector3 dir, float reach, float minDistance, List<(Vector3 Position, Vector3 Normal)> result)
         {
@@ -158,9 +177,11 @@ namespace SpaceStation.Interior
         /// 바닥 자리: 방 칸 가운데에서 <paramref name="minRadius"/>~<paramref name="maxRadius"/>m 떨어진 곳 — 평평하고(아래 광선이 같은 높이 바닥),
         /// <paramref name="halfExtents"/>(바닥 위 상자 반 크기)만큼 비었고, <paramref name="used"/>와 <paramref name="spacing"/>m 이상.
         /// <paramref name="ignoreResidents"/>: 지금 서 있거나 걷는 주민 몸은 빈 자리 판단에서 뺌 — 주민 위치에 따라 자리가 바뀌지 않게 (대신 부르는 쪽이 주민 자리를 <paramref name="used"/>로 넘김).
+        /// <paramref name="sightHeight"/>: 플레이어 눈에서 보여야 하는 높이 (바닥에서, 0 = 상자 반 높이) — 떠 있는 물건 (침입 드론 1.3m)은 그 높이로 봐야
+        /// 유리 탱크 · 칸막이 너머 자리가 걸러짐 (2026-11-26: 물 추출기 유리 안쪽에 드론이 놓여 시선이 막혔음).
         /// </summary>
         public static bool Floor(InteriorBuilder builder, ModuleInstance module, System.Random rng, Vector3 halfExtents, IReadOnlyList<Vector3> used, float spacing,
-            out Vector3 spot, float minRadius = 1f, float maxRadius = 2.6f, bool ignoreResidents = false)
+            out Vector3 spot, float minRadius = 1f, float maxRadius = 2.6f, bool ignoreResidents = false, float sightHeight = 0f)
         {
             spot = default;
             builder.EnsureActive(module);
@@ -174,6 +195,8 @@ namespace SpaceStation.Interior
             {
                 var cell = cells[rng.Next(cells.Count)];
                 var floor = builder.FloorPoint(cell);
+                if (walk != null && walk.Levels.TryGetValue(cell.y, out float walkY))
+                    floor.y = walkY;   // 바닥을 높여 지은 층 (요새) — 보통은 칸 바닥 그대로
                 float a = (float)rng.NextDouble() * Mathf.PI * 2f;
                 float r = minRadius + (float)rng.NextDouble() * (maxRadius - minRadius);
                 var p = floor + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
@@ -198,7 +221,7 @@ namespace SpaceStation.Interior
                 }
                 if (!far)
                     continue;
-                if (walk != null && !CanReachFloor(walk, cell.y, p, halfExtents))
+                if (walk != null && !CanReachFloor(walk, cell.y, p, halfExtents, sightHeight))
                     continue;   // 둘레에 플레이어가 설 바닥이 없음 (가구 사이 · 창구 뒤 등)
                 if (lanes != null && lanes.Blocks(p, Mathf.Max(halfExtents.x, halfExtents.z)))
                     continue;   // 주민이 오가는 통로 (민원인이 상자를 뚫고 지나가지 않게)
@@ -225,10 +248,13 @@ namespace SpaceStation.Interior
             _reach[module] = r;
             Physics.SyncTransforms();
             CollectPanels(parent);
+            RaisedFloor(builder, module, out int raisedLevel, out float raise);
             // 몸이 서는 칸 (층마다). 문 패널 안은 뺌 — 문이 열려 있으면 이어진 통로까지 퍼져 통로 벽이 자리로 잡혔음 (행정 관제소)
             foreach (var cell in module.Cells)
             {
                 var floor = builder.FloorPoint(cell);
+                if (cell.y == raisedLevel)
+                    floor.y += raise;
                 r.Levels[cell.y] = floor.y;
                 for (float x = -ReachSpan; x <= ReachSpan + 0.001f; x += ReachStep)
                 {
@@ -276,7 +302,11 @@ namespace SpaceStation.Interior
                 Seed(spawn, level);
             }
             foreach (var cell in module.Cells)
-                Seed(builder.FloorPoint(cell), cell.y);
+            {
+                var floor = builder.FloorPoint(cell);
+                floor.y = r.Levels[cell.y];
+                Seed(floor, cell.y);
+            }
             while (queue.Count > 0)
             {
                 var c = queue.Dequeue();
@@ -309,6 +339,35 @@ namespace SpaceStation.Interior
                     r.Edge.Add((c, dirs));
             }
             return r;
+        }
+
+        /// <summary>
+        /// 바닥 높이를 옮겨 지은 층: 템플릿 시작 자리가 가장 가까운 층 칸 바닥에서 0.5 ~ 3m 위 · 아래면 그 층의 걷는 바닥 = 시작 자리 높이.
+        /// 템플릿 84개 중 요새(성벽 위 길 +1.85m) · AI 중추(−0.75m) · 수리 사령부(−0.78m)만 해당 (2026-11-27) —
+        /// 칸 바닥 기준이라 바닥 자리가 하나도 안 잡혔음 (주민 부탁 물건 · 상황 소품). 아콜로지(위층 시작 −3.8m)는 범위 밖이라 그대로.
+        /// </summary>
+        private static void RaisedFloor(InteriorBuilder builder, ModuleInstance module, out int level, out float raise)
+        {
+            level = int.MinValue;
+            raise = 0f;
+            if (!builder.TryGetTemplateRoom(module, out var template, out var instance))
+                return;
+            var spawn = instance.TransformPoint(template.Spawn);
+            float best = float.MaxValue;
+            foreach (var cell in module.Cells)
+            {
+                float d = spawn.y - builder.FloorPoint(cell).y;
+                if (Mathf.Abs(d) < Mathf.Abs(best))
+                {
+                    best = d;
+                    level = cell.y;
+                }
+            }
+            float off = Mathf.Abs(best);
+            if (off > RaisedFloorMin && off < RaisedFloorMax)
+                raise = best;
+            else
+                level = int.MinValue;
         }
 
         private static Vector3Int KeyOf(Reach r, Vector3 world, int level)
@@ -379,11 +438,11 @@ namespace SpaceStation.Interior
         }
 
         /// <summary>바닥 물건 둘레(물건 가장자리에서 0.3 ~ 1.0m)에 갈 수 있는 바닥이 있고, 그 눈높이에서 물건이 보이는지.</summary>
-        private static bool CanReachFloor(Reach r, int level, Vector3 p, Vector3 halfExtents)
+        private static bool CanReachFloor(Reach r, int level, Vector3 p, Vector3 halfExtents, float sightHeight = 0f)
         {
             float inner = Mathf.Max(halfExtents.x, halfExtents.z) + PlayerRadius;
             float outer = inner + 0.7f;
-            var target = p + Vector3.up * Mathf.Max(0.1f, halfExtents.y);
+            var target = p + Vector3.up * (sightHeight > 0f ? sightHeight : Mathf.Max(0.1f, halfExtents.y));
             int span = Mathf.CeilToInt(outer / ReachStep);
             var k = KeyOf(r, p, level);
             for (int dx = -span; dx <= span; dx++)
@@ -484,7 +543,7 @@ namespace SpaceStation.Interior
                     continue;
                 var mesh = r.TryGetComponent<MeshFilter>(out var mf) ? mf.sharedMesh : null;
                 // 읽을 수 없는 메시(가져오기 Read/Write 꺼짐)는 게임 중 꼭짓점을 못 읽음 — 예외 대신 문 패널처럼 뺌 (SM_InteriorKit.fbx는 Read/Write 켬)
-                if (mesh == null || !mesh.isReadable || r.name.StartsWith("KIT_WallDoor", StringComparison.Ordinal))
+                if (mesh == null || !mesh.isReadable || r.name.StartsWith("KIT_WallDoor", StringComparison.Ordinal) || r.name.StartsWith("KIT_WallSealed", StringComparison.Ordinal))   // 막힌 창 패널 = 창에 소품이 붙지 않게
                 {
                     _doorPanels.Add(r.bounds);   // 모양을 모르는 패널도 문 패널처럼 뺌
                     continue;
@@ -642,7 +701,7 @@ namespace SpaceStation.Interior
 
         private static bool Excluded(Collider c)
         {
-            if (c.GetComponentInParent<InteriorHatch>() != null || c.GetComponentInParent<ResidentFigure>() != null || c.GetComponentInParent<InteriorInteractable>() != null)
+            if (c.GetComponentInParent<InteriorHatch>() != null || c.GetComponentInParent<InteriorTransit>() != null || c.GetComponentInParent<ResidentFigure>() != null || c.GetComponentInParent<InteriorInteractable>() != null)
                 return true;
             string n = c.name;
             return n.IndexOf("Door", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Glass", StringComparison.OrdinalIgnoreCase) >= 0

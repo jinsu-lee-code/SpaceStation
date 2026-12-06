@@ -23,7 +23,7 @@ MonoBehaviour:
   _rankScale: 0.6
   _growthPerVisit: 0.05
   _costCapRatio: 0.85
-  _hostileBelow: -60
+  _hostileBelow: -40
   _waryBelow: -20
   _friendlyFrom: 20
   _alliedFrom: 60
@@ -62,3 +62,4 @@ MonoBehaviour:
   _boardingSeconds: 150
   _droneHoldSeconds: 1.5
   _boardingMetalLoss: 120
+  _fleet: {fileID: 11400000, guid: 5a189e6f9e37dbb41bf1305fed020fc3, type: 2}

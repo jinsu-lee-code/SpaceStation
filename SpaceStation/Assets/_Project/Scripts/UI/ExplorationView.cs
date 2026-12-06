@@ -23,6 +23,8 @@ namespace SpaceStation.UI
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         private const float EdgeWidth = 0.06f;
+        private const int BoxEdges = 12; // 상자 모서리
+        private const int CrossEdges = 3 + 6 * 4; // 십자 = 축 빛줄 3 + 팔 끝 한 칸 틀 6 × 4
         private const float RevealSeconds = 0.9f;
         /// <summary>난파선 모델 길이 (월드, 두 동강 + 틈 포함 — 범위 상자 5칸 안)</summary>
         private const float WreckLength = 4f;
@@ -52,6 +54,8 @@ namespace SpaceStation.UI
         private readonly List<Marker> _markers = new List<Marker>();
         private float _nextText;
         private bool _initial;
+        private int _shownReach; // 범위 선을 그린 닿는 범위 (칸) — 바뀌면 다시 놓음
+        private bool _shownCross; // 범위 선을 십자로 그림 (판이 정함 — 엔드리스 광맥)
 
         private sealed class Spin
         {
@@ -66,7 +70,9 @@ namespace SpaceStation.UI
         {
             public ExploreSite Site;
             public GameObject Root;
-            public readonly List<MeshRenderer> Edges = new List<MeshRenderer>(12);
+            public readonly List<MeshRenderer> Edges = new List<MeshRenderer>(CrossEdges);
+            /// <summary>지금 모양이 쓰는 선 수 (상자 12 · 십자 27), 나머지는 숨김.</summary>
+            public int UsedEdges = BoxEdges;
             public readonly List<MeshRenderer> Rings = new List<MeshRenderer>(2);
             public MeshRenderer Beam;
             public GameObject Body;
@@ -106,6 +112,7 @@ namespace SpaceStation.UI
             _labels.anchorMax = Vector2.one;
             _labels.offsetMin = _labels.offsetMax = Vector2.zero;
             _labels.SetAsFirstSibling();
+            UiOccluders.Ignore(_labels);
             _interior = FindFirstObjectByType<Interior.InteriorMode>(FindObjectsInactive.Include);
             _explore.Changed += Rebuild;
             _initial = true;
@@ -128,6 +135,8 @@ namespace SpaceStation.UI
 
         private void Rebuild()
         {
+            _shownReach = _explore.ReachRadius;
+            _shownCross = _explore.ReachCross;
             var sites = _explore.Sites;
             while (_markers.Count < sites.Count)
                 _markers.Add(Create());
@@ -148,15 +157,11 @@ namespace SpaceStation.UI
                     ClearBody(m);
                 }
                 m.Root.transform.position = GridConfig.CellToWorld(m.Site.Cell);
-                float half = (_explore.Config.ReachRadius + 0.5f) * GridConfig.CellSize;
-                for (int e = 0; e < 12; e++)
-                {
-                    int axis = e / 4; // 0 = x 방향 선, 1 = y, 2 = z
-                    float u = (e & 1) == 0 ? -half : half, v = (e & 2) == 0 ? -half : half;
-                    m.Edges[e].transform.localPosition = axis == 0 ? new Vector3(0f, u, v) : axis == 1 ? new Vector3(u, 0f, v) : new Vector3(u, v, 0f);
-                    m.Edges[e].transform.localScale = axis == 0 ? new Vector3(half * 2f, EdgeWidth, EdgeWidth)
-                        : axis == 1 ? new Vector3(EdgeWidth, half * 2f, EdgeWidth) : new Vector3(EdgeWidth, EdgeWidth, half * 2f);
-                }
+                float half = (_shownReach + 0.5f) * GridConfig.CellSize; // 연구 화면 ⑥ 판이 정한 닿는 범위 (엔드리스 광맥 = 원거리 채굴만큼 넓어짐)
+                if (_shownCross)
+                    LayoutCross(m, half);
+                else
+                    LayoutBox(m, half);
                 m.Beam.transform.localPosition = Vector3.up * (_beamHeight * 0.5f);
                 m.Beam.transform.localScale = new Vector3(0.12f, _beamHeight, 0.12f);
                 if (m.Site.Revealed && m.Body == null)
@@ -164,6 +169,59 @@ namespace SpaceStation.UI
             }
             _nextText = 0f;
         }
+
+        /// <summary>닿는 범위 = 상자 (선 12개가 상자 모서리, 서사판).</summary>
+        private static void LayoutBox(Marker m, float half)
+        {
+            m.UsedEdges = BoxEdges;
+            for (int e = 0; e < BoxEdges; e++)
+            {
+                int axis = e / 4; // 0 = x 방향 선, 1 = y, 2 = z
+                float u = (e & 1) == 0 ? -half : half, v = (e & 2) == 0 ? -half : half;
+                m.Edges[e].transform.localPosition = axis == 0 ? new Vector3(0f, u, v) : axis == 1 ? new Vector3(u, 0f, v) : new Vector3(u, v, 0f);
+                m.Edges[e].transform.localScale = Line(axis == 0 ? Vector3.right : axis == 1 ? Vector3.up : Vector3.forward, half * 2f);
+            }
+        }
+
+        /// <summary>
+        /// 닿는 범위 = 십자 (곧은 방향으로만 닿음 — 엔드리스 광맥, 사용자 결정 2026-11-30): 지점 칸 가운데를 지나는 축 빛줄 3 (팔 6)
+        /// + 팔 끝마다 한 칸 크기 네모 틀 (가장 먼 도킹 칸의 바깥 면 = 범위 끝). 원거리 채굴 전에도 바위 여섯 면의 틀이 "이 면에 붙여 지으면 닿음"을 보임
+        /// (상자는 대각 칸도 닿는 것처럼 보였고, 상자 선을 모은 막대 묶음은 바위를 꿰뚫은 꼬챙이처럼 보여 바꿈 — 플레이 확인 2026-11-30).
+        /// </summary>
+        private static void LayoutCross(Marker m, float half)
+        {
+            m.UsedEdges = CrossEdges;
+            float s = 0.5f * GridConfig.CellSize;
+            float frame = GridConfig.CellSize + EdgeWidth; // 모서리가 맞물리게
+            int k = 0;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                var n = axis == 0 ? Vector3.right : axis == 1 ? Vector3.up : Vector3.forward;
+                m.Edges[k].transform.localPosition = Vector3.zero;
+                m.Edges[k++].transform.localScale = Line(n, half * 2f);
+            }
+            for (int axis = 0; axis < 3; axis++)
+            {
+                var n = axis == 0 ? Vector3.right : axis == 1 ? Vector3.up : Vector3.forward;
+                var a = axis == 0 ? Vector3.up : Vector3.right; // 틀 면 안의 두 축
+                var b = axis == 2 ? Vector3.up : Vector3.forward;
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    var center = n * (sign * half);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        m.Edges[k].transform.localPosition = center + b * (side * s);
+                        m.Edges[k++].transform.localScale = Line(a, frame);
+                        m.Edges[k].transform.localPosition = center + a * (side * s);
+                        m.Edges[k++].transform.localScale = Line(b, frame);
+                    }
+                }
+            }
+        }
+
+        /// <summary>그 축 방향으로 length, 나머지는 선 굵기인 크기.</summary>
+        private static Vector3 Line(Vector3 along, float length) =>
+            new Vector3(along.x != 0f ? length : EdgeWidth, along.y != 0f ? length : EdgeWidth, along.z != 0f ? length : EdgeWidth);
 
         private MeshRenderer Part(Transform parent, string name, Mesh mesh, Material material)
         {
@@ -183,7 +241,7 @@ namespace SpaceStation.UI
             var root = new GameObject("ExploreSite");
             root.transform.SetParent(transform, false);
             var marker = new Marker { Root = root, Beam = Part(root.transform, "Beam", cube, _material) };
-            for (int e = 0; e < 12; e++)
+            for (int e = 0; e < CrossEdges; e++)
                 marker.Edges.Add(Part(root.transform, "Edge", cube, _material));
             for (int i = 0; i < 2; i++)
                 marker.Rings.Add(Part(root.transform, "Ring", _ring, _material));
@@ -433,13 +491,25 @@ namespace SpaceStation.UI
                 _camera = Camera.main;
             bool refreshText = Time.unscaledTime >= _nextText;
             if (refreshText)
+            {
                 _nextText = Time.unscaledTime + 0.25f;
+                if (_explore.ReachRadius != _shownReach || _explore.ReachCross != _shownCross)
+                    Rebuild(); // 연구 화면 ⑥ 원거리 채굴을 마치면 범위 선이 넓어짐 (0.25초마다 확인)
+            }
             float t = Time.unscaledTime;
             float pulse = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(t * 2.4f));
             foreach (var m in _markers)
             {
                 if (m.Site == null)
                     continue;
+                if (_explore.IsExpired(m.Site) || m.Site.Reserve == 0f) // 지난 장 신호 · 다 캔 광맥(엔드리스): 라벨까지 숨김
+                {
+                    if (m.Root.activeSelf)
+                        m.Root.SetActive(false);
+                    if (m.Label.gameObject.activeSelf)
+                        m.Label.gameObject.SetActive(false);
+                    continue;
+                }
                 if (m.Root.activeSelf == inside)
                     m.Root.SetActive(!inside);
                 var s = m.Site;
@@ -452,11 +522,13 @@ namespace SpaceStation.UI
                 else if (s.Revealed) { c = KindColor(s.Kind); a = 0.8f; }
                 else if (_explore.ProbeTarget == s) { c = new Color(1f, 0.85f, 0.3f); a = pulse; }
                 else { c = new Color(0.5f, 0.9f, 1f); a = pulse * 0.8f; }
-                foreach (var edge in m.Edges)
+                for (int e = 0; e < m.Edges.Count; e++)
                 {
-                    if (edge.gameObject.activeSelf != s.Revealed)
-                        edge.gameObject.SetActive(s.Revealed); // 범위 선은 밝힌 뒤에만
-                    if (s.Revealed)
+                    var edge = m.Edges[e];
+                    bool on = s.Revealed && e < m.UsedEdges; // 범위 선은 밝힌 뒤에만, 지금 모양이 쓰는 선만
+                    if (edge.gameObject.activeSelf != on)
+                        edge.gameObject.SetActive(on);
+                    if (on)
                         Tint(edge, c, a * 0.6f);
                 }
                 Tint(m.Beam, c, (s.Revealed ? 0.35f : 0.55f) * a);
@@ -516,7 +588,9 @@ namespace SpaceStation.UI
 
         private void PlaceLabel(Marker m, bool inside, bool refreshText)
         {
-            var world = m.Root.transform.position + Vector3.up * (_beamHeight + 0.3f);
+            // 엔드리스 광맥(판이 효과 문구를 정함)은 바위 바로 위 — 빛기둥 꼭대기(7칸 위)는 타이쿤 기본 카메라 거리에서 화면 위로 벗어남 (에디터 확인 2026-11-27)
+            float lift = _explore.EffectText != null ? 1.6f : _beamHeight + 0.3f;
+            var world = m.Root.transform.position + Vector3.up * lift;
             var screen = _camera != null ? _camera.WorldToScreenPoint(world) : Vector3.back;
             bool show = !inside && screen.z > 0f;
             if (m.Label.gameObject.activeSelf != show)
@@ -526,10 +600,18 @@ namespace SpaceStation.UI
             var parent = (RectTransform)m.Label.rectTransform.parent;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, null, out var local);
             m.Label.rectTransform.anchoredPosition = local + parent.rect.size * parent.pivot; // 왼쪽 아래 기준
+            m.Label.enabled = !UiOccluders.Covers(m.Label.rectTransform); // 정거장 창 등 반투명 창 뒤로 비쳐 겹쳐 읽혔음 (SIMU_FIX U4, 2026-11-28)
             if (!refreshText)
                 return;
             var s = m.Site;
             string distance = $"{_explore.Distance(s)}칸";
+            if (_explore.EffectText != null) // 판이 효과를 정함 (엔드리스 광맥 — 바로 보임 · 맞닿은 채굴 도킹)
+            {
+                m.Label.SetText(s.InReach
+                    ? $"<color=#7CFF9A>{_explore.NameOf(s)} · 채굴 중</color>\n<size=85%>{_explore.EffectOf(s)}</size>"
+                    : $"<b>{_explore.NameOf(s)}</b>\n<size=85%>지금 {distance} · {_explore.EffectOf(s)}</size>");
+                return;
+            }
             m.Label.SetText(s.Reached ? $"<color=#7CFF9A>{ExplorationConfig.Name(s.Kind)} · 탐사 중</color>"
                 : s.Revealed ? $"<b>{ExplorationConfig.Name(s.Kind)}</b>\n<size=85%>지금 {distance} · {_explore.Config.ReachRadius}칸 이내 도달 시 탐사 시작</size>"
                 : _explore.ProbeTarget == s ? $"<color=#FFD36A>탐사선 비행 중</color>\n<size=85%>{distance}</size>"

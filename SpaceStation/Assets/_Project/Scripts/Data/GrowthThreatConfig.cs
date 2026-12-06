@@ -63,8 +63,15 @@ namespace SpaceStation.Data
         [SerializeField, Range(0f, 1f)] private float _crowdingStart = 0.8f;
         [Tooltip("밀집도 100%일 때 파업 기준 만족도에 더하는 값")]
         [SerializeField, Min(0f)] private float _crowdingMaxThreshold = 10f;
+        [Header("연구 화면 ⑦ 외곽 설계 (다리: 건설 × 방어)")]
+        [Tooltip("노출 면을 위협 규모 셈에서 덜 세는 모듈 (구조 프레임 · 장갑 격벽) — 배율은 다리 값 FrameExposureScale (1차 0.5 · 2차 0.25). 운석이 맞을 곳 무게는 그대로")]
+        [SerializeField] private List<ModuleData> _shellModules = new List<ModuleData>();
 
         public IReadOnlyList<ExposurePoint> Exposure => _exposure;
+        public IReadOnlyList<ModuleData> ShellModules => _shellModules;
+
+        /// <summary>외곽 설계가 노출 면을 덜 세는 모듈인지 (구조 프레임 · 장갑 격벽).</summary>
+        public bool IsShell(ModuleData data) => data != null && _shellModules.Contains(data);
         public IReadOnlyList<ModulePoint> Modules => _modules;
         public float CrowdingStart => _crowdingStart;
         public bool ClampToGradeBand { get => _clampToGradeBand; set => _clampToGradeBand = value; }
@@ -143,6 +150,12 @@ namespace SpaceStation.Data
             _modules = modules;
             _crowdingStart = crowdingStart;
             _crowdingMaxThreshold = crowdingMax;
+        }
+
+        /// <summary>에디터 설정 메뉴 · 시험용: ⑦ 외곽 설계 모듈.</summary>
+        public void SetShellModules(List<ModuleData> modules)
+        {
+            _shellModules = modules ?? new List<ModuleData>();
         }
     }
 }

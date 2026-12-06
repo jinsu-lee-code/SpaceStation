@@ -27,6 +27,11 @@ namespace SpaceStation.Simulation
         private readonly BalanceConfig _config;
         private readonly Func<ModuleInstance, float> _strength;
 
+        /// <summary>CONNECT_1121 A14-2 인접 효과 조회 (모듈, 효과) → 값 (배율형은 1 + 합, 더하는 효과는 합). null이면 효과 없음.</summary>
+        public Func<ModuleInstance, AdjacencyEffect, float> AdjacencyLookup { get; set; }
+
+        private float Adj(ModuleInstance module, AdjacencyEffect effect) => AdjacencyLookup != null ? AdjacencyLookup(module, effect) : 1f;
+
         public DefenseSystem(BalanceConfig config, Func<ModuleInstance, float> strength)
         {
             _config = config ?? throw new ArgumentNullException(nameof(config));
@@ -76,7 +81,7 @@ namespace SpaceStation.Simulation
                 var data = d.Data;
                 if (data == null || !data.IsTurret || !InRange(d.Cells, target.Cells, Effects.TurretRadius(data)))
                     continue;
-                sum += data.TurretInterceptChance * Effects.TurretInterceptMultiplier * GetStrength(d);
+                sum += data.TurretInterceptChance * Effects.TurretInterceptMultiplier * GetStrength(d) * Adj(d, AdjacencyEffect.InterceptChance); // CONNECT A8 요격 ← 감지
             }
             return Mathf.Min(sum, Effects.TurretMaxIntercept);
         }
@@ -87,8 +92,9 @@ namespace SpaceStation.Simulation
         /// <summary>
         /// 8-5 장갑 격벽 끌어오기: 운석 대상 목록에서, 가동 중인(활성·정상) 미끼 반경 안의 모듈을 노린 운석을 확률로 가장 가까운 미끼로 돌린다.
         /// 미끼 하나는 한 이벤트에 1발까지 (맞으면 파손돼 다음부터 대상에서 빠짐). 이미 대상인 미끼는 쓰지 않는다.
+        /// order = 운석을 살피는 차례 (운석 번호 — 연구 화면 ⑩-7 요격 교범 "거주 쪽 먼저"), null = 목록 순서 (지금 그대로).
         /// </summary>
-        public void RedirectToDecoys(StationGrid grid, List<ModuleInstance> targets, Func<float> random01)
+        public void RedirectToDecoys(StationGrid grid, List<ModuleInstance> targets, Func<float> random01, IReadOnlyList<int> order = null)
         {
             _decoys.Clear();
             foreach (var m in grid.Modules)
@@ -98,8 +104,9 @@ namespace SpaceStation.Simulation
             }
             if (_decoys.Count == 0)
                 return;
-            for (int i = 0; i < targets.Count; i++)
+            for (int k = 0; k < targets.Count; k++)
             {
+                int i = order != null && k < order.Count ? order[k] : k;
                 var target = targets[i];
                 if (target.Data != null && target.Data.IsDecoy)
                     continue;
@@ -153,7 +160,7 @@ namespace SpaceStation.Simulation
                 float s = GetStrength(d);
                 if (s <= 0f)
                     continue;
-                float spread = 1f + (data.ControlSpreadMultiplier - 1f) * s;
+                float spread = 1f + (data.ControlSpreadMultiplier * Adj(d, AdjacencyEffect.SpreadTime) - 1f) * s; // CONNECT A8 통제 ← 정비
                 float destroy = 1f + (data.ControlDestroyMultiplier - 1f) * s;
                 if (spread > best.SpreadMultiplier) best.SpreadMultiplier = spread;
                 if (destroy > best.DestroyMultiplier) best.DestroyMultiplier = destroy;

@@ -26,7 +26,7 @@ MonoBehaviour:
   _stage: 1
   _unlockGrade: 4
   _unlockedByDefault: 0
-  _researchCategory: 6
+  _researchCategory: 0
   _rationale: "\uC815\uBE44 \uAE30\uB85D\uC744 \uC5F0\uAD6C\uB85C \uB3CC\uB824 \uACE0\uCE58\uB294
     \uBC95\uC744 \uC2A4\uC2A4\uB85C \uC775\uD78C\uB2E4 \xB7 \uC5F0\uAD6C + \uB808\uC2DC\uD53C
     + \uC218\uB9AC \uC2AC\uB86F"

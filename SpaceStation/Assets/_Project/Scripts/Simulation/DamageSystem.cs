@@ -32,6 +32,11 @@ namespace SpaceStation.Simulation
         public DamageControlEffect Control { get; internal set; } = DamageControlEffect.None;
         /// <summary>방치해도 파괴되지 않음 (8-5 장갑 격벽).</summary>
         public bool NeverDestroyed => float.IsPositiveInfinity(TimeUntilDestroyed);
+        /// <summary>
+        /// 연구 화면 ⑩-3: 우선 수리 (R · 파손 목록 [우선])로 맨 앞에 둔 대기 — 수리 순서 규칙 (<see cref="DamageSystem.QueueKey"/>)이 있어도 앞에 남음 (시작 · 취소하면 풀림).
+        /// 규칙이 없으면 읽지 않음 (지금 그대로 — 우선 수리 = 맨 앞으로 옮김).
+        /// </summary>
+        public bool Pinned { get; internal set; }
         public bool IsControlled => Control.DestroyMultiplier > 1.001f || Control.SpreadMultiplier > 1.001f;
         /// <summary>세이브 복원 직후: 저장된 시간에 이미 배율이 반영돼 있으므로 다음 갱신 때 배율만 받아들인다.</summary>
         internal bool AdoptControl;
@@ -52,12 +57,15 @@ namespace SpaceStation.Simulation
     /// 파손: 생산 배율 감소 + 산소 누출. 수리 시작 시 누출·파괴 타이머 정지, 수리 중 생산 0.
     /// 방치 시간이 다 되면 <see cref="Destroyed"/>를 발생시키고 상태를 지운다 (실제 제거는 소유자가 한다).
     /// 4-6: 동시 수리 수는 <see cref="RepairCapacity"/>까지. 넘치면 대기열(FIFO, 우선 수리로 맨 앞)에 들어간다.
+    /// 연구 화면 ⑩-3 (2026-11-30): 수리 순서 규칙 (<see cref="QueueKey"/>, 수리 순서 연구)이 있으면 대기열 = 우선 수리로 고정한 것 → 규칙 열쇠 순 (같으면 들어온 순서), 없으면 지금 그대로.
     /// </summary>
     public sealed class DamageSystem
     {
         private readonly BalanceConfig _config;
         private readonly Dictionary<ModuleInstance, DamageInfo> _damaged = new Dictionary<ModuleInstance, DamageInfo>();
         private readonly List<DamageInfo> _queue = new List<DamageInfo>();
+        private readonly List<RepairKey> _keys = new List<RepairKey>();
+        private Func<DamageInfo, RepairKey> _queueKey;
         private readonly List<DamageInfo> _finished = new List<DamageInfo>();
         private readonly List<ModuleInstance> _spreading = new List<ModuleInstance>();
         private readonly List<bool> _finishedRepaired = new List<bool>();
@@ -114,6 +122,83 @@ namespace SpaceStation.Simulation
 
         public bool HasFreeRepairSlot => RepairingCount < _repairCapacity;
 
+        /// <summary>
+        /// 연구 화면 ⑩-3 수리 순서 규칙 (수리 순서 연구 — <see cref="AutomationSystem"/>가 넣고 뺌): null = 들어온 순서 (지금 그대로).
+        /// 있으면 대기열을 늘 [우선 수리로 고정한 것 (<see cref="DamageInfo.Pinned"/>, 넣은 순서)] → [열쇠가 작은 것 (같으면 들어온 순서)]으로 둠 —
+        /// 빈 슬롯은 맨 앞부터 시작하므로 "슬롯이 비면 규칙으로 다음 수리를 고름", 순번 · 저장 순서도 이 순서. 넣거나 빼면 바로 다시 줄 세움.
+        /// </summary>
+        public Func<DamageInfo, RepairKey> QueueKey
+        {
+            get => _queueKey;
+            set
+            {
+                if (_queueKey == value)
+                    return;
+                _queueKey = value;
+                if (SortQueue())
+                    Changed?.Invoke();
+            }
+        }
+
+        /// <summary>⑩-3 규칙을 바꾼 뒤 (고른 순서) 대기열을 다시 줄 세움. 순서가 바뀌었으면 true (규칙이 없으면 늘 false).</summary>
+        public bool ReorderQueue()
+        {
+            bool moved = SortQueue();
+            if (moved)
+                Changed?.Invoke();
+            return moved;
+        }
+
+        /// <summary>⑩-3 세이브 복원: 우선 수리로 고정했던 대기 (대기 중이 아니면 무시).</summary>
+        internal void Pin(ModuleInstance module)
+        {
+            if (TryGetInfo(module, out var info) && info.IsQueued)
+                info.Pinned = true;
+        }
+
+        /// <summary>
+        /// 규칙이 있으면 대기열을 줄 세움 (안정 삽입 정렬 — 같은 열쇠는 들어온 순서, 고정한 것끼리는 넣은 순서). 규칙이 없거나 둘 미만이면 아무것도 안 함.
+        /// 열쇠는 한 번만 셈 (틱마다 불러도 가벼움). 순서가 바뀌었으면 true.
+        /// </summary>
+        private bool SortQueue()
+        {
+            if (_queueKey == null || _queue.Count < 2)
+                return false;
+            _keys.Clear();
+            for (int i = 0; i < _queue.Count; i++)
+                _keys.Add(_queueKey(_queue[i]));
+            bool moved = false;
+            for (int i = 1; i < _queue.Count; i++)
+            {
+                var info = _queue[i];
+                var key = _keys[i];
+                int j = i - 1;
+                while (j >= 0 && Before(info, key, _queue[j], _keys[j]))
+                {
+                    _queue[j + 1] = _queue[j];
+                    _keys[j + 1] = _keys[j];
+                    j--;
+                }
+                if (j + 1 != i)
+                {
+                    _queue[j + 1] = info;
+                    _keys[j + 1] = key;
+                    moved = true;
+                }
+            }
+            return moved;
+        }
+
+        /// <summary>a가 b보다 엄격히 앞인지 (같으면 false = 지금 순서 유지): 고정한 것이 먼저, 고정끼리는 그대로, 나머지는 열쇠.</summary>
+        private static bool Before(DamageInfo a, RepairKey ka, DamageInfo b, RepairKey kb)
+        {
+            if (a.Pinned != b.Pinned)
+                return a.Pinned;
+            if (a.Pinned)
+                return false;
+            return ka.CompareTo(kb) < 0;
+        }
+
         /// <summary>대기 순번 (1부터). 대기 중이 아니면 0.</summary>
         public int GetQueuePosition(ModuleInstance module)
         {
@@ -139,6 +224,14 @@ namespace SpaceStation.Simulation
         /// 파손 시점과 매 틱에 다시 읽어, 배율이 바뀌면 남은 시간을 비례로 늘이고 줄인다 (통제실 건설·파손·전력 변화 즉시 반영).
         /// </summary>
         public Func<ModuleInstance, DamageControlEffect> ControlLookup { get; set; }
+
+        /// <summary>CONNECT_1121 A14-2 인접 효과 조회 (모듈, 효과) → 값 (배율형은 1 + 합, 더하는 효과는 합). null이면 효과 없음.</summary>
+        public Func<ModuleInstance, AdjacencyEffect, float> AdjacencyLookup { get; set; }
+
+        private float Adj(ModuleInstance module, AdjacencyEffect effect) => AdjacencyLookup != null ? AdjacencyLookup(module, effect) : 1f;
+
+        /// <summary>연구 화면 ⑪-1 전문가 조합: 모듈별 수리 시간 배율 (기술자 전문가의 일터 자신과 맞닿은 모듈, 수리를 시작할 때 읽음). null · 1 = 지금 그대로.</summary>
+        public Func<ModuleInstance, float> RepairTimeScale { get; set; }
 
         public bool IsDamaged(ModuleInstance module) => module != null && _damaged.ContainsKey(module);
 
@@ -182,13 +275,18 @@ namespace SpaceStation.Simulation
             return cost;
         }
 
+        /// <summary>12-12 자유 건설 공통 고리 (위기 끔): true면 어떤 모듈도 파손되지 않음 (운석 · 열 · 습격 · 확산 모두). 기본 false.</summary>
+        public bool Immune { get; set; }
+
         /// <summary>파손시킨다. 이미 파손된 모듈이면 false.</summary>
         public bool Damage(ModuleInstance module)
         {
-            if (module == null || _damaged.ContainsKey(module))
+            if (module == null || Immune || _damaged.ContainsKey(module))
                 return false;
-            // 8-1: 모듈별 확산 시간 배율 (핵융합로 0.5 = 2배 빠름)
-            float spreadAfter = _config.SpreadAfterSeconds * (module.Data != null ? module.Data.SpreadTimeMultiplier : 1f);
+            // 8-1: 모듈별 확산 시간 배율 (핵융합로 0.5 = 2배 빠름) · 연구 화면 ⑥ 피해 통제 (다리 — 없으면 밸런스 값 그대로)
+            float baseSpread = Effects != null ? Effects.SpreadAfterSeconds : _config.SpreadAfterSeconds;
+            float spreadAfter = baseSpread * (module.Data != null ? module.Data.SpreadTimeMultiplier : 1f)
+                                * Adj(module, AdjacencyEffect.SpreadTime); // CONNECT A8 인화 위험 (산소원 ← 발열원)
             float destroyAfter = _config.DestroyAfterSeconds * (Effects != null ? Effects.Policy(PolicyStat.DestroyTimer) : 1f); // 12-3c 정책 (비상 대비)
             if (module.Data != null && module.Data.Armored) // 8-5 장갑 격벽: 확산·파괴 없음 (누출은 OxygenLeakPerSecond에서 제외)
             {
@@ -243,20 +341,33 @@ namespace SpaceStation.Simulation
             {
                 info.IsQueued = true;
                 _queue.Add(info);
+                SortQueue(); // ⑩-3 규칙이 있으면 제자리로 (없으면 아무것도 안 함 = 끝에 섬)
             }
             Changed?.Invoke();
             return true;
         }
 
-        /// <summary>대기 중인 모듈을 대기열 맨 앞으로 (우선 수리).</summary>
+        /// <summary>
+        /// 대기 중인 모듈을 대기열 맨 앞으로 (우선 수리). ⑩-3: 고정 (<see cref="DamageInfo.Pinned"/>)도 함 — 수리 순서 규칙이 있어도 앞에 남음.
+        /// 이미 맨 앞이면 false (규칙이 있고 아직 고정하지 않았으면 고정하고 true — 규칙이 뒤로 밀지 않게. 규칙이 없으면 지금 그대로 아무것도 안 함).
+        /// </summary>
         public bool Prioritize(ModuleInstance module)
         {
             int position = GetQueuePosition(module);
-            if (position <= 1)
+            if (position == 0)
                 return false;
             var info = _queue[position - 1];
+            if (position == 1)
+            {
+                if (_queueKey == null || info.Pinned)
+                    return false;
+                info.Pinned = true;
+                Changed?.Invoke();
+                return true;
+            }
             _queue.RemoveAt(position - 1);
             _queue.Insert(0, info);
+            info.Pinned = true;
             Changed?.Invoke();
             return true;
         }
@@ -268,6 +379,7 @@ namespace SpaceStation.Simulation
             if (position == 0)
                 return false;
             _queue[position - 1].IsQueued = false;
+            _queue[position - 1].Pinned = false;
             _queue.RemoveAt(position - 1);
             Changed?.Invoke();
             return true;
@@ -304,14 +416,18 @@ namespace SpaceStation.Simulation
         private void Begin(DamageInfo info)
         {
             info.IsQueued = false;
+            info.Pinned = false;
             info.IsRepairing = true;
-            info.RepairRemaining = Effects.RepairDuration * (info.Module.Data != null ? info.Module.Data.RepairTimeMultiplier : 1f); // 8-5 장갑 격벽 절반
+            info.RepairRemaining = Effects.RepairDuration * (info.Module.Data != null ? info.Module.Data.RepairTimeMultiplier : 1f) // 8-5 장갑 격벽 절반
+                                   * Adj(info.Module, AdjacencyEffect.RepairTime) // CONNECT A8 아무 방 ← 정비
+                                   * (RepairTimeScale != null ? RepairTimeScale(info.Module) : 1f); // ⑪-1 전문가 조합 (기술자 일터 둘레, 없으면 1)
             RepairStarted?.Invoke(info);
         }
 
-        /// <summary>빈 슬롯만큼 대기열 앞에서 시작. 하나라도 시작했으면 true.</summary>
+        /// <summary>빈 슬롯만큼 대기열 앞에서 시작. 하나라도 시작했으면 true. ⑩-3 규칙이 있으면 먼저 줄 세움 (= 규칙으로 다음 수리를 고름 · 틱마다 남은 시간이 바뀌어도 제자리).</summary>
         private bool StartQueued()
         {
+            SortQueue();
             bool started = false;
             int repairing = RepairingCount;
             while (_queue.Count > 0 && repairing < _repairCapacity)
@@ -488,7 +604,8 @@ namespace SpaceStation.Simulation
 
         /// <summary>모듈 피격 가중치 = 노출 면 가중치 × 모듈 배율 (8-5 장갑 격벽 ×3 = 미끼).</summary>
         public float ModuleMeteorWeight(StationGrid grid, ModuleInstance module)
-            => GetMeteorWeight(CountExposedFaces(grid, module)) * (module.Data != null ? module.Data.MeteorWeightMultiplier : 1f);
+            => GetMeteorWeight(CountExposedFaces(grid, module)) * (module.Data != null ? module.Data.MeteorWeightMultiplier : 1f)
+               * Adj(module, AdjacencyEffect.HitWeight); // CONNECT A8 요격 ← 장갑 (엄폐)
 
         /// <summary>피격 가중치 = 기울기 × (노출 면 − 1) + 1 (BALANCE 13번). 노출 1면 = 1.</summary>
         public float GetMeteorWeight(int exposedFaces)

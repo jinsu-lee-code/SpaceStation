@@ -55,6 +55,16 @@ namespace SpaceStation.UI
         private string[] _difficultyTexts = new string[0];
         private Button _tutorialButton;
         private TMP_Text _tutorialText;
+        // 12-12 자유 건설 (사용자 결정 2026-11-29): 난이도 화면 4번째 칸 → 같은 칸 셋이 위기 세기 (끔 · 약하게 · 보통)로 바뀜
+        private Button _sandboxButton;
+        private bool _sandboxMode;
+        private TMP_Text _difficultyHeader;
+        private string _difficultyHeaderText;
+        // 12-13 도전 과제 (사용자 결정 2026-11-29: 메인 메뉴 화면 · 판을 넘어 누적 · 보상 없음): [불러오기] 아래 칸 → 난이도 창을 복제한 목록 창
+        private CanvasGroup _achievementPanel;
+        private UiTween _achievementTween;
+        private TMP_Text _achievementLeft, _achievementRight, _achievementLabel;
+        private bool _viewingAchievements;
 
         private void Start()
         {
@@ -104,10 +114,215 @@ namespace SpaceStation.UI
                 BuildTutorialRow();
             if (!string.IsNullOrEmpty(_versionLabel) && transform.Find("Version") is Transform version && version.TryGetComponent<TMP_Text>(out var versionText))
                 versionText.SetText(_versionLabel);
+            SetupSandboxButton();
             SetupSaveButtons();
+            SetupAchievements();
             SetInteractable(_difficultyPanel, false);
             SetInteractable(_mainPanel, true);
             _mainTween.Play();
+        }
+
+        /// <summary>12-12: 마지막 난이도 칸을 복제해 "자유 건설" 칸을 바로 아래에 (메뉴 씬은 그대로).</summary>
+        private void SetupSandboxButton()
+        {
+            if (_difficultyButtons.Length == 0 || _difficultyButtons[_difficultyButtons.Length - 1] == null)
+                return;
+            var last = _difficultyButtons[_difficultyButtons.Length - 1];
+            _sandboxButton = Instantiate(last, last.transform.parent);
+            _sandboxButton.name = "Sandbox";
+            _sandboxButton.transform.SetSiblingIndex(last.transform.GetSiblingIndex() + 1);
+            _sandboxButton.onClick.RemoveAllListeners();
+            _sandboxButton.onClick.AddListener(ShowSandbox);
+            var label = _sandboxButton.GetComponentInChildren<TMP_Text>(true);
+            if (label != null)
+                label.SetText($"<b>자유 건설</b>  <size=70%><color={HudTheme.GreenHex}>새 게임 설정</color></size>\n<size=68%><color=#AFC4D8>자원 무한 · 모든 모듈 (진화 포함) · 규칙 모두 열림 · 게임 오버 없음</color></size>");
+            foreach (var t in _difficultyPanel.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (t.text.Contains("난이도"))
+                {
+                    _difficultyHeader = t;
+                    _difficultyHeaderText = t.text;
+                    break;
+                }
+            }
+        }
+
+        /// <summary>12-12: 난이도 칸 셋을 위기 세기 칸으로 (끔 · 약하게 · 보통).</summary>
+        private void ShowSandbox()
+        {
+            _sandboxMode = true;
+            AudioService.TryPlay(l => l.UiOpen);
+            if (_sandboxButton != null)
+                _sandboxButton.gameObject.SetActive(false);
+            if (_tutorialButton != null)
+                _tutorialButton.gameObject.SetActive(false); // 합본: 자유 건설은 튜토리얼 없음
+            if (_difficultyHeader != null)
+                _difficultyHeader.SetText("자유 건설 · 위기 세기");
+            string[] names = { "위기 끔", "위기 약하게", "위기 보통" };
+            string[] notes =
+            {
+                "이벤트 · 위기 · 습격이 오지 않음 · 모듈이 부서지지 않음",
+                "노멀보다 이벤트 간격 2배 · 운석 · 피해 절반",
+                "노멀과 같은 위기 (게임 오버만 없음)",
+            };
+            for (int i = 0; i < _difficultyLabels.Length && i < names.Length; i++)
+            {
+                if (_difficultyLabels[i] == null)
+                    continue;
+                string tag = i == (int)SandboxCrisis.Weak ? $"  <size=70%><color={HudTheme.AccentHex}>기본</color></size>" : "";
+                _difficultyLabels[i].SetText($"<b>{names[i]}</b>{tag}\n<size=68%><color=#AFC4D8>{notes[i]}</color></size>");
+            }
+        }
+
+        /// <summary>12-12: 위기 세기 칸 → 난이도 칸으로 되돌림.</summary>
+        private void HideSandbox()
+        {
+            _sandboxMode = false;
+            if (_sandboxButton != null)
+                _sandboxButton.gameObject.SetActive(true);
+            if (_tutorialButton != null)
+                _tutorialButton.gameObject.SetActive(_mode != null && _mode.TutorialChoice);
+            if (_difficultyHeader != null && _difficultyHeaderText != null)
+                _difficultyHeader.SetText(_difficultyHeader == _header && _mode != null ? _mode.DisplayName : _difficultyHeaderText); // 합본: 모드 시작 창이면 모드 이름으로
+            for (int i = 0; i < _difficultyLabels.Length && i < _difficulties.Length; i++)
+            {
+                if (_difficultyLabels[i] == null)
+                    continue;
+                var d = _difficulties[i];
+                string tag = i == _recommendedIndex ? $"  <size=70%><color={HudTheme.AccentHex}>기본</color></size>"
+                    : i == _firstTimeIndex ? $"  <size=70%><color={HudTheme.GreenHex}>처음이면 추천</color></size>" : "";
+                _difficultyLabels[i].SetText($"<b>{d.DisplayName}</b>{tag}\n<size=68%><color=#AFC4D8>{d.Description}</color></size>");
+            }
+        }
+
+        /// <summary>12-13: [불러오기]를 복제한 [도전 과제] 칸 + 난이도 창을 복제한 목록 창 (두 단 글).</summary>
+        private void SetupAchievements()
+        {
+            var config = Resources.Load<AchievementConfig>(AchievementConfig.ResourcePath);
+            if (config == null || _loadButton == null || _difficultyPanel == null)
+                return;
+            var book = new SpaceStation.Simulation.AchievementBook(config, SpaceStation.Simulation.AchievementBook.DefaultPath);
+            var button = Instantiate(_loadButton, _loadButton.transform.parent);
+            button.name = "Achievements";
+            button.transform.SetSiblingIndex(_loadButton.transform.GetSiblingIndex() + 1);
+            button.onClick.RemoveAllListeners();
+            button.interactable = true;
+            button.onClick.AddListener(ShowAchievements);
+            _achievementLabel = button.GetComponentInChildren<TMP_Text>(true);
+            if (_achievementLabel != null)
+                _achievementLabel.SetText($"도전 과제  <size=62%><color=#AFC4D8>{book.UnlockedCount} / {config.Achievements.Count}</color></size>");
+
+            var panel = Instantiate(_difficultyPanel, _difficultyPanel.transform.parent);
+            panel.name = "AchievementPanel";
+            _achievementPanel = panel;
+            var prt = (RectTransform)panel.transform;
+            prt.sizeDelta = new Vector2(1260f, prt.sizeDelta.y); // 두 단 글이 들어가게 (난이도 창은 좁음 — 플레이 확인 2026-11-29)
+            foreach (var t in panel.GetComponentsInChildren<TMP_Text>(true))
+                if (t.text == "DIFFICULTY")
+                    t.SetText("ACHIEVEMENTS");
+            TMP_Text header = null;
+            Button back = null;
+            foreach (Transform child in panel.transform)
+            {
+                var b = child.GetComponent<Button>();
+                if (b != null && child.name.Contains("Back"))
+                    back = b;
+                else if (b != null)
+                    Destroy(child.gameObject);
+                else if (header == null && child.TryGetComponent<TMP_Text>(out var t) && t.text.Contains("난이도"))
+                    header = t;
+            }
+            if (header != null)
+                header.SetText($"도전 과제  <size=70%><color=#AFC4D8>{book.UnlockedCount} / {config.Achievements.Count} 달성 · 판을 넘어 쌓임 · 자유 건설 판은 기록 안 함</color></size>");
+            if (back != null)
+            {
+                back.onClick.RemoveAllListeners();
+                back.onClick.AddListener(HideAchievements);
+            }
+            // 두 단: 왼쪽 = 성장 · 건설 · 숨은 과제 앞 넷, 오른쪽 = 위기 · 삶 · 숨은 과제 뒤 넷
+            var row = new GameObject("AchievementColumns", typeof(RectTransform));
+            row.transform.SetParent(panel.transform, false);
+            row.transform.SetSiblingIndex(header != null ? header.transform.GetSiblingIndex() + 1 : 0);
+            var layout = row.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = 36f;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+            var font = header != null ? header.font : null;
+            _achievementLeft = Column(row.transform, font);
+            _achievementRight = Column(row.transform, font);
+            FillAchievements(config, book);
+            _achievementTween = PanelTween(panel, 0.3f);
+            SetInteractable(panel, false);
+            _achievementTween.Hide();
+        }
+
+        private static TMP_Text Column(Transform parent, TMP_FontAsset font)
+        {
+            var go = new GameObject("Column", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var text = go.AddComponent<TextMeshProUGUI>();
+            if (font != null)
+                text.font = font;
+            text.fontSize = 17f;
+            text.enableWordWrapping = false;
+            text.alignment = TextAlignmentOptions.TopLeft;
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredWidth = 580f;
+            le.preferredHeight = 620f;
+            return text;
+        }
+
+        private void FillAchievements(AchievementConfig config, SpaceStation.Simulation.AchievementBook book)
+        {
+            var left = new System.Text.StringBuilder();
+            var right = new System.Text.StringBuilder();
+            int hidden = 0;
+            foreach (AchievementGroup group in System.Enum.GetValues(typeof(AchievementGroup)))
+            {
+                foreach (var a in config.Achievements)
+                {
+                    if (a == null || a.Group != group)
+                        continue;
+                    var sb = group == AchievementGroup.Growth || group == AchievementGroup.Build ? left
+                        : group == AchievementGroup.Crisis || group == AchievementGroup.Life ? right
+                        : hidden++ < 4 ? left : right;
+                    bool first = !sb.ToString().Contains($"[{group.DisplayName()}]");
+                    if (first)
+                        sb.Append($"\n<b><color={HudTheme.AccentHex}>[{group.DisplayName()}]</color></b>\n");
+                    bool done = book.IsUnlocked(a.Id);
+                    string name = a.Hidden && !done ? "???" : a.Name;
+                    string cond = a.Hidden && !done ? "숨은 과제" : a.Condition;
+                    string status = done
+                        ? $"<color={HudTheme.GreenHex}>달성 {book.UnlockedAt(a.Id):MM-dd}</color>"
+                        : a.Target > 0 ? $"<color=#AFC4D8>{Mathf.Min(book.Best(a.Id), a.Target)} / {a.Target}</color>"
+                        : "<color=#7F8FA0>아직</color>";
+                    sb.Append($"<b>{name}</b>  <size=72%><color=#AFC4D8>{cond}</color></size><pos=82%>{status}\n");
+                }
+            }
+            _achievementLeft.SetText(left.ToString().TrimStart('\n'));
+            _achievementRight.SetText(right.ToString().TrimStart('\n'));
+        }
+
+        private void ShowAchievements()
+        {
+            if (_achievementPanel == null)
+                return;
+            _viewingAchievements = true;
+            _mainTween.Hide();
+            SetInteractable(_mainPanel, false);
+            _achievementTween.Play();
+            SetInteractable(_achievementPanel, true);
+            AudioService.TryPlay(l => l.UiOpen);
+        }
+
+        private void HideAchievements()
+        {
+            _viewingAchievements = false;
+            _achievementTween.Hide();
+            SetInteractable(_achievementPanel, false);
+            _mainTween.Play();
+            SetInteractable(_mainPanel, true);
+            AudioService.TryPlay(l => l.UiClose);
         }
 
         /// <summary>[이어하기] = 가장 최근 저장 (없으면 숨김), [불러오기] = 저장 창.</summary>
@@ -143,12 +358,27 @@ namespace SpaceStation.UI
         {
             _mainTween.Update();
             _difficultyTween.Update();
+            _achievementTween?.Update();
+            if (_viewingAchievements && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame
+                && !SettingsPanel.EscapeConsumedThisFrame && !InputGate.EscapeConsumedThisFrame)
+            {
+                HideAchievements();
+                return;
+            }
             var keyboard = Keyboard.current;
             if (SettingsPanel.EscapeConsumedThisFrame || InputGate.EscapeConsumedThisFrame || (_settingsPanel != null && _settingsPanel.IsOpen)
                 || (_saveLoadPanel != null && _saveLoadPanel.IsOpen))
                 return;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && _choosingDifficulty)
-                ShowMain();
+            {
+                if (_sandboxMode)
+                {
+                    HideSandbox(); // 12-12 위기 세기 → 난이도 칸으로
+                    AudioService.TryPlay(l => l.UiClose);
+                }
+                else
+                    ShowMain();
+            }
         }
 
         private void ShowDifficulty()
@@ -163,6 +393,12 @@ namespace SpaceStation.UI
 
         private void ShowMain()
         {
+            if (_sandboxMode)
+            {
+                HideSandbox(); // 12-12 [뒤로] = 위기 세기 → 난이도 칸 (한 단계씩)
+                AudioService.TryPlay(l => l.UiClose);
+                return;
+            }
             _choosingDifficulty = false;
             _difficultyTween.Hide();
             SetInteractable(_difficultyPanel, false);
@@ -217,8 +453,12 @@ namespace SpaceStation.UI
         /// <summary>시작 창을 모드에 맞춰 (null = 예전 난이도 선택 그대로).</summary>
         private void ShowStart(GameModeData mode)
         {
+            if (_sandboxMode)
+                HideSandbox();
             _mode = mode;
             bool fixedDifficulty = mode != null && mode.FixedDifficulty != null;
+            if (_sandboxButton != null)
+                _sandboxButton.gameObject.SetActive(!fixedDifficulty); // 합본: 자유 건설 칸은 난이도를 고르는 모드 (엔드리스)만
             if (_header != null)
                 _header.SetText(mode != null ? mode.DisplayName : _headerDefault);
             if (_panelTitle != null)
@@ -272,8 +512,27 @@ namespace SpaceStation.UI
 
         private void StartChosen(int index)
         {
+            if (_sandboxMode)
+            {
+                StartSandbox(index); // 12-12 위기 세기 칸
+                return;
+            }
             var difficulty = _mode != null && _mode.FixedDifficulty != null ? _mode.FixedDifficulty : _difficulties[index];
             StartGame(difficulty);
+        }
+
+        /// <summary>12-12 자유 건설: 노멀 바탕 + 고른 위기 세기 (칸 순서 = 끔 · 약하게 · 보통). 합본: 엔드리스 모드의 시작 창에서만.</summary>
+        private void StartSandbox(int index)
+        {
+            if (SceneFader.Busy)
+                return;
+            var crisis = (SandboxCrisis)Mathf.Clamp(index, 0, 2);
+            GameStartOptions.Mode = _mode;
+            GameStartOptions.Difficulty = _difficulties[Mathf.Clamp(_recommendedIndex, 0, _difficulties.Length - 1)];
+            GameStartOptions.Sandbox = true;
+            GameStartOptions.SandboxCrisis = crisis;
+            SetInteractable(_difficultyPanel, false);
+            SceneFader.Load(SceneNames.Game, new LoadingCard { Title = "자유 건설", Detail = $"위기 {crisis.DisplayName()}" });
         }
 
         private void StartGame(DifficultyPreset d)
@@ -282,6 +541,7 @@ namespace SpaceStation.UI
                 return;
             GameStartOptions.Mode = _mode;
             GameStartOptions.Difficulty = d;
+            GameStartOptions.Sandbox = false;
             SetInteractable(_difficultyPanel, false);
             string title = _mode != null && !string.IsNullOrEmpty(_mode.LoadingTitle) ? _mode.LoadingTitle : "새 정거장";
             string detail = _mode != null && !string.IsNullOrEmpty(_mode.LoadingDetail) ? _mode.LoadingDetail

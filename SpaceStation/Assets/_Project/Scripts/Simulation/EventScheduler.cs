@@ -124,7 +124,14 @@ namespace SpaceStation.Simulation
         /// <summary>
         /// Phase 9 튜토리얼: true면 무작위 이벤트 타이머가 멈춘다 (진행 중인 지속형 이벤트와 <see cref="Trigger"/>는 그대로).
         /// </summary>
-        public bool Held { get; set; }
+        public bool Held { get => _held || Suppressed; set => _held = value; }
+        private bool _held;
+
+        /// <summary>
+        /// 12-12 자유 건설 공통 고리 (위기 끔): true면 <see cref="Held"/>가 늘 true — 무작위 이벤트 · 유성우 · 사회 사건 · 방문 세력 등 Held를 보는 시스템이 모두 멈춤.
+        /// 튜토리얼이 Held를 풀어도 남음. 기본 false.
+        /// </summary>
+        public bool Suppressed { get; set; }
 
         /// <summary>다음 무작위 이벤트를 최소 이 시간(초) 뒤로 미룬다 (미리 뽑은 경보도 해제).</summary>
         public void Postpone(float atLeastSeconds)

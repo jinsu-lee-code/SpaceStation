@@ -49,7 +49,7 @@ namespace SpaceStation.Core
         {
             var mouse = Mouse.current;
             var keyboard = Keyboard.current;
-            if (mouse == null || keyboard == null || InputGate.Blocked)
+            if (mouse == null || keyboard == null || InputGate.Blocked || SpaceStation.UI.HudWindows.FullScreen) // 연구 화면 ②: 화면 전체 창이 열린 동안 이동 · 회전 · 확대 · 드래그 멈춤
                 return;
 
             bool shift = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;

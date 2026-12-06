@@ -275,6 +275,9 @@ namespace SpaceStation.Simulation
             return every - over % every;
         }
 
+        /// <summary>12-12 자유 건설 공통 고리: true면 등급 한도 (도킹 수 등)가 없음 — 화면은 한도 글을 숨김. 기본 false.</summary>
+        public bool NoLimits { get; set; }
+
         /// <summary>위치와 무관한 건설 가능 여부: Valid / ModuleLocked / LimitReached.</summary>
         public PlacementResult CheckBuildable(ModuleData data, StationGrid grid)
         {
@@ -282,7 +285,7 @@ namespace SpaceStation.Simulation
                 return PlacementResult.InvalidDefinition;
             if (!IsUnlocked(data))
                 return PlacementResult.ModuleLocked;
-            if (data == _config.LimitedModule && CountLimited(grid) >= CurrentLimit(grid))
+            if (!NoLimits && data == _config.LimitedModule && CountLimited(grid) >= CurrentLimit(grid))
                 return PlacementResult.LimitReached;
             return PlacementResult.Valid;
         }

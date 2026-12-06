@@ -166,7 +166,7 @@ namespace SpaceStation.Interior
                     WorkTraits = template.WorkTraits,
                     Leisure = template.Leisure,
                     OpenWork = template.OpenWork,
-                    Usable = _station.Connectivity.IsActive(room.Module) && !sim.Damage.TryGetInfo(room.Module, out _),
+                    Usable = sim.IsRunning(room.Module) && !sim.Damage.TryGetInfo(room.Module, out _), // 연구 화면 ⑧ 비상 연결 유예 중도 씀 (시뮬레이션 주민도 그대로 그 방에)
                 });
                 _roomModules.Add(room.Module);
             }
@@ -210,6 +210,7 @@ namespace SpaceStation.Interior
                 var figure = Spawn(resident, spot, instance, _builder.RoomParent(module), Status(resident, module, p, _day, template.VisitStatus, template.WorkStatus), roster.Config,
                     out float mood);
                 figure.Room = module;
+                figure.AtHome = module == resident.Home;   // 2026-11-26 주민 소리 (밤 = 잠 숨)
                 // 11-16 ③ 서 있는 쉬는 주민은 같은 방의 서기 자리 사이를 가끔 걸어 다님, ④ 앉은 주민은 일어나 걷다가 돌아와 앉음
                 if (_tuning.Wander && !spot.Work)
                 {
@@ -225,7 +226,7 @@ namespace SpaceStation.Interior
                         }
                     }
                     if (spot.Pose == ResidentPose.Sit)
-                        figure.gameObject.AddComponent<ResidentWander>().InitSeated(wr.Room, mood, _eye, _tuning.AnimalScale, resident.Id);
+                        figure.gameObject.AddComponent<ResidentWander>().InitSeated(wr.Room, mood, _eye, _tuning.AnimalScale, resident.Id, spot.Lie);
                     else
                     {
                         int home = wr.Spots.IndexOf(spot);
@@ -291,11 +292,20 @@ namespace SpaceStation.Interior
                 _tuning.AnimalScale, _tuning.SitDrop, id);
             figure.name = "Resident_" + id;
             figure.ResidentId = id;
+            figure.SpeciesId = species.Id;   // 2026-11-26 주민 소리 (종족 목소리)
             // 11-16 기분 = 본인 보정(특성) + 정거장 만족도 + 집 없음 → 평소 동작 · 반응 (+ 11-17 ③ 요청을 들어준 보너스)
             mood = MoodOf(resident);
             figure.Configure(Label(resident, species.DisplayName, status, config), mood, _eye, _tuning.WatchRange);
             // 다리 · 꼬리가 의자를 뚫지 않게 꼬리를 들고 앞뒤 맞춤 (사용자 2026-10-29) — 꼬리 처짐이 정해진 기분 다음, 앉은 자리 기억(ResidentWander)보다 먼저
-            if (spot.Pose == ResidentPose.Sit)
+            // 누운 자리 (선베드, 사용자 2026-11-13): 앉아 있는 동안 늘 누움 — 일어서면 ResidentMotion이 자세를 풀고, 다시 앉으면 다시 누움.
+            //  선베드는 누운 몸에 맞춰 지음 (자리 = 방석 윗면 · 등받이 45°, od3_builder lounger) → 앉은 자세로 재는 맞춤은 안 씀
+            //  (앉은 몸 기준으로 앞으로 밀고 꼬리를 들어 누우면 허공에 뜨고 꼬리가 등받이를 뚫었음). 꼬리는 줄여 방석 · 등받이 사이로 내림
+            if (spot.Pose == ResidentPose.Sit && spot.Lie)
+            {
+                if (figure.Motion != null)
+                    figure.Motion.SeatRecline = 1f;
+            }
+            else if (spot.Pose == ResidentPose.Sit)
                 ResidentSeatFit.Fit(figure.transform, _tuning.SitDrop, _tuning.AnimalScale);
             _figures.Add(figure);
             return figure;

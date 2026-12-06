@@ -65,6 +65,7 @@ namespace SpaceStation.Editor
                     new ModulePoint(120f, 2.4f),
                 },
                 0.8f, 10f);
+            config.SetShellModules(ShellModules());
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
 
@@ -181,9 +182,308 @@ namespace SpaceStation.Editor
             Debug.Log($"[TycoonSetup] 등급 중간 단계: 중형 확장 (모듈 {modules.Count}개) · 씬 연결 완료");
         }
 
+        private const string OreVeinPath = "Assets/_Project/Data/Tycoon/OreVeinConfig.asset";
+        private const string EndlessExplorationPath = "Assets/_Project/Data/Tycoon/ExplorationConfig_Endless.asset";
+
+        /// <summary>
+        /// CONNECT_1121 1번 광맥 (사용자 결정 2026-11-21 · 11-27, BALANCE 50번): 엔드리스용 탐사 설정 (신호 센서 없음 — 위치는 바로 보임 ·
+        /// 소행성 고정 금속 0 — 생산은 도킹 배율로) + 광맥 설정 (도킹 = 채굴 도킹 · 매장량 감지 = 센서 어레이) + 씬 SimulationHost 연결.
+        /// 값은 <see cref="OreVeinConfig"/> 기본값 (가안, 봇 측정으로 조정).
+        /// </summary>
+        [MenuItem("SpaceStation/Tycoon/Setup Ore Veins")]
+        public static void SetupOreVeins()
+        {
+            EnsureFolder();
+            var explore = AssetDatabase.LoadAssetAtPath<ExplorationConfig>(EndlessExplorationPath);
+            if (explore == null)
+            {
+                explore = ScriptableObject.CreateInstance<ExplorationConfig>();
+                AssetDatabase.CreateAsset(explore, EndlessExplorationPath);
+            }
+            var eso = new SerializedObject(explore);
+            eso.FindProperty("_sensor").objectReferenceValue = null;      // 신호는 공짜 (매장량 숫자만 센서 — 광맥 설정 쪽)
+            eso.FindProperty("_asteroidMetalPerSecond").floatValue = 0f; // 금속은 맞닿은 도킹이 냄
+            eso.FindProperty("_reachRadius").intValue = 1;               // 쓰지 않음 (닿음 = 도킹이 맞닿음)
+            eso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(explore);
+
+            var config = AssetDatabase.LoadAssetAtPath<OreVeinConfig>(OreVeinPath);
+            if (config == null)
+            {
+                config = ScriptableObject.CreateInstance<OreVeinConfig>();
+                AssetDatabase.CreateAsset(config, OreVeinPath);
+            }
+            config.EditorSet(explore, Module("MD_MiningDock"), Module("MD_SensorArray"));
+            EditorUtility.SetDirty(config);
+            AssetDatabase.SaveAssets();
+
+            var scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            var host = Object.FindFirstObjectByType<SpaceStation.Simulation.SimulationHost>();
+            var hso = new SerializedObject(host);
+            hso.FindProperty("_oreVeins").objectReferenceValue = AssetDatabase.LoadAssetAtPath<OreVeinConfig>(OreVeinPath);
+            hso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(host);
+            // 광맥 모습 (공통 탐사 표시 — 소행성 = 바위 + 주황 광맥 줄 + 라벨). 얼음 · 난파선 재질은 엔드리스에 없음 (금속 광맥만)
+            var view = Object.FindFirstObjectByType<SpaceStation.UI.ExplorationView>(FindObjectsInactive.Include);
+            if (view == null)
+                view = new GameObject("ExplorationView").AddComponent<SpaceStation.UI.ExplorationView>();
+            var hud = GameObject.Find("HUD");
+            var vso = new SerializedObject(view);
+            vso.FindProperty("_station").objectReferenceValue = Object.FindFirstObjectByType<StationController>();
+            vso.FindProperty("_material").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/M_DefenseRange.mat");
+            vso.FindProperty("_font").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/_Project/Art/Fonts/Maplestory SDF.asset");
+            vso.FindProperty("_labelRoot").objectReferenceValue = hud != null ? hud.transform as RectTransform : null;
+            vso.FindProperty("_rockMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/FX/M_Rock.mat");
+            vso.FindProperty("_glowMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Explore/M_ExploreGlow.mat");
+            vso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(view);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[TycoonSetup] 광맥: 도킹 {config.Dock?.name} · 센서 {config.Sensor?.name} · 씬 연결 완료 (탐사 표시 라벨 자리 = {(hud != null ? hud.name : "없음")})");
+        }
+
+        private const string HeatPowerPath = "Assets/_Project/Data/Tycoon/HeatPowerConfig.asset";
+
+        /// <summary>
+        /// CONNECT_1121 3번 ⑤ 열 온기 (A10) · 과부하 (A11) — 사용자 결정 2026-11-28 (추천안): 온기 구간 열 0.5 ~ 4 · 전력 −20% · 생산 +15% ·
+        /// 칸 단위 열이 열릴 때 함께 · 서늘함 한도 = 보통의 절반 · 데이터 센터 발열 1 · 배전 범위 = 발전 · 배터리에서 3칸 · 대전력 = 전력 5 이상.
+        /// 설정 에셋(값은 <see cref="HeatPowerConfig"/> 기본값) + 데이터 센터 발열 + 씬 SimulationHost 연결 + 해금 선택 글.
+        /// </summary>
+        [MenuItem("SpaceStation/Tycoon/Setup Heat Comfort")]
+        public static void SetupHeatComfort()
+        {
+            EnsureFolder();
+            var config = AssetDatabase.LoadAssetAtPath<HeatPowerConfig>(HeatPowerPath);
+            if (config == null)
+            {
+                config = ScriptableObject.CreateInstance<HeatPowerConfig>();
+                AssetDatabase.CreateAsset(config, HeatPowerPath);
+            }
+            config.EditorSet(
+                new[] { Module("MD_Habitat"), Module("MD_Farm"), Module("MD_ProteinVat"), Module("MD_Recreation"), Module("MD_WaterExtractor"), Module("MD_WaterRecycler") },
+                new[] { Module("MD_DataCenter"), Module("MD_ResearchLab"), Module("MD_Storage") });
+            EditorUtility.SetDirty(config);
+
+            // 데이터 센터 = 새 발열원 (BALANCE 36번에 예정돼 있던 것) — 엔드리스 값 (캠페인 main은 그대로)
+            var dc = Module("MD_DataCenter");
+            if (dc != null)
+            {
+                var dso = new SerializedObject(dc);
+                dso.FindProperty("_heatOutput").floatValue = 1f;
+                dso.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(dc);
+            }
+            BuildConfig(); // 해금 선택 "칸 단위 열" 설명에 온기 · 데이터 센터
+            AssetDatabase.SaveAssets();
+
+            var scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            var host = Object.FindFirstObjectByType<SpaceStation.Simulation.SimulationHost>();
+            var hso = new SerializedObject(host);
+            hso.FindProperty("_heatPower").objectReferenceValue = AssetDatabase.LoadAssetAtPath<HeatPowerConfig>(HeatPowerPath);
+            hso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(host);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[TycoonSetup] 열 온기 · 과부하: 따뜻함 {config.WarmModules.Count} · 서늘함 {config.CoolModules.Count} · 데이터 센터 발열 {(dc != null ? dc.HeatOutput : 0f):0.#} · 씬 연결 완료");
+        }
+
+        private const string CorruptionPath = "Assets/_Project/Data/Tycoon/CorruptionConfig.asset";
+
+        /// <summary>
+        /// CONNECT_1121 7번 ② 국가급 사회 사건 '비리' · 파업 연결 — 사용자 결정 2026-11-28 (추천안): 행정 부족 → 금속 횡령 · 소비 부족만큼 파업 기준 ↑ (최대 +20) ·
+        /// 방치하면 다음 파업 기준 +10 · 국가급 + '사회 사건' 규칙이 열린 뒤. 설정 에셋(값은 <see cref="CorruptionConfig"/> 기본값) + 씬 연결(호스트 · 비리 경고 창).
+        /// </summary>
+        [MenuItem("SpaceStation/Tycoon/Setup Corruption")]
+        public static void SetupCorruption()
+        {
+            EnsureFolder();
+            if (AssetDatabase.LoadAssetAtPath<CorruptionConfig>(CorruptionPath) == null)
+                AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<CorruptionConfig>(), CorruptionPath);
+            AssetDatabase.SaveAssets();
+
+            var scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            var host = Object.FindFirstObjectByType<SpaceStation.Simulation.SimulationHost>();
+            var hso = new SerializedObject(host);
+            hso.FindProperty("_corruption").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CorruptionConfig>(CorruptionPath);
+            hso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(host);
+            AddPanel<SpaceStation.UI.CorruptionPanel>("CorruptionPanel");
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[TycoonSetup] 비리: 설정 에셋 · 씬 연결 (호스트 · 비리 경고 창) 완료");
+        }
+
+        private const string SupplyChainPath = "Assets/_Project/Data/Tycoon/SupplyChainConfig.asset";
+
+        /// <summary>
+        /// CONNECT_1121 7번 ③ 대륙급 공급 사슬 — 사용자 결정 2026-11-28 (추천안): 대륙급 고급 모듈(3단계 진화 7종 + 치안 본부)이 금속 · 식량 · 물을 계속 먹어야 제 성능,
+        /// 끊기면 효율만 떨어짐 (공급 비율만큼, 바닥 25%). 공급량은 가안 — 계통 당위성: 냉각수 (발전 · 연산) · 부품 · 탄약 (방어 · 수리 · 항만) · 생활 물자 (도시 · 치안).
+        /// 설정 에셋 + 씬 SimulationHost 연결.
+        /// </summary>
+        [MenuItem("SpaceStation/Tycoon/Setup Supply Chain")]
+        public static void SetupSupplyChain()
+        {
+            EnsureFolder();
+            var config = AssetDatabase.LoadAssetAtPath<SupplyChainConfig>(SupplyChainPath);
+            if (config == null)
+            {
+                config = ScriptableObject.CreateInstance<SupplyChainConfig>();
+                AssetDatabase.CreateAsset(config, SupplyChainPath);
+            }
+            ResourceAmount R(ResourceType t, float a) => new ResourceAmount(t, a);
+            var table = new (string Module, ResourceAmount[] Supply)[]
+            {
+                ("MD_Evo_StellarGrid", new[] { R(ResourceType.Water, 2f) }),                               // 항성 발전망: 냉각수
+                ("MD_Evo_OrbitalCity", new[] { R(ResourceType.Food, 3f), R(ResourceType.Water, 2f) }),     // 궤도 도시: 생활 물자
+                ("MD_Evo_Biosphere", new[] { R(ResourceType.Metal, 1f) }),                                 // 바이오스피어: 설비 교체
+                ("MD_Evo_OrbitalDefense", new[] { R(ResourceType.Metal, 3f) }),                            // 궤도 방어망: 탄약 · 장갑
+                ("MD_Evo_RepairCommand", new[] { R(ResourceType.Metal, 3f) }),                             // 수리 사령부: 부품
+                ("MD_Evo_OrbitalPort", new[] { R(ResourceType.Metal, 2f) }),                               // 궤도 항만: 하역 설비
+                ("MD_Evo_AICore", new[] { R(ResourceType.Metal, 1f), R(ResourceType.Water, 2f) }),         // AI 중추: 부품 · 냉각수
+                ("MD_Evo_SecurityHQ", new[] { R(ResourceType.Food, 1f) }),                                 // 치안 본부: 대원 생활 물자
+            };
+            var entries = new List<(ModuleData, ResourceAmount[])>();
+            foreach (var (name, supply) in table)
+            {
+                var data = Module(name);
+                if (data != null)
+                    entries.Add((data, supply));
+                else
+                    Debug.LogWarning($"[TycoonSetup] 공급 사슬: {name} 없음");
+            }
+            config.EditorSet(entries);
+            EditorUtility.SetDirty(config);
+            AssetDatabase.SaveAssets();
+
+            var scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            var host = Object.FindFirstObjectByType<SpaceStation.Simulation.SimulationHost>();
+            var hso = new SerializedObject(host);
+            hso.FindProperty("_supplyChain").objectReferenceValue = AssetDatabase.LoadAssetAtPath<SupplyChainConfig>(SupplyChainPath); // 씬을 열면(Single) 앞서 불러 둔 에셋 참조가 내려감 — 다시 불러옴
+            hso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(host);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[TycoonSetup] 공급 사슬: 고급 모듈 {entries.Count}종 · 씬 연결 완료");
+        }
+
+        private const string SymbolPath = "Assets/_Project/Data/Tycoon/SymbolConfig.asset";
+
+        /// <summary>
+        /// CONNECT_1121 7번 ④ 지구급 상징 모듈 '항성 프리즘' — 사용자 결정 2026-11-28 (추천안): 1종 · 3단계 넷 합성 · 가동 중 전체 생산 · 만족도 상한 ↑ + 엔드리스 시작 · 그레이박스 먼저.
+        /// 모듈 · 레시피 · 그레이박스 프리팹 (RecipeSetup tycoon 정의, 상징만) + 설정 에셋 + 씬 SimulationHost 연결.
+        /// </summary>
+        [MenuItem("SpaceStation/Tycoon/Setup Symbol")]
+        public static void SetupSymbol()
+        {
+            EnsureFolder();
+            var recipe = RecipeSetup.SetupSymbolOnly(); // 상징 모듈 · 레시피 · 그레이박스 프리팹 (다른 진화 모듈은 그대로)
+            var symbol = recipe != null ? recipe.Result : null;
+            if (symbol == null)
+            {
+                Debug.LogError("[TycoonSetup] 상징 모듈을 만들지 못함 (재료 진화 모듈 확인)");
+                return;
+            }
+            var config = AssetDatabase.LoadAssetAtPath<SymbolConfig>(SymbolPath);
+            if (config == null)
+            {
+                config = ScriptableObject.CreateInstance<SymbolConfig>();
+                AssetDatabase.CreateAsset(config, SymbolPath);
+            }
+            config.EditorSetSymbol(symbol);
+            EditorUtility.SetDirty(config);
+            AssetDatabase.SaveAssets();
+
+            var scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            var host = Object.FindFirstObjectByType<SpaceStation.Simulation.SimulationHost>();
+            var hso = new SerializedObject(host);
+            hso.FindProperty("_symbol").objectReferenceValue = AssetDatabase.LoadAssetAtPath<SymbolConfig>(SymbolPath); // 씬을 열면(Single) 앞서 불러 둔 에셋 참조가 내려감 — 다시 불러옴
+            hso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(host);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[TycoonSetup] 상징 모듈: {symbol.DisplayName} · 씬 연결 완료");
+        }
+
+        private const string RaidFleetPath = "Assets/_Project/Data/Tycoon/RaidFleetConfig.asset";
+
+        /// <summary>
+        /// 외부 위협 1차 엔드리스 (사용자 결정 2026-11-28): 함대 습격 = 방문 세력 규칙과 함께 · 세부 전투 켬 (호위함 손상 단계 · 기함 6파츠) ·
+        /// 함선 모델 (RaidFleetArtSetup) · 씬 연결 (바깥 표시 RaidFleetView · 습격 창 RaidFleetPanel) · 해금 선택 글.
+        /// </summary>
+        [MenuItem("SpaceStation/Tycoon/Setup Raid Fleet")]
+        public static void SetupRaidFleet()
+        {
+            EnsureFolder();
+            if (AssetDatabase.LoadAssetAtPath<RaidFleetConfig>(RaidFleetPath) == null)
+                AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<RaidFleetConfig>(), RaidFleetPath);
+            var fleet = AssetDatabase.LoadAssetAtPath<RaidFleetConfig>(RaidFleetPath);
+            fleet.EditorSetDetailed(true);
+            EditorUtility.SetDirty(fleet);
+            var contact = AssetDatabase.LoadAssetAtPath<ContactConfig>("Assets/_Project/Data/Contact/ContactConfig.asset");
+            var cso = new SerializedObject(contact);
+            cso.FindProperty("_fleet").objectReferenceValue = fleet;
+            cso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(contact);
+            AssetDatabase.SaveAssets();
+            BuildConfig(); // 방문 세력 = 접촉 + 함대 습격
+            var models = RaidFleetArtSetup.Setup();
+            var smoke = RaidFleetArtSetup.SmokeMaterial();
+
+            var scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            var station = Object.FindFirstObjectByType<StationController>();
+            var view = Object.FindFirstObjectByType<SpaceStation.Building.RaidFleetView>(FindObjectsInactive.Include);
+            if (view == null)
+            {
+                var go = new GameObject("RaidFleetView");
+                go.transform.SetParent(station.transform, false);
+                view = go.AddComponent<SpaceStation.Building.RaidFleetView>();
+            }
+            var vso = new SerializedObject(view);
+            vso.FindProperty("_station").objectReferenceValue = station;
+            var list = vso.FindProperty("_models");
+            list.arraySize = models.Count;
+            for (int i = 0; i < models.Count; i++)
+            {
+                var e = list.GetArrayElementAtIndex(i);
+                e.FindPropertyRelative("Class").enumValueIndex = (int)models[i].Class;
+                e.FindPropertyRelative("Faction").enumValueIndex = (int)models[i].Faction;
+                e.FindPropertyRelative("Prefab").objectReferenceValue = models[i].Prefab;
+            }
+            vso.FindProperty("_flashMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("MeteorFlash");
+            vso.FindProperty("_sparkMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("Spark");
+            vso.FindProperty("_smokeMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/FX/M_RaidSmoke.mat");
+            vso.FindProperty("_trailMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("MeteorTrail");
+            vso.FindProperty("_shieldMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("ShieldShell");
+            vso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(view);
+            AddPanel<SpaceStation.UI.RaidFleetPanel>("RaidFleetPanel");
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[TycoonSetup] 함대 습격: 세부 전투 켬 · 모델 {models.Count} · 연기 재질 {(smoke != null)} · 씬 연결 (바깥 표시 · 습격 창) 완료");
+        }
+
         private const string MidGradePath = "Assets/_Project/Data/Tycoon/MidGradeConfig.asset";
         private const string InteriorBonusPath = "Assets/_Project/Data/Tycoon/InteriorBonusConfig.asset";
         private const string GrowthPath = "Assets/_Project/Data/Tycoon/GrowthThreatConfig.asset";
+
+        /// <summary>
+        /// 연구 화면 ⑦ 외곽 설계 (다리: 건설 × 방어, docs/DESIGN_research_screen.md 2-2 가안 · 사용자 결정 Q6 2026-11-29): 노출 면을 위협 규모 셈에서 덜 세는 모듈 =
+        /// 구조 프레임 · 장갑 격벽 (배율은 다리 에셋 BR_HullDesign의 FrameExposureScale).
+        /// </summary>
+        private static List<ModuleData> ShellModules()
+        {
+            var list = new List<ModuleData>();
+            foreach (var name in new[] { "MD_StructureFrame", "MD_ArmorBulkhead" })
+            {
+                var m = AssetDatabase.LoadAssetAtPath<ModuleData>($"Assets/_Project/Data/Modules/{name}.asset");
+                if (m != null)
+                    list.Add(m);
+                else
+                    Debug.LogWarning($"[TycoonSetup] 외곽 설계 모듈 없음: {name}");
+            }
+            return list;
+        }
+
         private const string PlaguePath = "Assets/_Project/Data/Tycoon/PlagueConfig.asset";
         private const int CityGrade = 4;
         private const int NationGrade = 5;
@@ -299,15 +599,17 @@ namespace SpaceStation.Editor
             }
             config.SetGrades(new List<UnlockGradeEntry>
             {
-                new UnlockGradeEntry(1, StationRule.Policies),
+                // 주민 추방 (main M-336, 사용자 결정 2026-11-27): 엔드리스는 처음부터 — 정책과 함께 소형에서 (REVIEW_1115 "개별 추방은 늘 가능")
+                new UnlockGradeEntry(1, StationRule.Policies | StationRule.Exile),
                 new UnlockGradeEntry(2, StationRule.None,
                     new UnlockOption("synthesis1", "합성 1단계",
                         "모듈을 규격 모양으로 빈틈없이 채워 더 강한 진화 모듈로 합칩니다.\n열림: 1단계 레시피 · 합성 창",
                         StationRule.Synthesis),
                     // 13-7 (사용자 결정 2026-10-16): 열 ↔ 유성우 교환 — 핵융합로 · 제련소 · 방열판이 중형에 열리므로 열이 중형과 짝,
                     // 중형 유성우는 봇 7판 중 3판이 쓰러지는 불리한 선택이었음
+                    // CONNECT A10 온기 (사용자 결정 2026-11-28): 열이 열리면 과열 위험과 온기 보너스가 같이 — 위기만이 아니라 득실이 있는 선택
                     new UnlockOption("heat", "칸 단위 열",
-                        "위기: 발열 모듈(핵융합로 · 제련소 · 연료전지) 주변 과열 → 효율 저하 · 파손\n대응: 방열판 건설 · 열 지도\n열을 다스리면 발열 모듈을 촘촘히 지을 수 있어요.",
+                        "위기: 발열 모듈(핵융합로 · 제련소 · 연료전지 · 데이터 센터) 주변 과열 → 효율 저하 · 파손\n대응: 방열판 건설 · 열 지도\n온기: 거주 · 농장 · 물 설비는 발열 모듈 가까이에서 전력 -20% · 생산 +15%",
                         StationRule.Heat)),
                 new UnlockGradeEntry(3, StationRule.None,
                     new UnlockOption("meteor-shower", "유성우 방향 예보",
@@ -323,14 +625,20 @@ namespace SpaceStation.Editor
                 new UnlockGradeEntry(5, StationRule.None,
                     new UnlockOption("policy-expansion", "정책 슬롯 확장",
                         "정책 슬롯이 늘어납니다.\n상시 정책을 더 많이 동시에 걸 수 있어요.",
-                        StationRule.PolicyExpansion)),
+                        StationRule.PolicyExpansion),
+                    // CONNECT_1121 7번 ① (사용자 결정 2026-11-28): 국가급 해금 선택 "방사선 차폐 vs 정책 슬롯 확장" — main M-120 칸 단위 방사선,
+                    // 열리면 방사선 차폐실 · 차폐벽 잠금이 풀림 (_requiredRule = Radiation, 메뉴 Grade Rules/Setup Radiation)
+                    new UnlockOption("radiation", "방사선 차폐",
+                        "위기: 우주 방사선 · 핵융합로 방출 → 한도를 넘는 집의 주민이 힘듦 (만족도 상한 ↓ · 먼저 떠남)\n대응: 방사선 차폐실 · 장갑 격벽(두께) · 안쪽에 집 · 열 · 방사선 지도\n방사선 민감 주민은 안쪽에, 내성 주민은 핵융합로 옆도 괜찮아요.",
+                        StationRule.Radiation)),
                 new UnlockGradeEntry(6, StationRule.None,
                     new UnlockOption("synthesis3", "합성 3단계",
                         "가장 큰 진화 모듈을 만드는 3단계 이상 레시피가 열립니다.\n열림: 3단계 이상 레시피 (심우주 통신기지 등)",
                         StationRule.SynthesisStage3),
+                    // 외부 위협 1차 (사용자 결정 2026-11-28): 함대 습격은 방문 세력과 함께 — 정찰 → 함대 → 기함 (파츠를 노려 꺾기)
                     new UnlockOption("contact", "방문 세력",
-                        "위기: 무법 선단 습격 (포격 · 침입 드론)\n대응: 통신 중계소 건설 · 교역 · 협상 · 평판\n상인 연합 · 학술 함대와 교역할 수 있어요.",
-                        StationRule.Contact)),
+                        "위기: 무법 선단 습격 · 정찰 → 함대 → 기함 (기함은 주포 · 방패 · 격납고 · 엔진 · 함교를 하나씩 꺾음)\n대응: 통신 중계소 · 포탑 · 비장의 카드 · 교역 · 협상 · 평판\n상인 연합 · 학술 함대와 교역할 수 있어요.",
+                        StationRule.Contact | StationRule.FleetRaid)),
             });
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();

@@ -31,6 +31,14 @@ namespace SpaceStation.Core
         NoChange,
         /// <summary>12-3b 이동: 옮길 자리에서 다른 모듈과 면이 하나도 닿지 않음 (자기 옛 자리만 닿음).</summary>
         NeedsContact,
+        /// <summary>이 모듈의 비워 둘 칸(<see cref="ModuleData.KeepClearCells"/>)에 이미 모듈이 있음.</summary>
+        KeepClearBlocked,
+        /// <summary>기존 모듈(또는 합성 중인 결과)의 비워 둘 칸에 지으려 함 (대형 토러스 고리 안쪽).</summary>
+        BlockedByKeepClear,
+        /// <summary>합성 중인 진화 모듈이 완성 때 들어설 칸 (합성 틀의 채울 칸, StationSimulation이 판정).</summary>
+        ReservedBySynthesis,
+        /// <summary>CONNECT M7 묶음 이동: 옮기면 묶음 밖 모듈이 받침 조건을 잃음.</summary>
+        BreaksSupport,
         /// <summary>M-50: 지을 수 있는 칸을 정하는 쪽(<see cref="IBuildZone"/>)이 막은 칸 (서사판 4장 위기 = 새 칸).</summary>
         OutsideZone,
     }
@@ -56,6 +64,8 @@ namespace SpaceStation.Core
     /// 도킹 규칙 (8-0, A안 "앞쪽 접근로"): <see cref="ModuleData.TerminalOnly"/> 모듈은 뒷면 칸에 모듈이 있어야 하고,
     /// 앞쪽 접근로(<see cref="ModuleData.ApproachLaneLength"/>칸)는 비어 있어야 하며 이후에도 그 칸에는 아무것도 못 짓는다.
     /// 옆·위·아래는 자유 (도킹끼리 나란히 가능). 예전 규칙으로 지은 도킹은 그대로 인정한다 (배치할 때만 검사).
+    /// 비워 둘 칸 (사용자 2026-11-06 "채굴 도킹이나 여객포트처럼 해당 칸에 배치를 못하게"): <see cref="ModuleData.KeepClearCells"/>는
+    /// 모델이 지나가는 칸 밖 자리 (대형 토러스 고리 안쪽 대각선 4칸) — 접근로처럼 지을 때 비어 있어야 하고 이후에도 못 짓는다.
     /// </summary>
     public static class PlacementRules
     {
@@ -82,6 +92,14 @@ namespace SpaceStation.Core
             {
                 if (IsInDockLane(grid, cell, ignore))
                     return PlacementResult.BlockedByDockLane;
+            }
+            // 기존 모듈의 비워 둘 칸에는 아무것도 못 지음 · 내 비워 둘 칸은 비어 있어야 함
+            if (HitsKeepClear(grid, cells, ignore))
+                return PlacementResult.BlockedByKeepClear;
+            foreach (var local in data.KeepClearCells)
+            {
+                if (IsOccupied(grid, origin + GridDirections.Rotate(local, rotation), ignore))
+                    return PlacementResult.KeepClearBlocked;
             }
             if (data.TerminalOnly)
             {
@@ -192,6 +210,32 @@ namespace SpaceStation.Core
             return false;
         }
 
+        /// <summary>비워 둘 칸 목록 (월드 격자, 회전 반영).</summary>
+        public static void GetKeepClearCells(ModuleData data, Vector3Int origin, int rotation, List<Vector3Int> results)
+        {
+            results.Clear();
+            if (data == null)
+                return;
+            foreach (var local in data.KeepClearCells)
+                results.Add(origin + GridDirections.Rotate(local, rotation));
+        }
+
+        /// <summary>칸 중 하나라도 (ignore가 아닌) 이미 지어진 모듈의 비워 둘 칸인지.</summary>
+        public static bool HitsKeepClear(StationGrid grid, IReadOnlyList<Vector3Int> cells, ModuleInstance ignore = null)
+        {
+            foreach (var m in grid.KeepClearModules)
+            {
+                if (m == ignore)
+                    continue;
+                foreach (var local in m.Data.KeepClearCells)
+                {
+                    if (Contains(cells, m.Origin + GridDirections.Rotate(local, m.Rotation)))
+                        return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>받침 조건 둘 (코어 2층 옆 = 아래 모듈, 코어 윗면 위 = 옆 모듈). ignore = 없다고 치는 모듈 (철거 판정).</summary>
         public static PlacementResult CheckSupport(StationGrid grid, IReadOnlyList<Vector3Int> cells, ModuleInstance ignore)
         {
@@ -282,7 +326,10 @@ namespace SpaceStation.Core
         /// 이 모듈이 없어지면 받침 조건을 잃는 모듈이 있는지 (철거 불가 판정).
         /// 바로 위 칸(코어 2층 옆 받침)과 수평 이웃(코어 윗면 위 모듈의 옆 연결)만 영향받는다.
         /// </summary>
-        public static bool SupportsOthers(StationGrid grid, ModuleInstance module)
+        public static bool SupportsOthers(StationGrid grid, ModuleInstance module) => SupportsOthers(grid, module, null);
+
+        /// <summary>CONNECT M7 묶음: group 안 모듈은 함께 옮기므로 셈하지 않음 (옮긴 자리의 받침은 자리 판정에서 따로 봄).</summary>
+        public static bool SupportsOthers(StationGrid grid, ModuleInstance module, ICollection<ModuleInstance> group)
         {
             if (module == null)
                 return false;
@@ -292,7 +339,7 @@ namespace SpaceStation.Core
                 {
                     if (dir == Vector3Int.down)
                         continue;
-                    if (!grid.TryGetModule(cell + dir, out var other) || other == module)
+                    if (!grid.TryGetModule(cell + dir, out var other) || other == module || (group != null && group.Contains(other)))
                         continue;
                     // 지금은 조건을 채우는데 이 모듈이 없으면 못 채우는 경우만 (예전 규칙 세이브의 기존 배치는 막지 않음)
                     if (CheckSupport(grid, other.Cells, module) != PlacementResult.Valid

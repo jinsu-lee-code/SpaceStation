@@ -111,8 +111,22 @@ namespace SpaceStation.Simulation
             WarningLength = Math.Max(1f, _config.StrikeWarningSeconds * Sim.Effects.Policy(PolicyStat.CrisisWarning));
             _timer = WarningLength;
             _brew = 0f;
-            Sim.Report($"파업 조짐: 만족도 {Threshold:0} 미만이 이어져 노동자들이 파업을 예고했습니다 · {_timer:0}초 안에 대응", false);
+            Sim.Report($"파업 징후: 만족도 {Threshold:0} 미만이 이어져 노동자들이 파업을 예고했습니다 · {SpaceStation.Core.TimeText.Clock(_timer)} 안에 대응", false);
             Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// 연구 화면 ⑩-8 정거장 행사 (CONNECT R14 "파업 경고 중에 열면 경고 시간이 늘어남 — 해소는 아님"): 경고 중이면 남은 시간 · 전체 길이를 함께 늘림 (막대 비율 그대로).
+        /// 경고가 아니거나 0초면 아무것도 안 함 (false). 무마 · 강경 대응 · 임금 인상을 대신하지 않음 (단계 · 선택지 그대로).
+        /// </summary>
+        public bool ExtendWarning(float seconds)
+        {
+            if (Phase != CrisisPhase.Warning || seconds <= 0f)
+                return false;
+            _timer += seconds;
+            WarningLength += seconds;
+            Changed?.Invoke();
+            return true;
         }
 
         public bool CanChoose(Choice choice)
@@ -122,10 +136,14 @@ namespace SpaceStation.Simulation
             return choice != Choice.Bribe || Sim.Resources.CanAfford(_config.BribeCost);
         }
 
+        /// <summary>12-13 도전 과제 공통 고리: 선택지를 골라 사건을 끝냄 (고른 뒤).</summary>
+        public event Action<Choice> Chosen;
+
         public bool Choose(Choice choice)
         {
             if (!CanChoose(choice))
                 return false;
+            Chosen?.Invoke(choice);
             switch (choice)
             {
                 case Choice.Bribe:

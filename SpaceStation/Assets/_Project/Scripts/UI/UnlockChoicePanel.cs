@@ -85,7 +85,7 @@ namespace SpaceStation.UI
                 return;
             _tween.Update();
             var keyboard = Keyboard.current;
-            if (_open && keyboard != null && !InputGate.Blocked && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame)
+            if (_open && keyboard != null && !InputGate.WindowKeysBlocked && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame) // 패드 바로가기: 1인칭 내부에서 띄운 동안도
             {
                 InputGate.ConsumeEscape();
                 Close();
@@ -120,7 +120,11 @@ namespace SpaceStation.UI
             _tween.Play();
             _fx?.Replay();
             Refresh();
-            AudioService.TryPlay(l => l.UiOpen);
+            // 2026-11-26 바깥 알림: 고를 후보 카드가 있으면 카드 펼침 (unlock_reveal), 없으면 (열린 시스템 목록만) 창 열기
+            if (_choices.Pending)
+                AudioService.TryPlay(l => l.UnlockReveal);
+            else
+                AudioService.TryPlay(l => l.UiOpen);
         }
 
         private void HandleWindowOpened(object window)
@@ -151,7 +155,7 @@ namespace SpaceStation.UI
             HudLauncher.For(_ui, transform).Add(new HudLauncher.Entry
             {
                 Key = "systems", Order = HudLauncher.Order.Systems, Name = "시스템",
-                IsOpen = () => _open, Click = Toggle, Attention = () => _choices.Pending,
+                IsOpen = () => _open, Click = Toggle, Attention = () => _choices.Pending, Owner = this, // 패드 바로가기 (2026-12-01)
             });
         }
 
@@ -202,7 +206,7 @@ namespace SpaceStation.UI
             _status.rectTransform.anchoredPosition = new Vector2(40f, 26f);
             _status.rectTransform.sizeDelta = new Vector2(900f, 150f);
 
-            var close = _ui.Button(_window, "닫기 (ESC)", 20f, Close);
+            var close = _ui.Button(_window, "닫기 (Esc)", 20f, Close);
             var crt = (RectTransform)close.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1f, 0f);
             crt.anchoredPosition = new Vector2(-40f, 26f);
@@ -264,7 +268,9 @@ namespace SpaceStation.UI
                 return;
             bool pending = _choices.Pending;
 
-            bool showNotice = pending && !_sim.Session.IsGameOver;
+            // 8번 HUD H12 (사용자 2026-11-29): 알림 상자 대신 경고 카드 줄의 칩 하나 (누르면 고르기 창), 내부에서도 시야를 안 가림
+            WarningCards.Report(transform, _ui, "unlock", pending && !_sim.Session.IsGameOver, "grade", $"새 시스템 · {GradeName(_choices.OfferGrade)}", 50, Open);
+            bool showNotice = false;
             _noticeGroup.alpha = showNotice ? 1f : 0f;
             _noticeGroup.blocksRaycasts = showNotice;
             _noticeGroup.interactable = showNotice;
@@ -319,7 +325,9 @@ namespace SpaceStation.UI
             st.Append($"<color={Soft}><b>다음 등급 후보로 넘어감</b>  {Names(_choices.Carry)}</color>");
             var threat = _sim.GetSystem<GrowthThreatSystem>(); // 13-2 위기 크기 = 내 정거장 상태
             if (threat != null)
-                st.Append($"\n<b>위협 규모</b>  노출 면 {threat.Exposure} → 운석 {threat.MeteorHitsMin}~{threat.MeteorHitsMax}개 · 간격 ×{threat.EventIntervalMultiplier:0.00}"
+                st.Append($"\n<b>위협 규모</b>  노출 면 {threat.Exposure}"
+                          + (threat.ShellSaved > 0.01f ? $" (외곽 설계 -{threat.ShellSaved:0} → {threat.WeightedExposure:0})" : "") // 연구 화면 ⑦ 외곽 설계 (다리가 없으면 안 붙음)
+                          + $" → 운석 {threat.MeteorHitsMin}~{threat.MeteorHitsMax}개 · 간격 ×{threat.EventIntervalMultiplier:0.00}"
                           + $"  ·  모듈 {threat.ModuleCount} → 강도 ×{threat.EventIntensityMultiplier:0.0}"
                           + $"  ·  밀집도 {threat.Crowding * 100f:0}% → 파업 기준 +{threat.CrowdingThreshold:0}"
                           + (_sim.RuleOpen(StationRule.SocialCrisis, false) ? "" : $" <color={Soft}>(사회 사건이 열리면)</color>"));

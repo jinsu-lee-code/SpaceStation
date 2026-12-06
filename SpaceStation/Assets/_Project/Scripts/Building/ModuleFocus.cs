@@ -21,7 +21,7 @@ namespace SpaceStation.Building
                 _orbit = Object.FindFirstObjectByType<OrbitCameraController>();
             if (_selection == null)
                 _selection = Object.FindFirstObjectByType<ModuleSelectionController>();
-            if (_orbit != null)
+            if (_orbit != null && _orbit.isActiveAndEnabled) // 1인칭 내부 (정거장 카메라 꺼짐 · 카메라가 눈에 붙음)에서는 옮기지 않고 고르기만 — 2026-12-01 패드 바로가기로 연 외부 접촉 창 [해당 모듈 보기]
             {
                 var rig = _orbit.Rig;
                 Vector3 sum = Vector3.zero;

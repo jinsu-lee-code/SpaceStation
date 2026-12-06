@@ -24,6 +24,11 @@ namespace SpaceStation.Simulation
         public ResidentConfig Residents;
         /// <summary>주민 이름·특성 난수 [0, 1). null이면 시스템 난수 (이벤트 난수 순서와 분리).</summary>
         public Func<float> ResidentRandom01;
+        /// <summary>
+        /// 연구 화면 ⑩-5: 주민 이름·특성 난수를 복사할 수 있는 난수로 (시험이 씨앗을 줄 때 — 있으면 <see cref="ResidentRandom01"/>보다 먼저, 명단에만).
+        /// 둘 다 null이면 시뮬레이션이 씨앗 없는 <see cref="CopyableRandom"/>을 만듦 (System.Random과 같은 수열) → 이민선 예보가 복사본으로 승객 특성을 미리 굴림.
+        /// </summary>
+        public CopyableRandom ResidentRng;
         /// <summary>12-3 합성 레시피 (null이면 합성 시스템 없음 = 이전과 같은 결과).</summary>
         public IReadOnlyList<RecipeData> Recipes;
         /// <summary>12-3c 등급 위기(유성우 등) 전용 난수 [0, 1). null이면 시스템 난수 (이벤트 난수 순서와 분리, 봇은 시드 고정).</summary>
@@ -102,6 +107,9 @@ namespace SpaceStation.Simulation
         }
 
         public BalanceConfig Balance { get; }
+
+        /// <summary>12-12 자유 건설 판 (자원 무한 · 모든 모듈 · 한도 없음 — 붙이는 쪽 = 타이쿤 SandboxSystem). 화면 · 기록이 봄. 기본 false.</summary>
+        public bool FreeBuild { get; set; }
         public StationGrid Grid { get; }
         public StationConnectivity Connectivity { get; }
         public ResourceSimulation Resources { get; }
@@ -116,14 +124,24 @@ namespace SpaceStation.Simulation
         public SupplyCrateSystem Supply { get; } = new SupplyCrateSystem();
         /// <summary>11-17 ④ 놓친 내부 사고의 짧은 손실 (누출 · 차단기).</summary>
         public IncidentEffects Incidents { get; } = new IncidentEffects();
+        /// <summary>
+        /// 연구 화면 ⑧ 해 봄 기록 (키별 횟수, 세이브 키 <see cref="ExperienceLog.SystemKey"/>) — 늘 있음. 그 일이 일어나는 곳이 Mark만 부르고,
+        /// 연구 확장이 듣고 해 봄형 연계 연구를 켬 (docs/DESIGN_research_screen.md 2-4).
+        /// </summary>
+        public ExperienceLog Experience { get; } = new ExperienceLog();
         public NeedsSystem Needs { get; }
         public FailureMonitor Failure { get; }
         /// <summary>Phase 6 연구 (진행·레벨). 효과는 <see cref="Effects"/>.</summary>
         public ResearchSystem Research { get; }
         /// <summary>현재 연구 효과 (각 시스템이 공유).</summary>
         public ResearchEffects Effects { get; }
-        /// <summary>자동 정비·재건축·일괄 정비 (자동화 연구 완료 후 동작).</summary>
+        /// <summary>자동 정비·재건축·일괄 정비 (자동화 연구 완료 후 동작). 연구 화면 ⑨부터 <see cref="AutomationRules"/>의 정비 규칙 (칸 1) — 코드 · 세이브 그대로.</summary>
         public MaintenanceAutomation Automation { get; }
+        /// <summary>
+        /// 연구 화면 ⑨ 자동화 규칙 (규칙 목록 · 규칙 칸 수 · 범위 · 처리 속도, docs/DESIGN_research_screen.md 2-5 · SPLIT 3-1) — 늘 있음, 틱 자리 = 옛 자동화 단계 그대로 (화물 뒤).
+        /// 정비 규칙 (<see cref="Automation"/>) · 정비 규칙 확장 (분류 규칙) · 자동 수리. 규칙 하나일 때 결과는 전과 같음.
+        /// </summary>
+        public AutomationSystem AutomationRules { get; }
         /// <summary>현재 등급까지 생긴 거주자 요구 (4-9).</summary>
         public IReadOnlyList<ResidentNeed> ActiveNeeds => _stats.ActiveNeeds;
         public EventScheduler Events { get; }
@@ -162,6 +180,28 @@ namespace SpaceStation.Simulation
         /// <summary>13-1: 규칙이 열렸는지 — 규칙을 정하는 쪽이 있으면 그쪽, 없으면 기존 등급 조건(byGrade).</summary>
         public bool RuleOpen(StationRule rule, bool byGrade) => Rules != null ? Rules.Allows(rule) : byGrade;
 
+        /// <summary>
+        /// 연구 화면 ⑥ 효과 규칙 (다리 <see cref="BridgeResearchData.RequiredRule"/>)이 지금 열렸는지 — 그 시스템이 실제로 도는지와 같게.
+        /// 칸 단위 열 = <see cref="HeatSystem.Active"/> (규칙을 정하는 쪽 · 없으면 등급), 그 밖 = 규칙을 정하는 쪽 (없으면 열림). None = 늘 열림. 여러 비트면 모두 열려야 함.
+        /// </summary>
+        public bool EffectRuleOpen(StationRule rule)
+        {
+            if (rule == StationRule.None)
+                return true;
+            for (int bit = 1; bit != 0 && bit <= (int)rule; bit <<= 1)
+            {
+                var one = (StationRule)bit;
+                if ((rule & one) == 0)
+                    continue;
+                bool open = one == StationRule.Heat
+                    ? (Heat != null ? Heat.Active : RuleOpen(StationRule.Heat, Progression.GradeIndex >= Balance.HeatMinGrade))
+                    : Rules == null || Rules.Allows(one);
+                if (!open)
+                    return false;
+            }
+            return true;
+        }
+
         /// <summary>13-1: 규칙을 정하는 쪽을 붙인다 (모듈 해금의 규칙 조건도 함께).</summary>
         public void SetRules(IStationRules rules)
         {
@@ -179,16 +219,44 @@ namespace SpaceStation.Simulation
         public MeteorShowerSystem MeteorShower { get; }
         /// <summary>12-3c 대륙급 열 관리.</summary>
         public HeatSystem Heat { get; }
+        /// <summary>M-120 칸 단위 방사선 (규칙이 열려야 동작).</summary>
+        public RadiationSystem Radiation { get; }
 
         /// <summary>12-3c 과열 생산 배율 (열 관리 전 · 한도 이하면 1).</summary>
         public float HeatMultiplier(ModuleInstance module) => Heat != null ? Heat.ProductionMultiplier(module) : 1f;
+
+        /// <summary>
+        /// CONNECT_1121 M3 공통 고리: 판이 정하는 모듈별 생산 배율 (null = 1). 엔드리스 광맥 = 채굴 도킹의 제자리 고갈 · 광맥 2배.
+        /// 자원 틱 · 모듈 효율(선택 테두리 · 정보 창)에 곱해짐.
+        /// </summary>
+        public Func<ModuleInstance, float> ModuleProductionScale { get; set; }
+
+        public float ProductionScaleOf(ModuleInstance module) => ModuleProductionScale != null ? ModuleProductionScale(module) : 1f;
+
+        /// <summary>판이 모듈 정보 창에 더하는 한 줄 (null · 빈 글 = 없음). 엔드리스 광맥 = 채굴 도킹의 제자리 · 광맥 생산 비율.</summary>
+        public Func<ModuleInstance, string> ModuleInfoText { get; set; }
+
+        /// <summary>
+        /// CONNECT_1121 7번 ③ 공통 고리: 판이 정하는 모듈별 가동률 배율 (null = 1). 엔드리스 공급 사슬 = 대륙급 고급 모듈의 공급 비율.
+        /// 서비스 · 방어 · 화물 가동률, 수리 슬롯, 연구 속도 보너스에 곱해짐 (생산은 <see cref="ModuleProductionScale"/>).
+        /// </summary>
+        public Func<ModuleInstance, float> ModuleStrengthScale { get; set; }
+
+        public float StrengthScaleOf(ModuleInstance module) => ModuleStrengthScale != null ? ModuleStrengthScale(module) : 1f;
+
+        /// <summary>CONNECT_1121 7번 ④ 공통 고리: 판이 더하는 만족도 상한 (null = 0). 엔드리스 상징 모듈 = 가동 중 +5.</summary>
+        public Func<float> SatisfactionCapBonus { get; set; }
 
         /// <summary>12-3c 국가급 상시 정책 (설정에 없으면 null).</summary>
         public PolicySystem Policies { get; }
         /// <summary>12-3c 사회 위기 선택지 (설정에 없으면 null).</summary>
         public SocialCrisisSystem Crisis { get; }
+        /// <summary>REVIEW_1115 5번 주민 추방 · 떠난 주민 기록 (정책 설정 · 명단이 없으면 null).</summary>
+        public ExileSystem Exile { get; }
         /// <summary>12-3c 지구급 방문 세력 + 평판 (설정에 없으면 null).</summary>
         public ContactSystem Contact { get; }
+        /// <summary>REVIEW_1115 6번 단계형 습격 (방문 세력 설정에 함대 값이 없으면 null).</summary>
+        public RaidFleetSystem RaidFleet { get; }
         /// <summary>12-5 여객 도킹 포트 이민선.</summary>
         public ImmigrationSystem Immigration { get; }
         /// <summary>도착 안내판이 보는 이민선 일정 — 기본 = <see cref="Immigration"/>, 이민선을 따로 정하는 쪽(서사판)이 바꿈.</summary>
@@ -204,6 +272,21 @@ namespace SpaceStation.Simulation
         public Func<string> ProgressLabel { get; set; }
         /// <summary>12-4 연구 확장 (설정에 없으면 null).</summary>
         public ResearchExpansionSystem ResearchExpansion { get; }
+        /// <summary>연구 화면 ⑦ 대피 훈련 (다리 — 연구 확장 설정이 없으면 null, 마치지 않았으면 아무것도 안 함).</summary>
+        public EvacuationSystem Evacuation { get; }
+        /// <summary>연구 화면 ⑩-4 전력 배분 우선순위 (연구 확장 설정이 없으면 null — 차례대로 끄기를 고르지 않았으면 아무것도 안 함 = 지금 그대로).</summary>
+        public PowerPrioritySystem PowerPriority { get; }
+        /// <summary>연구 화면 ⑩-6 원격 현장 수리 (연구 확장 설정이 없으면 null — 현장 교범을 익히지 않았으면 아무것도 안 함 = 지금 그대로, 저장 칸 없음).</summary>
+        public RemoteRepairSystem RemoteRepair { get; }
+        /// <summary>연구 화면 ⑩-7 방어 목표 규칙 (연구 확장 설정이 없으면 null — 요격 교범을 익히지 않았으면 아무것도 안 함 = 지금 그대로, 저장 칸 없음).</summary>
+        public DefensePrioritySystem DefensePriority { get; }
+        /// <summary>연구 화면 ⑩-8 정거장 행사 (연구 확장 설정이 없으면 null — 정거장 행사를 익히지 않았거나 열지 않았으면 아무것도 안 함 = 지금 그대로, 저장 칸 없음 · 명소 등록 탈것 승객도 여기서 셈).</summary>
+        public LandmarkEventSystem LandmarkEvents { get; }
+        /// <summary>
+        /// 연구 화면 ⑪-1 전문가 조합: 직함 있는 직업 주민의 일터 (집에서 가장 가까운 맞는 모듈) 자신과 맞닿은 모듈이 더 받는 직업 효과 (늘 있음 — 연구 전 · 명단이 없는 판 = 비어 있어 모든 배율 1).
+        /// 인구 틱마다 다시 셈 (<see cref="ApplyResidentEffects"/>).
+        /// </summary>
+        public SpecialistGuild Specialists { get; } = new SpecialistGuild();
 
         public StationSimulation(StationSimulationSettings settings)
         {
@@ -239,10 +322,21 @@ namespace SpaceStation.Simulation
 
             // Phase 6 연구: 효과 하나를 모든 시스템이 공유 (연구가 없으면 밸런스 값 그대로)
             Effects = new ResearchEffects(Balance);
+            Effects.BridgeRuleOpen = EffectRuleOpen; // ⑥ 다리 효과 규칙이 닫혀 있으면 읽는 순간 지금 값
             Resources.Effects = Effects;
             Damage.Effects = Effects;
             Durability.Effects = Effects;
             Adjacency.Effects = Effects;
+            // CONNECT_1121 A14-2 인접 효과 14종 (2026-11-28): 모듈마다 읽는 시스템에 조회를 건넴 (규칙이 없으면 늘 1 → 예전 결과 그대로)
+            Func<ModuleInstance, AdjacencyEffect, float> adjacency = (m, e) => Adjacency.Value(m, e);
+            Damage.AdjacencyLookup = adjacency;
+            Defense.AdjacencyLookup = adjacency;
+            Needs.AdjacencyLookup = adjacency;
+            Cargo.AdjacencyLookup = adjacency;
+            Cargo.IntervalMultiplier = () => Effects.CargoIntervalMultiplier; // 연구 화면 ⑪-1 항로 개설 (연구 전 = 1 → 지금 그대로)
+            Damage.RepairTimeScale = Specialists.RepairScale; // 연구 화면 ⑪-1 전문가 조합: 기술자 일터 둘레 (연구 전 = 1)
+            Durability.DecayScale = Specialists.DecayScale; // 연구 화면 ⑪-1 전문가 조합: 정비공 일터 둘레 (연구 전 = 1)
+            Specialists.Working = m => IsRunning(m) && !Damage.IsDamaged(m) && !IsHalted(m); // ⑪-1 일터 = 가동 중 모듈만 (연계 연구의 "가동"과 같은 판정)
             Defense.Effects = Effects;
             Needs.Effects = Effects;
             Research = new ResearchSystem(settings.ResearchCategories, settings.ResearchCaps, Effects);
@@ -257,6 +351,7 @@ namespace SpaceStation.Simulation
             Events.UpcomingChanged += _meteors.HandleUpcomingChanged;
 
             // 이 구독들이 뷰(StationController)보다 먼저 등록되어, 뷰가 생성될 때 연결 상태가 이미 최신이다.
+            Connectivity.ActiveStateChanged += HandleConnectivityChanged; // 연구 화면 ⑧ 비상 연결 (뷰가 알림을 받을 때 IsRunning이 이미 최신)
             Grid.ModulePlaced += HandleModulePlaced;
             Grid.ModuleRemoved += HandleModuleRemoved;
             Grid.ModuleMoved += HandleModuleMoved;
@@ -283,15 +378,20 @@ namespace SpaceStation.Simulation
             if (settings.Residents != null)
             {
                 Func<float> residentRandom = settings.ResidentRandom01;
-                if (residentRandom == null)
+                CopyableRandom residentRng = settings.ResidentRng;
+                if (residentRng == null && residentRandom == null)
+                    residentRng = new CopyableRandom(); // ⑩-5: System.Random()과 같은 수열 (씨앗 = 시각) + 복사 가능 — 이민선 예보가 복사본으로 미리 굴림
+                if (residentRng != null)
                 {
-                    var rng = new Random();
+                    var rng = residentRng;
                     residentRandom = () => (float)rng.NextDouble();
                 }
                 Residents = new ResidentRoster(settings.Residents, residentRandom)
                 {
+                    RandomSource = residentRng, // ⑩-5 이민선 예보 (설정이 난수 함수만 주면 null = 승객 수까지만)
                     Grid = Grid,
                     Connectivity = Connectivity,
+                    Running = IsRunning, // 연구 화면 ⑧ 비상 연결 유예 중인 집 · 환경 모듈도 가동
                     Housing = _stats.EffectiveHousing,
                     Strength = _stats.Strength,
                     Effects = Effects,
@@ -299,6 +399,7 @@ namespace SpaceStation.Simulation
                     HighestGrade = () => Progression != null ? Progression.HighestGradeIndex : 0, // 직함 승진: 단계를 여는 등급
                 };
                 Population.PopulationChanged += (delta, reason) => Residents.Update(Resources.Population, reason);
+                Residents.Promoted += promoted => Experience.Mark(ExperienceKeys.Promotion, promoted != null ? promoted.Count : 0); // 연구 화면 ⑧ 해 봄 기록 (오른 주민마다 1)
                 Residents.Update(Resources.Population);
                 ApplyResidentEffects();
             }
@@ -310,25 +411,60 @@ namespace SpaceStation.Simulation
                 SetRules(Chapters);      // main 공통 판정 고리 (MERGE_NOTES M-1)
                 SetEventScale(Chapters); // main 공통 이벤트 규모 고리 (M-2)
             }
+            AutomationRules = AddSystem(new AutomationSystem(Automation), TickStepNames.Cargo); // 연구 화면 ⑨ 옛 자동화 단계 자리 (화물 뒤 · 이름도 "automation" — 합성이 이 뒤에 붙음)
+            AddSystem(Experience, null); // 연구 화면 ⑧ 해 봄 기록 (틱 없음 · 세이브만) — 연구 확장보다 먼저 붙어야 연구 확장이 기록을 들음
             if (settings.Recipes != null)
                 Synthesis = AddSystem(new SynthesisSystem(settings.Recipes), TickStepNames.Automation); // 요구 · 인구 계산 전에 교체가 끝나게
             MeteorShower = AddSystem(new MeteorShowerSystem(settings.HazardRandom01), TickStepNames.Events); // 도시급 전에는 아무것도 안 함 (기존 결과 그대로)
             Heat = AddSystem(new HeatSystem(), MeteorShowerSystem.SystemKey); // 대륙급 전에는 열 0 (기존 결과 그대로)
+            Radiation = AddSystem(new RadiationSystem(), HeatSystem.SystemKey); // M-120 규칙이 열리기 전에는 0 (기존 결과 그대로)
             if (settings.Policies != null)
             {
                 Policies = AddSystem(new PolicySystem(settings.Policies), MeteorShowerSystem.SystemKey);
                 Crisis = AddSystem(new SocialCrisisSystem(settings.Policies), PolicySystem.SystemKey);
+                if (Residents != null) // REVIEW_1115 5번 주민 추방 (명단이 있을 때만, 정책 고리 = 정책 설정과 같은 자리)
+                    Exile = AddSystem(new ExileSystem(settings.Policies, settings.ResidentRandom01 ?? _random01), TickStepNames.Needs);
             }
             Immigration = AddSystem(new ImmigrationSystem(), TickStepNames.Population); // 12-5 여객 도킹 포트 (포트가 없으면 아무것도 안 함)
             if (settings.ResearchExpansion != null)
                 ResearchExpansion = AddSystem(new ResearchExpansionSystem(settings.ResearchExpansion), TickStepNames.Research); // 레벨 연구 바로 뒤
+            if (ResearchExpansion != null) // ⑦ 대피 훈련 (다리는 연구 확장에 있음): 인구 계산 전에 임시 거처 — 다리를 마치지 않았으면 아무것도 안 함
+                Evacuation = AddSystem(new EvacuationSystem(_stats.EffectiveHousing), TickStepNames.Needs);
+            if (ResearchExpansion != null) // 연구 화면 ⑩-4 전력 배분: 끄는 판단은 자원 틱 안 (고리), 시스템 틱 = 자원 바로 뒤 알림만 — 차례대로 끄기를 고르지 않았으면 아무것도 안 함
+            {
+                PowerPriority = AddSystem(new PowerPrioritySystem(), TickStepNames.Resources);
+                Resources.PowerShedding = PowerPriority;
+            }
+            if (ResearchExpansion != null) // 연구 화면 ⑩-6 원격 현장 수리: 틱 = 다시 쓰기까지 줄이기만 (맨 뒤 — 쓰기 전엔 아무것도 안 함)
+                RemoteRepair = AddSystem(new RemoteRepairSystem(), null);
+            if (ResearchExpansion != null) // 연구 화면 ⑩-7 방어 목표: 고른 규칙만 (틱 없음 · 맨 뒤) — 요격 교범 전엔 아무것도 안 함
+                DefensePriority = AddSystem(new DefensePrioritySystem(), null);
+            if (ResearchExpansion != null) // 연구 화면 ⑩-8 정거장 행사: 틱 = 행사 남은 시간 · 다시 열기까지 · 예보가 뜨면 일찍 끝 (맨 뒤 — 열기 전엔 아무것도 안 함)
+                LandmarkEvents = AddSystem(new LandmarkEventSystem(), null);
             if (settings.Contact != null)
                 Contact = AddSystem(new ContactSystem(settings.Contact, settings.HazardRandom01), HeatSystem.SystemKey); // 지구급 전에는 아무것도 안 함
+            if (Contact != null && settings.Contact.Fleet != null) // REVIEW_1115 6번 단계형 습격 (규칙 '함대 습격'이 열려야 넘겨받음)
+                RaidFleet = AddSystem(new RaidFleetSystem(settings.Contact.Fleet, settings.HazardRandom01), ContactSystem.SystemKey);
             EvaluateProgression();
         }
 
         /// <summary>12-3: 합성 중이라 가동이 멈춘 재료인지 (수리 중과 같은 처리).</summary>
         public bool IsHalted(ModuleInstance module) => Synthesis != null && Synthesis.IsHalted(module);
+
+        /// <summary>
+        /// 연구 화면 ⑩-4: 전력 배분 (끄는 차례)으로 꺼 둔 모듈인지 — 전력 · 생산 · 소비 · 가동률 0. 가동 판정 (<see cref="IsRunning"/> — 연결 · 수용 · 저장)은 그대로.
+        /// 차례대로 끄기를 고르지 않았으면 늘 false.
+        /// </summary>
+        public bool IsPowerShed(ModuleInstance module) => PowerPriority != null && PowerPriority.IsShed(module);
+
+        /// <summary>
+        /// 연구 화면 ⑩-8: 정거장 행사로 본래 일을 쉬는 명소 모듈인지 — 가동률 · 생산 · 수리 슬롯 · 연구소 · 센서 0 (전력 · 소비 · 수용 · 저장 · 3D 모습은 그대로).
+        /// 행사를 열지 않았으면 늘 false.
+        /// </summary>
+        public bool IsEventResting(ModuleInstance module) => LandmarkEvents != null && LandmarkEvents.IsResting(module);
+
+        /// <summary>⑩-4 활성 모듈 (자원 틱 목록과 같은 순서 — 전력 배분이 번호로 모듈을 찾음).</summary>
+        internal IReadOnlyList<ModuleInstance> ActiveModuleInstances => _stats.ActiveInstances;
 
         /// <summary>세이브 · 전시용 모듈 정의 찾기: 등급 해금 목록 → 12-3 레시피 결과(진화 모듈). 없으면 null.</summary>
         public ModuleData FindModuleData(string assetName)
@@ -344,7 +480,10 @@ namespace SpaceStation.Simulation
         {
             _progressionHold = Math.Max(0, _progressionHold + (hold ? 1 : -1));
             if (!hold && _progressionHold == 0)
+            {
                 EvaluateProgression();
+                FlushGraceStarted(); // 연구 화면 ⑧ 합성 교체가 끝난 뒤에도 끊긴 가지만 알림
+            }
         }
 
         /// <summary>Phase 10: 명단의 특성 효과를 각 시스템에 반영 (다음 계산부터).</summary>
@@ -352,11 +491,13 @@ namespace SpaceStation.Simulation
         {
             if (Residents == null)
                 return;
+            Specialists.Refresh(Grid, Residents, Effects.SpecialistAdjacentShare); // 연구 화면 ⑪-1 전문가 조합 (연구 전 = 비우기만)
             Effects.TraitRepairMultiplier = 1f - Residents.Ability(ResidentTrait.Technician);
             Effects.TraitDecayMultiplier = 1f - Residents.Ability(ResidentTrait.Mechanic);
             Effects.TraitFoodProductionMultiplier = 1f + Residents.Ability(ResidentTrait.Gardener);
             Effects.TraitResearchSpeedMultiplier = 1f + Residents.Ability(ResidentTrait.Scientist);
             Effects.TraitSynthesisSpeedMultiplier = 1f + Residents.Ability(ResidentTrait.Artisan);
+            Effects.TraitHeatRemovalMultiplier = 1f + Residents.Ability(ResidentTrait.Cooler);
             ApplyConsumptionMultipliers();
         }
 
@@ -431,12 +572,12 @@ namespace SpaceStation.Simulation
                 Resources.SolarMultiplier = DayNight.SolarMultiplier(ElapsedSeconds); // 이번 틱 시작 시점의 낮/밤
                 Resources.ExtraPowerDemand = Research.RunningPowerDemand // 진행 중인 연구 (Phase 6)
                     + (ResearchExpansion != null ? ResearchExpansion.RunningPowerDemand : 0f); // 12-4 레시피 · 연계 연구
-                Resources.Tick(_stats.ActiveModules, _stats.ProductionMultipliers, _stats.ConsumptionMultipliers, dt);
+                Resources.Tick(_stats.ActiveModules, _stats.ProductionMultipliers, _stats.ConsumptionMultipliers, _stats.PowerMultipliers, dt);
             });
             Add(TickStepNames.Incidents, dt => Incidents.Tick(dt, Resources)); // 11-17 ④ 놓친 사고의 누출
             Add(TickStepNames.Research, dt => Research.Tick(dt, Resources.PowerEfficiency * Effects.ResearchSpeedMultiplier)); // 전력 효율 × 과학자 × 정책
             Add(TickStepNames.Cargo, dt => Cargo.Tick(Grid, Resources, _stats.Strength, dt)); // 8-5 화물선 (가동률만큼)
-            Add(TickStepNames.Automation, dt => Automation.Tick(dt)); // 자동화 연구: 기준값 미만 모듈 정비·재건축
+            // 자동화 단계 (TickStepNames.Automation)는 연구 화면 ⑨부터 AutomationRules 시스템이 같은 자리에 붙음 (생성자 — 화물 바로 뒤)
             Add(TickStepNames.Needs, dt => _stats.RefreshNeeds()); // 4-9: 이번 틱 전력 효율·인구 기준 요구 충족 → 만족도 상한
             Add(TickStepNames.Population, dt =>
             {
@@ -449,7 +590,7 @@ namespace SpaceStation.Simulation
             });
             Add(TickStepNames.Events, dt =>
             {
-                Events.WarningLead = Effects.EarlyWarningSeconds;
+                Events.WarningLead = Effects.EarlyWarningLead; // 방어 레벨 + 연구 화면 ⑧ 궤도 감시 (예보가 있을 때만 더함)
                 Events.Tick(dt, _eventPool);
             });
             Add(TickStepNames.Clock, dt => ElapsedSeconds += dt);
@@ -472,6 +613,7 @@ namespace SpaceStation.Simulation
 
         public void Tick(float dt)
         {
+            WatchBranchCuts(); // 연구 화면 ⑧ 해 봄 기록 (읽기만 — 결과 그대로)
             // Phase 9: 첫 밤 대비 단계가 끝나기 전 해질녘 직전이면 시간이 흐르지 않는다 (건설·안내만)
             if (Tutorial != null && dt > 0f && Tutorial.UpdateHold())
             {
@@ -481,8 +623,138 @@ namespace SpaceStation.Simulation
             }
             // 11-18: 튜토리얼 중에는 파손 확산 · 파괴 타이머와 노후화가 멈춤 (안내대로 따라가다 무너지지 않게, 정비는 정비 단계에서)
             _tutorialTick = Tutorial != null && Tutorial.Active && !Tutorial.Data.Free; // M-51 막지 않는 안내는 그대로 흐름
+            TickDisconnectGrace(dt); // 연구 화면 ⑧ 비상 연결 (유예 중인 모듈이 없으면 아무것도 안 함)
             foreach (var step in _tickSteps)
                 step.Run(dt);
+        }
+
+        // ---------------- 연구 화면 ⑧ 비상 연결 (가동 판정을 한곳에) ----------------
+
+        private readonly Dictionary<ModuleInstance, float> _graceLeft = new Dictionary<ModuleInstance, float>();
+        private readonly HashSet<ModuleInstance> _reportedActive = new HashSet<ModuleInstance>();
+        private readonly List<ModuleInstance> _graceScratch = new List<ModuleInstance>();
+        private readonly List<ModuleInstance> _graceStarted = new List<ModuleInstance>();
+
+        /// <summary>
+        /// 모듈이 가동 중인지 (끊김으로 멈추는 곳 — 생산 · 소비 · 전력 · 저장 · 수용 · 서비스 · 방어 · 연구소 · 열 · 방사선 등이 모두 이걸 읽음):
+        /// 코어에 연결됨 (<see cref="StationConnectivity.IsActive"/> 그대로 — CLAUDE.md 핵심 규칙 5) 또는 연구 화면 ⑧ 비상 연결 유예 중.
+        /// 연결 판정 자체 · 구조 판정 (옮기기 끊김 수 · 보급 상자 자리 · 탐사 거리 · 공격 대상 · 화면의 "분리됨")은 지금처럼 연결만 봄. 비상 연결이 없으면 연결과 같음.
+        /// </summary>
+        public bool IsRunning(ModuleInstance module)
+            => Connectivity.IsActive(module) || (_graceLeft.Count > 0 && module != null && _graceLeft.ContainsKey(module));
+
+        /// <summary>코어와 끊겼지만 비상 연결로 가동을 이어 가는 중인지.</summary>
+        public bool InDisconnectGrace(ModuleInstance module) => module != null && _graceLeft.ContainsKey(module);
+
+        /// <summary>비상 연결 남은 초 (유예 중이 아니면 0).</summary>
+        public float DisconnectGraceLeft(ModuleInstance module) => module != null && _graceLeft.TryGetValue(module, out float t) ? t : 0f;
+
+        /// <summary>비상 연결로 가동 중인 모듈 수.</summary>
+        public int DisconnectGraceCount => _graceLeft.Count;
+
+        /// <summary>비상 연결 남은 초 가운데 가장 긴 것 (없으면 0, 자원 창 경고 툴팁).</summary>
+        public float DisconnectGraceLongest
+        {
+            get
+            {
+                float best = 0f;
+                foreach (var t in _graceLeft.Values)
+                    best = Math.Max(best, t);
+                return best;
+            }
+        }
+
+        /// <summary>비상 연결 유예가 끝나 멈춘 모듈 (다시 이어져 끝난 것은 연결 알림 <see cref="StationConnectivity.ActiveStateChanged"/>으로 옴). 뷰가 어둡게 바꿈.</summary>
+        public event Action<ModuleInstance> DisconnectGraceEnded;
+
+        /// <summary>
+        /// 연결 상태 알림 (시뮬레이션이 뷰보다 먼저 받음): 다시 이어지면 유예 끝, 가동 중이던 모듈이 격자에 남은 채 끊기면 그때의 <see cref="ResearchEffects.DisconnectGrace"/>초 유예.
+        /// 처음부터 끊긴 채 놓인 모듈 · 철거 · 파괴된 모듈 자신은 유예 없음 (사용자 결정 2026-11-30 "철거 · 파괴는 유예 없음").
+        /// </summary>
+        private void HandleConnectivityChanged(ModuleInstance module, bool active)
+        {
+            if (active)
+            {
+                _reportedActive.Add(module);
+                _graceLeft.Remove(module); // 다시 이어짐 = 유예 끝
+                return;
+            }
+            if (!_reportedActive.Remove(module))
+                return; // 가동한 적 없이 끊긴 채 놓임
+            float grace = Effects.DisconnectGrace;
+            if (grace <= 0f || !Grid.TryGetModule(module.Origin, out var still) || still != module)
+                return; // 비상 연결 없음 = 지금 그대로 바로 멈춤
+            _graceLeft[module] = grace;
+            _graceStarted.Add(module);
+        }
+
+        /// <summary>
+        /// 철거 · 파괴 · 옮김 직후 (+ 틱 처음): 이번에 유예가 시작되어 아직 끊긴 채인 모듈을 한 줄로 알림.
+        /// 합성 교체 중 (<see cref="HoldProgression"/> — 재료를 하나씩 치우는 동안 잠깐 끊김)에는 미루고, 끝나서 다시 이어졌으면 알리지 않음.
+        /// </summary>
+        private void FlushGraceStarted()
+        {
+            if (_graceStarted.Count == 0 || _progressionHold > 0)
+                return;
+            int n = 0;
+            foreach (var m in _graceStarted)
+                if (_graceLeft.ContainsKey(m))
+                    n++;
+            _graceStarted.Clear();
+            if (n > 0)
+                Report($"비상 연결: 코어와 끊긴 모듈 {n}개가 {SpaceStation.Core.TimeText.Clock(Effects.DisconnectGrace)} 동안 가동을 이어 갑니다 · 그 안에 다시 이으세요", false);
+        }
+
+        private void TickDisconnectGrace(float dt)
+        {
+            FlushGraceStarted();
+            if (_graceLeft.Count == 0 || dt <= 0f)
+                return;
+            _graceScratch.Clear();
+            _graceScratch.AddRange(_graceLeft.Keys);
+            int ended = 0;
+            for (int i = 0; i < _graceScratch.Count; i++) // 인덱스로 (같은 목록 앞자리에 끝난 것을 모으므로 foreach면 "Collection was modified", 2026-11-30)
+            {
+                var m = _graceScratch[i];
+                float t = _graceLeft[m] - dt;
+                if (t > 0f)
+                {
+                    _graceLeft[m] = t;
+                    continue;
+                }
+                _graceLeft.Remove(m);
+                _graceScratch[ended++] = m; // 끝난 것을 앞으로 모음
+            }
+            if (ended == 0)
+                return;
+            _stats.RefreshCapacities(); // 저장 한도 · 수용 · 배터리 · 연구소 등 (끊긴 순간과 같은 처리를 지금)
+            for (int i = 0; i < ended; i++)
+                DisconnectGraceEnded?.Invoke(_graceScratch[i]);
+            Report($"비상 연결 끝: 코어와 끊긴 모듈 {ended}개가 멈췄습니다 (다시 이으면 가동)", false);
+        }
+
+        private HashSet<ModuleInstance> _connectedBefore = new HashSet<ModuleInstance>();
+        private HashSet<ModuleInstance> _connectedNow = new HashSet<ModuleInstance>();
+
+        /// <summary>
+        /// 연구 화면 ⑧ 해 봄 기록 '가지가 끊겨 봄' (<see cref="ExperienceKeys.BranchCut"/>): 지난 틱에 코어에 이어져 가동 중이던 모듈이 지금 격자에 남은 채 끊겨 있으면
+        /// (중간 모듈 철거 · 파괴 · 옮김으로 가지가 끊김) 한 번 기록. 틱 사이에서만 견줘 합성 교체 (재료를 하나씩 치우는 동안 잠깐 끊김)는 세지 않음.
+        /// 연결 상태를 읽기만 함 (다른 시스템을 고치지 않음). 불러온 직후 첫 견줌은 비교할 앞 상태가 없어 기록하지 않음.
+        /// </summary>
+        private void WatchBranchCuts()
+        {
+            bool cut = false;
+            _connectedNow.Clear();
+            foreach (var m in Grid.Modules)
+            {
+                if (Connectivity.IsActive(m))
+                    _connectedNow.Add(m);
+                else if (_connectedBefore.Contains(m))
+                    cut = true;
+            }
+            (_connectedBefore, _connectedNow) = (_connectedNow, _connectedBefore);
+            if (cut)
+                Experience.Mark(ExperienceKeys.BranchCut);
         }
 
         /// <summary>세이브 복원: 경과 시간 (낮/밤 위상·플레이 시간).</summary>
@@ -526,6 +798,13 @@ namespace SpaceStation.Simulation
             List<AppliedAdjacency> self, List<NeighborAdjacencyPreview> neighborEffects)
         {
             Adjacency.Preview(Grid, data, origin, rotation, self, neighborEffects);
+        }
+
+        /// <summary>CONNECT M7 묶음 옮기기 미리보기 (묶음 전체 — 사용자 2026-11-29).</summary>
+        public void PreviewGroupAdjacency(IReadOnlyList<ModuleInstance> modules, IReadOnlyList<UnityEngine.Vector3Int> origins, IReadOnlyList<int> rotations,
+            List<GroupAdjacencyPreview> self, List<NeighborAdjacencyPreview> neighborEffects)
+        {
+            Adjacency.PreviewGroup(Grid, modules, origins, rotations, self, neighborEffects);
         }
 
         /// <summary>위치와 무관한 건설 가능 여부 (해금·최대 설치 수).</summary>
@@ -577,6 +856,26 @@ namespace SpaceStation.Simulation
         /// <summary>12-3b 비용을 내고 즉시 옮김 (같은 모듈 — 내구도 · 주민 · 상자 그대로).</summary>
         public bool TryMove(ModuleInstance module, UnityEngine.Vector3Int origin, int rotation) => _construction.TryMove(module, origin, rotation);
 
+        /// <summary>CONNECT M7 묶음째 옮길 수 있는지 (모듈마다 한 개 옮기기 조건 · 받침은 묶음 밖 모듈만). blocker = 막는 모듈.</summary>
+        public MoveBlock CheckGroupMovable(IReadOnlyList<ModuleInstance> group, out ModuleInstance blocker) => _construction.CheckGroupMovable(group, out blocker);
+
+        /// <summary>CONNECT M7 묶음 이동 비용 = 모듈마다 이동 비용의 합.</summary>
+        public List<ResourceAmount> GetGroupMoveCost(IReadOnlyList<ModuleInstance> group) => _construction.GetGroupMoveCost(group);
+
+        /// <summary>연구 화면 ④ 합성 재료를 옮겨 오는 비용 합 = 재료마다 이동 비용 × 개수 (묶음 옮기기와 같은 계산, BALANCE 33번).</summary>
+        public List<ResourceAmount> GetIngredientMoveCost(RecipeData recipe) => _construction.GetIngredientMoveCost(recipe != null ? recipe.Ingredients : null);
+
+        /// <summary>CONNECT M7 묶음 옮길 자리 판정 (모양 그대로 한 덩어리). cut = 옮기면 코어에서 끊기는 모듈 수 (경고만).</summary>
+        public PlacementResult EvaluateGroupMove(IReadOnlyList<ModuleInstance> group, IReadOnlyList<UnityEngine.Vector3Int> origins, IReadOnlyList<int> rotations, out int cut)
+            => _construction.EvaluateGroupMove(group, origins, rotations, out cut);
+
+        /// <summary>CONNECT M7 비용을 내고 묶음을 즉시 옮김.</summary>
+        public bool TryMoveGroup(IReadOnlyList<ModuleInstance> group, IReadOnlyList<UnityEngine.Vector3Int> origins, IReadOnlyList<int> rotations)
+            => _construction.TryMoveGroup(group, origins, rotations);
+
+        /// <summary>CONNECT M7 가지 선택: 이 모듈을 빼면 코어에서 끊기는 쪽 (이 모듈 포함, 맨 앞).</summary>
+        public void CollectBranch(ModuleInstance module, List<ModuleInstance> into) => Connectivity.CollectBranch(module, into);
+
         /// <summary>파괴 (방치 등): 환급 없음. 코어는 파괴되지 않는다.</summary>
         public bool DestroyModule(ModuleInstance module) => _construction.DestroyModule(module);
 
@@ -595,6 +894,18 @@ namespace SpaceStation.Simulation
         /// <summary>11-17 내부 현장 수리 완료: 비용을 내고 수리 슬롯 · 시간 없이 바로 복구 (손상 지점을 다 고친 뒤 부름).</summary>
         public RepairResult TryFieldRepair(ModuleInstance module) => _repairs.TryFieldRepair(module);
 
+        /// <summary>연구 화면 ⑩-6: 현장 수리 완료와 같은 결과 (<see cref="TryFieldRepair"/>) — markExperience = false면 해 봄 기록만 남기지 않음 (원격 현장 수리).</summary>
+        internal RepairResult CompleteFieldRepair(ModuleInstance module, bool markExperience) => _repairs.TryFieldRepair(module, markExperience);
+
+        /// <summary>
+        /// 연구 화면 ⑩-6 원격 현장 수리 (현장 교범): 바깥에서 현장 수리 완료와 같은 결과 + 다시 쓰기까지 판 데이터 초 (<see cref="RemoteRepairSystem"/>).
+        /// 연구 확장 설정이 없는 판 = <see cref="RemoteRepairStatus.Locked"/>.
+        /// </summary>
+        public RemoteRepairStatus TryRemoteFieldRepair(ModuleInstance module) => RemoteRepair != null ? RemoteRepair.TryRepair(module) : RemoteRepairStatus.Locked;
+
+        /// <summary>연구 화면 ⑩-8 명소에서 정거장 행사를 엶 (모듈 정보 창 단추, 정거장 행사 연구 전 · 연구 확장이 없는 판 = 막힘).</summary>
+        public LandmarkEventStatus TryOpenStationEvent(ModuleInstance module) => LandmarkEvents != null ? LandmarkEvents.TryOpen(module) : LandmarkEventStatus.Locked;
+
         /// <summary>대기 중인 수리를 맨 앞으로 (4-6).</summary>
         public bool TryPrioritizeRepair(ModuleInstance module) => _repairs.TryPrioritizeRepair(module);
 
@@ -611,6 +922,20 @@ namespace SpaceStation.Simulation
         public float SensorWarningBonus => _stats.SensorWarningBonus;
         /// <summary>12-5 가동 중인 여객 도킹 포트 수 (이민선).</summary>
         public int ImmigrationPorts => _stats.ImmigrationPorts;
+
+        /// <summary>CONNECT A8 유입 ← 주거: visit번째 이민선이 들른 포트의 인접 승객 + (가동 중인 포트를 차례로, 없으면 0).</summary>
+        public float ImmigrationPassengerBonus(int visit)
+        {
+            var list = _stats.PortPassengerBonus;
+            return list.Count > 0 ? list[(visit % list.Count + list.Count) % list.Count] : 0f;
+        }
+
+        /// <summary>CONNECT A8 검역 ← 유입: 역병 유입 확률 배율 (가장 센 검역 모듈 하나, 없으면 1).</summary>
+        public float PlagueChanceScale => _stats.PlagueChanceScale;
+        /// <summary>CONNECT A8 행정 ← 중심: 정책 시행 대기 배율 (없으면 1).</summary>
+        public float PolicyDelayScale => _stats.PolicyDelayScale;
+        /// <summary>CONNECT A8 통신 ← 감지: 신호 해독 속도 배율 (없으면 1).</summary>
+        public float DecodeSpeedScale => _stats.DecodeSpeedScale;
 
         /// <summary>가중치 랜덤 이벤트 즉시 발생 (디버그 F5).</summary>
         public GameEventData TriggerRandomEvent() => Events.TriggerRandom(_eventPool);
@@ -673,6 +998,8 @@ namespace SpaceStation.Simulation
 
         private void HandleModuleRemoved(ModuleInstance module)
         {
+            _reportedActive.Remove(module); // 연구 화면 ⑧ 비상 연결: 철거 · 파괴된 모듈 자신은 유예 없음
+            _graceLeft.Remove(module);
             Damage.Forget(module); // 파손 중 철거된 경우
             Durability.Forget(module);
             Cargo.Forget(module);
@@ -684,6 +1011,7 @@ namespace SpaceStation.Simulation
             _meteors.OnModuleRemoved(module);
             foreach (var s in _systems)
                 s.OnModuleRemoved(module);
+            FlushGraceStarted(); // ⑧ 이 철거 · 파괴로 끊긴 가지 (비상 연결이 없으면 아무것도 안 함)
         }
 
         /// <summary>12-3b: 같은 모듈이 자리만 바뀜 → 위치에 따라 달라지는 값만 다시 계산 (모듈별 상태는 그대로).</summary>
@@ -695,6 +1023,7 @@ namespace SpaceStation.Simulation
             EvaluateProgression();
             foreach (var s in _systems)
                 s.OnModuleMoved(module);
+            FlushGraceStarted(); // ⑧ 옮겨서 끊긴 가지
         }
 
         private void HandleDestroyed(ModuleInstance module)
@@ -768,8 +1097,8 @@ namespace SpaceStation.Simulation
         /// 11-17 ③ 주민 요청을 들어줌 (BALANCE 30번): 정거장 만족도 + 그 주민 기분 보너스, 가끔 연구 포인트.
         /// roll01 = 연구 포인트 판정 난수 (없으면 상자 난수). text = 받은 것 (알림용).
         /// </summary>
-        public bool CompleteResidentRequest(Resident resident, out string text, float? roll01 = null)
-            => _interior.CompleteResidentRequest(resident, out text, roll01);
+        public bool CompleteResidentRequest(Resident resident, out string text, float? roll01 = null, float scale = 1f)
+            => _interior.CompleteResidentRequest(resident, out text, roll01, scale); // scale = CONNECT A8 이웃 보상 배율
 
         /// <summary>11-17 ④ 내부 사고를 처리함 (BALANCE 31번): 주민들이 안심 → 만족도 조금. text = 알림용.</summary>
         public string ResolveIncident() => _interior.ResolveIncident();
@@ -778,8 +1107,8 @@ namespace SpaceStation.Simulation
         /// 11-17 ④ 내부 사고를 놓침 (처리 시간이 지났거나 밖으로 나감, BALANCE 31번): 상한 있는 짧은 손실 후 정비 인력이 처리한 것으로 끝.
         /// 누출 = 물/산소가 나눠서 샘, 차단기 = 그 방 생산 배율, 화재 = 그 방 내구도(5 아래로는 안 내려감) + 만족도, 환기 = 산소 + 만족도. text = 알림용.
         /// </summary>
-        public string MissIncident(IncidentKind kind, ModuleInstance module, ResourceType leakResource = ResourceType.Oxygen)
-            => _interior.MissIncident(kind, module, leakResource);
+        public string MissIncident(IncidentKind kind, ModuleInstance module, ResourceType leakResource = ResourceType.Oxygen, IncidentMiss mods = IncidentMiss.None)
+            => _interior.MissIncident(kind, module, leakResource, mods); // CONNECT A5 결과 단계 (이웃이 손실을 바꿈)
 
         /// <summary>11-17 ③ 요청을 들어준 주민의 기분 보너스 (끝났으면 0).</summary>
         public float CheerOf(Resident resident) => _interior.CheerOf(resident);

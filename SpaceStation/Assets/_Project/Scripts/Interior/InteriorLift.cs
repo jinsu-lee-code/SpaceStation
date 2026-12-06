@@ -1,3 +1,4 @@
+using SpaceStation.Audio;
 using UnityEngine;
 
 namespace SpaceStation.Interior
@@ -35,10 +36,41 @@ namespace SpaceStation.Interior
         private int _target = -1;
         private float _from, _travel, _t;
         private FirstPersonController _rider;
+        // 2026-11-25 사운드 (SOUND_LIST_NEW 4-1 · D-6): 1단계 방 = 깨끗한 자기 부상 · 2단계 이상 = 밝은 종 · 유리 울림, 모두 3D
+        private ObjectLoop _moveLoop;
+        private int _stage = -1;
+
+        /// <summary>이 엘리베이터가 놓인 방 모듈이 2단계 이상인지 (처음 쓸 때 한 번 읽음, 방을 못 찾으면 1단계 소리).</summary>
+        private bool Bright
+        {
+            get
+            {
+                if (_stage < 0)
+                {
+                    var room = InteriorRoomDisplay.RoomOf(transform);
+                    var mode = room != null ? FindFirstObjectByType<InteriorMode>() : null;
+                    if (mode != null && mode.Builder != null)
+                        _stage = mode.Builder.StageFor(room);
+                }
+                return _stage >= 2;
+            }
+        }
+
+        /// <summary>캡슐 안 사람 귀 높이 (샤프트 가운데, 월드) — 캡슐 물체의 원점은 방 원점이라 (템플릿 빌더) 소리 자리는 이것으로.</summary>
+        private Vector3 CarPoint => transform.TransformPoint(_center + Vector3.up * (_y + 1.2f));
+
+        /// <summary>버튼을 누름 (<see cref="InteriorLiftButton.Press"/>) — 그 버튼 자리 3D.</summary>
+        public void PlayButton(Vector3 at) => AudioService.TryPlayAt(l => Bright ? l.LiftButton2 : l.LiftButton1, at);
 
         public int Level => _level;
         public int StopCount => _stops != null ? _stops.Length : 0;
         public bool Moving => _target >= 0;
+        /// <summary>가는 중인 층 (멈춰 있으면 -1) — 버튼 층 글자가 목적지만 깜빡이게.</summary>
+        public int Target => _target;
+        /// <summary>샤프트 가운데 (템플릿 기준, y = 1층 캡슐 바닥) · 층마다 높이 이동량 · 안쪽 반지름 — 걷기 격자가 층을 잇는 데 (빛 기둥 자리 찾기).</summary>
+        public Vector3 Center => _center;
+        public float StopOffset(int level) => _stops[level];
+        public float InnerRadius => _innerRadius;
 
         public void Configure(Transform car, float[] stops, Transform[] doorsLeft, Transform[] doorsRight, Vector3 center, Vector3 doorAxis, float innerRadius)
         {
@@ -65,11 +97,33 @@ namespace SpaceStation.Interior
             }
         }
 
+        private void Start()
+        {
+            // 내부를 다시 지으면 (패드로 모듈 놓기 · 연결 바뀜) 새 캡슐이 1층에서 시작해, 위층 캡슐 안에 서 있던 플레이어가 빈 샤프트로 떨어졌음 (2026-11-06 코드 검토)
+            // → 플레이어가 캡슐 자리 안 · 어느 층 높이에 서 있으면 캡슐을 그 층에 두고 문을 연 채로 시작
+            var player = FindFirstObjectByType<FirstPersonController>();
+            if (player == null || _car == null)
+                return;
+            var p = transform.InverseTransformPoint(player.transform.position) - _center;
+            if (new Vector2(p.x, p.z).magnitude >= _innerRadius)
+                return;
+            for (int i = 1; i < StopCount; i++)
+            {
+                if (Mathf.Abs(p.y - _stops[i]) > 1.2f)
+                    continue;
+                _level = i;
+                _y = _stops[i];
+                _car.localPosition = _carBase + Vector3.up * _y;
+                _open[i] = 1f;
+                break;
+            }
+        }
+
         private void OnDisable()
         {
             // 내부에서 나가거나 방이 꺼지면 실려 가던 플레이어를 내려놓고 캡슐은 목표 층에 바로 세움
             if (_target >= 0)
-                Arrive();
+                Arrive(false);
         }
 
         /// <summary>플레이어 발이 캡슐 안 (캡슐 바닥 높이 근처 · 안쪽 반지름 안)인지.</summary>
@@ -103,6 +157,16 @@ namespace SpaceStation.Interior
             _rider = rider;
             if (_rider != null)
                 _rider.Ride(_car);
+            if (_moveLoop == null && _car != null)
+            {
+                // 움직이는 동안 캡슐에 붙은 3D 루프 (문이 다 닫힌 뒤 · 빠르기만큼 — Update)
+                _moveLoop = AudioService.AttachLoop(l => Bright ? l.LiftMove2Loop : l.LiftMove1Loop, _car);
+                if (_moveLoop != null)
+                {
+                    _moveLoop.Level = 0f;
+                    _moveLoop.transform.position = CarPoint;   // 캡슐의 자식이라 이 자리째 오르내림
+                }
+            }
         }
 
         private void Update()
@@ -126,7 +190,11 @@ namespace SpaceStation.Interior
                     allClosed = false;
             }
             if (!Moving)
+            {
+                if (_moveLoop != null)
+                    _moveLoop.Level = 0f;
                 return;
+            }
             if (_t < 0f)
             {
                 if (!allClosed)
@@ -137,11 +205,17 @@ namespace SpaceStation.Interior
             float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_t));
             _y = Mathf.Lerp(_from, _stops[_target], k);
             _car.localPosition = _carBase + Vector3.up * _y;
+            if (_moveLoop != null)
+            {
+                float u = Mathf.Clamp01(_t);
+                _moveLoop.Level = 0.35f + 0.65f * Mathf.Clamp01(4f * u * (1f - u));   // 가운데 (가장 빠를 때) 가장 큼
+            }
             if (_t >= 1f)
                 Arrive();
         }
 
-        private void Arrive()
+        /// <param name="sound">도착 "띵" + 문 열림 (내부를 나가거나 방이 꺼져 바로 세울 땐 끔)</param>
+        private void Arrive(bool sound = true)
         {
             _y = _stops[_target];
             if (_car != null)
@@ -151,6 +225,10 @@ namespace SpaceStation.Interior
             if (_rider != null)
                 _rider.Dismount();
             _rider = null;
+            if (_moveLoop != null)
+                _moveLoop.Level = 0f;
+            if (sound && _car != null)
+                AudioService.TryPlayAt(l => Bright ? l.LiftArrive2 : l.LiftArrive1, CarPoint);
         }
     }
 }

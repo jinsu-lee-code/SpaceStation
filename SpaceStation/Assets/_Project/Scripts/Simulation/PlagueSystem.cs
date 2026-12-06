@@ -91,7 +91,10 @@ namespace SpaceStation.Simulation
         }
 
         /// <summary>굴림 한 번의 발생 확률.</summary>
-        public float Chance => Mathf.Clamp01(_config.BaseChance + Shortage * _config.ShortageChance);
+        public float Chance => Mathf.Clamp01((_config.BaseChance + Shortage * _config.ShortageChance) * ChanceScale);
+
+        /// <summary>12-12 자유 건설 위기 약하게 = 0.5 (발생 확률 배율). 기본 1.</summary>
+        public float ChanceScale { get; set; } = 1f;
 
         private PolicySystem Policies => Sim.GetSystem<PolicySystem>();
 
@@ -104,7 +107,7 @@ namespace SpaceStation.Simulation
         {
             if (reason != PopulationChangeReason.Immigration || delta <= 0 || Phase != PlaguePhase.Calm || _cooldown > 0f || !Open)
                 return;
-            if (_random01() < Mathf.Clamp01(_config.ImmigrationChance + Shortage * _config.ShortageChance))
+            if (_random01() < Mathf.Clamp01((_config.ImmigrationChance + Shortage * _config.ShortageChance) * Sim.PlagueChanceScale * ChanceScale)) // CONNECT A8 검역 ← 유입 · 12-12 자유 건설
                 BeginWarning("이민선과 함께 ");
         }
 
@@ -162,7 +165,7 @@ namespace SpaceStation.Simulation
             _timer = _config.WarningSeconds;
             _roll = 0f;
             Lost = 0;
-            Sim.Report($"{cause}역병 징후: 감염자가 나타났습니다 · {_timer:0}초 안에 대응 (검역 · 의료가 부족할수록 자주 일어남)", false);
+            Sim.Report($"{cause}역병 징후: 감염자가 나타났습니다 · {SpaceStation.Core.TimeText.Clock(_timer)} 안에 대응 (검역 · 의료가 부족할수록 자주 일어남)", false);
             Changed?.Invoke();
         }
 

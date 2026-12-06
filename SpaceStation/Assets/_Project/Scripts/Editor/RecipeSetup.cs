@@ -33,6 +33,10 @@ namespace SpaceStation.Editor
             public ModuleCategory Category;
             public string Color;
             public Vector3Int[] Cells;
+            /// <summary>비워 둘 칸 (모델이 지나가는 칸 밖 자리 — 접근로처럼 못 지음).</summary>
+            public Vector3Int[] KeepClear;
+            /// <summary>합성 틀: 재료가 채울 칸 (없으면 결과 칸). 재료 모양으로 결과 칸을 채울 수 없는 레시피만 (사용자 결정 2026-11-06).</summary>
+            public Vector3Int[] Template;
             public (string module, int count)[] Ingredients;
             public float SynthesisMetal;
             public float Duration;
@@ -85,6 +89,23 @@ namespace SpaceStation.Editor
         }
 
         private static readonly Vector3Int[] L3 = { V(0, 0, 0), V(1, 0, 0), V(0, 0, 1) };
+
+        /// <summary>칸 묶음을 옮김 (합성 틀 = 재료 모양을 놓을 자리).</summary>
+        private static Vector3Int[] Shift(Vector3Int[] cells, Vector3Int by)
+        {
+            var list = new Vector3Int[cells.Length];
+            for (int i = 0; i < cells.Length; i++)
+                list[i] = cells[i] + by;
+            return list;
+        }
+
+        // 중력 거주구 = 회전 링 3×3 + 거주 2칸 축 / 대형 토러스 = 5×5 고리 + 가운데 허브 십자 + 허브 한 칸 올림 (합성 틀에서도 씀)
+        private static readonly Vector3Int[] GravityCells = Join(Box(3, 3), new[] { V(1, 0, 3), V(1, 0, 4) });
+        private static readonly Vector3Int[] TorusCells = Join(Ring(5), new[] { V(2, 0, 1), V(1, 0, 2), V(2, 0, 2), V(3, 0, 2), V(2, 0, 3), V(2, 1, 2) });
+
+        // 상징 모듈 합성 틀이 쓰는 재료 모양 (정적 필드는 선언 순서대로 초기화 — Defs보다 앞에)
+        private static readonly Vector3Int[] StellarGridCells = Join(Box(7, 2), new[] { V(1, 1, 0), V(2, 1, 0), V(1, 1, 1), V(2, 1, 1), V(5, 1, 0), V(5, 1, 1) });
+        private static readonly Vector3Int[] AICoreCells = Join(Box(2, 2), new[] { V(2, 0, 0), V(3, 0, 0), V(2, 0, 1) });
 
         private static readonly Def[] Defs =
         {
@@ -360,6 +381,8 @@ namespace SpaceStation.Editor
             {
                 Id = "FusionPlant", Name = "융합 플랜트", RecipeName = "융합 플랜트", Category = ModuleCategory.Power, Color = "#FFB070", Stage = 2, UnlockGrade = 5,
                 Cells = Box(3, 2), Ingredients = new[] { ("Evolved/MD_Evo_FusionStation", 1), ("Evolved/MD_Evo_HydrogenPlant", 1) }, SynthesisMetal = 330f, Duration = 80f, Research = ResearchCategory.Energy,
+                // 합성 틀: 발전소 일자 옆에 수소 플랜트 ㄱ자 (일자 + ㄱ자로는 3×2를 못 채움 — 완성 때 ㄱ자 모서리 1칸이 비고 빈 1칸이 채워짐)
+                Template = Join(Box(3, 1), Shift(L3, V(0, 0, 1))),
                 Rationale = "융합로의 열로 물을 갈라 수소 · 산소까지 한 공정에서 · 전력과 산소를 함께 크게 (합류)",
                 Stats = so =>
                 {
@@ -388,7 +411,7 @@ namespace SpaceStation.Editor
             new Def
             {
                 Id = "GravityHabitat", Name = "중력 거주구", RecipeName = "중력 거주구", Category = ModuleCategory.Life, Color = "#9FD8FF",
-                Cells = Join(Box(3, 3), new[] { V(1, 0, 3), V(1, 0, 4) }), // 회전 링 3×3 + 거주 2칸 축
+                Cells = GravityCells, // 회전 링 3×3 + 거주 2칸 축
                 Ingredients = new[] { ("MD_RotatingRing", 1), ("MD_Habitat", 1) }, SynthesisMetal = 180f, Duration = 70f, Research = ResearchCategory.Habitation,
                 Rationale = "회전 링 안쪽에 집을 들여 인공 중력 속에서 산다 · 더 많이 살고 더 빨리 는다",
                 Stats = so =>
@@ -405,7 +428,11 @@ namespace SpaceStation.Editor
             {
                 Id = "GrandTorus", Name = "대형 토러스", RecipeName = "대형 토러스", Category = ModuleCategory.Life, Color = "#B0E0FF", Stage = 2, UnlockGrade = 5,
                 // 5×5 고리 + 가운데 허브 십자 + 허브 한 칸 올림 = 22 (합성은 재료 칸 합과 정확히 같아야 함 — 사용자 결정 2026-10-22)
-                Cells = Join(Ring(5), new[] { V(2, 0, 1), V(1, 0, 2), V(2, 0, 2), V(3, 0, 2), V(2, 0, 3), V(2, 1, 2) }),
+                Cells = TorusCells,
+                // 고리가 안쪽 대각선 네 칸을 지나감 → 칸은 22 그대로 두고 그 칸만 비워 둠 (사용자 2026-11-06 "채굴 도킹이나 여객포트처럼 해당 칸에 배치를 못하게")
+                KeepClear = new[] { V(1, 0, 1), V(3, 0, 1), V(1, 0, 3), V(3, 0, 3) },
+                // 합성 틀: 중력 거주구 둘을 나란히 (3×3 몸통이 고리 칸에 안 들어감) — 완성 때 오른쪽 한 줄 · 고리 안쪽 세 칸이 비고 아래쪽 고리 · 허브 위가 채워짐
+                Template = Join(GravityCells, Shift(GravityCells, V(3, 0, 0))),
                 Ingredients = new[] { ("Evolved/MD_Evo_GravityHabitat", 2) }, SynthesisMetal = 540f, Duration = 90f, Research = ResearchCategory.Habitation,
                 Rationale = "작은 링 둘을 큰 바퀴 하나로 · 바퀴가 클수록 중력이 고르고 사는 곳이 넓다",
                 Stats = so =>
@@ -424,6 +451,8 @@ namespace SpaceStation.Editor
                 // 계단식 도시: 5×5 바닥 판 + 가운데 3×3 2층 + 가운데 첨탑 4칸 = 38 (아콜로지 16 + 대형 토러스 22, 사용자 결정 2026-10-22)
                 Cells = Join(Box(5, 5), CityTerrace()),
                 Ingredients = new[] { ("Evolved/MD_Evo_Arcology", 1), ("Evolved/MD_Evo_GrandTorus", 1) }, SynthesisMetal = 1300f, Duration = 120f, Research = ResearchCategory.Habitation,
+                // 합성 틀: 대형 토러스 허브 위에 아콜로지 탑 — 완성 때 탑이 첨탑 · 2층 테라스로 바뀌고 고리 안쪽 네 칸이 채워짐
+                Template = Join(TorusCells, Shift(Box(2, 2, 4), V(2, 2, 2))),
                 Rationale = "토러스 한가운데에 아콜로지 탑을 세워 하나의 도시로 · 사는 곳 · 쉼 · 장보기가 한곳에 (합류)",
                 Stats = so =>
                 {
@@ -470,6 +499,8 @@ namespace SpaceStation.Editor
             {
                 Id = "FoodFactory", Name = "식량 공장", RecipeName = "식량 공장", Category = ModuleCategory.Power, Color = "#A8E880", Stage = 2, UnlockGrade = 5,
                 Cells = Box(5, 1, 2), Ingredients = new[] { ("Evolved/MD_Evo_VerticalFarm", 2) }, SynthesisMetal = 300f, Duration = 70f, Research = ResearchCategory.Production,
+                // 합성 틀: 양 끝에 수직 농장 둘 (3층 높이라 2층 칸에 못 섬) — 완성 때 두 꼭대기 배양실이 비고 가운데 가공 줄이 채워짐
+                Template = new[] { V(0, 0, 0), V(1, 0, 0), V(0, 1, 0), V(1, 1, 0), V(0, 2, 0), V(4, 0, 0), V(3, 0, 0), V(4, 1, 0), V(3, 1, 0), V(4, 2, 0) },
                 Rationale = "재배와 가공을 한 줄로 이어 거둔 것을 바로 식품으로 · 식량을 크게, 식단도 고르게",
                 Food = FoodKind.Vegetable | FoodKind.Protein,
                 Stats = so =>
@@ -495,6 +526,8 @@ namespace SpaceStation.Editor
             {
                 Id = "Biosphere", Name = "바이오스피어", RecipeName = "바이오스피어", Category = ModuleCategory.Power, Color = "#7FE8A0", Stage = 3, UnlockGrade = 6,
                 Cells = Box(3, 3, 2), Ingredients = new[] { ("Evolved/MD_Evo_Biodome", 1), ("Evolved/MD_Evo_FoodFactory", 1) }, SynthesisMetal = 800f, Duration = 120f, Research = ResearchCategory.Production,
+                // 합성 틀: 식량 공장(5칸 길이) 둑 앞에 바이오돔 들판 (3×3 바닥에 길이 4 · 5가 안 들어감) — 완성 때 밖으로 나온 6칸이 비고 위층 6칸이 채워짐
+                Template = Join(Box(5, 1, 2), Shift(Box(4, 2), V(0, 0, 1))),
                 Rationale = "생산과 순환이 하나의 생태계로 · 물은 안에서 돌고 식량 · 산소가 크게 (합류)",
                 Food = FoodKind.Vegetable | FoodKind.Protein,
                 Stats = so =>
@@ -583,15 +616,14 @@ namespace SpaceStation.Editor
                 Id = "RadiationWall", Name = "방사선 차폐벽", RecipeName = "방사선 차폐벽", Category = ModuleCategory.Defense, Color = "#C8D0A0", Stage = 2, UnlockGrade = 5,
                 Cells = Join(Box(3, 1), new[] { V(0, 0, 1), V(1, 0, 1) }), // 외벽 3칸 + 차폐실 2칸
                 Ingredients = new[] { ("Evolved/MD_Evo_ArmorWall", 1), ("MD_RadiationShelter", 1) }, SynthesisMetal = 170f, Duration = 60f, Research = ResearchCategory.Defense,
-                Rationale = "장갑 외벽에 차폐층을 덧대 방사선까지 막는다 (방사선 차폐 시스템과 함께 연결)",
+                Rationale = "장갑 외벽에 차폐층을 덧대 방사선까지 막는다 (M-120 칸 단위 방사선)",
                 Stats = so =>
                 {
                     so.FindProperty("_armored").boolValue = true;
                     so.FindProperty("_meteorWeightMultiplier").floatValue = 3f;
                     so.FindProperty("_decoyRadius").intValue = 3;
                     so.FindProperty("_decoyChance").floatValue = 0.7f;
-                    so.FindProperty("_comingSoon").boolValue = true; // 사용자 결정: 방사선 시스템(국가급 이후 작업) 전까지
-                    so.FindProperty("_comingSoonNote").stringValue = "방사선 차폐 시스템 (국가급 이후 작업)";
+                    GradeRulesSetup.RadiationStats(so, layers: 2, removal: 3f, shelter: 12); // M-120 준비 중을 풀고 규칙으로
                     Amounts(so.FindProperty("_consumption"), (ResourceType.Power, 3f));
                 },
             },
@@ -667,6 +699,8 @@ namespace SpaceStation.Editor
                 Id = "RepairCommand", Name = "수리 사령부", RecipeName = "수리 사령부", Category = ModuleCategory.Defense, Color = "#FFE0B0", Stage = 3, UnlockGrade = 6,
                 Cells = Join(Box(3, 2, 2), new[] { V(0, 0, 2), V(1, 0, 2), V(2, 0, 2) }), // 정비창 + 대응 센터 3칸
                 Ingredients = new[] { ("Evolved/MD_Evo_DroneDepot", 1), ("Evolved/MD_Evo_EmergencyCenter", 1) }, SynthesisMetal = 840f, Duration = 110f, Research = ResearchCategory.Maintenance,
+                // 합성 틀: 드론 정비창 앞에 비상 대응 센터 ㄱ자 (정비창 뒤 남는 일자 3칸에 ㄱ자가 안 들어감) — 완성 때 앞으로 나온 1칸이 비고 앞줄 빈 1칸이 채워짐
+                Template = Join(Box(3, 2, 2), Shift(L3, V(0, 0, 2))),
                 Rationale = "드론과 대응 팀을 한 지휘로 · 번짐을 넓게 막고 한꺼번에 고친다 (합류)",
                 Stats = so =>
                 {
@@ -755,7 +789,7 @@ namespace SpaceStation.Editor
             new Def
             {
                 Id = "AutomationCenter", Name = "자동화 센터", RecipeName = "자동화 센터", Category = ModuleCategory.Industry, Color = "#C8B0FF",
-                Cells = L3, Ingredients = new[] { ("MD_MaintenanceBay", 1), ("MD_ResearchLab", 1) }, SynthesisMetal = 75f, Duration = 50f, Research = ResearchCategory.Automation,
+                Cells = L3, Ingredients = new[] { ("MD_MaintenanceBay", 1), ("MD_ResearchLab", 1) }, SynthesisMetal = 75f, Duration = 50f, Research = ResearchCategory.Maintenance, // 계통표 = 유지보수 (정비 자동화는 1레벨뿐이라 공개 레벨에 못 닿았음, 2026-11-29)
                 Rationale = "정비 기록을 연구로 돌려 고치는 법을 스스로 익힌다 · 연구 + 레시피 + 수리 슬롯",
                 Stats = so =>
                 {
@@ -770,7 +804,7 @@ namespace SpaceStation.Editor
             {
                 Id = "AICore", Name = "AI 중추", RecipeName = "AI 중추", Category = ModuleCategory.Industry, Color = "#D8C0FF", Stage = 3, UnlockGrade = 6,
                 Cells = Join(Box(2, 2), new[] { V(2, 0, 0), V(3, 0, 0), V(2, 0, 1) }),
-                Ingredients = new[] { ("Evolved/MD_Evo_ResearchInstitute", 1), ("Evolved/MD_Evo_AutomationCenter", 1) }, SynthesisMetal = 400f, Duration = 110f, Research = ResearchCategory.Automation,
+                Ingredients = new[] { ("Evolved/MD_Evo_ResearchInstitute", 1), ("Evolved/MD_Evo_AutomationCenter", 1) }, SynthesisMetal = 400f, Duration = 110f, Research = ResearchCategory.Maintenance, // 계통표 = 유지보수 (2026-11-29)
                 Rationale = "연구와 자동화를 한 지성으로 · 연구가 크게 빨라지고 정거장을 스스로 돌본다 (합류)",
                 Stats = so =>
                 {
@@ -779,6 +813,25 @@ namespace SpaceStation.Editor
                     so.FindProperty("_researchSpeedBonus").floatValue = 0.3f;
                     so.FindProperty("_repairSlots").intValue = 2;
                     Amounts(so.FindProperty("_consumption"), (ResourceType.Power, 20f));
+                },
+            },
+
+            // ---- 지구급 상징 모듈 (tycoon만 — CONNECT_1121 7번 ④, 사용자 결정 2026-11-28: 1종 · 3단계 넷 합성 · 그레이박스 먼저) ----
+            new Def
+            {
+                Id = "StellarPrism", Name = "항성 프리즘", RecipeName = "항성 프리즘", Category = ModuleCategory.Power, Color = "#FFE6B0", Stage = 4, UnlockGrade = 7, AutoUnlock = true,
+                // 탑형 연꽃 (사용자 2026-12-05 — 처음 11-28 그레이박스의 계단 피라미드 7×7 + 5×5 + 3×3은 임시 모양이었음): 5×5 3층 (75) + 3층 위 가운데 십자 (5) + 가운데 기둥 3층 (3) = 83칸
+                // (재료 칸 합 = 항성 발전망 20 + 궤도 도시 38 + 바이오스피어 18 + AI 중추 7 · 83은 소수라 좌우 대칭엔 가운데 기둥이 필요 · 원점 칸 (0,0,0) 포함 규칙) — 외형 = 성운색 연꽃 + 십자 프리즘 꽃술 + 기둥 꼭대기 작은 해
+                Cells = Join(Box(5, 5, 3), new[] { V(2, 3, 2), V(1, 3, 2), V(3, 3, 2), V(2, 3, 1), V(2, 3, 3), V(2, 4, 2), V(2, 5, 2), V(2, 6, 2) }),
+                // 합성 틀: 앞줄 항성 발전망 · 뒤 왼쪽 궤도 도시 · 뒤 오른쪽 바이오스피어 · 그 뒤 AI 중추 — 완성 때 틀 밖 칸이 비고 피라미드 위층이 채워짐
+                Template = Join(StellarGridCells, Shift(Join(Box(5, 5), CityTerrace()), V(0, 0, 2)), Shift(Box(3, 3, 2), V(5, 0, 2)), Shift(AICoreCells, V(5, 0, 5))),
+                Ingredients = new[] { ("Evolved/MD_Evo_StellarGrid", 1), ("Evolved/MD_Evo_OrbitalCity", 1), ("Evolved/MD_Evo_Biosphere", 1), ("Evolved/MD_Evo_AICore", 1) },
+                SynthesisMetal = 4600f, Duration = 180f, Research = ResearchCategory.Energy, // 재료 건설비 합 9040의 절반 이상 (A8)
+                Rationale = "별빛을 모으는 프리즘 아래 발전 · 도시 · 생태 · 지성을 하나로 · 정거장 전체가 한 단계 빛난다 (상징)",
+                Stats = so =>
+                {
+                    so.FindProperty("_solarPowered").boolValue = true;
+                    Amounts(so.FindProperty("_production"), (ResourceType.Power, 120f));
                 },
             },
         };
@@ -837,6 +890,71 @@ namespace SpaceStation.Editor
             AssetDatabase.SaveAssets();
             WireScene(recipePaths);
             Debug.Log($"[Recipes] 레시피 {recipePaths.Count}개 · 진화 모듈 생성, 게임 씬 연결 완료");
+        }
+
+        /// <summary>
+        /// CONNECT_1121 7번 ④ (tycoon): 상징 모듈 정의 하나만 만들고 씬 레시피 목록 끝에 더함 — 다른 진화 모듈 (같은 4단계 심우주 통신기지 포함) 에셋 · 프리팹 · 레시피 창은 다시 만들지 않음 (Setup과 같은 순서).
+        /// </summary>
+        public const string SymbolId = "StellarPrism";
+
+        public static RecipeData SetupSymbolOnly()
+        {
+            Directory.CreateDirectory(ModuleDir);
+            Directory.CreateDirectory(RecipeDir);
+            Directory.CreateDirectory(PrefabDir);
+            Directory.CreateDirectory(MaterialDir);
+            AssetDatabase.Refresh();
+            var grades = AssetDatabase.LoadAssetAtPath<StationGradeConfig>($"{DataRoot}/StationGrades.asset");
+            var limited = grades != null ? grades.LimitedModule : null;
+            RecipeData made = null;
+            foreach (var def in Defs)
+            {
+                if (def.Id != SymbolId)
+                    continue;
+                var ingredients = new List<(ModuleData module, int count)>();
+                float materialCost = 0f;
+                int gradeCount = 0;
+                int limitedShare = 0;
+                foreach (var (name, count) in def.Ingredients)
+                {
+                    var m = AssetDatabase.LoadAssetAtPath<ModuleData>($"{DataRoot}/Modules/{name}.asset");
+                    if (m == null)
+                    {
+                        Debug.LogError($"[Recipes] 재료 모듈 없음: {name}");
+                        return null;
+                    }
+                    ingredients.Add((m, count));
+                    materialCost += Metal(m) * count;
+                    gradeCount += (m.CountsTowardGrade ? m.GradeModuleCount : 0) * count;
+                    limitedShare += (m == limited ? 1 : m.LimitedModuleShare) * count;
+                }
+                var material = MakeMaterial(def);
+                var prefab = MakePrefab(def, material);
+                var module = MakeModule(def, prefab, materialCost + def.SynthesisMetal, gradeCount, limitedShare);
+                made = MakeRecipe(def, module, ingredients);
+            }
+            AssetDatabase.SaveAssets();
+            if (made == null)
+                return null;
+            string madePath = AssetDatabase.GetAssetPath(made);
+            var scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            made = AssetDatabase.LoadAssetAtPath<RecipeData>(madePath); // 씬을 열면(Single) 앞서 불러 둔 에셋 참조가 내려감 — 다시 불러옴
+            var host = Object.FindFirstObjectByType<SimulationHost>();
+            var hso = new SerializedObject(host);
+            var list = hso.FindProperty("_recipes");
+            bool has = false;
+            for (int i = 0; i < list.arraySize; i++)
+                has |= list.GetArrayElementAtIndex(i).objectReferenceValue == made;
+            if (!has)
+            {
+                list.arraySize++;
+                list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = made;
+            }
+            hso.ApplyModifiedPropertiesWithoutUndo();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[Recipes] 상징 레시피 {made.DisplayName} · 씬 레시피 {list.arraySize}개");
+            return made;
         }
 
         private static float Metal(ModuleData m)
@@ -986,6 +1104,10 @@ namespace SpaceStation.Editor
             cells.arraySize = def.Cells.Length;
             for (int i = 0; i < def.Cells.Length; i++)
                 cells.GetArrayElementAtIndex(i).vector3IntValue = def.Cells[i];
+            var keepClear = so.FindProperty("_keepClearCells");
+            keepClear.arraySize = def.KeepClear?.Length ?? 0;
+            for (int i = 0; i < keepClear.arraySize; i++)
+                keepClear.GetArrayElementAtIndex(i).vector3IntValue = def.KeepClear[i];
             so.FindProperty("_prefab").objectReferenceValue = prefab;
             so.FindProperty("_removable").boolValue = true;
             Amounts(so.FindProperty("_buildCost"), (ResourceType.Metal, buildMetal));
@@ -1018,6 +1140,10 @@ namespace SpaceStation.Editor
                 e.FindPropertyRelative("Module").objectReferenceValue = ingredients[i].module;
                 e.FindPropertyRelative("Count").intValue = ingredients[i].count;
             }
+            var template = so.FindProperty("_templateCells");
+            template.arraySize = def.Template?.Length ?? 0;
+            for (int i = 0; i < template.arraySize; i++)
+                template.GetArrayElementAtIndex(i).vector3IntValue = def.Template[i];
             Amounts(so.FindProperty("_cost"), (ResourceType.Metal, def.SynthesisMetal));
             so.FindProperty("_duration").floatValue = def.Duration;
             so.FindProperty("_stage").intValue = def.Stage;

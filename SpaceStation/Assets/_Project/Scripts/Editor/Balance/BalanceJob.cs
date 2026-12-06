@@ -157,12 +157,49 @@ namespace SpaceStation.Editor.Balance
             string header = $"duration={settings.DurationSeconds / 60f:0.#}min runs={BalanceReport.RunCount(settings)} {seeds}";
             if (settings.StopAtGrade >= 0)
                 header += $" stop_at={report.GradeNames[settings.StopAtGrade]}";
+            if (settings.HoldGrades != null)
+                header += $" hold={settings.HoldSeconds / 60f:0}min neutral_persona={settings.NeutralPersona}";
+            if (settings.IgnoreAdjacency)
+                header += " ignore_adjacency=True";
             string summary = (string.IsNullOrEmpty(title) ? "" : title + "\n") + header
+                             + (settings.HoldGrades != null && report.Results.Count > 0 ? "\n" + BalanceRunner.BuildHoldText(report, settings.HoldSeconds) : "")
                              + (report.Results.Count > 0 ? "\n" + BalanceRunner.BuildSummaryText(report) : "");
             File.WriteAllText(Path.Combine(folder, "summary.txt"), summary, utf8Bom);
+            if (settings.HoldGrades != null) // 제자리 봇: 판마다 철거 기록
+            {
+                var events = new StringBuilder();
+                foreach (var r in report.Results)
+                {
+                    events.AppendLine($"## {report.GradeNames[Math.Max(0, r.HoldGrade)]} 시드 {r.Seed} ({r.HoldEvents.Count}줄)");
+                    foreach (var e in r.HoldEvents)
+                        events.AppendLine(e);
+                }
+                File.WriteAllText(Path.Combine(folder, "hold_events.txt"), events.ToString(), utf8Bom);
+            }
+            if (settings.Contact != null) // X1 ⑥: 판별 값 (평균만 보면 한 판이 끌어올린 것을 놓침 — 3차 보고)
+                File.WriteAllText(Path.Combine(folder, "raids.csv"), RaidsCsv(report), utf8Bom);
             if (BalanceMilestones.Runs.Count > 0)
                 BalanceMilestones.WriteReport(folder); // 13-7 milestones.csv · milestones.txt
             return summary;
+        }
+
+        /// <summary>X1 ⑥ 판마다 한 줄: 판 전체 파손 · 파괴 · 수리 금속 · 습격 단계별 · 끝난 까닭 · 습격 중 파손 · 침입 · 방열판 · 끝 과열 · 끝 평판.</summary>
+        private static string RaidsCsv(BalanceReport report)
+        {
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            var sb = new StringBuilder("seed,game_over,end_min,damaged,destroyed,repair_metal,scout,fleet,flagship,out_broken,out_withdrew,out_held,ships_destroyed,parts_destroyed,raid_damaged,raid_destroyed,raid_min,first_raid_min,boardings,raid_boardings,drones,radiators_built,overheated_end,rep_trade,rep_science,rep_outlaw,gunner_hits,flagship_min_hp,flagship_boardings\n");
+            foreach (var r in report.Results)
+            {
+                sb.Append(string.Join(",", r.Seed, r.GameOver ? 1 : 0, (r.EndSeconds / 60f).ToString("0.#", ci), r.ModulesDamaged, r.ModulesDestroyed, r.MetalSpentOnRepairs.ToString("0", ci),
+                    r.RaidsByStage[0], r.RaidsByStage[1], r.RaidsByStage[2], r.RaidOutcomes[0], r.RaidOutcomes[1], r.RaidOutcomes[2],
+                    r.RaidShipsDestroyed, r.RaidPartsDestroyed, r.RaidDamaged, r.RaidDestroyed, (r.RaidSeconds / 60f).ToString("0.#", ci),
+                    float.IsNaN(r.FirstRaidAt) ? "" : (r.FirstRaidAt / 60f).ToString("0.#", ci),
+                    r.Boardings, r.RaidBoardings, r.BoardingDrones, r.RadiatorsBuilt, r.Overheated,
+                    r.Reputation[0].ToString("0", ci), r.Reputation[1].ToString("0", ci), r.Reputation[2].ToString("0", ci),
+                    r.GunnerHits, float.IsNaN(r.FlagshipMinHp) ? "" : r.FlagshipMinHp.ToString("0.00", ci), r.FlagshipBoardings));
+                sb.Append('\n');
+            }
+            return sb.ToString();
         }
     }
 }

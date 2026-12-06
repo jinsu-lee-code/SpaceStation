@@ -57,6 +57,13 @@ namespace SpaceStation.Editor.Balance
 
         /// <summary>13-7 봇 성향 (사용자 결정 2026-10-19, 기본 켬 · 끄면 중립 = 이전 봇): 시드마다 성장 ↔ 안전 · 저축 · 연구 순서가 다름 (<see cref="BalanceBotPersona"/>).</summary>
         public static bool Persona = true;
+
+        /// <summary>
+        /// CONNECT_1121 3번 ④ V1 비교 측정 (사용자 결정 2026-11-28 — 잘 짓기와 막 짓기 차이를 뚜렷하게): 켜면 인접 관계를 보지 않고 짓는 봇
+        /// (자리 점수에서 인접 효과를 뺌 — 맞닿는 면 · 방어 · 서비스 범위 · 제련소를 채굴 도킹 옆에 붙이는 것은 그대로:
+        /// 제련소는 그것 말고 하는 일이 없어 관계를 안 보는 사람도 붙여 짓는다. 2026-11-28 측정 — 이것까지 빼면 차이가 제련소 하나로 정해졌음).
+        /// </summary>
+        public bool IgnoreAdjacency { get; set; }
         private readonly BalanceBotPersona _persona;
         /// <summary>이 봇이 쓰는 성향 (요약 기록용).</summary>
         public BalanceBotPersona PersonaInUse => _persona;
@@ -116,7 +123,7 @@ namespace SpaceStation.Editor.Balance
             if (_fusion == _power)
                 _fusion = null;
             // 8-2 채굴 도킹을 늘려 주는 모듈 (인접 규칙에서 찾음, 건설 목록에 있을 때만)
-            var booster = sim.Adjacency.FindProductionBooster(_metal);
+            var booster = sim.Adjacency.FindProductionBooster(_metal, buildable); // CONNECT A8: 제련 가공 = 이웃 태그(가공)로 — 건설 목록에서 찾음
             foreach (var m in buildable)
                 if (m != null && m == booster)
                     _refinery = m;
@@ -184,6 +191,7 @@ namespace SpaceStation.Editor.Balance
 
         public void Decide()
         {
+            TrackLifeNet(); // 제자리 봇: 남는 생산 판단용 (낮밤 한 바퀴의 가장 낮은 순수지)
             if (PlayerHabits)
             {
                 BlockShower();
@@ -192,12 +200,27 @@ namespace SpaceStation.Editor.Balance
             RepairDamaged();
             bool upkeepPending = MaintainWorn();
             UpdatePowerModel();
+            // X1 ⑥ 열 관리 (사용자 결정 2026-12-03): 과열이 보이면 방열판부터 — 위험한 열이 60초 이어지면 파손이라 정비비 저축 · 광맥보다 먼저
+            if (CoolStep())
+            {
+                LastNeed = "cool";
+                return;
+            }
+            // CONNECT_1121 1번 광맥: 길 프레임 · 광맥 도킹 · 고갈된 도킹 옮기기 (BalanceBotVeins) — 정비비 저축보다 먼저 (사람처럼 금속이 모자랄수록 수입부터,
+            // 시험 판: 저축 뒤에 두었더니 고갈로 정비비를 못 내 광맥 7곳 · 매장량 9,964를 두고 정비비만 모음)
+            if (VeinStep())
+                return;
             if (upkeepPending)
             {
                 LastNeed = "upkeep";
                 return; // 정비비를 못 냈으면 새 건설 대신 저축
             }
             TryResearch();
+            if (!HoldWithinCap()) // 제자리 봇 (CONNECT_1121 0번): 합성으로 칸이 늘어 상한을 넘었으면 되돌릴 때까지 새로 짓지 않음
+            {
+                LastNeed = "hold-over";
+                return;
+            }
             DecideExpansion(); // 12-4 도시급부터: 보급 상자 · 레시피 해금 연구 · 연계 연구 · 합성
 
             var need = PickNeed();
@@ -218,13 +241,33 @@ namespace SpaceStation.Editor.Balance
             LastNeed = need.name;
             if (!_sim.CanAfford(need) || _sim.CheckBuildable(need) != PlacementResult.Valid)
                 return; // 저축
-            if (TryFindPlacement(need, out var origin, out int rotation) && _sim.TryPlace(need, origin, rotation, out _))
+            // 사람처럼 거주 늘리기: 짓고도 거주 하나 값이 남을 만큼 금속이 모일 때까지 저축 (BalanceBotHousing)
+            if ((need == _housing || need == _ring) && _sim.Resources.GetStock(ResourceType.Metal) < _housingMetalNeed)
+            {
+                LastNeed = "save:" + need.name;
+                return;
+            }
+            if (!TryFindPlacement(need, out var origin, out int rotation))
+                return;
+            if (Holding) // 제자리 봇: 칸 수 상한 안에서만 — 모자라면 남는 모듈을 철거하고 바꿔 짓기
+            {
+                int demolished = HoldDemolished;
+                if (!HoldMakeRoomFor(need))
+                {
+                    LastNeed = "hold:" + need.name;
+                    return;
+                }
+                if (HoldDemolished != demolished && !TryFindPlacement(need, out origin, out rotation))
+                    return;
+            }
+            if (_sim.TryPlace(need, origin, rotation, out _))
                 ModulesBuilt++;
         }
 
         private ModuleData PickNeed()
         {
             var r = _sim.Resources;
+            _housingMetalNeed = 0f;
             if (_power != null && PowerSurplus() < PowerHeadroom)
                 return _power;
             // 13-7 플레이어처럼 (2026-10-17): 다음 등급 조건 중 인구만 모자라고 수용이 꽉 찼으면, 생존 자원이 안정적이고 금속 수입이 있을 때는
@@ -233,7 +276,11 @@ namespace SpaceStation.Editor.Balance
             // 밤을 배터리로 못 버티면 거주보다 아래 발전 · 배터리가 먼저 (측정: 배터리까지 건너뛰어 12판 중 3판이 밤 정전 → 산소 고갈로 게임 오버)
             if (PlayerHabits && _housing != null && r.Population >= r.HousingCapacity - _persona.HousingAhead && OnlyPopulationShort(r) && LifeSupportStable(r)
                 && !NightUncovered(r) && (!CanBuildMetal() || r.GetProduction(ResourceType.Metal) > 0f))
-                return PickHousing(r);
+            {
+                var h = HousingStep(r);
+                if (h != null)
+                    return h;
+            }
             // 8-1: 밤 부족이 크면 핵융합로 (금속을 모아서 산다 — 저장 한도가 모자라면 창고부터)
             if (_fusion != null && _nightDeficit >= _persona.FusionNightDeficit && _sim.CheckBuildable(_fusion) == PlacementResult.Valid
                 && LifeSupportStable(r)) // 생존 자원이 줄고 있으면 큰 구매(저축)보다 그쪽이 먼저
@@ -258,10 +305,18 @@ namespace SpaceStation.Editor.Balance
             // 13-7 플레이어처럼: 다음 등급 조건 중 인구만 모자라고 수용이 꽉 찼으면 거주가 먼저 (방어 · 창고 · 채굴보다 앞)
             // 측정: 중형에서 모듈은 대형 조건을 넘었는데 수리 · 정비에 금속을 쓰느라 거주를 미뤄 인구가 30분 넘게 멈췄음
             if (PlayerHabits && _housing != null && r.Population >= r.HousingCapacity - _persona.HousingAhead && OnlyPopulationShort(r))
-                return PickHousing(r);
+            {
+                var h = HousingStep(r);
+                if (h != null)
+                    return h;
+            }
             // 13-7 플레이어처럼: 파손을 겪었는데 방어 모듈이 하나도 없으면 첫 방어를 금속 여유와 무관하게 먼저 (저축해서 산다)
             // 측정: 시드 1 · 7 · 10이 초반 수리비로 금속 여유를 끝내 못 채워 방어 0개(격추 0) → 파손 누적 · 정체 · 게임 오버
-            if (PlayerHabits && _wasHit && CountDefense() == 0)
+            // 사람처럼 거주 늘리기와 함께 (2026-11-26): 지금 맞고 있는데(파손 있음) 방어가 모듈 수 기준보다 모자라도 같다 — 계속 맞으면 포탑부터 세운다
+            // 측정: 거주를 '수리 먼저'로 미루는 동안 금속을 서비스 · 채굴 등에 써, 시드 1 · 7이 실드 하나 뒤 포탑을 끝내 못 지음
+            // (방어 규칙의 '값 + 거주 여유'를 수리비가 늘 먹음 → 격추 0 · 파괴 24 / 54, 예전 봇은 같은 시드에서 격추 307 / 345)
+            // 처음엔 거주 규칙 안에서 방어를 돌려줬더니 맨 위 거주 규칙 자리(핵융합로 · 배터리보다 앞)라 밤 전력보다 먼저가 되어 시드 4 · 12가 밤 정전 → 산소 게임 오버
+            if (PlayerHabits && (_wasHit && CountDefense() == 0 || HousingAfterResources && _sim.Damage.DamagedCount > 0))
             {
                 var first = PickDefense();
                 if (first != null)
@@ -306,19 +361,36 @@ namespace SpaceStation.Editor.Balance
             if (defense != null && (DefenseFirst || r.GetStock(ResourceType.Metal) >= Cost(defense) + (_housing != null ? Cost(_housing) * _persona.SafetySpareScale : 0f)))
                 return defense;
             if (_housing != null && r.Population >= r.HousingCapacity - _persona.HousingAhead)
-                return PickHousing(r);
+            {
+                var h = HousingStep(r);
+                if (h != null)
+                    return h;
+            }
             // 금속이 차 있어도, 저장 한도가 해금된 가장 비싼 모듈을 살 만큼 되면 창고는 그만 (8-6: 90분에 창고 167개 → 한도만큼만)
             if (_storage != null && _sim.CheckBuildable(_storage) == PlacementResult.Valid
                 && r.GetStock(ResourceType.Metal) >= r.GetCapacity(ResourceType.Metal) * 0.95f
                 && r.GetCapacity(ResourceType.Metal) < MaxUnlockedCost() + _persona.FusionMetalReserve)
                 return _storage;
-            // 금속이 넘치는데 할 일이 없으면 수용을 늘려 인구 성장 (넘치는 금속을 버리지 않게)
+            // 금속이 넘치는데 할 일이 없으면 수용을 늘려 인구 성장 (넘치는 금속을 버리지 않게) — 단 빈 거주가 넉넉하면 더 짓지 않고,
+            // 늘어날 주민까지 자원이 버티지 못하면 그 자원부터 (HousingStep, 사용자 2026-11-26)
             if (_housing != null && r.GetStock(ResourceType.Metal) >= r.GetCapacity(ResourceType.Metal) * 0.95f)
-                return PickHousing(r);
-            // 다음 등급 모듈 수가 모자라면 수용 인구도 늘리는 거주 모듈로 채움
+            {
+                var h = HousingStep(r);
+                if (h != null)
+                    return h;
+            }
+            // 다음 등급 모듈 수가 모자라면: 거주를 지어도 될 때는 거주, 아니면 모자란 자원 · 발전으로 채움 (전에는 늘 거주 — 도시급에서 수용이 인구의 7배)
             var next = _sim.Progression.Next;
             if (next != null && StationProgression.CountGradeModules(_sim.Grid) < next.MinModules)
-                return _housing;
+            {
+                var h = HousingStep(r);
+                if (h != null)
+                    return h;
+                if (!HousingAfterResources)
+                    return _housing;
+                if (_power != null && _sim.CheckBuildable(_power) == PlacementResult.Valid)
+                    return _power;
+            }
             return null;
         }
 
@@ -639,6 +711,8 @@ namespace SpaceStation.Editor.Balance
             if (_blocksThisWarning >= ShowerBlocksPerWarning || _sim.CheckBuildable(_armor) != PlacementResult.Valid
                 || _sim.Resources.GetStock(ResourceType.Metal) < Cost(_armor) + BlockMetalReserve)
                 return;
+            if (Holding && !HoldMakeRoomFor(_armor)) // 제자리 봇: 칸 수 상한 안에서만
+                return;
             var dir = shower.Direction;
             _facing.Clear();
             foreach (var m in shower.FacingModules)
@@ -830,8 +904,11 @@ namespace SpaceStation.Editor.Balance
 
         private System.Func<IReadOnlyList<Vector3Int>, float> _extraScore;
 
-        /// <summary>기존 모듈 주변 빈 셀 × 회전 중 유효한 자리. 맞닿는 면이 많을수록(조밀), 원점에 가까울수록 우선.</summary>
-        private bool TryFindPlacement(ModuleData data, out Vector3Int bestOrigin, out int bestRotation)
+        /// <summary>
+        /// 기존 모듈 주변 빈 셀 × 회전 중 유효한 자리. 맞닿는 면이 많을수록(조밀), 원점에 가까울수록 우선.
+        /// also = 자리마다 더 볼 조건 (합성 틀: 틀에만 있는 칸도 비어 있어야 함), null이면 없음.
+        /// </summary>
+        private bool TryFindPlacement(ModuleData data, out Vector3Int bestOrigin, out int bestRotation, System.Func<Vector3Int, int, bool> also = null)
         {
             bestOrigin = default;
             bestRotation = 0;
@@ -848,11 +925,14 @@ namespace SpaceStation.Editor.Balance
                     int rot = rotation.Rotation;
                     if (AnyOccupied(origin, rotation.Offsets) || PlacementRules.Evaluate(_sim.Grid, data, origin, rot) != PlacementResult.Valid)
                         continue;
+                    if (also != null && !also(origin, rot))
+                        continue;
                     // 조밀 배치(운석 노출 감소) 선호. 태양광은 그늘 때문에 접촉 가산을 줄임.
                     float contactWeight = data.SolarPowered ? 1f : 10f;
                     float score = Contacts(data, origin, rot) * contactWeight - origin.sqrMagnitude * 0.01f
-                                  + AdjacencyScore(data, origin, rot) + DefenseScore(data, origin, rot) + ServiceScore(data, origin, rot);
-                    if (data == _refinery)
+                                  + AdjacencyScore(data, origin, rot) + ThermalScore(data, origin, rot) + DefenseScore(data, origin, rot) + ServiceScore(data, origin, rot)
+                                  + HeatAvoidScore(data, origin, rot); // X1 ⑥ 열 관리 (꺼져 있으면 0)
+                    if (data == _refinery) // 관계를 안 보는 봇도 그대로 — 제련소는 채굴 도킹 옆이 아니면 하는 일이 없어 누구나 붙여 짓는다
                         score += FreshDocksAt(origin, rot) * 40f;
                     if (data == _armor) // 미끼는 바깥으로 튀어나올수록 (조밀 가산을 뒤집음)
                         score -= Contacts(data, origin, rot) * contactWeight * 2f;
@@ -933,6 +1013,8 @@ namespace SpaceStation.Editor.Balance
             _candidates.Clear();
             foreach (var module in _sim.Grid.Modules)
             {
+                if (PlaceConnectedOnly && !_sim.Connectivity.IsActive(module))
+                    continue; // X1 ⑥: 코어와 끊긴 조각에 붙여 지으면 꺼진 채라 전력 계산에 안 잡힘 (시드 2 핵융합로 몰아 짓기)
                 foreach (var cell in module.Cells)
                 {
                     foreach (var dir in GridDirections.Faces)
@@ -957,6 +1039,8 @@ namespace SpaceStation.Editor.Balance
         /// </summary>
         private float AdjacencyScore(ModuleData data, Vector3Int origin, int rotation)
         {
+            if (IgnoreAdjacency)
+                return 0f;
             _sim.PreviewAdjacency(data, origin, rotation, _previewSelf, _previewNeighbors);
             float score = 0f;
             foreach (var a in _previewSelf)
@@ -966,6 +1050,45 @@ namespace SpaceStation.Editor.Balance
             return score;
         }
 
+        /// <summary>
+        /// CONNECT A10 온기 (관계를 보는 봇만 — 2026-11-28): 따뜻함 모듈 = 온기 구간 자리 + (전력 −20% ≈ 3점, 생산 모듈은 +15% ≈ 4.5점 더),
+        /// 따뜻함 · 서늘함 모듈 = 과열될 자리 −10, 발열원 = 이웃에 새로 생기는 온기마다 +6 · 잃는 온기 −6 · 새 과열 −10.
+        /// </summary>
+        private float ThermalScore(ModuleData data, Vector3Int origin, int rotation)
+        {
+            var heat = _sim.Heat;
+            if (IgnoreAdjacency || heat == null || heat.Comfort == null || !heat.Active)
+                return 0f;
+            var pref = heat.PreferenceOf(data);
+            bool source = data.HeatOutput > 0f;
+            if (pref == HeatPreference.None && !source)
+                return 0f;
+            var cells = StationGrid.ResolveCells(data.CellOffsets, origin, rotation);
+            float score = 0f;
+            if (pref != HeatPreference.None)
+            {
+                float h = heat.PreviewHeatAt(cells);
+                if (h > heat.LimitOf(data) + 1e-4f)
+                    score -= 10f;
+                else if (pref == HeatPreference.Warm && heat.InWarmBand(h)) // 연구 화면 ⑥ 열 회수 (다리)를 마쳤으면 넓어진 구간
+                    score += Produces(data) ? 7.5f : 3f;
+            }
+            if (source)
+            {
+                heat.PreviewSource(data, cells, null, out int warmed, out int lost, out int over);
+                score += (warmed - lost) * 6f - over * 10f;
+            }
+            return score;
+        }
+
+        private static bool Produces(ModuleData data)
+        {
+            foreach (var p in data.Production)
+                if (p.Amount > 0f)
+                    return true;
+            return false;
+        }
+
         private static float EffectScore(AdjacencyEffect effect, float total)
         {
             switch (effect)
@@ -973,6 +1096,21 @@ namespace SpaceStation.Editor.Balance
                 case AdjacencyEffect.Production: return total * 30f;
                 case AdjacencyEffect.Consumption: return -total * 15f;
                 case AdjacencyEffect.Housing: return total * 3f;
+                // CONNECT A14-2 새 효과 (2026-11-28): 대략 같은 값어치로 — 생산 +15% ≈ 4.5점, 주민 1명 = 3점
+                case AdjacencyEffect.ChargeRate: return total * 4f;
+                case AdjacencyEffect.SpreadTime: return total * 4f;
+                case AdjacencyEffect.ServiceCapacity: return total * 10f;
+                case AdjacencyEffect.Passengers: return total * 3f;
+                case AdjacencyEffect.PlagueChance: return -total * 6f;
+                case AdjacencyEffect.RepairTime: return -total * 8f;
+                case AdjacencyEffect.CargoAmount: return total * 8f;
+                case AdjacencyEffect.ResearchSpeed: return total * 40f;
+                case AdjacencyEffect.PolicyDelay: return -total * 3f;
+                case AdjacencyEffect.InterceptChance: return total * 8f;
+                case AdjacencyEffect.HitWeight: return -total * 6f;
+                case AdjacencyEffect.RicochetChance: return -total * 4f;
+                case AdjacencyEffect.RelayPower: return total * 4f;
+                case AdjacencyEffect.DecodeSpeed: return total * 3f;
                 default: return 0f;
             }
         }
@@ -1050,6 +1188,9 @@ namespace SpaceStation.Editor.Balance
             }
             solar *= _sim.Effects.SolarMultiplier;          // 에너지 연구
             demand += _sim.Research.RunningPowerDemand;     // 진행 중인 연구 (Phase 6)
+            _modelSolar = solar; // 진단 기록만 (X1 ⑥ 열 추적)
+            _modelOther = other;
+            _modelDemand = demand;
 
             var cycle = _sim.DayNight;
             if (!cycle.Enabled)
