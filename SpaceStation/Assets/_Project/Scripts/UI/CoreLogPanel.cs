@@ -77,7 +77,7 @@ namespace SpaceStation.UI
                 return;
             _tween.Update();
             var keyboard = Keyboard.current;
-            if (_open && keyboard != null && !InputGate.Blocked && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame)
+            if (_open && keyboard != null && !InputGate.WindowKeysBlocked && keyboard.escapeKey.wasPressedThisFrame && !InputGate.EscapeConsumedThisFrame) // main M-437 패드 바로가기: 1인칭 내부에서 띄운 동안도 Esc로 닫힘
             {
                 InputGate.ConsumeEscape();
                 Close();
@@ -145,7 +145,7 @@ namespace SpaceStation.UI
             HudLauncher.For(_ui, transform).Add(new HudLauncher.Entry
             {
                 Key = "core", Order = HudLauncher.Order.Edition, Name = "코어 기록",
-                IsOpen = () => _open, Click = Toggle,
+                IsOpen = () => _open, Click = Toggle, Owner = this, // main M-437 패드 바로가기
             });
         }
 

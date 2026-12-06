@@ -94,6 +94,35 @@ namespace SpaceStation.Tests
         }
 
         [Test]
+        public void Blackout_OffByDefault_PowerShortageOnlyDims()
+        {
+            var c = RoomCondition.Normal;
+            c.Power = 0.2f;
+            var m = InteriorMoodRules.Evaluate(c, new InteriorMoodTuning());
+            Assert.AreEqual(RoomLightMode.Normal, m.Mode, "기본(0)은 정전 연출 없음 — 엔드리스 그대로");
+            Assert.Greater(m.Brightness, 0f);
+        }
+
+        [Test]
+        public void Blackout_BelowThreshold_LightsOff_DamageStillAlarm()
+        {
+            var t = new InteriorMoodTuning { BlackoutBelow = 0.5f };
+            var c = RoomCondition.Normal;
+            c.Power = 0.4f;
+            var m = InteriorMoodRules.Evaluate(c, t);
+            Assert.AreEqual(RoomLightMode.Blackout, m.Mode, "정전의 밤");
+            Assert.AreEqual(0f, m.Brightness);
+            c.Power = 0.6f;
+            Assert.AreEqual(RoomLightMode.Normal, InteriorMoodRules.Evaluate(c, t).Mode, "기준 위면 어둡게 · 깜빡임만");
+            c.Power = 0.4f;
+            c.Damaged = true;
+            Assert.AreEqual(RoomLightMode.Alarm, InteriorMoodRules.Evaluate(c, t).Mode, "파손 방은 파손 연출이 먼저");
+            c.Damaged = false;
+            c.Active = false;
+            Assert.AreEqual(RoomLightMode.Emergency, InteriorMoodRules.Evaluate(c, t).Mode, "비활성 방은 호박색 비상등 그대로");
+        }
+
+        [Test]
         public void Storm_AddsJitter()
         {
             var c = RoomCondition.Normal;

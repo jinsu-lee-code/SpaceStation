@@ -37,6 +37,7 @@ namespace SpaceStation.Tests
             GameStartOptions.PendingLoad = null;
             GameStartOptions.Difficulty = null;
             GameStartOptions.Mode = null;
+            GameStartOptions.Sandbox = false;
         }
 
         [TearDown]
@@ -45,6 +46,7 @@ namespace SpaceStation.Tests
             SaveService.Directory = null;
             GameStartOptions.PendingLoad = null;
             GameStartOptions.Mode = null;
+            GameStartOptions.Sandbox = false;
             try { Directory.Delete(_dir, true); } catch (IOException) { }
         }
 
@@ -75,6 +77,8 @@ namespace SpaceStation.Tests
             Assert.IsNotNull(host.Simulation.Chapters, "장 틀");
             Assert.IsNotNull(host.Simulation.GetSystem<CorePersonalitySystem>(), "코어 성격");
             Assert.IsNull(host.Simulation.GetSystem<UnlockChoiceSystem>(), "엔드리스 해금 선택은 없음");
+            Assert.IsFalse(host.Sandbox, "캠페인은 자유 건설 아님");
+            AssertSceneValues(campaign: true);
             yield return Run(host, 180);
         }
 
@@ -88,7 +92,34 @@ namespace SpaceStation.Tests
             Assert.IsNull(host.Simulation.Chapters, "장 틀 없음 = 등급 방식");
             Assert.IsNull(host.Simulation.GetSystem<CorePersonalitySystem>(), "캠페인 코어 성격은 없음");
             Assert.IsNotNull(host.Simulation.GetSystem<UnlockChoiceSystem>(), "해금 선택");
+            AssertSceneValues(campaign: false);
             yield return Run(host, 180);
+        }
+
+        /// <summary>2026-12-06 합본 2차: 자유 건설 (엔드리스 모드 + 메인 메뉴 [자유 건설]) — 게임 오버 없음 · 해금 선택 없음 (규칙 모두 열림).</summary>
+        [UnityTest]
+        public IEnumerator Sandbox_NewGame_EndlessFreeBuild()
+        {
+            GameStartOptions.Mode = Mode(EndlessPath);
+            GameStartOptions.Sandbox = true;
+            GameStartOptions.SandboxCrisis = SandboxCrisis.Weak;
+            yield return Load(SceneNames.Game, 4f);
+            var host = Object.FindFirstObjectByType<SimulationHost>();
+            Assert.IsFalse(host.IsCampaign);
+            Assert.IsTrue(host.Sandbox, "자유 건설");
+            Assert.IsTrue(host.Simulation.FreeBuild, "자유 건설 규칙");
+            Assert.IsNull(host.Simulation.GetSystem<UnlockChoiceSystem>(), "자유 건설은 해금 선택 없음");
+            yield return Run(host, 180);
+        }
+
+        /// <summary>2026-12-06 합본 2차: 모드별 게임 씬 값 (CombinedModeScene) — 튜토리얼 카드 자리 · 정전의 밤.</summary>
+        private static void AssertSceneValues(bool campaign)
+        {
+            var tutorial = Object.FindFirstObjectByType<SpaceStation.UI.TutorialView>(FindObjectsInactive.Include);
+            Assert.IsNotNull(tutorial, "튜토리얼 화면");
+            Assert.AreEqual(!campaign, tutorial.UnderResources, "튜토리얼 카드 자리 (캠페인 = 왼쪽 위, 엔드리스 = 자원 패널 아래)");
+            var interior = Object.FindFirstObjectByType<InteriorMode>(FindObjectsInactive.Include);
+            Assert.AreEqual(campaign ? 0.4f : 0f, interior.MoodTuning.BlackoutBelow, 0.001f, "정전의 밤");
         }
 
         [UnityTest]

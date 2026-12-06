@@ -55,7 +55,7 @@ namespace SpaceStation.Editor
             CoreLines();
 
             // 13-3 이민선 시계 + 종족 (사용자 결정 2026-10-18: 시작 토끼 → 3장 곰, 2장부터 약 4분 · 4~6명 · 1분 전 예보, 2장부터 자연 증가 느리게)
-            var ark = ArkShips(out var rabbit, out var bear, out var fox);
+            var ark = ArkShips(out var rabbit, out var bear, out var fox, out var penguin, out var dog, out var cat);
             Ships(ch1, false, null, 1f);
             Ships(ch2, true, null, 3f);
             Ships(ch3, true, bear, 3f);
@@ -75,6 +75,7 @@ namespace SpaceStation.Editor
             MoveUnlock(ch1, ch2, M("MD_ResearchLab"));
             CleanFragments(ch1, 1); // 절정을 깔끔히 버티면 조각 (1장 몫은 2장에서 씀)
             CleanFragments(ch2, 1);
+            CleanFragments(ch3, 1); // 14-3 보완: 3 · 4장 깔끔 보상에도 — 4장 중반부터 연구소가 놀았음
 
             // 13-5c 2장 구성 (사용자 결정 2026-10-18): 평소 유성우 = 시작 3분 뒤 1파 · 이후 7~10분마다 3파, 절정 = 큰 유성우(두 방향 연속 · 파당 2개 · 막은 비율 + 파괴),
             // 목표 = 필수 3(중형 · 유성우 버티기 · 신호 밝히기) + 선택 2(지점 닿기 · 기록 하나 되살리기), 연결 허브도 2장에서
@@ -88,7 +89,7 @@ namespace SpaceStation.Editor
             // 13-6c 3장 구성 (사용자 결정 2026-10-18 · 19): 목표 = 필수 3(대형 · 첫 이민선 맞이하기 · 정책 하나 시행) + 선택 2(휴게실 가동 · 여객 도킹 포트 짓기),
             // 절정 = 대이주(예고 3분 · 배 3척 · 45초 간격 · 척당 5~7명 · 정리 90초), 여객 도킹 포트를 3장에서 엶 (D-11)
             ChapterThree(ch3);
-            AddUnlocks(ch3, M("MD_PassengerPort"));
+            AddUnlocks(ch3, M("MD_PassengerPort"), Memorial()); // 14-7c 추모관 (첫 '떠남'이 생기는 장)
 
             // 13-7a 꺼져 가는 지구의 불빛 (사용자 결정 2026-10-19: 장 안에서 서서히 + 장 전환 때 크게, 1장 100% → 3장 끝 약 48%)
             SetEarthLights(ch1, 1f, 0.92f, 900f);
@@ -102,7 +103,7 @@ namespace SpaceStation.Editor
 
             // 14-0 4~7장 틀 (그레이박스 — 실제 내용은 14-1 · 14-2 · 14-4 · 14-5)
             var chapters = new List<ChapterData> { ch1, ch2, ch3 };
-            chapters.AddRange(LaterChapters(grades, fox));
+            chapters.AddRange(LaterChapters(grades, fox, penguin, dog, cat));
 
             var configPath = Folder + "/Chapters.asset";
             var config = AssetDatabase.LoadAssetAtPath<ChapterConfig>(configPath);
@@ -112,6 +113,7 @@ namespace SpaceStation.Editor
                 AssetDatabase.CreateAsset(config, configPath);
             }
             SetChapterList(config, chapters);
+            MemorialConfig(config);
             AssetDatabase.SaveAssets();
 
             // 씬: 호스트 연결 + 장 화면
@@ -384,7 +386,7 @@ namespace SpaceStation.Editor
         /// 13-3 종족 2종 + 이민선 설정 (사용자 결정 2026-10-18 D-8: 기본값 = 사회 1 + 기술 1 + 견딤 1, 값은 그레이박스 초안).
         /// 토끼: 의료 중시 · 통제에 순응 · 식량 생산 + / 곰: 여가 중시 · 통제에 반발 · 수리 속도 + · 열에 강함.
         /// </summary>
-        private static ArkShipConfig ArkShips(out SpeciesData rabbit, out SpeciesData bear, out SpeciesData fox)
+        private static ArkShipConfig ArkShips(out SpeciesData rabbit, out SpeciesData bear, out SpeciesData fox, out SpeciesData penguin, out SpeciesData dog, out SpeciesData cat)
         {
             rabbit = LoadOrCreate<SpeciesData>(Folder + "/SP_Rabbit.asset");
             rabbit.EditorSet("rabbit", "토끼", "겁이 많지만 부지런한 무리. 아플 때 돌봐 줄 곳을 먼저 찾고, 텃밭을 잘 가꾼다.",
@@ -420,8 +422,31 @@ namespace SpaceStation.Editor
                 ("chapter.start.4.Lost", "떠난 분들 방이 아직 비어 있어요."),
                 ("chapter.start.4", "하늘에 반짝이는 조각이 늘었대요. 별똥별일까요?"),
                 ("climax.warning.4", "파편이 하늘을 덮는대요. 그동안은 방을 나눠 써야겠어요."),
+                // 14-2d 5장 (장 시작 = 4장 파편 띠 결과 반응 · 폭풍 예고) · 6장 시작 = 폭풍 결과 반응
+                ("chapter.start.5.Clean", "좁아도 다 같이 들어왔어요. 복도에서 인사할 이웃이 늘었어요."),
+                ("chapter.start.5.Hurt", "방이 모자랐지만, 온 분들과는 잘 나눠 쓰고 있어요."),
+                ("chapter.start.5.Lost", "떠난 분들 자리에 아직 아무도 안 들어가요."),
+                ("chapter.start.5", "공기가 따끔따끔해요. 창가 방은 조금 무서워요."),
+                ("climax.warning.5", "뜨거운 바람이 온대요. 안쪽 방으로 옮겨도 될까요?"),
+                ("chapter.start.6.Clean", "바람이 지나갔어요. 아무도 안 다쳤대요."),
+                ("chapter.start.6.Hurt", "바깥쪽 벽이 그을렸어요. 그래도 다들 있어요."),
+                ("chapter.start.6.Lost", "바깥쪽에 살던 분들이 안 보여요."),
+                // 14-4 6장 (장 시작 = 폭풍 결과 반응 · 물음의 시간 예고) · 7장 시작 = 물음의 시간 결과 반응
+                ("chapter.start.6", "복도에서 언성이 높아졌어요. 다들 지친 것 같아요."),
+                ("climax.warning.6", "다들 코어에게 물어보러 간대요. 저도 궁금한 게 있어요."),
+                ("chapter.start.7.Clean", "코어가 다 들어 줬어요. 조금 마음이 놓여요."),
+                ("chapter.start.7.Hurt", "대답은 들었는데, 아직 마음이 복잡해요."),
+                ("chapter.start.7.Lost", "복도가 조용해요. 인사할 이웃이 많이 줄었어요."),
+                // 14-5d 7장 (대함대 예고 · 고양이 맞이)
+                ("climax.warning.7", "큰 함대가 온대요. 무서워도 코어 곁에 있을게요."),
+                ("ship.new.cat", "고양이들이에요! 말없이 창가에만 앉아 있어요."),
+                // 14-7 엔딩 뒤 (계속 플레이) — 번영 · 상처 (홀로 남은 코어는 주민이 없음)
+                ("ending.Prosperous", "여기가 우리 새 집이에요. 이제 무섭지 않아요."),
+                ("ending.Scarred", "많이 다쳤지만, 그래도 우리 집이에요."),
+                ("ship.new.dog", "강아지들이에요! 인사를 정말 씩씩하게 해요."),
                 ("ship.new.bear", "곰이라니, 덩치가 커서 조금 무서워요. 그래도 잘 지내 볼게요."),
                 ("ship.new.fox", "여우들이에요! 손재주가 좋다던데, 고장 난 것도 고쳐 줄까요?"),
+                ("ship.new.penguin", "펭귄들이에요! 더위를 많이 탄대요. 시원한 방을 봐 줘야겠어요."),
                 ("ship.accept", "새 이웃이 왔어요! 방을 같이 꾸며야겠어요."),
                 ("ship.partial", "다 같이 오지는 못했네요. 남은 분들도 무사하면 좋겠어요."),
                 ("ship.refuse", "배가 돌아가요. 저 안에도 누군가 있었을 텐데."));
@@ -430,10 +455,26 @@ namespace SpaceStation.Editor
                 ("chapter.start.4.Clean", "많이 왔군. 좁아도 괜찮다."),
                 ("chapter.start.4", "밖이 시끄럽다. 조각들이 떠다닌다."),
                 ("climax.warning.4", "밖으로는 못 넓힌다. 안에서 버틴다."),
+                ("chapter.start.5", "공기가 달라졌다. 벽을 더 세워야 한다."),
+                ("climax.warning.5", "더운 건 괜찮다. 약한 애들부터 안으로 보내라."),
+                ("chapter.start.6.Clean", "버텼군. 벽이 제 몫을 했다."),
+                ("chapter.start.6.Hurt", "그을렸다. 고치면 된다."),
+                ("chapter.start.6.Lost", "바깥 칸이 비었다. 말은 안 하겠다."),
+                ("chapter.start.6", "복도가 시끄럽다. 말이 거칠어졌다."),
+                ("climax.warning.6", "물을 게 있다. 코어가 답해야 한다."),
+                ("chapter.start.7.Clean", "답은 들었다. 일단 믿어 본다."),
+                ("chapter.start.7.Hurt", "답이 마음에 안 든다. 그래도 남는다."),
+                ("chapter.start.7.Lost", "많이 떠났다. 우리는 일단 남았다."),
+                ("climax.warning.7", "함대가 온다. 포대 옆은 우리가 맡는다."),
+                ("ship.new.cat", "고양이군. 제멋대로겠지. 우리랑 비슷하다."),
+                ("ending.Prosperous", "다 지켰다. 이제 좀 쉬어도 된다."),
+                ("ending.Scarred", "상처는 많다. 그래도 서 있다."),
+                ("ship.new.dog", "강아지군. 말은 잘 듣겠지. 그게 걱정이다."),
                 ("ship.accept", "또 왔군. 좁으면 붙어 자면 된다."),
                 ("ship.partial", "다 못 태웠다고. 그래, 할 수 있는 만큼 한 거다."),
                 ("ship.refuse", "돌려보냈군. 우리도 저럴 뻔했다."),
-                ("ship.new.fox", "여우군. 손은 빠르겠지. 말은 많겠고."));
+                ("ship.new.fox", "여우군. 손은 빠르겠지. 말은 많겠고."),
+                ("ship.new.penguin", "펭귄이군. 더위에 약하다지. 안쪽을 내주면 된다."));
             EditorUtility.SetDirty(rabbit);
             EditorUtility.SetDirty(bear);
 
@@ -450,14 +491,99 @@ namespace SpaceStation.Editor
                 ("climax.warning.4", "파편 띠가 온대. 밖으로 못 넓히면 안을 뜯어고치면 되지!"),
                 ("chapter.start.5.Clean", "다 받아 냈네? 그 좁은 데서 용케도 말이야."),
                 ("chapter.start.5.Hurt", "빠듯했지? 그래도 그만하면 솜씨 좋았어."),
-                ("chapter.start.5.Lost", "많이들 떠났네. 다음엔 칸을 더 잘 접어 보자고."),
-                ("ship.accept", "또 손님이네? 자리야 뭐, 접고 쌓으면 나오지!"),
+                ("chapter.start.5.Lost", "많이들 떠났네. 다음엔 칸을 더 잘 합쳐 보자고."),
+                ("climax.warning.5", "바람이 뜨겁다네? 방사선이야 우리가 맡지, 바깥 자리 줘!"),
+                ("chapter.start.6.Clean", "봤지? 바깥도 살 만하다니까!"),
+                ("chapter.start.6.Hurt", "살짝 탔네? 덧대면 되지!"),
+                ("chapter.start.6.Lost", "바깥이 너무 비었네. 다음엔 벽부터 쌓자고."),
+                ("chapter.start.6", "복도가 시끌시끌하네? 구경은 공짜지!"),
+                ("climax.warning.6", "다들 코어한테 따지러 간다네? 나도 하나 물어볼까!"),
+                ("chapter.start.7.Clean", "말이 통하네? 코어도 제법인걸!"),
+                ("chapter.start.7.Hurt", "대답이 좀 빡빡했지? 뭐, 듣기는 들었네!"),
+                ("chapter.start.7.Lost", "다들 짐 싸서 나갔네. 말 한마디가 그렇게 비싸다니까."),
+                ("climax.warning.7", "기함이 온다네? 떨어진 조각은 내가 다 주워 쓸 거야!"),
+                ("ship.new.cat", "고양이네? 눈만 좋고 손은 까딱 안 하겠는걸!"),
+                ("ending.Prosperous", "봐, 결국 해냈잖아! 이 정도면 지구보다 낫지?"),
+                ("ending.Scarred", "여기저기 덧댔지만, 우리 솜씨가 어디 가겠어?"),
+                ("ship.new.dog", "강아지네? 코어 말이라면 뭐든 믿겠는걸!"),
+                ("ship.accept", "또 손님이네? 자리야 뭐, 합치고 쌓으면 나오지!"),
                 ("ship.partial", "다 못 들였네. 칸만 넉넉했어도 말이야."),
-                ("ship.refuse", "돌려보냈어? 저 배에도 쓸 만한 손이 있었을 텐데."));
+                ("ship.refuse", "돌려보냈어? 저 배에도 쓸 만한 손이 있었을 텐데."),
+                ("ship.new.penguin", "펭귄이네? 식히는 일은 저 친구들한테 맡기면 되겠는걸!"));
             EditorUtility.SetDirty(fox);
 
+            // 14-2b 5장 펭귄 (사용자 결정 2026-11-01): 서로 붙어 사는 차분한 무리 — 의료 중시 · 통제 반응 중간 · 방열판 효율 +2%/명(최대 +10%) · 열 약함 · 방사선 보통,
+            // 한마디 = 늘 '우리'로 말하는 차분한 존댓말 ('~지요'). 문장은 확인용 초안 (4 · 5장 문구 검수 때)
+            penguin = LoadOrCreate<SpeciesData>(Folder + "/SP_Penguin.asset");
+            penguin.EditorSet("penguin", "펭귄", "서로 몸을 맞대고 사는 차분한 무리. 아픈 이를 먼저 챙기고, 뜨거운 것을 식히는 법을 잘 안다.",
+                ResidentNeed.Medical, 0.5f, 0f, ResidentTrait.Cooler, 0.02f, 0.1f, -0.5f, 0f);
+            penguin.EditorSetShip(new Color(0.55f, 0.75f, 0.95f),
+                "배 한 척이 방주에 닿았다. 선체에 아직 서리가 남아 있다.",
+                "펭귄들이다. 좁은 칸에 서로 붙어 여기까지 왔다.",
+                "더운 자리에는 오래 못 있을 거다. 어디에 살게 할지 봐 둬야 한다.");
+            penguin.EditorSetRemarks(
+                ("climax.warning.5", "더운 바람이 온다지요. 우리는 안쪽으로 모입니다."),
+                ("chapter.start.6.Clean", "우리는 모두 여기 있습니다. 벽 덕분이지요."),
+                ("chapter.start.6.Hurt", "우리 중 몇은 아직 열이 있지요. 곧 나을 겁니다."),
+                ("chapter.start.6.Lost", "우리 자리가 많이 비었습니다. 서로 더 붙어 앉지요."),
+                ("chapter.start.6", "복도가 어수선하지요. 우리는 차분히 있겠습니다."),
+                ("climax.warning.6", "우리도 묻고 싶은 것이 있지요. 차례를 기다립니다."),
+                ("chapter.start.7.Clean", "우리의 물음에 답을 들었지요. 그것으로 됐습니다."),
+                ("chapter.start.7.Hurt", "우리 마음에는 아직 물음이 남았지요. 천천히 풀어 가지요."),
+                ("chapter.start.7.Lost", "우리 곁이 많이 비었지요. 떠난 이들의 자리는 비워 두겠습니다."),
+                ("climax.warning.7", "큰 배들이 온다지요. 우리는 아픈 이들 곁을 지키겠습니다."),
+                ("ship.new.cat", "고양이들이군요. 우리와는 조금 떨어져 앉겠다지요."),
+                ("ending.Prosperous", "우리는 끝까지 함께 왔지요. 이곳이 우리 자리입니다."),
+                ("ending.Scarred", "우리 곁이 많이 비었지요. 그래도 우리는 여기 있습니다."),
+                ("ship.new.dog", "강아지들이군요. 우리 곁에도 자리를 내주지요."),
+                ("ship.accept", "우리를 받아 주셨군요. 우리도 손을 보태지요."),
+                ("ship.partial", "일부만 오른다지요. 우리는 남은 이들을 기억합니다."),
+                ("ship.refuse", "돌아가라 하시는군요. 우리는 다른 곳을 찾아보지요."));
+            EditorUtility.SetDirty(penguin);
+
+            // 14-4 6장 강아지 (사용자 결정 2026-11-02): 충직한 경비 — 치안 중시 · 통제 순응 · 긴장도 가라앉음 +2%/명(최대 +10%) · 열 보통 · 방사선 보통,
+            // 한마디 = 씩씩한 '~습니다!', 무리 가운데 코어를 가장 믿음. 문장은 확인용 초안
+            dog = LoadOrCreate<SpeciesData>(Folder + "/SP_Dog.asset");
+            dog.EditorSet("dog", "강아지", "코어를 믿고 따르는 무리. 복도를 지키는 일을 중시하고, 곁에 있으면 다른 무리도 한결 차분해진다.",
+                ResidentNeed.Security, 0.5f, 0.5f, ResidentTrait.Peacemaker, 0.02f, 0.1f, 0f, 0f);
+            dog.EditorSetShip(new Color(0.88f, 0.72f, 0.5f),
+                "배 한 척이 방주에 닿았다. 선체가 말끔하게 닦여 있다.",
+                "강아지들이다. 내리자마자 줄부터 맞춘다.",
+                "나를 믿는다고 한다. 왜 믿는지는 묻지 않는다.");
+            dog.EditorSetRemarks(
+                ("climax.warning.6", "다들 코어께 묻겠답니다! 저희는 코어를 믿습니다!"),
+                ("chapter.start.7.Clean", "다 같이 남았습니다! 코어를 믿길 잘했습니다!"),
+                ("chapter.start.7.Hurt", "몇몇이 아직 화가 나 있습니다! 저희가 곁을 지키겠습니다!"),
+                ("chapter.start.7.Lost", "많이들 떠났습니다! 저희는 남겠습니다!"),
+                ("climax.warning.7", "함대가 옵니다! 저희가 복도를 지키겠습니다!"),
+                ("ship.new.cat", "고양이들입니다! 인사를 안 받아 줍니다! 그래도 반갑습니다!"),
+                ("ending.Prosperous", "끝까지 지켰습니다! 코어를 믿길 잘했습니다!"),
+                ("ending.Scarred", "다 지키진 못했습니다! 남은 자리는 저희가 지키겠습니다!"),
+                ("ship.accept", "새로 오신 분들 자리, 저희가 안내하겠습니다!"),
+                ("ship.partial", "전부 못 모신 건 아쉽습니다! 다음엔 더 모시겠습니다!"),
+                ("ship.refuse", "코어 판단을 믿습니다! 그래도 저 배가 무사하면 좋겠습니다!"));
+            EditorUtility.SetDirty(dog);
+
+            // 14-5a 7장 고양이 (사용자 결정 2026-11-30): 제 갈 길을 가는 무리 — 여가 중시 · 통제에 반발 · 요격 눈 (포탑 격추 확률 +2%/명, 최대 +10%) · 더위에 강함 · 방사선 보통,
+            // 한마디 = 느긋하고 도도한 반말 ('~거든.' '~려나.', 관심 없는 척하다 한마디씩 정곡). 문장은 확인용 초안 (14-5d)
+            cat = LoadOrCreate<SpeciesData>(Folder + "/SP_Cat.asset");
+            cat.EditorSet("cat", "고양이", "제 갈 길을 가는 무리. 느긋하게 쉴 자리를 중시하고, 멀리서 다가오는 것을 누구보다 먼저 알아챈다.",
+                ResidentNeed.Recreation, 0.5f, -0.5f, ResidentTrait.Spotter, 0.02f, 0.1f, 0.5f, 0f);
+            cat.EditorSetShip(new Color(0.72f, 0.68f, 0.86f),
+                "배 한 척이 방주에 닿았다. 어느 세력의 표시도 달려 있지 않다.",
+                "고양이들이다. 세력 사이를 떠돌다 여기까지 왔다고 한다.",
+                "멀리서 오는 것을 먼저 본다고 한다. 지금은 그 눈이 필요하다.");
+            cat.EditorSetRemarks( // 7장 첫 배로 오므로 대함대 예고 · 그 뒤 이민선만 (장 시작 반응은 엔딩 14-6에서)
+                ("climax.warning.7", "저 배들, 아까부터 보였거든. 이제야 다들 알았으려나."),
+                ("ship.accept", "또 손님이네. 저쪽 창가는 내 자리거든."),
+                ("ship.partial", "다 못 들였구나. 뭐, 다 들일 수는 없으려나."),
+                ("ship.refuse", "돌려보냈네. 우리도 그렇게 떠돌았거든."),
+                ("ending.Prosperous", "나쁘지 않은 곳이거든. 여기서 오래 머물러 보려나."),
+                ("ending.Scarred", "흠집투성이지만, 이 창가는 아직 따뜻하거든."));
+            EditorUtility.SetDirty(cat);
+
             var ark = LoadOrCreate<ArkShipConfig>(ArkPath);
-            ark.EditorSet(rabbit, new List<SpeciesData> { rabbit, bear, fox },
+            ark.EditorSet(rabbit, new List<SpeciesData> { rabbit, bear, fox, penguin, dog, cat },
                 new List<AxisShift> { new AxisShift(CoreAxis.Care, CorePole.Second, ShiftSize.Medium), new AxisShift(CoreAxis.Scope, CorePole.Second, ShiftSize.Small) },
                 new List<AxisShift> { new AxisShift(CoreAxis.Care, CorePole.First, ShiftSize.Small) },
                 new List<AxisShift> { new AxisShift(CoreAxis.Care, CorePole.First, ShiftSize.Medium), new AxisShift(CoreAxis.Scope, CorePole.First, ShiftSize.Small) });
@@ -691,7 +817,7 @@ namespace SpaceStation.Editor
             var climax = so.FindProperty("_climax");
             climax.FindPropertyRelative("_kind").enumValueIndex = (int)ChapterClimaxKind.GreatMigration;
             climax.FindPropertyRelative("_title").stringValue = "대이주";
-            climax.FindPropertyRelative("_description").stringValue = "섞인 무리를 태운 이민선 3척이 잇달아 옵니다 · 척당 5~7명 · 빈 집과 생명 유지를 미리 넉넉히";
+            climax.FindPropertyRelative("_description").stringValue = "섞인 무리를 태운 이민선 3척이 잇달아 옵니다 · 척당 5~7명, 여객 포트마다 +2 · 빈 집과 생명 유지를 미리 넉넉히";
             climax.FindPropertyRelative("_warningSeconds").floatValue = 180f;
             climax.FindPropertyRelative("_migrationShips").intValue = 3;
             climax.FindPropertyRelative("_migrationFirstLead").floatValue = 20f;
@@ -751,7 +877,7 @@ namespace SpaceStation.Editor
             Clear(make);
             make.FindPropertyRelative("_kind").enumValueIndex = (int)ChapterGoalKind.Synthesize;
             make.FindPropertyRelative("_count").intValue = 1;
-            FlagGoal(goals.GetArrayElementAtIndex(2), SpaceStation.Simulation.ArkShipSystem.MetFlag("fox"), "여우 무리 맞이하기 (모두 받기 · 빈 집만큼 · 거부 무엇이든)", false);
+            FlagGoal(goals.GetArrayElementAtIndex(2), SpaceStation.Simulation.ArkShipSystem.MetFlag("fox"), "여우 무리 맞이하기 (답은 무엇이든)", false);
             var kinds = goals.GetArrayElementAtIndex(3);
             Clear(kinds);
             kinds.FindPropertyRelative("_kind").enumValueIndex = (int)ChapterGoalKind.EvolvedKinds;
@@ -771,7 +897,7 @@ namespace SpaceStation.Editor
             var climax = so.FindProperty("_climax");
             climax.FindPropertyRelative("_kind").enumValueIndex = (int)ChapterClimaxKind.DebrisBand;
             climax.FindPropertyRelative("_title").stringValue = "파편 띠";
-            climax.FindPropertyRelative("_description").stringValue = "부서진 위성의 파편 띠가 6분 동안 정거장을 감쌉니다 · 그동안 새 칸에는 지을 수 없고, 이민선 4척이 잇달아 옵니다 (척당 5~7명) · 합성으로 칸을 아껴 빈 집을 미리";
+            climax.FindPropertyRelative("_description").stringValue = "부서진 위성의 파편 띠가 6분 동안 정거장을 감쌉니다 · 그동안 새 칸에는 지을 수 없고, 이민선 4척이 잇달아 옵니다 (척당 5~7명, 여객 포트마다 +2) · 합성으로 칸을 아껴 빈 집을 미리";
             climax.FindPropertyRelative("_warningSeconds").floatValue = 180f;
             climax.FindPropertyRelative("_bandSeconds").floatValue = 360f;
             climax.FindPropertyRelative("_migrationShips").intValue = 4;
@@ -780,10 +906,10 @@ namespace SpaceStation.Editor
             climax.FindPropertyRelative("_migrationSizeMin").intValue = 5;
             climax.FindPropertyRelative("_migrationSizeMax").intValue = 7;
             climax.FindPropertyRelative("_cleanMinAccepted").floatValue = 0.6f;
-            climax.FindPropertyRelative("_cleanMaxDeparted").intValue = 0;
+            climax.FindPropertyRelative("_cleanMaxDeparted").intValue = 3; // 14-3 보완: 200명 넘는 정거장에서 3명 이탈이 최악이던 것을 5장 방식에 맞춤
             climax.FindPropertyRelative("_cleanMaxShortageSeconds").floatValue = 0f;
             climax.FindPropertyRelative("_hurtMinAccepted").floatValue = 0.3f;
-            climax.FindPropertyRelative("_hurtMaxDeparted").intValue = 3;
+            climax.FindPropertyRelative("_hurtMaxDeparted").intValue = 15;
             climax.FindPropertyRelative("_hurtMaxShortageSeconds").floatValue = 60f;
             climax.FindPropertyRelative("_cleanLabel").stringValue = "넉넉한 수용";
             climax.FindPropertyRelative("_hurtLabel").stringValue = "빠듯한 수용";
@@ -800,6 +926,359 @@ namespace SpaceStation.Editor
             // 14-1d 장 전환 연출의 옛 녹음 (확인용 초안)
             Transmission(chapter, "기록 23. 고쳐 쓰고 또 고쳐 썼다. 처음 설계도와 닮은 곳은 이제 거의 없다. 그래도 우리는 이것을 방주라 부른다.");
             EditorUtility.SetDirty(chapter);
+        }
+
+        /// <summary>
+        /// 14-2c 5장 '타오르는 바람' (사용자 결정 2026-11-01): 규칙 = 칸 단위 열 + 방사선 + 합성 2단계(차폐벽 몫, 장이 연 레시피만) · 레시피 7종 · 환경 안내 ·
+        /// 목표 = 필수 3(국가급 · 펭귄 맞이하기 · 방열판) + 선택 2(방사선 차폐실 = 금속 +150 · 힘든 주민 0명으로 1분 = 기록 조각 +1, 14-3 보완) · 방열판 · 차폐실을 5장에서 엶.
+        /// </summary>
+        private static void ChapterFive(ChapterData chapter)
+        {
+            var guide = EnvironmentGuide(); // SerializedObject 전에 — 에셋을 만들 수 있음
+            var so = new SerializedObject(chapter);
+            so.FindProperty("_subtitle").stringValue = "타오르는 바람"; // 이 이름으로 정함 (사용자 결정 2026-11-02)
+            so.FindProperty("_rules").intValue = (int)(StationRule.Heat | StationRule.Radiation | StationRule.SynthesisStage2);
+            so.FindProperty("_guide").objectReferenceValue = guide;
+            var recipes = so.FindProperty("_recipes");
+            var names = new[] { "RC_FusionStation", "RC_HydrogenPlant", "RC_ArmorWall", "RC_GravityHabitat", "RC_EmergencyCenter", "RC_MaintenanceWorks", "RC_RadiationWall" };
+            recipes.arraySize = names.Length;
+            for (int i = 0; i < names.Length; i++)
+                recipes.GetArrayElementAtIndex(i).objectReferenceValue = R(names[i]);
+
+            var goals = so.FindProperty("_goals");
+            goals.arraySize = 5;
+            var grade = goals.GetArrayElementAtIndex(0);
+            Clear(grade);
+            grade.FindPropertyRelative("_kind").enumValueIndex = (int)ChapterGoalKind.ReachGrade;
+            grade.FindPropertyRelative("_grade").intValue = 5;
+            FlagGoal(goals.GetArrayElementAtIndex(1), SpaceStation.Simulation.ArkShipSystem.MetFlag("penguin"), "펭귄 무리 맞이하기 (답은 무엇이든)", false);
+            var radiator = goals.GetArrayElementAtIndex(2);
+            ModuleGoal(radiator, M("MD_Radiator"), "방열판 하나 짓기");
+            radiator.FindPropertyRelative("_optional").boolValue = false;
+            var shelter = goals.GetArrayElementAtIndex(3);
+            ModuleGoal(shelter, M("MD_RadiationShelter"), "방사선 차폐실 짓기");
+            var reward = shelter.FindPropertyRelative("_rewardResources");
+            reward.arraySize = 1;
+            reward.GetArrayElementAtIndex(0).FindPropertyRelative("Type").enumValueIndex = (int)ResourceType.Metal;
+            reward.GetArrayElementAtIndex(0).FindPropertyRelative("Amount").floatValue = 150f;
+            var calm = goals.GetArrayElementAtIndex(4);
+            FlagGoal(calm, SpaceStation.Simulation.ChapterSystem.ScopedFlag(SpaceStation.Simulation.HomeComfortSystem.CalmFlag, 5), "힘든 주민 0명으로 1분 버티기", true);
+            calm.FindPropertyRelative("_rewardFragments").intValue = 1; // 14-3 보완 (사용자 결정 2026-11-02): 4장이 깔끔이 아니면 5장에 할 연구가 없어 연구 포인트는 쓸 곳이 없었음
+
+            // 14-2d 위기 '항성 폭풍' (사용자 결정 2026-11-01): 예고 3분 → 6분 · 바깥 칸 방사선 ×3 · 발열 ×1.5 · 방열판 ×0.5 · 힘든 주민이 30초마다 떠남 (1 + 힘든 ÷ 50) ·
+            // 판정 = 떠난 주민 · 과열 파손 · 바닥 (깔끔 3명 · 0개 · 0초 / 빠듯 30명 · 5개 · 60초, 측정 뒤 사용자 결정 11-01 BALANCE 서사판 4번) · 결과 이름 = 무사한 안쪽 / 그을린 바깥 / 타 버린 자리
+            // 2026-12-05 사용자 결정 (BALANCE 서사판 9번 — 5장이 벽, 넷 다): 예고 3 → 5분 · 발열 ×1.5 → ×1.3 · 방열판 ×0.5 → ×0.7 · 떠나는 간격 30 → 45초 · 빠듯 떠난 주민 30 → 45명
+            var climax = so.FindProperty("_climax");
+            climax.FindPropertyRelative("_kind").enumValueIndex = (int)ChapterClimaxKind.StellarStorm;
+            climax.FindPropertyRelative("_title").stringValue = "항성 폭풍";
+            climax.FindPropertyRelative("_description").stringValue = StormDescription;
+            climax.FindPropertyRelative("_warningSeconds").floatValue = 300f;
+            climax.FindPropertyRelative("_stormSeconds").floatValue = 360f;
+            climax.FindPropertyRelative("_stormSpaceMultiplier").floatValue = 3f;
+            climax.FindPropertyRelative("_stormHeatOutput").floatValue = 1.3f;
+            climax.FindPropertyRelative("_stormHeatRemoval").floatValue = 0.7f;
+            climax.FindPropertyRelative("_stormLeaveInterval").floatValue = 45f;
+            climax.FindPropertyRelative("_stormLeavePer").intValue = 50;
+            climax.FindPropertyRelative("_cleanMaxDeparted").intValue = 3;
+            climax.FindPropertyRelative("_cleanMaxDamaged").intValue = 0;
+            climax.FindPropertyRelative("_cleanMaxShortageSeconds").floatValue = 0f;
+            climax.FindPropertyRelative("_hurtMaxDeparted").intValue = 45;
+            climax.FindPropertyRelative("_hurtMaxDamaged").intValue = 5;
+            climax.FindPropertyRelative("_hurtMaxShortageSeconds").floatValue = 60f;
+            climax.FindPropertyRelative("_cleanLabel").stringValue = "무사한 안쪽";
+            climax.FindPropertyRelative("_hurtLabel").stringValue = "그을린 바깥";
+            climax.FindPropertyRelative("_lostLabel").stringValue = "타 버린 자리";
+
+            // 방향 (사용자 결정 2026-11-01, 축 점검 — 자율이 가장 부족 · 다음이 보존): 자리는 무리가 고른다 = 자율 크게 / 자리는 코어가 정한다 = 통제 보통 + 보존 작게
+            var choices = so.FindProperty("_choices");
+            choices.arraySize = 2;
+            SetChoice(choices.GetArrayElementAtIndex(0), "choose", "자리는 무리가 고른다", "어디가 뜨거운지만 알려 주고, 어디에 살지는 각 무리가 정하게 둔다");
+            SetChoice(choices.GetArrayElementAtIndex(1), "assign", "자리는 코어가 정한다", "누가 얼마나 견디는지 재어 두고, 코어가 자리를 나눈다");
+            so.ApplyModifiedPropertiesWithoutUndo();
+            Shifts(chapter, 0, (CoreAxis.Control, CorePole.Second, ShiftSize.Large));
+            Shifts(chapter, 1, (CoreAxis.Control, CorePole.First, ShiftSize.Medium), (CoreAxis.Scope, CorePole.First, ShiftSize.Small));
+            // 장 전환 연출의 옛 녹음 (확인용 초안)
+            Transmission(chapter, "기록 27. 차폐 계산은 끝났다. 바깥 칸에 누가 살지는 끝내 정하지 못했다. 그 일은 코어에게 넘긴다.");
+            AddUnlocks(chapter, M("MD_Radiator"), M("MD_RadiationShelter"));
+            EditorUtility.SetDirty(chapter);
+        }
+
+        /// <summary>
+        /// 14-4 6장 '갈라진 목소리' (사용자 결정 2026-11-02): 사회 사건 · 새 요구 치안(대륙급 도달 때) · 정책 3칸 + 남은 4종 · 레시피 6종 · 강아지 ·
+        /// 목표 = 필수 3(대륙급 · 강아지 맞이하기 · 보안청) + 선택 2(긴장도 잔잔함으로 1분 = 기록 조각 +1 · 치안 80% = 금속 +150) · 위기 '물음의 시간'.
+        /// </summary>
+        private static void ChapterSix(ChapterData chapter)
+        {
+            var so = new SerializedObject(chapter);
+            so.FindProperty("_subtitle").stringValue = "갈라진 목소리";
+            SetNeeds(so.FindProperty("_gradeUpNeeds"), new List<ResidentNeed> { ResidentNeed.Security });
+
+            so.FindProperty("_policySlots").intValue = 3;
+            so.FindProperty("_gradeUpPolicySlots").intValue = 0;
+            so.FindProperty("_policyApplyDelay").floatValue = 30f;
+            so.FindProperty("_policySwapCooldown").floatValue = 180f;
+            // 14-4g 주민 추방 (REVIEW_1115 5번, 사용자 결정 2026-11-24): 6장부터 열림 + 주민 관리 정책 4종
+            so.FindProperty("_rules").intValue = (int)StationRule.Exile;
+            var policyNames = new[] { "PO_Surveillance", "PO_EmergencyDrill", "PO_MandatoryUpkeep", "PO_ResearchFirst", "PO_ExileDecree", "PO_Amnesty", "PO_ResettlementAid", "PO_ReturnPermit" };
+            var policies = so.FindProperty("_policies");
+            policies.arraySize = policyNames.Length;
+            for (int i = 0; i < policyNames.Length; i++)
+                policies.GetArrayElementAtIndex(i).objectReferenceValue = AssetDatabase.LoadAssetAtPath<PolicyData>(PolicyFolder + policyNames[i] + ".asset");
+
+            var names = new[] { "RC_SecurityBureau", "RC_SecurityHQ", "RC_Arcology", "RC_Biodome", "RC_VerticalFarm", "RC_MaterialReclaimer" };
+            var recipes = so.FindProperty("_recipes");
+            recipes.arraySize = names.Length;
+            for (int i = 0; i < names.Length; i++)
+                recipes.GetArrayElementAtIndex(i).objectReferenceValue = R(names[i]);
+
+            var goals = so.FindProperty("_goals");
+            goals.arraySize = 5;
+            var grade = goals.GetArrayElementAtIndex(0);
+            Clear(grade);
+            grade.FindPropertyRelative("_kind").enumValueIndex = (int)ChapterGoalKind.ReachGrade;
+            grade.FindPropertyRelative("_grade").intValue = 6;
+            FlagGoal(goals.GetArrayElementAtIndex(1), SpaceStation.Simulation.ArkShipSystem.MetFlag("dog"), "강아지 무리 맞이하기 (답은 무엇이든)", false);
+            var bureau = goals.GetArrayElementAtIndex(2);
+            ModuleGoal(bureau, M("Evolved/MD_Evo_SecurityBureau"), "보안청 만들기 (대륙급부터 치안 요구)");
+            bureau.FindPropertyRelative("_optional").boolValue = false;
+            var calm = goals.GetArrayElementAtIndex(3);
+            FlagGoal(calm, SpaceStation.Simulation.ChapterSystem.ScopedFlag(SpaceStation.Simulation.TensionSystem.CalmGoalFlag, 6), "긴장도 '잔잔함'으로 1분 버티기", true);
+            calm.FindPropertyRelative("_rewardFragments").intValue = 1;
+            var security = goals.GetArrayElementAtIndex(4);
+            FlagGoal(security, SpaceStation.Simulation.ChapterSystem.ScopedFlag(SpaceStation.Simulation.TensionSystem.SecurityFlag, 6), "치안을 주민 80%까지 채우기", true);
+            var reward = security.FindPropertyRelative("_rewardResources");
+            reward.arraySize = 1;
+            reward.GetArrayElementAtIndex(0).FindPropertyRelative("Type").enumValueIndex = (int)ResourceType.Metal;
+            reward.GetArrayElementAtIndex(0).FindPropertyRelative("Amount").floatValue = 150f;
+
+            var climax = so.FindProperty("_climax");
+            climax.FindPropertyRelative("_kind").enumValueIndex = (int)ChapterClimaxKind.Inquiry;
+            climax.FindPropertyRelative("_title").stringValue = "물음의 시간";
+            climax.FindPropertyRelative("_description").stringValue = "여러 무리가 코어에게 물으러 옵니다 · 6분 동안 청원 4건이 앞서 내린 결정을 근거로 묻고, 답마다 대가가 다릅니다 · 긴장도가 '팽팽함' 이상이면 주민이 떠납니다 · 긴장도를 미리 낮춰 두세요";
+            climax.FindPropertyRelative("_warningSeconds").floatValue = 180f;
+            climax.FindPropertyRelative("_inquirySeconds").floatValue = 360f;
+            climax.FindPropertyRelative("_inquiryPetitions").intValue = 4;
+            climax.FindPropertyRelative("_inquiryFirstLead").floatValue = 30f;
+            climax.FindPropertyRelative("_inquiryInterval").floatValue = 90f;
+            climax.FindPropertyRelative("_inquiryLeaveInterval").floatValue = 30f;
+            climax.FindPropertyRelative("_inquiryLeaveTense").intValue = 1;
+            climax.FindPropertyRelative("_inquiryLeaveCritical").intValue = 3;
+            climax.FindPropertyRelative("_cleanMaxDeparted").intValue = 3;
+            climax.FindPropertyRelative("_cleanMaxTension").floatValue = 50f;
+            climax.FindPropertyRelative("_cleanMaxShortageSeconds").floatValue = 0f;
+            climax.FindPropertyRelative("_hurtMaxDeparted").intValue = 30;
+            climax.FindPropertyRelative("_hurtMaxTension").floatValue = 75f;
+            climax.FindPropertyRelative("_hurtMaxShortageSeconds").floatValue = 60f;
+            climax.FindPropertyRelative("_cleanLabel").stringValue = "이어진 믿음";
+            climax.FindPropertyRelative("_hurtLabel").stringValue = "금 간 믿음";
+            climax.FindPropertyRelative("_lostLabel").stringValue = "등 돌린 무리";
+
+            // 방향 (사용자 결정 2026-11-02, 축 점검 — 효율이 가장 적음): 숫자로 답한다 = 효율 크게 / 사정부터 듣는다 = 연민 보통 + 보존 작게
+            var choices = so.FindProperty("_choices");
+            choices.arraySize = 2;
+            SetChoice(choices.GetArrayElementAtIndex(0), "numbers", "숫자로 답한다", "왜 그렇게 정했는지 계산을 그대로 내보인다");
+            SetChoice(choices.GetArrayElementAtIndex(1), "listen", "사정부터 듣는다", "계산을 덮어 두고 남은 이들의 사정부터 듣는다");
+            so.ApplyModifiedPropertiesWithoutUndo();
+            Shifts(chapter, 0, (CoreAxis.Care, CorePole.First, ShiftSize.Large));
+            Shifts(chapter, 1, (CoreAxis.Care, CorePole.Second, ShiftSize.Medium), (CoreAxis.Scope, CorePole.First, ShiftSize.Small));
+            // 장 전환 연출의 옛 녹음 (확인용 초안)
+            Transmission(chapter, "기록 31. 방주를 띄우기 전에 우리도 모여 물었다. 누가 타고 누가 남는가. 아무도 대답하지 못했다. 그래서 코어를 만들었다.");
+            AddUnlocks(chapter, M("MD_Administration"));
+            EditorUtility.SetDirty(chapter);
+        }
+
+        /// <summary>
+        /// 14-5a 7장 '마지막 항로' (사용자 결정 2026-11-30): 방문 세력 + 함대 습격을 함께 엶 (준비 동안 평판이 낮은 세력이 정찰 → 함대로 옴) ·
+        /// 합성 3단계 · 방어 계통 진화 모듈 6종 (포수석 넷 모두) · 통신 중계소 · 고양이 첫 배.
+        /// 목표 = 필수 지구급 · 고양이 · 방어 포대 + 선택 '우호' 세력 (금속 +150) · 습격 함대 막아 내기 (기록 조각 +1).
+        /// 방향 = 보존 ↔ 확장 (축 점검 2026-11-30 — 1~6장 합 보존 20 · 확장 20 · 자율 25가 가장 적음).
+        /// 위기 '대함대' (14-5b, <see cref="ChapterClimaxKind.Armada"/>) = 평판 가장 낮은 세력의 기함 단계 · 세부 전투는 캠페인 함대 설정 (14-5c).
+        /// </summary>
+        private static void ChapterSeven(ChapterData chapter)
+        {
+            var so = new SerializedObject(chapter);
+            so.FindProperty("_subtitle").stringValue = "마지막 항로";
+            so.FindProperty("_rules").intValue = (int)(StationRule.Contact | StationRule.FleetRaid | StationRule.SynthesisStage3);
+
+            var names = new[] { "RC_DefenseBattery", "RC_Fortress", "RC_ShieldDome", "RC_OrbitalDefense", "RC_DroneDepot", "RC_DeepSpaceComm" };
+            var recipes = so.FindProperty("_recipes");
+            recipes.arraySize = names.Length;
+            for (int i = 0; i < names.Length; i++)
+                recipes.GetArrayElementAtIndex(i).objectReferenceValue = R(names[i]);
+
+            var goals = so.FindProperty("_goals");
+            goals.arraySize = 5;
+            var grade = goals.GetArrayElementAtIndex(0);
+            Clear(grade);
+            grade.FindPropertyRelative("_kind").enumValueIndex = (int)ChapterGoalKind.ReachGrade;
+            grade.FindPropertyRelative("_grade").intValue = 7;
+            FlagGoal(goals.GetArrayElementAtIndex(1), SpaceStation.Simulation.ArkShipSystem.MetFlag("cat"), "고양이 무리 맞이하기 (답은 무엇이든)", false);
+            var battery = goals.GetArrayElementAtIndex(2);
+            ModuleGoal(battery, M("Evolved/MD_Evo_DefenseBattery"), "방어 포대 만들기 (합성)");
+            battery.FindPropertyRelative("_optional").boolValue = false;
+            var friendly = goals.GetArrayElementAtIndex(3);
+            FlagGoal(friendly, SpaceStation.Simulation.ChapterSystem.ScopedFlag(SpaceStation.Simulation.ChapterRaid.FriendlyFlag, 7), "방문 세력 하나와 '우호' 쌓기", true);
+            var reward = friendly.FindPropertyRelative("_rewardResources");
+            reward.arraySize = 1;
+            reward.GetArrayElementAtIndex(0).FindPropertyRelative("Type").enumValueIndex = (int)ResourceType.Metal;
+            reward.GetArrayElementAtIndex(0).FindPropertyRelative("Amount").floatValue = 150f;
+            var held = goals.GetArrayElementAtIndex(4);
+            FlagGoal(held, SpaceStation.Simulation.ChapterSystem.ScopedFlag(SpaceStation.Simulation.ChapterRaid.FleetHeldFlag, 7), "습격 함대를 한 번 막아 내기", true);
+            held.FindPropertyRelative("_rewardFragments").intValue = 1;
+
+            // 14-5b 위기 '대함대' (사용자 결정 2026-11-30): 평판 가장 낮은 세력의 기함 단계 · 판정 = 기함 결과 + 주민 (깔끔 = 꺾음 + 떠난 주민 10명 이하 가안 · 잃음 = 주민 0명)
+            var climax = so.FindProperty("_climax");
+            climax.FindPropertyRelative("_kind").enumValueIndex = (int)ChapterClimaxKind.Armada;
+            climax.FindPropertyRelative("_title").stringValue = "대함대";
+            climax.FindPropertyRelative("_description").stringValue = "평판이 가장 낮은 세력이 기함을 앞세워 몰려옵니다 · 주포 · 방패 발생기 · 격납고 · 엔진 · 함교를 하나씩 꺾으세요 · 시간 안에 못 꺾으면 큰 포격을 남기고 물러갑니다 · 떠나는 주민이 많으면 상처가 남습니다 · 포수석에서 직접 쏠 수 있습니다";
+            climax.FindPropertyRelative("_warningSeconds").floatValue = 180f;
+            climax.FindPropertyRelative("_settleSeconds").floatValue = 60f;
+            climax.FindPropertyRelative("_cleanMaxDeparted").intValue = 10;
+            climax.FindPropertyRelative("_cleanLabel").stringValue = "지켜 낸 항로";
+            climax.FindPropertyRelative("_hurtLabel").stringValue = "긁힌 항로";
+            climax.FindPropertyRelative("_lostLabel").stringValue = "홀로 남은 코어";
+
+            // 방향 (보존 ↔ 확장): 지킨다 = 보존 크게 / 넓힌다 = 확장 크게 + 자율 작게
+            var choices = so.FindProperty("_choices");
+            choices.arraySize = 2;
+            SetChoice(choices.GetArrayElementAtIndex(0), "guard", "문을 닫고 지금을 지킨다", "남은 이들과 지금의 방주를 지키는 데 모든 것을 쓴다");
+            SetChoice(choices.GetArrayElementAtIndex(1), "reach", "손을 내밀어 더 넓힌다", "세력들과 손을 잡고, 갈 길은 주민들이 정하게 둔다");
+            so.ApplyModifiedPropertiesWithoutUndo();
+            Shifts(chapter, 0, (CoreAxis.Scope, CorePole.First, ShiftSize.Large));
+            Shifts(chapter, 1, (CoreAxis.Scope, CorePole.Second, ShiftSize.Large), (CoreAxis.Control, CorePole.Second, ShiftSize.Small));
+            // 장 전환 연출의 옛 녹음 (확인용 초안 — 14-5d 검수, TONE_REVIEW_7)
+            Transmission(chapter, "기록 35. 바깥에도 배들이 있을 거라고 다들 짐작했다. 그들이 우리를 반길지는 아무도 몰랐다. 그래서 방주에 포대를 실었다.");
+            AddUnlocks(chapter, M("MD_CommRelay"));
+            EditorUtility.SetDirty(chapter);
+        }
+
+        private const string SocialEventsPath = "Assets/_Project/Data/Chapters/SocialEvents.asset";
+
+        /// <summary>
+        /// 14-4 사회 사건 (사용자 결정 2026-11-02): 다툼 → 열병 → 떠남, '곧 터질 듯'이면 소란 + 위기 청원. 답마다 축을 작게 움직이고 연민 · 효율 · 보존 쪽을 하나씩 둠
+        /// (축 점검: 효율 · 보존이 가장 적음). 효율 쪽 답은 '곧 터질 듯'이면 고를 수 없음. 문구 = 안내 합니다체 · 코어 기록 반말 · 청원은 종족 말투 (확인용 초안).
+        /// </summary>
+        private static void SocialEvents()
+        {
+            AxisShift Lean(CoreAxis axis, CorePole pole) => new AxisShift(axis, pole, ShiftSize.Small);
+            var care = Lean(CoreAxis.Care, CorePole.Second);
+            var efficient = Lean(CoreAxis.Care, CorePole.First);
+            var preserve = Lean(CoreAxis.Scope, CorePole.First);
+            var metal = ResourceType.Metal;
+            var noTrust = "지금은 아무도 이 말을 듣지 않습니다";
+
+            var events = new List<SocialEvent>
+            {
+                new SocialEvent("quarrel", 6, "무리 간 다툼", "{a} 무리와 {b} 무리가 복도 자리를 두고 다툽니다. 서로 먼저 왔다고 합니다.", 300f, SocialEventSubject.BiggestTwo,
+                    new SocialAnswer("자리를 나눠 준다", "복도를 넓혀 양쪽에 내줍니다", -6f, "{a} 무리와 {b} 무리에게 자리를 나눠 줬다. 금속은 줄었다.", care).WithCost(new ResourceAmount(metal, 120f)),
+                    new SocialAnswer("수가 많은 쪽 손을 든다", "빠르지만 다른 쪽이 서운해합니다", 4f, "수가 많은 {a} 쪽 손을 들었다. 계산은 맞다.", efficient).WithSatisfaction(-3f).LockedFrom(3, noTrust),
+                    new SocialAnswer("지금 자리를 그대로 둔다", "아무것도 바꾸지 않습니다", 2f, "자리는 그대로 뒀다. 다툼도 그대로다.", preserve)),
+                new SocialEvent("fever", 6, "열병", "복도를 따라 열병이 돕니다. 아픈 주민 {n}명 · 의료가 모자랄수록 많아집니다.", 660f, SocialEventSubject.Sick,
+                    new SocialAnswer("모두 돌본다", "식량과 물을 더 씁니다", -4f, "아픈 이 {n}명을 모두 돌보기로 했다.", care).WithCost(new ResourceAmount(ResourceType.Food, 80f), new ResourceAmount(ResourceType.Water, 80f)),
+                    new SocialAnswer("아픈 칸을 막는다", "2분 동안 생산이 10% 줄어듭니다", 2f, "아픈 칸을 막았다. 더 옮지는 않겠지.", efficient)
+                        .WithTemporary("열병 격리", 120f, new PolicyModifier { Stat = PolicyStat.Production, Value = 0.9f }).LockedFrom(3, noTrust),
+                    new SocialAnswer("하던 일을 계속한다", "일부가 떠납니다", 5f, "하던 일을 계속했다. 몇은 떠났다.", preserve).WithLeave(0, 0.3f)),
+                new SocialEvent("leaving", 6, "자리를 떠나는 무리", "{a} 무리 {n}명이 배 한 척을 내어 달라고 합니다. 여기서는 더 못 살겠다고 합니다.", 1020f, SocialEventSubject.MostDiscontent,
+                    new SocialAnswer("사정을 듣고 붙잡는다", "모자란 것을 채워 주기로 합니다", -6f, "{a} 무리의 사정을 들었다. 남겠다고 했다.", care).WithCost(new ResourceAmount(metal, 200f)),
+                    new SocialAnswer("필요한 손만 남긴다", "절반이 떠납니다", 4f, "손이 필요한 이들만 남겼다. 나머지는 떠났다.", efficient).WithLeave(0, 0.5f).LockedFrom(3, noTrust),
+                    new SocialAnswer("배를 내주고 문을 닫는다", "모두 떠나지만 말썽은 줄어듭니다", -2f, "배를 내줬다. 남은 이들을 지키는 쪽을 골랐다.", preserve).WithLeave(0, 1f)),
+            };
+            var riot = new SocialEvent("riot", 6, "복도의 소란", "쌓인 불만이 터졌습니다. 주민들이 복도에 모여 코어의 답을 기다립니다.", 0f, SocialEventSubject.None,
+                new SocialAnswer("달랜다", "식량을 풀어 모두를 먹입니다", -10f, "먹을 것을 풀었다. 소란이 가라앉았다.", care).WithCost(new ResourceAmount(ResourceType.Food, 120f)),
+                new SocialAnswer("일을 먼저 돌린다", "1분 동안 생산이 15% 줄어듭니다", 3f, "일부터 돌리라고 했다. 불만은 그대로 남았다.", efficient)
+                    .WithTemporary("복도의 소란", 60f, new PolicyModifier { Stat = PolicyStat.Production, Value = 0.85f }),
+                new SocialAnswer("자리로 돌려보낸다", "만족도가 떨어집니다", -4f, "각자 자리로 돌려보냈다. 조용해졌다.", preserve).WithSatisfaction(-5f));
+            var petitions = new List<SocialPetition>
+            {
+                new SocialPetition("refused", "rabbit", PetitionCause.RefusedShips, "돌려보낸 배에 {n}명이 타고 있었대요. 그 배들은 어디로 갔나요?"),
+                new SocialPetition("exiled", "rabbit", PetitionCause.Exiled, "{name} 씨가 내보내졌대요. 다음은 누구 차례인가요?"), // 14-4g
+                new SocialPetition("exiled2", "bear", PetitionCause.Exiled, "{name}, 왜 내보냈나. 우리도 내보낼 건가."),
+                new SocialPetition("control", "bear", PetitionCause.ControlPolicy, "명령이 늘었다. 우리한테 묻지도 않았다. 왜 코어가 정하나."),
+                new SocialPetition("departed", "penguin", PetitionCause.Departed, "우리 곁을 떠난 이가 {n}명이지요. 다음은 누구인지, 우리는 알고 싶습니다."),
+                new SocialPetition("overwrote", "fox", PetitionCause.OverwroteRecord, "기록을 덮어썼다며? 뭘 지웠는지 말해 줄 수 있지?"),
+                new SocialPetition("earth", "rabbit", PetitionCause.ForgotEarth, "지구 불빛이 또 꺼졌어요. 코어는 이제 저쪽을 안 보나요?"),
+                new SocialPetition("lost", "bear", PetitionCause.LostOutcome, "지난번에 많이 잃었다. 다음엔 안 잃는다고 말할 수 있나."),
+                new SocialPetition("seat", "fox", PetitionCause.Always, "우리 자리는 누가 정한 거야? 계산이 있으면 보여 줘 봐!"),
+                new SocialPetition("road", "penguin", PetitionCause.Always, "우리는 묻기만 합니다. 이 길이 어디로 가는지요."),
+                new SocialPetition("who", "bear", PetitionCause.Always, "누가 코어한테 정하라고 했나."),
+                new SocialPetition("trust", "dog", PetitionCause.Always, "저희는 코어를 믿습니다! 다만 다들 듣고 싶어 합니다!"),
+                new SocialPetition("listen", "rabbit", PetitionCause.Always, "저희 말도 들어 주실 건가요? 그것만 알고 싶어요."),
+            };
+            var answers = new List<SocialAnswer>
+            {
+                new SocialAnswer("들어준다", "자원을 내어 약속을 지킵니다", -8f, "청원을 들어줬다. 약속한 만큼 내줬다.", care).WithCost(new ResourceAmount(metal, 150f), new ResourceAmount(ResourceType.Food, 60f)),
+                new SocialAnswer("계산을 보여 준다", "왜 그렇게 정했는지 내보입니다", -3f, "계산을 그대로 보여 줬다.", efficient).LockedFrom(3, "지금은 아무도 숫자를 듣지 않습니다"),
+                new SocialAnswer("지킬 것부터 지킨다", "지금은 답을 미룹니다", 6f, "지킬 것부터 지키겠다고 했다. 몇은 떠났다.", preserve).WithLeave(2, 0f),
+            };
+            var config = LoadOrCreate<SocialEventConfig>(SocialEventsPath);
+            config.EditorSet(events, riot, petitions, answers);
+            // 14-4g 주민 추방 (사용자 결정 2026-11-24): 이유 없음 = 긴장도 6 · 통제 작게 + 효율 작게 / 문제 주민 = 긴장도 1 · 효율 작게
+            config.EditorSetExile(6f, 1f,
+                new List<AxisShift> { Lean(CoreAxis.Control, CorePole.First), efficient },
+                new List<AxisShift> { efficient },
+                "내보낸 이름을 적어 둔다. {name}.",
+                "{name}. 여기서는 맞지 않는다고 보고 내보냈다.",
+                "돌아온 이름이 있다. {name}.");
+            EditorUtility.SetDirty(config);
+            var society = LoadOrCreate<SocietyConfig>(SocietyPath);
+            var so = new SerializedObject(society);
+            so.FindProperty("_events").objectReferenceValue = config;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            // 14-4g (사용자 결정 2026-11-24, CONNECT_1121 P5): 추방이 통제 · 효율에만 쌓이지 않게 — 정책이 처음 발효될 때 한 번
+            society.EditorSetPolicyShifts(new List<PolicyAxisShift>
+            {
+                new PolicyAxisShift { Policy = AssetDatabase.LoadAssetAtPath<PolicyData>(PolicyFolder + "PO_Amnesty.asset"), Shifts = new List<AxisShift> { Lean(CoreAxis.Control, CorePole.Second) } },
+                new PolicyAxisShift { Policy = AssetDatabase.LoadAssetAtPath<PolicyData>(PolicyFolder + "PO_ResettlementAid.asset"), Shifts = new List<AxisShift> { care } },
+            });
+            EditorUtility.SetDirty(society);
+            NeighborResearch();
+        }
+
+        /// <summary>14-4 서사판 연계 연구 '이웃 모임' (아콜로지 → 긴장도 가라앉음 분당 +1, main M-127 값). 공통 설정 목록에 없으면 더함.</summary>
+        private static void NeighborResearch()
+        {
+            var lr = LoadOrCreate<LinkedResearchData>("Assets/_Project/Data/Research/LR_NeighborMeet.asset");
+            var level = new ResearchLevel { PowerDemand = 14f, Duration = 180f, Description = "아콜로지 층마다 모임을 열어 긴장도가 분당 1 더 가라앉음" };
+            level.StartCost.Add(new ResourceAmount(ResourceType.Oxygen, 80f));
+            level.StartCost.Add(new ResourceAmount(ResourceType.Water, 80f));
+            level.StartCost.Add(new ResourceAmount(ResourceType.Metal, 220f));
+            level.Modifiers.Add(new ResearchModifier { Stat = ResearchStat.TensionCalmBonus, Value = 1f });
+            lr.EditorSet("이웃 모임", ResearchCategory.Habitation, M("Evolved/MD_Evo_Arcology"), level);
+            EditorUtility.SetDirty(lr);
+            var config = AssetDatabase.LoadAssetAtPath<ResearchExpansionConfig>("Assets/_Project/Data/Research/ResearchExpansionConfig.asset");
+            if (config == null)
+                return;
+            var so = new SerializedObject(config);
+            var list = so.FindProperty("_linked");
+            for (int i = 0; i < list.arraySize; i++)
+                if (list.GetArrayElementAtIndex(i).objectReferenceValue == lr)
+                    return;
+            list.arraySize++;
+            list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = lr;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private const string EnvironmentGuidePath = "Assets/_Project/Data/Chapters/TUT_Environment.asset";
+
+        /// <summary>14-2c 5장 환경 안내 (4장 합성 안내와 같은 방식 — 건너뛸 수 있고 조작을 막지 않음): 지도 열기 → 방열판. 문장은 확인용 초안 (코어 줄 = 반말, 안내 = 합니다체).</summary>
+        private static TutorialData EnvironmentGuide()
+        {
+            var data = LoadOrCreate<TutorialData>(EnvironmentGuidePath);
+            data.SetSteps(new[]
+            {
+                new TutorialStep("열 · 방사선 지도",
+                    Body("별이 거칠어지고 있다. 어느 칸이 위험한지부터 본다.", "집의 열과 방사선이 높으면 주민이 힘들어합니다. 바깥 칸과 핵융합로 옆 집일수록 방사선이 높고, 종족마다 견디는 정도가 다릅니다."),
+                    TutorialGoal.OpenEnvironmentMap),
+                new TutorialStep("방열판",
+                    Body("열은 바깥으로 내보낸다.", "방열판은 맞닿은 모듈의 열을 줄입니다. 우주로 노출된 면이 있어야 동작합니다."),
+                    TutorialGoal.Build, TutorialHighlight.None, false, M("MD_Radiator")),
+            });
+            data.SetTexts("환경", "방열판 가동",
+                $"<color={CoreHex}>코어 · 바깥이 안쪽을 지킨다. 그럼 바깥에는 누가 사나.</color>\n힘든 주민은 덜 힘든 빈집으로 저절로 옮겨 갑니다 · 집의 방사선은 위 · 아래 · 옆 중 가장 얇은 쪽으로 정해집니다 · 장갑 격벽(2겹) · 차폐실로 낮춥니다",
+                transient: true, postTutorialGrace: 0f);
+            data.SetFree(true);
+            EditorUtility.SetDirty(data);
+            return data;
         }
 
         private static void SetChoice(SerializedProperty c, string id, string title, string description)
@@ -1230,8 +1709,9 @@ namespace SpaceStation.Editor
         /// 이름은 임시 "(가제) …"(실제 이름은 장마다 착수 때 D-14), 방향 선택 없음, 이민선은 이어서 (새 종족은 D-15).
         /// 지구 불빛 = 7장 끝에 완전히 꺼짐: 4장 36 → 30% · 5장 26 → 20% · 6장 16 → 10% · 7장 7 → 2%, 마지막 연출에서 0%.
         /// </summary>
-        private static List<ChapterData> LaterChapters(StationGradeConfig grades, SpeciesData fox)
+        private static List<ChapterData> LaterChapters(StationGradeConfig grades, SpeciesData fox, SpeciesData penguin, SpeciesData dog, SpeciesData cat)
         {
+            SocialEvents(); // 14-4 사회 사건 · 연계 연구 '이웃 모임'
             var specs = new (string subtitle, int population, int waves, int hits, float start, float end, float final)[]
             {
                 ("(가제) 합성", 110, 4, 3, 0.36f, 0.30f, -1f),
@@ -1252,10 +1732,19 @@ namespace SpaceStation.Editor
                 var ch = Chapter(number, grades, s.subtitle, "장 내용은 만드는 중",
                     optional: (ChapterGoalKind.Population, s.population, ResourceType.Metal, 0f, metalReward: 100f, research: 0, repairs: 0),
                     waves: s.waves, hits: s.hits, warning: 180f);
-                Ships(ch, true, number == 4 ? fox : null, 3f); // 14-1b 4장 첫 배 = 여우 (D-15 안: 5장 펭귄 · 6장 강아지는 그때)
+                Ships(ch, true, number == 4 ? fox : number == 5 ? penguin : number == 6 ? dog : cat, 3f); // 14-1b 4장 첫 배 = 여우 · 14-2b 5장 = 펭귄 · 14-4 6장 = 강아지 · 14-5a 7장 = 고양이
                 SetEarthLights(ch, s.start, s.end, 1800f, s.final);
                 if (number == 4)
+                {
                     ChapterFour(ch);
+                    CleanFragments(ch, 1); // 14-3 보완: 깔끔 보상 기록 조각 (3장과 같이)
+                }
+                if (number == 5)
+                    ChapterFive(ch);
+                if (number == 6)
+                    ChapterSix(ch);
+                if (number == 7)
+                    ChapterSeven(ch);
                 list.Add(ch);
             }
             return list;
@@ -1275,12 +1764,447 @@ namespace SpaceStation.Editor
             var chapters = new List<ChapterData> { config.Chapters[0], config.Chapters[1], config.Chapters[2] };
             var ch3 = chapters[2];
             SetEarthLights(ch3, ch3.EarthLightsStart, ch3.EarthLightsEnd, ch3.EarthDimSeconds); // 마지막 장이 아니게 됨
-            ArkShips(out _, out _, out var fox); // 14-1b 종족 (여우) · 주민 한마디
+            ArkShips(out _, out _, out var fox, out var penguin, out var dog, out var cat); // 14-1b 종족 (여우 · 펭귄 · 강아지 · 고양이) · 주민 한마디
             CoreLines(); // 14-1d 4장 코어 문장
-            chapters.AddRange(LaterChapters(grades, fox));
+            chapters.AddRange(LaterChapters(grades, fox, penguin, dog, cat));
             SetChapterList(config, chapters);
+            Ending(config);
             AssetDatabase.SaveAssets();
             Debug.Log($"[ChapterSetup] 장 {chapters.Count}개 (4장 좁아진 하늘 · 5~7장 그레이박스)");
+        }
+
+        /// <summary>
+        /// 14-6 엔딩 (사용자 결정 2026-11-30): 갈래 = 캠페인 전체 기록 (마지막 위기 '잃음' = 홀로 남은 코어 · 깔끔 4개 이상 = 번영 · 그 밖 = 상처, 4는 가안) ·
+        /// 마지막 송신 = 비어 있던 열두 번째 서명 칸 (기록 19 · 31의 '코어에게 맡긴다' · 구조 기록의 '서명란 열두 칸, 이름은 열한 개'를 맺음). 문장은 확인용 초안.
+        /// </summary>
+        private static void Ending(ChapterConfig config)
+        {
+            config.EditorSetEnding(4, "번영한 새 지구", "상처 입은 새 지구", "홀로 남은 코어",
+                "마지막 기록. 우리는 알고 있었다. 지구를 이렇게 만든 것이 우리라는 것을.\n" +
+                "그래서 방주에 우리 자리는 두지 않았다. 동물들과, 그들을 지킬 코어만 태웠다.\n" +
+                "설계도의 서명란은 열두 칸. 열한 칸에 우리 이름을 적었다.\n" +
+                "마지막 칸은 비워 둔다. 그 칸에 누가 이름을 적든, 이 방주의 선택은 결국 사람의 것이다.");
+            EditorUtility.SetDirty(config);
+        }
+
+        /// <summary>서사판 전용 모듈이라 장 데이터 곁에 (Data/Modules는 공통 기본 36종 · 진화 모듈 — 공통 시험이 그 폴더를 훑음).</summary>
+        private const string MemorialPath = Folder + "/MD_Memorial.asset";
+
+        /// <summary>
+        /// 14-7c 추모관 (사용자 결정 2026-11-30): 3장부터 짓는 1칸 생활 모듈 — 자원 효과 없음 (상징), 처음 지을 때 한 번 코어 기억 쪽 작게 (<see cref="MemorialConfig"/>),
+        /// 안에 떠난 주민 이름 벽 · 꺼지지 않는 등 (<c>Interior.MemorialRoom</c>). 값은 가안 (금속 60 · 전력 0.5). 외형 = 시안 C (기본 모듈 키트 · 색 굽기),
+        /// 내부 = 템플릿 '기억의 불 광장' (<see cref="MemorialInterior"/>).
+        /// </summary>
+        private static ModuleData Memorial()
+        {
+            var m = LoadOrCreate<ModuleData>(MemorialPath);
+            var so = new SerializedObject(m);
+            so.FindProperty("_displayName").stringValue = "추모관";
+            so.FindProperty("_category").enumValueIndex = (int)ModuleCategory.Life;
+            var cells = so.FindProperty("_cellOffsets");
+            cells.arraySize = 1;
+            cells.GetArrayElementAtIndex(0).vector3IntValue = Vector3Int.zero;
+            so.FindProperty("_removable").boolValue = true;
+            so.FindProperty("_countsTowardGrade").boolValue = true;
+            var cost = so.FindProperty("_buildCost");
+            cost.arraySize = 1;
+            cost.GetArrayElementAtIndex(0).FindPropertyRelative("Type").enumValueIndex = (int)ResourceType.Metal;
+            cost.GetArrayElementAtIndex(0).FindPropertyRelative("Amount").floatValue = 60f;
+            var use = so.FindProperty("_consumption");
+            use.arraySize = 1;
+            use.GetArrayElementAtIndex(0).FindPropertyRelative("Type").enumValueIndex = (int)ResourceType.Power;
+            use.GetArrayElementAtIndex(0).FindPropertyRelative("Amount").floatValue = 0.5f;
+            // 인접 태그 (기본 모듈은 하나 이상 — CONNECT A3): 정숙 (의료실 · 학교 · 연구소처럼 조용해야 하는 곳)
+            var tags = so.FindProperty("_adjacencyTags");
+            tags.arraySize = 1;
+            tags.GetArrayElementAtIndex(0).objectReferenceValue = AssetDatabase.LoadAssetAtPath<AdjacencyTag>("Assets/_Project/Data/Adjacency/Tags/AT_Quiet.asset");
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>14-7c 장 설정에 추모관 · 처음 지을 때 축 (기억 쪽 작게 — 축 점검 2026-11-30: 기억 55 · 망각 55 안팎).</summary>
+        private static void MemorialConfig(ChapterConfig config)
+        {
+            config.EditorSetMemorial(AssetDatabase.LoadAssetAtPath<ModuleData>(MemorialPath),
+                new List<AxisShift> { new AxisShift(CoreAxis.Memory, CorePole.First, ShiftSize.Small) });
+            EditorUtility.SetDirty(config);
+        }
+
+        /// <summary>5장 위기 '항성 폭풍' 설명 (2026-12-05 값 바꿈 — 방열판 ×0.7).</summary>
+        private const string StormDescription = "항성 폭풍이 6분 동안 정거장을 덮칩니다 · 바깥 칸 방사선이 3배로 오르고, 모듈은 더 뜨거워지며 방열판은 70%만 듣습니다 · 힘든 주민은 떠납니다 · 차폐실은 12명이 대피하고 맞닿은 집의 방사선도 낮춥니다 · 장갑 격벽(2겹)은 가장 얇은 쪽까지 막아야 듣고 방열판 자리를 차지합니다";
+
+        /// <summary>5장 위기 값만 따로 (BALANCE 서사판 9번, 사용자 결정 2026-12-05) — 4 ~ 7장을 다시 만들지 않고.</summary>
+        [MenuItem("SpaceStation/Chapters/Setup Storm Tuning (5장 폭풍 12-05)")]
+        public static void SetupStormTuning()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<ChapterData>($"{Folder}/CH_5.asset");
+            var climax = new SerializedObject(data).FindProperty("_climax");
+            var so = climax.serializedObject;
+            climax.FindPropertyRelative("_description").stringValue = StormDescription;
+            climax.FindPropertyRelative("_warningSeconds").floatValue = 300f;
+            climax.FindPropertyRelative("_stormHeatOutput").floatValue = 1.3f;
+            climax.FindPropertyRelative("_stormHeatRemoval").floatValue = 0.7f;
+            climax.FindPropertyRelative("_stormLeaveInterval").floatValue = 45f;
+            climax.FindPropertyRelative("_hurtMaxDeparted").intValue = 45;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(data);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Chapters] 5장 폭풍 값: 예고 300초 · 발열 1.3 · 방열판 0.7 · 떠나는 간격 45초 · 빠듯 45명");
+        }
+
+        // ---------------- D-21 코어가 배운다 (사용자 결정 2026-12-05 — 장마다 앞 장 위기에서 배운 편의) ----------------
+
+        /// <summary>D-21 장 시작 코어 혼잣말 (반말, 확인용 초안 — TONE_REVIEW_7 5절). 장 N = 앞 장 위기에서 배운 것.</summary>
+        private static readonly (string key, CorePole pole, CoreAxis axis, string text)[] LearnLines =
+        {
+            ("learn.2", CorePole.Neutral, CoreAxis.Care, "긴 밤에 전력을 고르게 낮췄더니 다 같이 어두웠어. 이제 무엇부터 끌지 정해 두자."),
+            ("learn.3", CorePole.Neutral, CoreAxis.Care, "파손이 한꺼번에 몰리니 손이 모자랐어. 이제 고칠 차례는 내가 세워 둘게."),
+            ("learn.4", CorePole.Neutral, CoreAxis.Care, "배가 몰려왔을 때 누가 왜 힘든지 몰랐어. 이제 명단에 불만의 까닭을 적어 둘게."),
+            ("learn.5", CorePole.Neutral, CoreAxis.Care, "띠가 감싼 동안 손이 닿지 않는 방이 많았어. 이제 바깥에서도 고칠 수 있어. 사고가 잦은 방도 먼저 알려 줄게."),
+            ("learn.6", CorePole.Neutral, CoreAxis.Care, "폭풍 속에서 연구소가 놀고 있었어. 이제 할 연구를 줄 세워 둘게. 정비 기준도 갈래마다 따로 정하자."),
+            ("learn.7", CorePole.Neutral, CoreAxis.Care, "물음이 끝나자 함대가 온다는 소식이야. 무엇부터 막을지 미리 정해 두자."),
+        };
+
+        private static ResearchModifier Fx(ResearchStat stat, float value) => new ResearchModifier { Stat = stat, Value = value };
+
+        /// <summary>D-21만 따로: 2 ~ 7장 데이터의 '배우는 것' + 코어 혼잣말 (learn.N만 바꿈 — 다른 문장은 그대로).</summary>
+        [MenuItem("SpaceStation/Chapters/Setup Core Learning (D-21 코어가 배운다)")]
+        public static void SetupCoreLearning() => Debug.Log("[Chapters] " + CoreLearning());
+
+        internal static string CoreLearning()
+        {
+            int n = 0;
+            n += Learn(2, new[] { ConvenienceFeature.PowerOrder }, new[] { Fx(ResearchStat.PowerPriorityAuto, 1f) },
+                "전력 끄는 차례 · 미리 끄기", "자원 창 전력 줄을 누르면 정할 수 있습니다");
+            n += Learn(3, new[] { ConvenienceFeature.RepairList }, new[] { Fx(ResearchStat.RepairPriorityRules, 1f) },
+                "파손 목록 · 수리 순서", "왼쪽 위 파손 칩을 누르면 목록과 순서가 보입니다");
+            n += Learn(4, new ConvenienceFeature[0], new[] { Fx(ResearchStat.ResidentComplaintCause, 1f) },
+                "주민 불만 원인 표시", "주민 명단에 불만의 까닭이 보입니다");
+            n += Learn(5, new[] { ConvenienceFeature.IncidentNotice }, new[] { Fx(ResearchStat.RemoteFieldRepair, 1f), Fx(ResearchStat.IncidentForecast, 1f) },
+                "원격 현장 수리 · 사고 예고", "파손 모듈 정보 창에서 바로 고칠 수 있고, 방 상태 화면에 다음 사고가 보입니다");
+            n += Learn(6, new[] { ConvenienceFeature.IdleLabNotice }, new[] { Fx(ResearchStat.ResearchQueueSlots, 3f), Fx(ResearchStat.AutomationRuleSlots, 2f) },
+                "연구 대기열 · 정비 규칙 칸", "연구 카드에서 대기열에 넣고, 자동화 카드에서 갈래마다 정비 기준을 정할 수 있습니다");
+            n += Learn(7, new[] { ConvenienceFeature.DefenseTargets }, new[] { Fx(ResearchStat.DefensePriorityRules, 1f) },
+                "방어 목표 규칙", "습격 창 · 포탑 정보 창에 노리는 대상이 보이고, 습격 창에서 규칙을 바꿀 수 있습니다");
+            var core = AssetDatabase.LoadAssetAtPath<CoreConfig>(CorePath);
+            int lines = core != null ? UpsertLines(core, LearnLines, "learn.") : 0;
+            AssetDatabase.SaveAssets();
+            return $"D-21 코어가 배운다: 장 {n}개에 배우는 것 · 코어 혼잣말 {lines}줄";
+        }
+
+        private static int Learn(int number, ConvenienceFeature[] features, ResearchModifier[] effects, string name, string hint)
+        {
+            var data = AssetDatabase.LoadAssetAtPath<ChapterData>($"{Folder}/CH_{number}.asset");
+            if (data == null)
+            {
+                Debug.LogWarning($"[Chapters] CH_{number} 없음 (D-21)");
+                return 0;
+            }
+            data.EditorSetLearning(features, effects, name, hint);
+            EditorUtility.SetDirty(data);
+            return 1;
+        }
+
+        /// <summary>코어 문장 표에서 그 머리 (예 "learn.")로 시작하는 줄을 지우고 새 줄을 끝에 붙임.</summary>
+        private static int UpsertLines(CoreConfig config, IReadOnlyList<(string key, CorePole pole, CoreAxis axis, string text)> lines, string prefix)
+        {
+            var so = new SerializedObject(config);
+            var list = so.FindProperty("_lines");
+            for (int i = list.arraySize - 1; i >= 0; i--)
+                if (list.GetArrayElementAtIndex(i).FindPropertyRelative("Key").stringValue.StartsWith(prefix))
+                    list.DeleteArrayElementAtIndex(i);
+            foreach (var l in lines)
+            {
+                int i = list.arraySize;
+                list.arraySize = i + 1;
+                var e = list.GetArrayElementAtIndex(i);
+                e.FindPropertyRelative("Key").stringValue = l.key;
+                e.FindPropertyRelative("Pole").enumValueIndex = (int)l.pole;
+                e.FindPropertyRelative("Axis").enumValueIndex = (int)l.axis;
+                e.FindPropertyRelative("Text").stringValue = l.text;
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(config);
+            return lines.Count;
+        }
+
+        /// <summary>14-7c 추모관만 따로 (1 ~ 3장을 다시 만들지 않고): 모듈 데이터 · 3장 해금 · 장 설정 · 코어 문장.</summary>
+        [MenuItem("SpaceStation/Chapters/Setup Memorial (14-7c 추모관)")]
+        public static void SetupMemorial()
+        {
+            var config = AssetDatabase.LoadAssetAtPath<ChapterConfig>(Folder + "/Chapters.asset");
+            var ch3 = AssetDatabase.LoadAssetAtPath<ChapterData>(Folder + "/CH_3.asset");
+            if (config == null || ch3 == null)
+            {
+                Debug.LogError("[ChapterSetup] 장 데이터가 없음 — SpaceStation/Chapters/Setup Greybox 먼저");
+                return;
+            }
+            var memorial = Memorial();
+            AddUnlocks(ch3, memorial);
+            MemorialConfig(config);
+            CoreLines();
+            bool modeled = MemorialPrefab(memorial);
+            string inside = MemorialInterior();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ChapterSetup] 추모관: MD_Memorial · 3장 해금 · 장 설정 · 프리팹 " + (modeled ? "(모델)" : "(그레이박스)") + " · 내부 " + inside);
+        }
+
+        /// <summary>14-7c 추모관 내부만 다시 (모델을 다시 내보낸 뒤): 템플릿 · 위아래 장치 자리 · 씬 연결.</summary>
+        [MenuItem("SpaceStation/Chapters/Build Memorial Interior (14-7c 추모관 내부)")]
+        public static void BuildMemorialInterior()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.LogError("[ChapterSetup] 플레이 모드를 끈 뒤 실행하세요.");
+                return;
+            }
+            Debug.Log("[ChapterSetup] 추모관 내부 " + MemorialInterior());
+        }
+
+        private const string MemorialTemplatePath = "Assets/_Project/Data/Interior/IT_Memorial.asset";
+
+        /// <summary>
+        /// 14-7c 추모관 내부 템플릿 '기억의 불 광장' (사용자 결정 2026-11-30, 기본 방 템플릿과 같은 틀 — <c>InteriorTemplateBuilder.Build</c>):
+        /// 모델 = `Art/Models/Interior/SM_Interior_Memorial.fbx` (BlenderWork/Memorial/memorial_interior_builder.py). 정문 = 앞 (+z),
+        /// 뒤 (−z) = 이름 벽이라 문 없는 닫힌 면, 들어오는 자리 = 앞 문 안에서 불 · 이름 벽을 봄. 글자 · 꺼지지 않는 빛 자리 = 빌더 ANCHORS
+        /// (<see cref="Interior.MemorialWallAnchors"/> — <c>Interior.MemorialRoom</c>이 채움). 위아래 이동 장치 자리는 이 템플릿만 찾음
+        /// (Set Transit Spots 전체를 돌리면 다른 방 자리도 다시 잡힘). 끝으로 씬 InteriorMode 템플릿 목록에 없으면 더함.
+        /// </summary>
+        private static string MemorialInterior()
+        {
+            const float F = InteriorTemplateBuilder.F;
+            var warm = new Color(1f, 0.9f, 0.78f);
+            var cool = new Color(0.92f, 0.94f, 1f);
+            var lights = new List<InteriorTemplateBuilder.LightSpec>
+            {
+                InteriorTemplateBuilder.LightSpec.Point(new Vector3(0f, F + 3.0f, -0.2f), 6f, 1.5f, warm),                    // 천창 둘레 등
+                InteriorTemplateBuilder.LightSpec.Point(new Vector3(0f, F + 2.6f, -2.1f), 4.5f, 0.9f, new Color(1f, 0.86f, 0.68f)), // 이름 벽 비춤
+                InteriorTemplateBuilder.LightSpec.Point(new Vector3(2.2f, F + 2.8f, 2.2f), 3.5f, 0.6f, cool),                  // 앞 구석 (위아래 장치)
+                InteriorTemplateBuilder.LightSpec.Point(new Vector3(-2.2f, F + 2.8f, 2.2f), 3.5f, 0.6f, cool),                 // 앞 구석 (방명록)
+            };
+            // memorial_interior_builder ANCHORS (돌린 뒤): 이름 판 다섯 (보는 쪽 왼쪽 = +x부터) · 머리 판 제목 · 총 수 · 불
+            var centers = new[]
+            {
+                new Vector3(2.1042f, 0.42f, -2.1446f), new Vector3(1.1517f, 0.42f, -2.8367f), new Vector3(0f, 0.42f, -3.0815f),
+                new Vector3(-1.1517f, 0.42f, -2.8367f), new Vector3(-2.1042f, 0.42f, -2.1446f),
+            };
+            var normals = new[]
+            {
+                new Vector3(-0.7431f, 0f, 0.6691f), new Vector3(-0.4067f, 0f, 0.9135f), new Vector3(0f, 0f, 1f),
+                new Vector3(0.4067f, 0f, 0.9135f), new Vector3(0.7431f, 0f, 0.6691f),
+            };
+            InteriorTemplateBuilder.Build("Memorial", "MD_Memorial",
+                InteriorTemplateBuilder.OneCellSockets(InteriorTemplateBuilder.Socket, new Vector3(2.25f, 0f, 2.25f), nz: false),
+                new Vector3(0f, F, 1.9f), 180f, lights,
+                configure: root => root.AddComponent<Interior.MemorialWallAnchors>().Configure(centers, normals, new Vector2(0.9f, 1.26f),
+                    new Vector3(0f, 1.9f, -2.9655f), new Vector3(0f, 1.765f, -2.9655f), Vector3.forward, new Vector2(2.3f, 0.14f), new Vector2(2.3f, 0.1f),
+                    new Vector3(0f, 0.01f, -0.2f)),
+                modulePath: MemorialPath);
+            var template = AssetDatabase.LoadAssetAtPath<InteriorTemplate>(MemorialTemplatePath);
+            if (template == null)
+                return "실패 (템플릿 없음, SM_Interior_Memorial.fbx 확인)";
+            var kit = AssetDatabase.LoadAssetAtPath<InteriorKit>("Assets/_Project/Data/Interior/InteriorKit.asset");
+            string transit;
+            if (InteriorTransitSpots.TryFind(template, kit, out var spot, out float yaw, out float scale, out bool wall, out string why))
+            {
+                template.EditorSetTransitSpot(true, spot, yaw, scale, wall);
+                transit = $"장치 {spot.x:0.00}, {spot.y:0.00}, {spot.z:0.00} · {yaw:0}° · ×{scale:0.00}{(wall ? " (벽)" : "")} ({why})";
+            }
+            else
+            {
+                template.EditorSetTransitSpot(false, Vector3.zero);
+                transit = "[장치 자리 없음] " + why;
+            }
+            EditorUtility.SetDirty(template);
+            AssetDatabase.SaveAssets();
+            return transit + " · " + RegisterTemplate();
+        }
+
+        /// <summary>게임 씬 InteriorMode 템플릿 목록에 IT_Memorial (없으면). 씬을 연 뒤에 에셋을 다시 읽음 (연 뒤엔 앞서 잡은 참조가 null로 저장됨).</summary>
+        private static string RegisterTemplate()
+        {
+            if (Object.FindFirstObjectByType<Interior.InteriorMode>() == null)
+                EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            var mode = Object.FindFirstObjectByType<Interior.InteriorMode>();
+            var template = AssetDatabase.LoadAssetAtPath<InteriorTemplate>(MemorialTemplatePath);
+            if (mode == null || template == null)
+                return "씬 연결 실패";
+            var so = new SerializedObject(mode);
+            var list = so.FindProperty("_templates");
+            for (int i = 0; i < list.arraySize; i++)
+            {
+                if (list.GetArrayElementAtIndex(i).objectReferenceValue == template)
+                    return "씬 연결 그대로";
+            }
+            list.arraySize++;
+            list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = template;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorSceneManager.MarkSceneDirty(mode.gameObject.scene);
+            EditorSceneManager.SaveScene(mode.gameObject.scene);
+            return "씬 템플릿 목록에 더함";
+        }
+
+        private const string MemorialPrefabPath = "Assets/_Project/Prefabs/Modules/PF_Memorial.prefab";
+        private const string MemorialAccentPath = "Assets/_Project/Art/Materials/M_Accent_Memorial.mat";
+
+        /// <summary>
+        /// 14-7c 추모관 프리팹 (진화 모듈 `RecipeSetup.MakePrefab`과 같은 틀): 칸 상자 (배치 판정) · 선택 상자 + 외형 모델
+        /// (`Art/Models/Modules/SM_Memorial.fbx` — BlenderWork/Memorial/memorial_builder.py, 없으면 강조 재질 상자).
+        /// 기본 모듈 조립 (`StationArtBuilder.RebuildModules`)은 `Data/Modules`만 훑어 따로 만듦 — 다른 모듈 프리팹은 건드리지 않음.
+        /// 강조 재질 = 연보라 (통신 중계소 강조 재질을 복사해 색만). 통로 깊이는 모델 표면까지 다시 잼.
+        /// </summary>
+        private static bool MemorialPrefab(ModuleData module)
+        {
+            var accent = AssetDatabase.LoadAssetAtPath<Material>(MemorialAccentPath);
+            if (accent == null && AssetDatabase.CopyAsset("Assets/_Project/Art/Materials/M_Accent_CommRelay.mat", MemorialAccentPath))
+            {
+                accent = AssetDatabase.LoadAssetAtPath<Material>(MemorialAccentPath);
+                var c = new Color(0.62f, 0.5f, 0.86f);
+                accent.SetColor("_BaseColor", c);
+                if (accent.HasProperty("_EmissionColor"))
+                    accent.SetColor("_EmissionColor", c * 0.25f);
+                EditorUtility.SetDirty(accent);
+            }
+            var root = new GameObject("PF_Memorial");
+            bool modeled;
+            try
+            {
+                root.AddComponent<ModuleView>();
+                var visual = new GameObject("Visual");
+                visual.transform.SetParent(root.transform, false);
+                var box = visual.AddComponent<BoxCollider>(); // 배치 판정용 칸 상자
+                box.size = Vector3.one;
+                modeled = StationArtBuilder.AttachModel(root.transform, "Memorial", accent);
+                var pick = new GameObject(ModulePick.ChildName);
+                pick.transform.SetParent(root.transform, false);
+                if (ModulePick.Layer >= 0)
+                    pick.layer = ModulePick.Layer;
+                pick.AddComponent<BoxCollider>().size = Vector3.one * 0.92f;
+                if (!modeled)
+                {
+                    var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    Object.DestroyImmediate(cube.GetComponent<Collider>());
+                    cube.name = "Greybox";
+                    cube.transform.SetParent(visual.transform, false);
+                    cube.transform.localScale = Vector3.one * 0.92f;
+                    cube.GetComponent<MeshRenderer>().sharedMaterial = accent;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(MemorialPrefabPath));
+                PrefabUtility.SaveAsPrefabAsset(root, MemorialPrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+            var so = new SerializedObject(module);
+            so.FindProperty("_prefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(MemorialPrefabPath);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            ConnectorDepthBaker.Measure(module); // 모델 표면까지 통로 깊이
+            EditorUtility.SetDirty(module);
+            return modeled;
+        }
+
+        private const string RaidFleetPath = Folder + "/RaidFleetCampaign.asset";
+        private const string ContactConfigPath = "Assets/_Project/Data/Contact/ContactConfig.asset";
+
+        /// <summary>
+        /// 14-5c 7장 함대 습격 (사용자 결정 2026-11-30 — 세부 전투 켬): 캠페인 함대 설정 (`RaidFleetCampaign` — 값은 공통 가안 그대로 + 세부 전투) ·
+        /// 방문 세력 설정에 연결 (`ContactConfig._fleet` → 함대 습격 시스템이 붙음) · 함선 모델 · 재질 (`RaidFleetArtSetup`) ·
+        /// 씬 연결 (정거장 아래 바깥 표시 `RaidFleetView` · 외부 접촉 창 옆 습격 창 `RaidFleetPanel`). 엔드리스 `TycoonSetup.SetupRaidFleet`과 같은 일.
+        /// 씬을 먼저 연 뒤 에셋을 잡음 (편집 메뉴에서 OpenScene 뒤 앞서 잡은 에셋 참조가 null로 저장되던 것).
+        /// </summary>
+        [MenuItem("SpaceStation/Chapters/Setup Raid Fleet (7장)")]
+        public static void SetupRaidFleet()
+        {
+            var scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != GameScene)
+                scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+
+            var fleet = AssetDatabase.LoadAssetAtPath<RaidFleetConfig>(RaidFleetPath);
+            if (fleet == null)
+            {
+                fleet = ScriptableObject.CreateInstance<RaidFleetConfig>();
+                AssetDatabase.CreateAsset(fleet, RaidFleetPath);
+            }
+            fleet.EditorSetDetailed(true);
+            EditorUtility.SetDirty(fleet);
+            var contact = AssetDatabase.LoadAssetAtPath<ContactConfig>(ContactConfigPath);
+            if (contact == null)
+            {
+                Debug.LogError("[ChapterSetup] 방문 세력 설정 없음: " + ContactConfigPath);
+                return;
+            }
+            var cso = new SerializedObject(contact);
+            cso.FindProperty("_fleet").objectReferenceValue = fleet;
+            cso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(contact);
+            AssetDatabase.SaveAssets();
+
+            var models = RaidFleetArtSetup.Setup();
+            var smoke = RaidFleetArtSetup.SmokeMaterial();
+            var station = Object.FindFirstObjectByType<StationController>();
+            if (station == null)
+            {
+                Debug.LogError("[ChapterSetup] 게임 씬에 StationController 없음");
+                return;
+            }
+            var view = Object.FindFirstObjectByType<RaidFleetView>(FindObjectsInactive.Include);
+            if (view == null)
+            {
+                var go = new GameObject("RaidFleetView");
+                go.transform.SetParent(station.transform, false);
+                view = go.AddComponent<RaidFleetView>();
+            }
+            var vso = new SerializedObject(view);
+            vso.FindProperty("_station").objectReferenceValue = station;
+            var list = vso.FindProperty("_models");
+            list.arraySize = models.Count;
+            for (int i = 0; i < models.Count; i++)
+            {
+                var e = list.GetArrayElementAtIndex(i);
+                e.FindPropertyRelative("Class").enumValueIndex = (int)models[i].Class;
+                e.FindPropertyRelative("Faction").enumValueIndex = (int)models[i].Faction;
+                e.FindPropertyRelative("Prefab").objectReferenceValue = models[i].Prefab;
+            }
+            vso.FindProperty("_flashMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("MeteorFlash");
+            vso.FindProperty("_sparkMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("Spark");
+            vso.FindProperty("_smokeMaterial").objectReferenceValue = smoke;
+            vso.FindProperty("_trailMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("MeteorTrail");
+            vso.FindProperty("_shieldMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("ShieldShell");
+            vso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(view);
+            AddHudPanel<SpaceStation.UI.RaidFleetPanel>("RaidFleetPanel", station);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[ChapterSetup] 7장 함대 습격: 세부 전투 켬 · 모델 {models.Count} · 연기 재질 {(smoke != null)} · 씬 연결 (바깥 표시 · 습격 창)");
+        }
+
+        /// <summary>HUD 창 하나를 외부 접촉 창 옆에 새로 만들고 공용 글꼴 · 스프라이트를 연구 창에서 가져와 연결 (같은 이름이 있으면 바꿈).</summary>
+        private static T AddHudPanel<T>(string objectName, StationController station) where T : MonoBehaviour
+        {
+            var research = Object.FindFirstObjectByType<SpaceStation.UI.ResearchPanel>(FindObjectsInactive.Include);
+            var contactPanel = Object.FindFirstObjectByType<SpaceStation.UI.ContactPanel>(FindObjectsInactive.Include);
+            var anchor = contactPanel != null ? contactPanel.transform : research.transform;
+            var old = anchor.parent.Find(objectName);
+            if (old != null)
+                Object.DestroyImmediate(old.gameObject);
+            var go = new GameObject(objectName, typeof(RectTransform));
+            go.transform.SetParent(anchor.parent, false);
+            go.transform.SetSiblingIndex(anchor.GetSiblingIndex() + 1);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var panel = go.AddComponent<T>();
+            var rso = new SerializedObject(research);
+            var pso = new SerializedObject(panel);
+            pso.FindProperty("_station").objectReferenceValue = station;
+            foreach (var f in new[] { "_font", "_fillSprite", "_frameSprite", "_buttonSprite", "_holoArt" })
+                pso.FindProperty(f).objectReferenceValue = rso.FindProperty(f).objectReferenceValue;
+            pso.ApplyModifiedPropertiesWithoutUndo();
+            return panel;
         }
 
         /// <summary>14-1c: 기록 복원 갈래 · 단계 에셋만 다시 (씬 연구 목록은 같은 에셋을 가리키므로 그대로).</summary>
@@ -1548,17 +2472,82 @@ namespace SpaceStation.Editor
                 ("outcome.DebrisBand.Hurt", CorePole.Neutral, CoreAxis.Care, "빠듯했다. 칸이 모자라 다 들이지는 못했다."),
                 ("outcome.DebrisBand.Hurt", CorePole.First, CoreAxis.Control, "들일 수 있는 만큼만 들였다. 칸이 정한 일이다."),
                 ("outcome.DebrisBand.Lost", CorePole.Neutral, CoreAxis.Care, "띠 너머로 많은 이가 떠났다. 그 수를 기록해 둔다."),
-                ("outcome.DebrisBand.Lost", CorePole.Second, CoreAxis.Care, "더 접고 더 쌓았어야 했다. 떠난 얼굴들이 남는다."),
+                ("outcome.DebrisBand.Lost", CorePole.Second, CoreAxis.Care, "더 합치고 더 쌓았어야 했다. 떠난 얼굴들이 남는다."),
                 ("choice.keep", CorePole.Neutral, CoreAxis.Care, "녹인 모듈의 옛 이름을 기록에 남겨 둔다. 모양은 바뀌어도 잊지 않으려고."),
                 ("choice.reshape", CorePole.Neutral, CoreAxis.Care, "옛 모양은 기록에서 지운다. 쓸모가 곧 모양이다."),
                 ("transition.4", CorePole.Neutral, CoreAxis.Care, "좁은 하늘을 지나왔다.\n칸은 그대로인데, 안에 든 것은 전부 달라졌다."),
                 ("transition.4", CorePole.First, CoreAxis.Memory, "옛 모양을 기록에 남겼다.\n녹여 없앤 것들의 이름까지."),
                 ("transition.4", CorePole.Second, CoreAxis.Memory, "옛 모양은 녹여 버렸다.\n지금 쓸 모양만 남긴다."),
+                // 14-2d 5장 항성 폭풍 · 방향 · 장 전환 + 자율 쪽 문장 처음 (축 점검: 자율 0줄 → 확인용 초안)
+                ("outcome.StellarStorm.Clean", CorePole.Neutral, CoreAxis.Care, "바람이 지나갔다. 안쪽은 무사하다."),
+                ("outcome.StellarStorm.Clean", CorePole.Second, CoreAxis.Control, "각자 자리를 찾아 들어갔다. 시키지 않아도 됐다."),
+                ("outcome.StellarStorm.Hurt", CorePole.Neutral, CoreAxis.Care, "바깥이 그을렸다. 그래도 불은 꺼지지 않았다."),
+                ("outcome.StellarStorm.Hurt", CorePole.First, CoreAxis.Control, "자리를 더 일찍 나눴어야 했다. 다음엔 먼저 정한다."),
+                ("outcome.StellarStorm.Lost", CorePole.Neutral, CoreAxis.Care, "바깥 칸이 비었다. 거기 살던 이들을 적어 둔다."),
+                ("outcome.StellarStorm.Lost", CorePole.Second, CoreAxis.Care, "바깥에 살던 얼굴들이 떠오른다. 안쪽이 너무 좁았다."),
+                ("choice.choose", CorePole.Neutral, CoreAxis.Care, "자리를 고르는 일은 그들에게 맡긴다. 나는 어디가 뜨거운지만 말해 준다."),
+                ("choice.assign", CorePole.Neutral, CoreAxis.Care, "자리는 내가 나눈다. 누가 얼마나 견디는지 다 재어 두었다."),
+                ("transition.5", CorePole.Neutral, CoreAxis.Care, "뜨거운 바람을 지나왔다.\n아래의 불빛은 이제 손에 꼽을 만큼 남았다."),
+                ("transition.5", CorePole.Second, CoreAxis.Control, "누가 어디 살지, 이제 그들이 정한다.\n나는 벽만 지킨다."),
+                ("transition.5", CorePole.First, CoreAxis.Control, "자리를 정해 두었다.\n다음 바람이 와도 아무도 헤매지 않는다."),
+                ("climax.warning", CorePole.Second, CoreAxis.Control, "위기가 다가옵니다: {0} · {1}분 뒤 · 각자 자리를 살펴 주세요"),
+                ("goal.done", CorePole.Second, CoreAxis.Control, "장 목표 완료: {0}{1} · 다음은 여러분이 정하세요"),
+                // 14-4 6장 물음의 시간 · 방향 · 장 전환 + 보존 · 확장 쪽 문장 보강 (축 점검: 각 2줄 → 확인용 초안)
+                ("outcome.Inquiry.Clean", CorePole.Neutral, CoreAxis.Care, "다 묻고, 다 들었다. 아직 같이 간다."),
+                ("outcome.Inquiry.Clean", CorePole.First, CoreAxis.Care, "계산을 보여 줬더니 고개를 끄덕였다. 통했다."),
+                ("outcome.Inquiry.Hurt", CorePole.Neutral, CoreAxis.Care, "대답은 했다. 믿음에는 금이 갔다."),
+                ("outcome.Inquiry.Hurt", CorePole.First, CoreAxis.Scope, "지킬 것은 지켰다. 서운한 이들이 남았다."),
+                ("outcome.Inquiry.Lost", CorePole.Neutral, CoreAxis.Care, "등을 돌린 이들이 떠났다. 대답이 모자랐다."),
+                ("outcome.Inquiry.Lost", CorePole.Second, CoreAxis.Care, "듣는 게 늦었다. 떠난 얼굴들이 남는다."),
+                ("choice.numbers", CorePole.Neutral, CoreAxis.Care, "이제 계산을 그대로 내보인다. 믿든 말든 숫자는 같다."),
+                ("choice.listen", CorePole.Neutral, CoreAxis.Care, "계산은 덮어 둔다. 남은 이들의 사정부터 듣는다."),
+                ("transition.6", CorePole.Neutral, CoreAxis.Care, "물음이 지나갔다.\n아래 불빛은 이제 몇 개 남지 않았다."),
+                ("transition.6", CorePole.First, CoreAxis.Care, "숫자로 답했다.\n틀리지 않았다는 것만은 말할 수 있다."),
+                ("transition.6", CorePole.Second, CoreAxis.Care, "사정부터 들었다.\n계산은 그만큼 늦어졌다."),
+                ("climax.warning", CorePole.First, CoreAxis.Scope, "위기가 다가옵니다: {0} · {1}분 뒤 · 있는 것부터 지켜 주세요"),
+                ("climax.warning", CorePole.Second, CoreAxis.Scope, "위기가 다가옵니다: {0} · {1}분 뒤 · 넓힌 자리까지 살펴 주세요"),
+                ("goal.done", CorePole.First, CoreAxis.Scope, "장 목표 완료: {0}{1} · 지금 있는 것부터 다지겠습니다"),
+                ("goal.done", CorePole.Second, CoreAxis.Scope, "장 목표 완료: {0}{1} · 더 넓힐 수 있겠습니다"),
+                // 14-5d 7장 대함대 · 방향 · 장 전환 (확인용 초안). '잃음' = 주민이 모두 떠나 코어만 남음 → 방향 · 전환 문장은 주민이 없어도 맞게
+                ("outcome.Armada.Clean", CorePole.Neutral, CoreAxis.Care, "기함이 꺾였다. 방주는 제 항로를 지켰다."),
+                ("outcome.Armada.Clean", CorePole.First, CoreAxis.Scope, "벽과 포대가 버텼다. 하나도 내주지 않았다."),
+                ("outcome.Armada.Clean", CorePole.Second, CoreAxis.Scope, "꺾긴 했다. 다음에는 포대 말고 손을 내밀 수 있으면 좋겠다."),
+                ("outcome.Armada.Hurt", CorePole.Neutral, CoreAxis.Care, "함대는 갔다. 긁힌 자리가 많다."), // 꺾었지만 많이 떠남 · 못 꺾어 물러감 둘 다
+                ("outcome.Armada.Hurt", CorePole.First, CoreAxis.Scope, "막아 내긴 했다. 무너진 벽부터 다시 세운다."),
+                ("outcome.Armada.Hurt", CorePole.Second, CoreAxis.Care, "다친 곳부터 살핀다. 함대보다 그게 먼저다."),
+                ("outcome.Armada.Lost", CorePole.Neutral, CoreAxis.Care, "모두 떠났다. 방주에는 나 혼자다."),
+                ("outcome.Armada.Lost", CorePole.Second, CoreAxis.Care, "떠난 이들의 이름을 하나씩 불러 본다. 대답이 없다."),
+                ("choice.guard", CorePole.Neutral, CoreAxis.Care, "문을 닫는다. 지금 남은 것을 지키는 데 모든 것을 쓴다."),
+                ("choice.reach", CorePole.Neutral, CoreAxis.Care, "바깥에 손을 내민다. 갈 길을 나 혼자 정하지는 않겠다."),
+                ("transition.7", CorePole.Neutral, CoreAxis.Care, "함대가 지나갔다.\n아래 불빛은 이제 하나만 남았다."),
+                ("transition.7", CorePole.First, CoreAxis.Scope, "문을 닫았다.\n지킬 것은 이 방주 하나다."),
+                ("transition.7", CorePole.Second, CoreAxis.Scope, "손을 내밀었다.\n바깥에도 불빛은 있다."),
+                // 14-6 엔딩 독백 (사용자 결정 2026-11-30): 갈래 한 줄 + 4축마다 기운 쪽 한 줄 (균형인 축은 건너뜀) + 맺는 줄 — 거울, 판정 없음 (확인용 초안)
+                ("ending.Prosperous", CorePole.Neutral, CoreAxis.Care, "방주는 이제 작은 지구다. 내가 고르고, 그들이 살아 낸 지구."),
+                ("ending.Scarred", CorePole.Neutral, CoreAxis.Care, "상처가 많은 지구다. 그래도 아직 불이 켜져 있다."),
+                ("ending.Alone", CorePole.Neutral, CoreAxis.Care, "방들은 그대로다. 불도 켜져 있다. 다만 아무도 없다."),
+                ("ending.axis.Care", CorePole.First, CoreAxis.Care, "나는 숫자를 먼저 봤다. 덕분에 버텼고, 그만큼 잃었다."),
+                ("ending.axis.Care", CorePole.Second, CoreAxis.Care, "나는 얼굴을 먼저 봤다. 셈은 늘 조금씩 늦었다."),
+                ("ending.axis.Control", CorePole.First, CoreAxis.Control, "나는 자리를 정해 주었다. 아무도 헤매지 않았다."),
+                ("ending.axis.Control", CorePole.Second, CoreAxis.Control, "나는 갈 길을 그들에게 맡겼다. 가끔은 엇갈렸다."),
+                ("ending.axis.Scope", CorePole.First, CoreAxis.Scope, "나는 지킬 수 있는 만큼만 품었다."),
+                ("ending.axis.Scope", CorePole.Second, CoreAxis.Scope, "나는 늘 조금 더 멀리 뻗었다."),
+                ("ending.axis.Memory", CorePole.First, CoreAxis.Memory, "나는 꺼진 불빛을 끝까지 세었다."),
+                ("ending.axis.Memory", CorePole.Second, CoreAxis.Memory, "나는 뒤를 돌아보지 않았다."),
+                ("ending.axis.none", CorePole.Neutral, CoreAxis.Care, "나는 어느 쪽으로도 크게 기울지 않았다. 그것도 하나의 선택이었다."),
+                ("ending.close", CorePole.Neutral, CoreAxis.Care, "이것이 내가 만든 또 하나의 지구다."),
+                ("ending.close.Alone", CorePole.Neutral, CoreAxis.Care, "그래도 이것이 내가 만든 지구다."),
+                // 14-7c 추모관을 처음 지었을 때 (확인용 초안)
+                ("memorial.built", CorePole.Neutral, CoreAxis.Care, "추모관을 지었다. 떠난 이들의 이름을 이곳에 남긴다."),
+                ("memorial.built", CorePole.Second, CoreAxis.Memory, "추모관을 지었다. 언젠가는 이 이름들도 놓아 줘야겠지."),
+                // 14-7 '홀로 남은 코어' 컷 — 빈 방을 1인칭으로 지나가며 (줄마다 자막, 방과 맞추지 않는 말로)
+                ("ending.tour", CorePole.Neutral, CoreAxis.Care, "방마다 불을 켜 두었다. 누가 돌아올지도 모르니까.\n아무것도 흐트러지지 않는다. 치울 일도 없다.\n들리는 건 공기 돌리는 소리뿐이다."),
                 // 13-8 ③ 보완 (사용자 결정 2026-10-25): 장 안에서 지구 불빛이 한 단계 줄 때 코어 혼잣말 (상태 줄 "코어 · " 머리 + 지구 깜빡임)
                 ("earth.dim", CorePole.Neutral, CoreAxis.Care, "저 아래 불빛이 또 꺼졌다."),
                 ("earth.dim", CorePole.First, CoreAxis.Memory, "불빛이 또 하나 꺼졌다. 세어 둔다."),
                 ("earth.dim", CorePole.Second, CoreAxis.Memory, "아래 불빛이 또 줄었다. 돌아보지 않는다."),
             };
+            lines.AddRange(LearnLines); // D-21 코어가 배운다 (2026-12-05)
             var so = new SerializedObject(config);
             var list = so.FindProperty("_lines");
             list.arraySize = lines.Count;
@@ -1675,6 +2664,7 @@ namespace SpaceStation.Editor
             goal.FindPropertyRelative("_rewardResources").arraySize = 0;
             goal.FindPropertyRelative("_rewardResearchPoints").intValue = 0;
             goal.FindPropertyRelative("_rewardFreeRepairs").intValue = 0;
+            goal.FindPropertyRelative("_rewardFragments").intValue = 0;
         }
     }
 }

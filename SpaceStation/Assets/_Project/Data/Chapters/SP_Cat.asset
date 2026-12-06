@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0698a21dc786dfb40a08307d0a35b4e4, type: 3}
+  m_Name: SP_Cat
+  m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.SpeciesData
+  _id: cat
+  _displayName: "\uACE0\uC591\uC774"
+  _description: "\uC81C \uAC08 \uAE38\uC744 \uAC00\uB294 \uBB34\uB9AC. \uB290\uAE0B\uD558\uAC8C
+    \uC274 \uC790\uB9AC\uB97C \uC911\uC2DC\uD558\uACE0, \uBA40\uB9AC\uC11C \uB2E4\uAC00\uC624\uB294
+    \uAC83\uC744 \uB204\uAD6C\uBCF4\uB2E4 \uBA3C\uC800 \uC54C\uC544\uCC48\uB2E4."
+  _favoredNeed: 2
+  _favoredWeight: 0.5
+  _controlReaction: -0.5
+  _techTrait: 17
+  _techPerResident: 0.02
+  _techMax: 0.1
+  _heatTolerance: 0.5
+  _radiationTolerance: 0
+  _shipColor: {r: 0.72, g: 0.68, b: 0.86, a: 1}
+  _arrivalLines:
+  - "\uBC30 \uD55C \uCC99\uC774 \uBC29\uC8FC\uC5D0 \uB2FF\uC558\uB2E4. \uC5B4\uB290
+    \uC138\uB825\uC758 \uD45C\uC2DC\uB3C4 \uB2EC\uB824 \uC788\uC9C0 \uC54A\uB2E4."
+  - "\uACE0\uC591\uC774\uB4E4\uC774\uB2E4. \uC138\uB825 \uC0AC\uC774\uB97C \uB5A0\uB3CC\uB2E4
+    \uC5EC\uAE30\uAE4C\uC9C0 \uC654\uB2E4\uACE0 \uD55C\uB2E4."
+  - "\uBA40\uB9AC\uC11C \uC624\uB294 \uAC83\uC744 \uBA3C\uC800 \uBCF8\uB2E4\uACE0
+    \uD55C\uB2E4. \uC9C0\uAE08\uC740 \uADF8 \uB208\uC774 \uD544\uC694\uD558\uB2E4."
+  _remarks:
+  - Key: climax.warning.7
+    Text: "\uC800 \uBC30\uB4E4, \uC544\uAE4C\uBD80\uD130 \uBCF4\uC600\uAC70\uB4E0.
+      \uC774\uC81C\uC57C \uB2E4\uB4E4 \uC54C\uC558\uC73C\uB824\uB098."
+  - Key: ship.accept
+    Text: "\uB610 \uC190\uB2D8\uC774\uB124. \uC800\uCABD \uCC3D\uAC00\uB294 \uB0B4
+      \uC790\uB9AC\uAC70\uB4E0."
+  - Key: ship.partial
+    Text: "\uB2E4 \uBABB \uB4E4\uC600\uAD6C\uB098. \uBB50, \uB2E4 \uB4E4\uC77C \uC218\uB294
+      \uC5C6\uC73C\uB824\uB098."
+  - Key: ship.refuse
+    Text: "\uB3CC\uB824\uBCF4\uB0C8\uB124. \uC6B0\uB9AC\uB3C4 \uADF8\uB807\uAC8C
+      \uB5A0\uB3CC\uC558\uAC70\uB4E0."
+  - Key: ending.Prosperous
+    Text: "\uB098\uC058\uC9C0 \uC54A\uC740 \uACF3\uC774\uAC70\uB4E0. \uC5EC\uAE30\uC11C
+      \uC624\uB798 \uBA38\uBB3C\uB7EC \uBCF4\uB824\uB098."
+  - Key: ending.Scarred
+    Text: "\uD760\uC9D1\uD22C\uC131\uC774\uC9C0\uB9CC, \uC774 \uCC3D\uAC00\uB294
+      \uC544\uC9C1 \uB530\uB73B\uD558\uAC70\uB4E0."

@@ -404,7 +404,9 @@ namespace SpaceStation.Simulation
                 ApplyResidentEffects();
             }
             BuildTickSteps();
-            if (settings.Chapters != null && settings.Chapters.Count > 0)
+            AutomationRules = AddSystem(new AutomationSystem(Automation), TickStepNames.Cargo); // 연구 화면 ⑨ 옛 자동화 단계 자리 (화물 뒤 · 이름도 "automation" — 합성이 이 뒤에 붙음)
+            AddSystem(Experience, null); // 연구 화면 ⑧ 해 봄 기록 (틱 없음 · 세이브만) — 연구 확장보다 먼저 붙어야 연구 확장이 기록을 들음
+            if (settings.Chapters != null && settings.Chapters.Count > 0) // 서사판: 자동화 규칙 (⑨) 뒤에 붙임 — 장 시스템이 붙을 때 자동 수리 규칙을 고칠 수 있게
             {
                 Chapters = AddSystem(new ChapterSystem(settings.Chapters), TickStepNames.Progression); // 등급 판정 바로 뒤
                 Progression.UnlockSource = Chapters;
@@ -498,6 +500,8 @@ namespace SpaceStation.Simulation
             Effects.TraitResearchSpeedMultiplier = 1f + Residents.Ability(ResidentTrait.Scientist);
             Effects.TraitSynthesisSpeedMultiplier = 1f + Residents.Ability(ResidentTrait.Artisan);
             Effects.TraitHeatRemovalMultiplier = 1f + Residents.Ability(ResidentTrait.Cooler);
+            Effects.TraitCalmMultiplier = 1f + Residents.Ability(ResidentTrait.Peacemaker);
+            Effects.TraitInterceptMultiplier = 1f + Residents.Ability(ResidentTrait.Spotter);
             ApplyConsumptionMultipliers();
         }
 
@@ -766,6 +770,8 @@ namespace SpaceStation.Simulation
         /// <summary>4-10 추가 실패 조건 (산소 고갈·만족도 0·코어 주변 붕괴 지속).</summary>
         private void EvaluateFailure(float dt)
         {
+            if (Resources.Population <= 0 && Session.AllowsEmptyStation)
+                return; // 판이 허락한 빈 정거장 (서사판 7장 '홀로 남은 AI') — 실패 시계를 멈춤
             Grid.GetNeighborModules(Core, _coreNeighbors);
             int down = 0;
             foreach (var n in _coreNeighbors)

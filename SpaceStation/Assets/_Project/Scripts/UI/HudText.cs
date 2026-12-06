@@ -16,6 +16,10 @@ namespace SpaceStation.UI
 
         public static string ResourceName(ResourceType type) => type.DisplayName();
 
+        /// <summary>M-119 정해진 칸에 넣는 수량: 소수 없이, 10만부터 "123k" (자릿수가 늘어도 칸을 넘지 않게).</summary>
+        public static string Amount(float value) =>
+            value >= 100000f ? (int)(value / 1000f) + "k" : value.ToString("0");
+
         /// <summary>M-53: 칸을 정하는 쪽이 막았으면 그쪽 사유 (서사판 4장 '파편 띠').</summary>
         public static string PlacementReason(PlacementResult result, IBuildZone zone) =>
             result == PlacementResult.OutsideZone && zone != null && !string.IsNullOrEmpty(zone.Reason) ? zone.Reason : PlacementReason(result);
@@ -40,8 +44,8 @@ namespace SpaceStation.UI
                 case PlacementResult.InvalidDefinition: return "잘못된 모듈 정의";
                 case PlacementResult.NoChange: return "지금 자리 그대로";
                 case PlacementResult.NeedsContact: return "다른 모듈과 면이 닿는 자리로 옮겨야 함";
-                case PlacementResult.OutsideZone: return "지금은 새 칸에 지을 수 없음 (모듈이 있던 칸에만)";
                 case PlacementResult.BreaksSupport: return "옮기면 묶음 밖 모듈의 받침이 빠짐 (받치는 모듈도 함께 고르기)";
+                case PlacementResult.OutsideZone: return "지금은 새 칸에 지을 수 없음 (모듈이 있던 칸에만)";
                 default: return string.Empty;
             }
         }
@@ -289,6 +293,8 @@ namespace SpaceStation.UI
                 sb.Append($"<color={Yellow}>다른 발전·배터리로 모자랄 때만 모자란 만큼 발전 (소비도 그 비율만큼)</color>\n");
             if (data.InputReserveRatio > 0f)
                 sb.Append($"<color={Muted}>입력 자원이 저장 한도의 {data.InputReserveRatio * 100f:0}% 이하면 정지 (주민 몫 보호)</color>\n");
+            if (data.DryRunFactor > 0f)
+                sb.Append($"<color={Muted}>입력 자원이 바닥나도 멈추지 않고 출력 {data.DryRunFactor * 100f:0}%로 가동</color>\n");
             foreach (var a in data.Consumption)
             {
                 if (a.Type == ResourceType.Power)

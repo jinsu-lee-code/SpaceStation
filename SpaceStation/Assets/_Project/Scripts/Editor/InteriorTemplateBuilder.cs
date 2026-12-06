@@ -24,8 +24,8 @@ namespace SpaceStation.Editor
         private const string InteriorMaterials = "Assets/_Project/Art/Materials/Interior/";
         private const string AccentFolder = "Assets/_Project/Art/Materials/";
 
-        private const float F = -1.3f; // InteriorGeometry.FloorOffset
-        private const float Socket = 3.2f;
+        internal const float F = -1.3f; // InteriorGeometry.FloorOffset
+        internal const float Socket = 3.2f;
 
         [MenuItem("SpaceStation/Interior/Build Templates")]
         public static void BuildAll()
@@ -4138,7 +4138,7 @@ namespace SpaceStation.Editor
         }
 
         /// <summary>1칸 방 문 자리: 열린 수평 면(+x · −x · +z · −z) + 위 · 아래 해치(칸 중심에서 hatch만큼).</summary>
-        private static List<InteriorSocket> OneCellSockets(float depth, Vector3 hatch, bool px = true, bool nx = true, bool pz = true, bool nz = true)
+        internal static List<InteriorSocket> OneCellSockets(float depth, Vector3 hatch, bool px = true, bool nx = true, bool pz = true, bool nz = true)
         {
             var cell = Vector3Int.zero;
             var list = new List<InteriorSocket>();
@@ -7556,7 +7556,7 @@ namespace SpaceStation.Editor
         }
 
         /// <summary>템플릿 조명 하나 (점광원 또는 스포트, 그림자 없음).</summary>
-        private struct LightSpec
+        internal struct LightSpec
         {
             public Vector3 Position;
             public Vector3 Direction;
@@ -7574,7 +7574,7 @@ namespace SpaceStation.Editor
         }
 
         /// <summary>장식 회전 하나: FBX 조각 이름 + 템플릿 로컬 회전 중심·축·속도 (<see cref="InteriorOrbit"/>).</summary>
-        private struct OrbitSpec
+        internal struct OrbitSpec
         {
             public string Part;
             public Vector3 Center;
@@ -7869,9 +7869,10 @@ namespace SpaceStation.Editor
 
         private const string SkyDoorsFolder = "Assets/_Project/Art/Models/Interior/Generated/";
 
-        private static void Build(string name, string moduleName, List<InteriorSocket> sockets, Vector3 spawn, float spawnYaw,
+        /// <param name="modulePath">모듈 데이터가 Data/Modules 밖에 있을 때 (서사판 추모관 = Data/Chapters) 그 에셋 경로 — 없으면 Data/Modules/{moduleName}.</param>
+        internal static void Build(string name, string moduleName, List<InteriorSocket> sockets, Vector3 spawn, float spawnYaw,
             List<LightSpec> lights, List<OrbitSpec> orbits = null, Dictionary<string, Vector3> sunTilts = null, bool showOwnExterior = false,
-            System.Action<GameObject> configure = null, bool showOwnInterior = false)
+            System.Action<GameObject> configure = null, bool showOwnInterior = false, string modulePath = null)
         {
             string modelPath = ModelFolder + "SM_Interior_" + name + ".fbx";
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
@@ -7880,7 +7881,7 @@ namespace SpaceStation.Editor
                 Debug.LogError($"[InteriorTemplateBuilder] 모델 없음: {modelPath}");
                 return;
             }
-            var module = AssetDatabase.LoadAssetAtPath<ModuleData>(ModuleFolder + moduleName + ".asset");
+            var module = AssetDatabase.LoadAssetAtPath<ModuleData>(modulePath ?? ModuleFolder + moduleName + ".asset");
             string moduleKey = System.IO.Path.GetFileName(moduleName); // 진화 모듈은 "Evolved/MD_Evo_*" → 강조 재질 이름은 파일 이름만
             var accent = AssetDatabase.LoadAssetAtPath<Material>(AccentFolder + "M_Accent_" + moduleKey.Replace("MD_", "") + ".mat");
             var materials = new Dictionary<string, Material>

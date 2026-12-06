@@ -72,6 +72,8 @@ namespace SpaceStation.UI
         private RecordArchiveSystem _records;
         // 13-6a 긴장도 (이민선 줄 아래 · 장 결과 창)
         private TensionSystem _tension;
+        private SocialEventSystem _social;
+        private HomeComfortSystem _comfort;
         // 13-4 내부 안내 (방주 안 둘러보기)
         private Interior.InteriorMode _interior;
         private TutorialRunner _guide;
@@ -116,11 +118,14 @@ namespace SpaceStation.UI
             _explore = _sim.GetSystem<ExplorationSystem>();
             _records = _sim.GetSystem<RecordArchiveSystem>();
             _tension = _sim.GetSystem<TensionSystem>();
+            _social = _sim.GetSystem<SocialEventSystem>();
+            _comfort = _sim.GetSystem<HomeComfortSystem>();
             _arkView = FindFirstObjectByType<ArkShipView>(FindObjectsInactive.Include);
             _transition = FindFirstObjectByType<ChapterTransitionView>(FindObjectsInactive.Include);
             _interior =FindFirstObjectByType<Interior.InteriorMode>(FindObjectsInactive.Include);
             if (_interior != null)
                 _interior.InsideChanged += HandleInsideChanged;
+            Interior.MemorialRoom.Attach(_interior, _station, _chapters.Config.MemorialModule); // 14-7c 추모관 안 이름 벽 · 꺼지지 않는 등
             _cardTween.Play(restart: true);
             // 불러온 판이 전환 · 끝 상태면 그 화면부터
             if (_chapters.Phase == ChapterPhase.Transition)
@@ -134,6 +139,7 @@ namespace SpaceStation.UI
 
         private void OnDestroy()
         {
+            HudNotices.UnregisterAbove(_card); // main M-414
             if (_chapters == null)
                 return;
             _chapters.ClimaxEnded -= HandleClimaxEnded;
@@ -161,6 +167,10 @@ namespace SpaceStation.UI
         /// </summary>
         private void HandleInsideChanged(bool inside)
         {
+            // 2026-12-01 사용자 결정: 1인칭 안에서는 장 카드를 숨김 — 작은 X-레이 지도 (main M-385, 자원 창 바로 아래)와 같은 자리라 겹쳤음.
+            // 담는 칸째 끄므로 알림 카드 (HudNotices — 꺼진 칸은 셈하지 않음)는 자원 창 바로 아래로, 결과 · 사건 창 (모달)은 따로라 그대로 뜸.
+            if (_cardHolder != null && _cardHolder.gameObject.activeSelf == inside)
+                _cardHolder.gameObject.SetActive(!inside);
             if (!inside)
             {
                 if (_guide != null && _guide.Active)
@@ -208,7 +218,7 @@ namespace SpaceStation.UI
             var running = _sim.Tutorial;
             if (running != null && running.Active)
                 return;
-            if (_sim.Session.Syntheses > 0)
+            if (_sim.Session.Syntheses > 0 && data.Steps.Count > 0 && data.Steps[0].Goal == TutorialGoal.OpenRecipes) // 합성 안내만 — 5장 환경 안내는 합성과 무관
             {
                 _chapters.SetFlag(ChapterSystem.GuideFlag);
                 return;
@@ -247,6 +257,9 @@ namespace SpaceStation.UI
                 return;
             }
             FollowStationPanel();
+            // 14-4 사회 사건 · 청원: 다른 창이 없을 때 (불러온 판 포함)
+            if (_social?.Pending != null && !_modalOpen && (_arkView == null || !_arkView.Playing))
+                ShowSocial(_social.Pending);
             if (Time.unscaledTime >= _nextRefresh)
             {
                 _nextRefresh = Time.unscaledTime + _refreshSeconds;
@@ -317,6 +330,7 @@ namespace SpaceStation.UI
 
             HoloGlitch.Add(_card, _holoArt);
             _cardTween = new UiTween(_card, group, new Vector2(30f, 0f), 0.25f, 0.2f, glitch: true);
+            HudNotices.RegisterAbove(_card); // main M-414: 알림 카드는 장 카드 아래로 이어 붙음 (정거장 패널 → 장 카드 → 알림)
         }
 
         private void BuildModal()
@@ -449,7 +463,7 @@ namespace SpaceStation.UI
         private void RefreshExploreLine()
         {
             string text = "";
-            if (_explore != null && _explore.ChapterHasSignals)
+            if (_explore != null && _explore.HasSignals)
             {
                 _explore.CurrentSites(_sites);
                 ExploreSite revealed = null;
@@ -461,7 +475,7 @@ namespace SpaceStation.UI
                 else if (_explore.ProbeInFlight)
                     text = $"탐사 · 탐사선 도착까지 {Clock(_explore.ProbeTimeLeft)}";
                 else if (revealed == null)
-                    text = _explore.ProbeUsedThisChapter ? "" : $"{HudTheme.Icon("warning")} <color={Gold}>탐사 · 신호 {_sites.Count}개</color> <size=86%><color={Soft}>[관리] → 탐사에서 하나를 고르세요</color></size>";
+                    text = _explore.ProbeUsedThisRound ? "" : $"{HudTheme.Icon("warning")} <color={Gold}>탐사 · 신호 {_sites.Count}개</color> <size=86%><color={Soft}>[관리] → 탐사에서 하나를 고르세요</color></size>";
                 else if (!revealed.Reached)
                     text = $"탐사 · <b>{ExplorationConfig.Name(revealed.Kind)}</b> {MeteorShowerSystem.DirectionName(revealed.Direction)} · 지금 {_explore.Distance(revealed)}칸 <size=86%><color={Soft}>({_explore.Config.ReachRadius}칸 이내 도달 시 탐사 시작)</color></size>";
                 else
@@ -504,6 +518,9 @@ namespace SpaceStation.UI
             string tension = TensionText(); // 13-6a 긴장도 (값 + 표시만)
             if (tension.Length > 0)
                 text += (text.Length > 0 ? "\n" : "") + tension;
+            string stressed = _comfort != null ? _comfort.Summary() : ""; // 14-2b 집 환경
+            if (stressed.Length > 0)
+                text += (text.Length > 0 ? "\n" : "") + $"<size=86%><color={HudText.Orange}>{stressed}</color></size>";
             bool show = text.Length > 0;
             if (_shipLine.gameObject.activeSelf != show)
                 _shipLine.gameObject.SetActive(show);
@@ -511,17 +528,19 @@ namespace SpaceStation.UI
                 _shipLine.SetText(text);
         }
 
-        /// <summary>13-6a 긴장도 줄: "긴장도 32 · 술렁임 (오름: 과밀 · 정책 반발)". 0이고 오르지 않으면 숨김.</summary>
+        /// <summary>13-6a 긴장도 줄: "긴장도 32 · 술렁임 (오름: 과밀 → 빈 집 늘리기)" · "(가라앉는 중)". 0이고 쌓이지 않으면 숨김.</summary>
         private string TensionText()
         {
             if (_tension == null)
                 return "";
-            string rising = _tension.RisingCauses();
-            if (_tension.Value < 0.5f && rising.Length == 0)
+            bool climbing = _tension.NetPerMinute > 0f && _tension.TopRisingCause(out _);
+            if (_tension.Value < 0.5f && !climbing)
                 return "";
             string color = _tension.Level switch { 0 => Soft, 1 => Gold, 2 => HudText.Orange, _ => HudText.Red };
-            return $"<color={color}>긴장도 {_tension.Value:0} · {_tension.LevelName}</color>"
-                   + (rising.Length > 0 ? $" <size=86%><color={Soft}>(오름: {rising})</color></size>" : "");
+            string note = "가라앉는 중";
+            if (climbing && _tension.TopRisingCause(out var cause))
+                note = $"오름: {TensionSystem.SourceName(cause)} → {TensionSystem.Remedy(cause)}";
+            return $"<color={color}>긴장도 {_tension.Value:0} · {_tension.LevelName}</color> <size=86%><color={Soft}>({note})</color></size>";
         }
 
         private void HandleShipArrived(ArkShip ship)
@@ -574,6 +593,67 @@ namespace SpaceStation.UI
         private void AnswerShip(ShipAnswer answer)
         {
             if (!_ships.Answer(answer))
+            {
+                AudioService.TryPlay(l => l.UiError);
+                return;
+            }
+            AudioService.TryPlay(l => l.UiClick);
+            CloseModal(resume: true);
+            Refresh();
+        }
+
+        // ---------------- 14-4 사회 사건 ----------------
+
+        /// <summary>사건 · 청원 창 (시간 멈춤): 문구 · 긴장도 단계 · 답 2~3개 (대가 · 코어 쪽 표시, 고를 수 없는 답은 사유).</summary>
+        private void ShowSocial(SocialPending p)
+        {
+            string level = _tension != null ? _tension.Config.LevelName(_social.EffectiveTension) : "";
+            string who = string.IsNullOrEmpty(p.Speaker) ? "" : $"<color={Gold}>{p.Speaker} 대표</color>  ";
+            _modalTitle.SetText($"{p.Title}\n<size=70%>{who}<color={Soft}>긴장도 {level} · 대가 ×{p.Weight:0.##}</color></size>");
+            _modalBody.SetText(p.Body);
+            ClearButtons();
+            var answers = _social.Answers(p);
+            for (int i = 0; i < answers.Count; i++)
+                AddSocialButton(i, answers[i]);
+            OpenModal();
+        }
+
+        private void AddSocialButton(int index, SocialAnswer a)
+        {
+            _sb.Clear();
+            _sb.Append($"<b>{a.Title}</b>\n<size=78%><color={Soft}>");
+            if (!string.IsNullOrEmpty(a.Note))
+                _sb.Append(a.Note);
+            string cost = SocialCostText(a);
+            if (cost.Length > 0)
+                _sb.Append(string.IsNullOrEmpty(a.Note) ? cost : $"\n{cost}");
+            _sb.Append("</color></size>");
+            if (!_social.CanAnswer(index, out string reason))
+                _sb.Append($"\n<size=78%><color={HudText.Red}>{reason}</color></size>");
+            string lean = LeanText(a.Shifts);
+            if (lean.Length > 0)
+                _sb.Append($"\n<size=70%><color={CoreTint}>코어: {lean}</color></size>");
+            AddButton(_sb.ToString(), () => AnswerSocial(index), tall: true);
+        }
+
+        /// <summary>대가 한 줄 ("금속 120 · 긴장도 -6 · 2명 떠남").</summary>
+        private string SocialCostText(SocialAnswer a)
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            foreach (var c in _social.CostOf(a))
+                parts.Add($"{c.Type.DisplayName()} {c.Amount:0}");
+            float tension = _social.TensionOf(a);
+            if (Mathf.Abs(tension) >= 0.5f)
+                parts.Add($"긴장도 {tension:+0;-0}");
+            int leave = _social.LeaveOf(a);
+            if (leave > 0)
+                parts.Add($"{leave}명 떠남");
+            return string.Join(" · ", parts);
+        }
+
+        private void AnswerSocial(int index)
+        {
+            if (!_social.Answer(index))
             {
                 AudioService.TryPlay(l => l.UiError);
                 return;
@@ -733,6 +813,7 @@ namespace SpaceStation.UI
         /// </summary>
         private void HideSideHud(bool hide)
         {
+            CinematicStage.HideMap(hide);
             if (!hide)
             {
                 foreach (var (group, alpha) in _sideHidden)
@@ -807,13 +888,17 @@ namespace SpaceStation.UI
                     {
                         _clock.InputLocked = false;
                         _clock.Clock.SetPaused(false);
+                        _chapters.AnnounceLearned(); // D-21 코어가 배운다: 연출이 끝난 뒤 혼잣말 + 알림 카드 (연출 중엔 가려짐)
                     }
                     Refresh();
                 });
                 return;
             }
             if (!ended)
+            {
                 CloseModal(resume: true);
+                _chapters.AnnounceLearned();
+            }
             Refresh();
         }
 
@@ -831,9 +916,11 @@ namespace SpaceStation.UI
                 ShowEnding();
         }
 
+        /// <summary>14-6 엔딩 연대기 (엔딩 연출 뒤 · 끝난 판을 불러왔을 때): 갈래 제목 · 장마다 결과와 방향 · 깔끔 수 · 지금 주민 · 코어 성향 → 계속 플레이 / 메인 메뉴.</summary>
         private void ShowEnding()
         {
-            _modalTitle.SetText($"<color={Gold}>이어질 이야기</color>\n<size=60%>캠페인 1~{_chapters.Count}장</size>");
+            var branch = CampaignEnding.Branch(_chapters);
+            _modalTitle.SetText($"<color={Gold}>{CampaignEnding.Title(_chapters, branch)}</color>\n<size=60%>또 하나의 지구 · 연대기 1~{_chapters.Count}장</size>");
             _sb.Clear();
             foreach (var r in _chapters.Records)
             {
@@ -844,7 +931,17 @@ namespace SpaceStation.UI
                         choice = $"  ·  방향 <b>{option.Title}</b>";
                 _sb.Append($"{c.DisplayName}  ·  {OutcomeText(r.Outcome, c.Climax)}{choice}\n");
             }
-            _sb.Append($"\n<color={Soft}>다음 장은 아직 준비 중입니다. 지금 정거장으로 계속 플레이할 수 있습니다.</color>");
+            _sb.Append($"\n<color={Soft}>위기 깔끔 {CampaignEnding.CleanCount(_chapters)} / {_chapters.Records.Count} · 지금 주민 {_sim.Resources.Population}명</color>\n");
+            var core = _sim.GetSystem<CorePersonalitySystem>();
+            if (core != null)
+            {
+                var leans = new System.Collections.Generic.List<string>();
+                foreach (var axis in CampaignEnding.Axes)
+                    if (core.Lean(axis) != CorePole.Neutral)
+                        leans.Add(core.Describe(axis));
+                _sb.Append($"<color={CoreTint}>코어 · {(leans.Count > 0 ? string.Join(" · ", leans) : "어느 쪽으로도 기울지 않음")}</color>\n");
+            }
+            _sb.Append($"\n<color={Soft}>이야기는 여기까지입니다. 이 방주에서 계속 살아갈 수 있습니다.</color>");
             _modalBody.SetText(_sb.ToString());
             ClearButtons();
             AddButton("계속 플레이", () => CloseModal(resume: true), tall: false);

@@ -451,34 +451,6 @@ namespace SpaceStation.Tests
             CollectionAssert.IsEmpty(broken, "재료로 채울 수 없는 레시피");
         }
 
-        /// <summary>
-        /// 레시피마다 담당 연구 분야가 공개 레벨 (그림자 = 단계 + 설정 오프셋)까지 올라갈 수 있는지 — 자동화 센터 · AI 중추가
-        /// 1레벨뿐인 '정비 자동화'에 붙어 일반 플레이에서 영영 안 열리던 것 (2026-11-29)이 다시 생기지 않게.
-        /// </summary>
-        [Test]
-        public void RecipeAssets_RevealLevelIsReachable()
-        {
-            var config = AssetDatabase.LoadAssetAtPath<ResearchExpansionConfig>("Assets/_Project/Data/Research/ResearchExpansionConfig.asset");
-            Assert.IsNotNull(config, "ResearchExpansionConfig");
-            var maxLevel = new Dictionary<ResearchCategory, int>();
-            foreach (var guid in AssetDatabase.FindAssets("t:ResearchCategoryData", new[] { "Assets/_Project/Data" }))
-            {
-                var c = AssetDatabase.LoadAssetAtPath<ResearchCategoryData>(AssetDatabase.GUIDToAssetPath(guid));
-                maxLevel[c.Category] = c.Levels.Count;
-            }
-            var stuck = new List<string>();
-            foreach (var guid in AssetDatabase.FindAssets("t:RecipeData", new[] { "Assets/_Project/Data" }))
-            {
-                var r = AssetDatabase.LoadAssetAtPath<RecipeData>(AssetDatabase.GUIDToAssetPath(guid));
-                if (r.UnlockedByDefault)
-                    continue;
-                int need = config.ShadowLevelOffset + r.Stage;
-                if (!maxLevel.TryGetValue(r.ResearchCategory, out int max) || max < need)
-                    stuck.Add($"{r.name} ({r.ResearchCategory} Lv{need} 필요, 최대 Lv{max})");
-            }
-            CollectionAssert.IsEmpty(stuck, "일반 플레이에서 공개되지 않는 레시피");
-        }
-
         [Test]
         public void OpensDirectly_UnlocksWithoutResearch()
         {
@@ -546,6 +518,35 @@ namespace SpaceStation.Tests
             public CellZone(params Vector3Int[] cells) => _cells = new List<Vector3Int>(cells);
             public bool Allows(Vector3Int cell) => _cells.Contains(cell);
             public string Reason => "시험 구역";
+        }
+
+        /// <summary>
+        /// 레시피마다 담당 연구 분야가 공개 레벨 (그림자 = 단계 + 설정 오프셋)까지 올라갈 수 있는지 — 자동화 센터 · AI 중추가
+        /// 1레벨뿐인 '정비 자동화'에 붙어 일반 플레이에서 영영 안 열리던 것 (2026-11-29)이 다시 생기지 않게.
+        /// </summary>
+        [Test]
+        public void RecipeAssets_RevealLevelIsReachable()
+        {
+            var config = AssetDatabase.LoadAssetAtPath<ResearchExpansionConfig>("Assets/_Project/Data/Research/ResearchExpansionConfig.asset");
+            Assert.IsNotNull(config, "ResearchExpansionConfig");
+            var maxLevel = new Dictionary<ResearchCategory, int>();
+            foreach (var guid in AssetDatabase.FindAssets("t:ResearchCategoryData", new[] { "Assets/_Project/Data" }))
+            {
+                var c = AssetDatabase.LoadAssetAtPath<ResearchCategoryData>(AssetDatabase.GUIDToAssetPath(guid));
+                // 같은 분야 자료가 여럿이면 (서사판 기록 연구 4갈래 = 기본 분야 번호를 같이 씀 · 4레벨) 가장 높은 레벨 — 읽는 순서에 따라 덮어쓰지 않게
+                maxLevel[c.Category] = System.Math.Max(maxLevel.TryGetValue(c.Category, out int had) ? had : 0, c.Levels.Count);
+            }
+            var stuck = new List<string>();
+            foreach (var guid in AssetDatabase.FindAssets("t:RecipeData", new[] { "Assets/_Project/Data" }))
+            {
+                var r = AssetDatabase.LoadAssetAtPath<RecipeData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (r.UnlockedByDefault)
+                    continue;
+                int need = config.ShadowLevelOffset + r.Stage;
+                if (!maxLevel.TryGetValue(r.ResearchCategory, out int max) || max < need)
+                    stuck.Add($"{r.name} ({r.ResearchCategory} Lv{need} 필요, 최대 Lv{max})");
+            }
+            CollectionAssert.IsEmpty(stuck, "일반 플레이에서 공개되지 않는 레시피");
         }
 
         [Test]

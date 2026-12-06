@@ -407,6 +407,85 @@ namespace SpaceStation.Tests
             Assert.IsFalse(ChapterSystem.TryReadRun("{\"Index\":1}", out _, out _, out _), "판 번호가 없는 이전 저장");
         }
 
+        /// <summary>
+        /// main M-408 합친 뒤 (사용자 결정 2026-11-30): 캠페인 자동 수리 = 판이 엶 + 켬 + 예전처럼 보호선 무시.
+        /// 자동화 규칙 (⑨)이 장 시스템보다 먼저 붙어야 켜짐 — 순서가 바뀌면 옛 이름 (<c>Automation.AutoRepair</c>)이 조용히 무시됨.
+        /// </summary>
+        [Test]
+        public void Campaign_AutoRepair_GrantedOn_IgnoresReserve()
+        {
+            var sim = Sim();
+            Assert.IsTrue(sim.AutomationRules.AutoRepairGranted, "장 시스템이 연구 없이 엶");
+            Assert.IsTrue(sim.AutomationRules.AutoRepair.Enabled && sim.Automation.AutoRepair, "켬");
+            Assert.IsFalse(sim.AutomationRules.AutoRepairKeepsReserve, "예전처럼 보호선을 따지지 않음 (파손 수리 우선)");
+        }
+
+        /// <summary>
+        /// D-21 코어가 배운다 (사용자 결정 2026-12-05): 장이 시작될 때 그 장 데이터의 편의를 연구 · 등급 없이 엶 (1장 = 없음) · 불러오면 장 번호로 다시 엶 ·
+        /// 알림은 한 번 (혼잣말 + '코어가 배운 것') · 성향이 균형이면 규칙 기본값 그대로.
+        /// </summary>
+        [Test]
+        public void CoreLearning_OpensAtChapterStart_ReappliedOnLoad_AnnouncedOnce()
+        {
+            _chapters.Chapters[1].EditorSetLearning(new[] { ConvenienceFeature.RepairList, ConvenienceFeature.PowerOrder },
+                new[] { new ResearchModifier { Stat = ResearchStat.RepairPriorityRules, Value = 1f } }, "파손 목록 · 수리 순서", "왼쪽 위 칩");
+            var sim = LearningSim(out _);
+            Assert.IsFalse(RepairPriority.ListUnlocked(sim), "1장 = 아직");
+            Assert.IsFalse(sim.AutomationRules.RepairRulesOn);
+            Assert.IsFalse(sim.Chapters.LearnPending);
+
+            ToChapterTwo(sim);
+            Assert.IsTrue(RepairPriority.ListUnlocked(sim), "2장 시작 = 파손 목록");
+            Assert.IsTrue(sim.PowerPriority.FreeUnlocked, "전력 끄는 차례");
+            Assert.IsTrue(sim.AutomationRules.RepairRulesOn, "수리 순서 규칙 (연구 없이)");
+            Assert.AreEqual(RepairOrder.Urgent, sim.AutomationRules.RepairOrder, "균형 = 기본값 그대로");
+            CollectionAssert.AreEqual(PowerPriority.DefaultOrder, sim.PowerPriority.Order);
+
+            var reports = new List<string>();
+            sim.EffectReported += (text, good) => reports.Add(text);
+            Assert.IsTrue(sim.Chapters.LearnPending);
+            Assert.IsTrue(sim.Chapters.AnnounceLearned());
+            Assert.IsFalse(sim.Chapters.AnnounceLearned(), "한 장에 한 번");
+            Assert.AreEqual(1, reports.Count, "카드 한 장 (혼잣말 줄 + 배운 것 줄)");
+            StringAssert.Contains("코어가 배운 것: 파손 목록 · 수리 순서 · 왼쪽 위 칩", reports[0]);
+
+            var json = JsonUtility.ToJson(StationStateSerializer.Capture(sim));
+            var loaded = LearningSim(out _);
+            Assert.IsFalse(RepairPriority.ListUnlocked(loaded));
+            StationStateSerializer.Restore(loaded, JsonUtility.FromJson<StationState>(json));
+            Assert.AreEqual(1, loaded.Chapters.Index);
+            Assert.IsTrue(RepairPriority.ListUnlocked(loaded), "불러오면 장 번호로 다시 엶 (저장 칸 없음)");
+            Assert.IsTrue(loaded.AutomationRules.RepairRulesOn);
+            Assert.IsFalse(loaded.Chapters.LearnPending, "불러온 판은 다시 알리지 않음");
+        }
+
+        /// <summary>D-21 규칙 기본값 = 코어 성격 (있는 규칙 안에서만): 연민 쪽 = 거주 먼저 · 생활을 마지막에 끔, 보존 쪽 = 코어 가까움.</summary>
+        [Test]
+        public void CoreLearning_DefaultsFollowCoreLean()
+        {
+            Assert.AreEqual(RepairOrder.HomesFirst, ChapterLearning.RepairOrderFor(CorePole.Second, CorePole.First), "연민이 먼저");
+            Assert.AreEqual(RepairOrder.NearCore, ChapterLearning.RepairOrderFor(CorePole.First, CorePole.First));
+            Assert.AreEqual(RepairOrder.Urgent, ChapterLearning.RepairOrderFor(CorePole.Neutral, CorePole.Second));
+            var careOrder = ChapterLearning.PowerOrderFor(CorePole.Second);
+            Assert.AreEqual(ModuleCategory.Life, careOrder[careOrder.Length - 1], "연민 = 생활을 마지막에");
+            Assert.IsTrue(PowerPriority.IsValidOrder(careOrder));
+            CollectionAssert.AreEqual(PowerPriority.DefaultOrder, ChapterLearning.PowerOrderFor(CorePole.First));
+            Assert.AreEqual("", ChapterLearning.DefaultsNote(RepairOrder.Urgent, false), "기본 그대로면 덧말 없음");
+
+            _chapters.Chapters[1].EditorSetLearning(new[] { ConvenienceFeature.PowerOrder },
+                new[] { new ResearchModifier { Stat = ResearchStat.RepairPriorityRules, Value = 1f } }, "수리 순서", "");
+            var sim = LearningSim(out var core);
+            core.Apply(new List<AxisShift> { new AxisShift(CoreAxis.Care, CorePole.Second, ShiftSize.Large) }, "시험");
+            Assert.AreEqual(CorePole.Second, core.Lean(CoreAxis.Care));
+            ToChapterTwo(sim);
+            Assert.AreEqual(RepairOrder.HomesFirst, sim.AutomationRules.RepairOrder, "연민 쪽 = 거주 먼저");
+            Assert.AreEqual(ModuleCategory.Life, sim.PowerPriority.Order[sim.PowerPriority.Order.Count - 1], "생활을 마지막에");
+            var reports = new List<string>();
+            sim.EffectReported += (text, good) => reports.Add(text);
+            sim.Chapters.AnnounceLearned();
+            Assert.IsTrue(reports.Any(r => r.Contains("코어 성향대로 수리 순서 = 거주 먼저 · 전력이 모자라면 생활을 마지막에 끔")), string.Join(" / ", reports));
+        }
+
         /// <summary>13-8 ③ 보완 (사용자 결정 2026-10-25): 불빛이 줄어드는 시간을 3으로 나눈 지점마다 한 번 코어 혼잣말("코어 · ") · 불러온 뒤 지난 단계를 다시 알리지 않음.</summary>
         [Test]
         public void EarthDimmed_NoticesPerStep_NotRepeatedAfterLoad()
@@ -482,6 +561,51 @@ namespace SpaceStation.Tests
             Assert.AreEqual("옛 모양을 남겨 둔다", ch4.Choices[0].Title);
             Assert.AreEqual("새 모양으로 바꿔 간다", ch4.Choices[1].Title);
             Assert.IsFalse(string.IsNullOrEmpty(ch4.Transmission), "옛 녹음");
+        }
+
+        [Test]
+        public void CampaignAsset_ChapterFive_IsConsistent()
+        {
+            // 14-2 5장 '타오르는 바람' 데이터 (메뉴 Chapters/Setup Later Chapters로 만든 에셋)
+            var config = AssetDatabase.LoadAssetAtPath<ChapterConfig>("Assets/_Project/Data/Chapters/Chapters.asset");
+            Assert.IsNotNull(config);
+            Assert.GreaterOrEqual(config.Count, 5);
+            var ch5 = config.Chapters[4];
+            Assert.AreEqual("타오르는 바람", ch5.Subtitle);
+            foreach (var rule in new[] { StationRule.Heat, StationRule.Radiation, StationRule.SynthesisStage2 })
+                Assert.AreEqual(rule, ch5.Rules & rule, rule + " 규칙");
+            Assert.AreEqual(7, ch5.Recipes.Count, "진화 7종");
+            int stage2 = 0;
+            foreach (var r in ch5.Recipes)
+            {
+                Assert.IsNotNull(r);
+                if (r.Stage == 2)
+                    stage2++;
+            }
+            Assert.AreEqual(1, stage2, "2단계는 방사선 차폐벽 하나");
+            Assert.AreEqual("penguin", ch5.NewSpecies != null ? ch5.NewSpecies.Id : null, "첫 배 = 펭귄");
+            Assert.AreEqual(ResidentTrait.Cooler, ch5.NewSpecies.TechTrait, "펭귄 = 방열 효율");
+            Assert.Less(ch5.NewSpecies.HeatTolerance, 0f, "펭귄 = 열 약함");
+            Assert.IsNotNull(ch5.Guide, "환경 안내");
+            Assert.IsTrue(ch5.Guide.Free && ch5.Guide.Transient, "막지 않고 저장하지 않는 안내");
+            int required = 0;
+            foreach (var g in ch5.Goals)
+                if (!g.Optional)
+                    required++;
+            Assert.AreEqual(3, required, "필수 3");
+            Assert.AreEqual(5, ch5.Goals.Count, "필수 3 + 선택 2");
+            // 14-2d 위기 · 방향 · 옛 녹음
+            Assert.AreEqual(ChapterClimaxKind.StellarStorm, ch5.Climax.Kind);
+            Assert.AreEqual("항성 폭풍", ch5.Climax.Title);
+            Assert.AreEqual(360f, ch5.Climax.StormSeconds, 1e-3f, "폭풍 6분");
+            Assert.AreEqual(3f, ch5.Climax.StormSpaceMultiplier, 1e-3f);
+            Assert.AreEqual("무사한 안쪽", ch5.Climax.CleanLabel);
+            Assert.AreEqual(2, ch5.Choices.Count);
+            Assert.AreEqual("자리는 무리가 고른다", ch5.Choices[0].Title);
+            Assert.AreEqual(CorePole.Second, ch5.Choices[0].Shifts[0].Toward, "자율 쪽");
+            Assert.AreEqual(CoreAxis.Control, ch5.Choices[0].Shifts[0].Axis);
+            Assert.AreEqual("자리는 코어가 정한다", ch5.Choices[1].Title);
+            Assert.IsFalse(string.IsNullOrEmpty(ch5.Transmission), "옛 녹음");
         }
 
         [Test]
@@ -568,7 +692,7 @@ namespace SpaceStation.Tests
             Assert.IsTrue(done(), "시간 안에 끝나지 않음");
         }
 
-        private StationSimulation Sim()
+        private StationSimulation Sim(ResearchExpansionConfig expansion = null)
         {
             return new StationSimulation(new StationSimulationSettings
             {
@@ -578,7 +702,28 @@ namespace SpaceStation.Tests
                 Events = new List<GameEventData> { _meteor },
                 Random01 = () => 0.5f,
                 Chapters = _chapters,
+                ResearchExpansion = expansion,
             });
+        }
+
+        /// <summary>D-21 시험 판: 연구 확장 설정 (무료 몫 등급 = 모두 -1) + 코어 성격.</summary>
+        private StationSimulation LearningSim(out CorePersonalitySystem core)
+        {
+            var sim = Sim(Create<ResearchExpansionConfig>());
+            core = new CorePersonalitySystem(Create<CoreConfig>());
+            sim.AddSystem(core, TickStepNames.Progression);
+            return sim;
+        }
+
+        /// <summary>1장 위기를 끝내고 방향을 골라 2장으로.</summary>
+        private void ToChapterTwo(StationSimulation sim)
+        {
+            Place(sim, 2);
+            sim.Tick(1f);
+            Assert.IsTrue(sim.Chapters.StartClimaxNow());
+            RunUntil(sim, () => sim.Chapters.Phase == ChapterPhase.Transition);
+            Assert.IsTrue(sim.Chapters.Choose(0));
+            Assert.AreEqual(1, sim.Chapters.Index);
         }
 
         private ChapterData Chapter(string name, ModuleData[] unlocks, StationRule rules, int hits, string[] choices = null)

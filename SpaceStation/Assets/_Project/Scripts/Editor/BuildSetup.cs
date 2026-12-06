@@ -18,9 +18,9 @@ namespace SpaceStation.Editor
     {
         public const string CompanyName = "BinaryCompany";
         public const string ProductName = "Another Earth";
-        public const string Version = "0.14.0"; // 합본 검수 빌드 (2026-10-30 — 캠페인 1~4장 + 엔드리스)
+        public const string Version = "0.15.0"; // 합본 검수 빌드 (2026-10-30 0.14 캠페인 1~4장 + 엔드리스 → 2026-12-06 0.15 캠페인 1~7장 + 엔드리스 + 자유 건설 · 도전 과제)
         /// <summary>메인 메뉴 오른쪽 아래 버전 표시 (11-19: Phase 11 이후에도 "v0.10 · Phase 10"으로 남아 있었음 → 여기 한 곳에서).</summary>
-        public const string VersionLabel = "v0.14 · 합본 (캠페인 + 엔드리스)";
+        public const string VersionLabel = "v0.15 · 합본 (캠페인 + 엔드리스 + 자유 건설)";
         private const string OutputFolder = "Builds/Windows";
         private const string ExeName = "AnotherEarth.exe";
 

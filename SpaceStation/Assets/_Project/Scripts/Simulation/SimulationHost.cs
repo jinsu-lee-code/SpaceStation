@@ -78,6 +78,14 @@ namespace SpaceStation.Simulation
         [SerializeField] private TutorialData _campaignTutorial;
         [Tooltip("합본: 캠페인 연구 목록 (기록 4갈래 + 정비 자동화, 메뉴 Chapters/Setup Greybox가 채움). 엔드리스는 위 Research 칸 (공통 6분야)")]
         [SerializeField] private List<ResearchCategoryData> _campaignResearchCategories = new List<ResearchCategoryData>();
+        [Tooltip("합본 (2026-12-06): 캠페인 이웃 효과 규칙 (서사판 AdjacencyRules 사본 Data/Campaign, 메뉴 Combined/Setup Modes가 채움). 비면 위 공통 칸")]
+        [SerializeField] private AdjacencyRuleSet _campaignAdjacencyRules;
+        [Tooltip("합본: 캠페인 정책 (서사판 PolicyConfig 사본). 비면 위 공통 칸")]
+        [SerializeField] private PolicyConfig _campaignPolicies;
+        [Tooltip("합본: 캠페인 방문 세력 (서사판 ContactConfig 사본 — 7장 함대). 비면 위 공통 칸")]
+        [SerializeField] private ContactConfig _campaignContact;
+        [Tooltip("합본: 캠페인 연구 확장 (서사판 ResearchExpansionConfig 사본 — 다리 숨김 · 판이 여는 효과). 비면 위 공통 칸")]
+        [SerializeField] private ResearchExpansionConfig _campaignResearchExpansion;
 
         /// <summary>합본: 캠페인 모드 Id (서사판 GM_Campaign — CampaignMenuSetup).</summary>
         public const string CampaignModeId = "campaign";
@@ -144,15 +152,15 @@ namespace SpaceStation.Simulation
                 Grades = grades,
                 CoreModule = _coreModule,
                 Events = _events,
-                AdjacencyRules = _adjacencyRules,
+                AdjacencyRules = campaign && _campaignAdjacencyRules != null ? _campaignAdjacencyRules : _adjacencyRules, // 합본: 모드마다 데이터 (캠페인 = 서사판 사본)
                 Random01 = () => Random.value * 0.99999f, // [0, 1) 보장
                 ResearchCategories = research,
                 ResearchCaps = _researchCaps,
                 Residents = _residents,
                 Recipes = _recipes.Count > 0 ? _recipes : null,
-                Policies = _policies,
-                Contact = _contact,
-                ResearchExpansion = _researchExpansion,
+                Policies = campaign && _campaignPolicies != null ? _campaignPolicies : _policies,
+                Contact = campaign && _campaignContact != null ? _campaignContact : _contact,
+                ResearchExpansion = campaign && _campaignResearchExpansion != null ? _campaignResearchExpansion : _researchExpansion,
                 Chapters = chapters,
             });
             // 합본: 엔드리스(타이쿤판) 시스템은 캠페인이 아닐 때만
@@ -193,7 +201,10 @@ namespace SpaceStation.Simulation
                 Simulation.AddSystem(new ArkShipSystem(_arkShips), TickStepNames.Population);
             // 13-5a 서사판 탐사 (장 틀 위에서만)
             if (_exploration != null && Simulation.Chapters != null && gameObject.scene.name == SceneNames.Game)
-                Simulation.AddSystem(new ExplorationSystem(_exploration), TickStepNames.Population);
+            {
+                var explore = Simulation.AddSystem(new ExplorationSystem(_exploration), TickStepNames.Population);
+                Simulation.AddSystem(new ChapterExploration(), explore.Key); // CONNECT M8: 공통 탐사 틀 위에 장 신호 · 표시 · 기록
+            }
             // 13-5c 서사판 장 유성우 규칙 (첫 유성우 앞당김 · '유성우 버티기' 표시, 장 틀 위에서만)
             if (Simulation.Chapters != null && gameObject.scene.name == SceneNames.Game)
                 Simulation.AddSystem(new ChapterShowerSystem(), TickStepNames.Events);
@@ -205,6 +216,18 @@ namespace SpaceStation.Simulation
                 Simulation.AddSystem(new ChapterPolicySystem(_society), TickStepNames.Population);
             if (_society != null && Simulation.Chapters != null && gameObject.scene.name == SceneNames.Game)
                 Simulation.AddSystem(new TensionSystem(_society), TickStepNames.Population);
+            // 14-2b 서사판 집 환경 (종족 견딤 × 열 · 방사선, 명단 고리 M-120을 꽂음)
+            if (_society != null && Simulation.Chapters != null && gameObject.scene.name == SceneNames.Game)
+                Simulation.AddSystem(new HomeComfortSystem(_society), TickStepNames.Population);
+            // 14-4 서사판 사회 사건 (긴장도 뒤, 장 틀 위에서만)
+            if (_society != null && _society.Events != null && Simulation.Chapters != null && gameObject.scene.name == SceneNames.Game)
+                Simulation.AddSystem(new SocialEventSystem(_society, _society.Events), TickStepNames.Population);
+            // 14-5 서사판 7장 방문 세력 · 함대 습격 (목표 표시 · 위기 대함대, 장 틀 위에서만)
+            if (Simulation.Contact != null && Simulation.Chapters != null && gameObject.scene.name == SceneNames.Game)
+                Simulation.AddSystem(new ChapterRaid(), TickStepNames.Events);
+            // 14-7c 서사판 추모관 (처음 지을 때 코어 축 · 혼잣말, 장 설정에 추모관이 있을 때)
+            if (Simulation.Chapters != null && Simulation.Chapters.Config.MemorialModule != null && gameObject.scene.name == SceneNames.Game)
+                Simulation.AddSystem(new MemorialSystem(Simulation.Chapters.Config), TickStepNames.Events);
             // Phase 9: 새 게임은 설정 값, 불러온 판은 저장에 진행 중 튜토리얼이 있을 때만 (게임 씬에서만). 합본: 모드마다 튜토리얼
             var tutorial = campaign && _campaignTutorial != null ? _campaignTutorial : _tutorial;
             if (tutorial != null && gameObject.scene.name == SceneNames.Game && !Sandbox) // 12-12 자유 건설은 튜토리얼 없음
@@ -291,6 +314,8 @@ namespace SpaceStation.Simulation
 
         private void HandleTicked(long tick)
         {
+            if (Simulation.Session.IsGameOver)
+                return; // M-118 판이 끝나면 멈춤: 시계가 다시 돌아도 파괴 · 이탈과 그 소리가 이어지지 않음
             Simulation.Tick(_clock.Clock.TickInterval);
         }
 

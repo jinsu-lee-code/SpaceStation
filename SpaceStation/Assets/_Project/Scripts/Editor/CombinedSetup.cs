@@ -63,15 +63,65 @@ namespace SpaceStation.Editor
             var hso = new SerializedObject(host);
             SetArray(hso.FindProperty("_modes"), modes);
             hso.FindProperty("_defaultMode").objectReferenceValue = modes[1];
+            // 2026-12-06 캠페인 전용 데이터 (서사판 사본 Data/Campaign — 엔드리스는 공통 칸 = 타이쿤판 값 그대로)
+            hso.FindProperty("_campaignAdjacencyRules").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AdjacencyRuleSet>(CampaignFolder + "AdjacencyRules_Campaign.asset");
+            hso.FindProperty("_campaignPolicies").objectReferenceValue = AssetDatabase.LoadAssetAtPath<PolicyConfig>(CampaignFolder + "PolicyConfig_Campaign.asset");
+            hso.FindProperty("_campaignContact").objectReferenceValue = AssetDatabase.LoadAssetAtPath<ContactConfig>(CampaignFolder + "ContactConfig_Campaign.asset");
+            hso.FindProperty("_campaignResearchExpansion").objectReferenceValue = AssetDatabase.LoadAssetAtPath<ResearchExpansionConfig>(CampaignFolder + "ResearchExpansionConfig_Campaign.asset");
             hso.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(host);
+            string sceneValues = ModeSceneValues(host);
+            string memorial = RegisterMemorialTemplate();
             EditorSceneManager.MarkSceneDirty(gameScene);
             EditorSceneManager.SaveScene(gameScene);
 
             BuildSetup.ApplyPlayerSettings(); // 제품 이름 "Another Earth" · 버전
             if (!string.IsNullOrEmpty(previous) && previous != GameScene)
                 EditorSceneManager.OpenScene(previous, OpenSceneMode.Single);
-            Debug.Log("[CombinedSetup] 모드 [캠페인, 엔드리스] · 메인 메뉴 · 게임 씬 모드 목록 · 제품 이름 완료");
+            Debug.Log($"[CombinedSetup] 모드 [캠페인, 엔드리스] · 메인 메뉴 · 게임 씬 모드 목록 · 캠페인 데이터 · {sceneValues} · 추모관 내부 {memorial} · 제품 이름 완료");
+        }
+
+        private const string CampaignFolder = "Assets/_Project/Data/Campaign/";
+        private const string MemorialTemplatePath = "Assets/_Project/Data/Interior/IT_Memorial.asset";
+
+        /// <summary>
+        /// SPLIT.md 6번 "모드별로 나눔" 게임 씬 값 (튜토리얼 카드 자리 · 합성 창 위치 · 정전의 밤) → <see cref="CombinedModeScene"/> 하나에.
+        /// 값은 컴포넌트 기본값 (캠페인 = 서사판 씬 · 엔드리스 = 타이쿤판 씬).
+        /// </summary>
+        private static string ModeSceneValues(SimulationHost host)
+        {
+            var values = Object.FindFirstObjectByType<CombinedModeScene>(FindObjectsInactive.Include);
+            if (values == null)
+                values = host.gameObject.AddComponent<CombinedModeScene>();
+            var so = new SerializedObject(values);
+            so.FindProperty("_host").objectReferenceValue = host;
+            so.FindProperty("_tutorial").objectReferenceValue = Object.FindFirstObjectByType<TutorialView>(FindObjectsInactive.Include);
+            so.FindProperty("_recipes").objectReferenceValue = Object.FindFirstObjectByType<RecipePanel>(FindObjectsInactive.Include);
+            so.FindProperty("_interior").objectReferenceValue = Object.FindFirstObjectByType<SpaceStation.Interior.InteriorMode>(FindObjectsInactive.Include);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(values);
+            bool ok = so.FindProperty("_tutorial").objectReferenceValue != null && so.FindProperty("_recipes").objectReferenceValue != null
+                && so.FindProperty("_interior").objectReferenceValue != null;
+            return ok ? "모드별 씬 값" : "모드별 씬 값 (일부 못 찾음)";
+        }
+
+        /// <summary>서사판 14-7c 추모관 내부 템플릿을 게임 씬 InteriorMode 목록에 (서사판 메뉴 Chapters/Setup Memorial이 서사판 씬에 넣던 것 — 합본 씬은 타이쿤판이라 없음).</summary>
+        private static string RegisterMemorialTemplate()
+        {
+            var mode = Object.FindFirstObjectByType<SpaceStation.Interior.InteriorMode>(FindObjectsInactive.Include);
+            var template = AssetDatabase.LoadAssetAtPath<InteriorTemplate>(MemorialTemplatePath);
+            if (mode == null || template == null)
+                return "(못 찾음)";
+            var so = new SerializedObject(mode);
+            var list = so.FindProperty("_templates");
+            for (int i = 0; i < list.arraySize; i++)
+                if (list.GetArrayElementAtIndex(i).objectReferenceValue == template)
+                    return "그대로";
+            list.arraySize++;
+            list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = template;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(mode);
+            return "더함";
         }
 
         private static GameModeData[] Modes() => new[]

@@ -51,6 +51,8 @@ namespace SpaceStation.Data
         [SerializeField] private List<ResourceAmount> _rewardResources = new List<ResourceAmount>();
         [SerializeField, Min(0)] private int _rewardResearchPoints;
         [SerializeField, Min(0)] private int _rewardFreeRepairs;
+        [Tooltip("기록 조각 (14-3 보완: 쓸 연구가 남은 때 다시 잇는 보상)")]
+        [SerializeField, Min(0)] private int _rewardFragments;
 
         public ChapterGoalKind Kind => _kind;
         public string Text => _text;
@@ -64,7 +66,8 @@ namespace SpaceStation.Data
         public IReadOnlyList<ResourceAmount> RewardResources => _rewardResources;
         public int RewardResearchPoints => _rewardResearchPoints;
         public int RewardFreeRepairs => _rewardFreeRepairs;
-        public bool HasReward => _rewardResources.Count > 0 || _rewardResearchPoints > 0 || _rewardFreeRepairs > 0;
+        public int RewardFragments => _rewardFragments;
+        public bool HasReward => _rewardResources.Count > 0 || _rewardResearchPoints > 0 || _rewardFreeRepairs > 0 || _rewardFragments > 0;
     }
 
     // 13-1 장마다 켜는 규칙 = main 공통 `StationRule` (Data/StationRule.cs, 같은 이름 · 같은 값 — MERGE_NOTES M-1).
@@ -85,6 +88,15 @@ namespace SpaceStation.Data
         GreatMigration,
         /// <summary>14-1d 4장 '파편 띠': 띠가 정거장을 감싸는 동안 새 칸에 짓지 못하고 이민선은 연달아 옴. 판정 = 대이주와 같음.</summary>
         DebrisBand,
+        /// <summary>14-2d 5장 '항성 폭풍': 바깥 칸 방사선 몇 배 + 발열 증가 · 방열판 효율 감소, 힘든 주민이 떠남. 판정 = 떠난 주민 · 과열 파손 · 생명 유지 바닥 시간.</summary>
+        StellarStorm,
+        /// <summary>14-4 6장 '물음의 시간': 종족 대표 청원이 잇달아 옴, 긴장도가 높으면 주민이 떠남. 판정 = 떠난 주민 · 끝 긴장도 · 생명 유지 바닥 시간.</summary>
+        Inquiry,
+        /// <summary>
+        /// 14-5b 7장 '대함대': 평판이 가장 낮은 세력이 기함 단계로 바로 옴 (공통 <see cref="SpaceStation.Simulation.RaidFleetSystem"/>). 기함이 끝나고 정리 시간 뒤 판정 =
+        /// 깔끔 = 기함을 꺾고 떠난 주민 '깔끔 떠난 주민' 이하 / 잃음 = 주민 0명 (엔딩 '홀로 남은 AI') / 그 밖 = 피해 (정리 시간 · 떠난 주민 값은 위 칸을 씀).
+        /// </summary>
+        Armada,
     }
 
     /// <summary>13-1: 절정 설정 (종류마다 쓰는 값이 다름).</summary>
@@ -146,6 +158,39 @@ namespace SpaceStation.Data
         [Tooltip("띠가 정거장을 감싸는 시간 (초) — 그동안 위기가 시작될 때 비어 있던 칸에는 짓기 · 옮기기 불가 (철거한 자리 다시 짓기 · 합성은 됨). 띠가 지나가고 배에 다 답하면 판정")]
         [SerializeField, Min(1f)] private float _bandSeconds = 360f;
 
+        [Header("항성 폭풍 (StellarStorm, 14-2d) — 판정: 떠난 주민 · 바닥 시간은 위 값, 파손은 위 '깔끔 파손 개수'와 아래")]
+        [Tooltip("폭풍 길이 (초)")]
+        [SerializeField, Min(1f)] private float _stormSeconds = 360f;
+        [Tooltip("우주 방사선 배율")]
+        [SerializeField, Min(1f)] private float _stormSpaceMultiplier = 3f;
+        [Tooltip("발열 배율")]
+        [SerializeField, Min(1f)] private float _stormHeatOutput = 1.5f;
+        [Tooltip("방열판 효율 배율")]
+        [SerializeField, Range(0f, 1f)] private float _stormHeatRemoval = 0.5f;
+        [Tooltip("힘든 주민이 있으면 이 간격(초)마다 떠남")]
+        [SerializeField, Min(1f)] private float _stormLeaveInterval = 30f;
+        [Tooltip("한 번에 떠나는 수 = 1 + 힘든 주민 ÷ 이 값")]
+        [SerializeField, Min(1)] private int _stormLeavePer = 50;
+        [Tooltip("피해를 입고 버팀: 과열 파손 개수 이하")]
+        [SerializeField, Min(0)] private int _hurtMaxDamaged = 3;
+
+        [Header("물음의 시간 (Inquiry, 14-4) — 판정: 떠난 주민 · 바닥 시간은 위 값, 긴장도는 아래")]
+        [Tooltip("위기 길이 (초) — 끝나고 청원에 다 답하면 판정")]
+        [SerializeField, Min(1f)] private float _inquirySeconds = 360f;
+        [SerializeField, Min(1)] private int _inquiryPetitions = 4;
+        [Tooltip("위기가 시작되고 첫 청원까지 (초)")]
+        [SerializeField, Min(1f)] private float _inquiryFirstLead = 30f;
+        [Tooltip("앞 청원에 답한 뒤 다음 청원까지 (초, '감시 강화'가 늘림)")]
+        [SerializeField, Min(1f)] private float _inquiryInterval = 90f;
+        [Tooltip("긴장도가 높으면 이 간격(초)마다 떠남")]
+        [SerializeField, Min(1f)] private float _inquiryLeaveInterval = 30f;
+        [Tooltip("한 번에 떠나는 수: '팽팽함' · '곧 터질 듯'")]
+        [SerializeField, Min(0)] private int _inquiryLeaveTense = 1;
+        [SerializeField, Min(0)] private int _inquiryLeaveCritical = 3;
+        [Tooltip("깔끔 · 빠듯: 끝 긴장도가 이 값 아래")]
+        [SerializeField, Min(0f)] private float _cleanMaxTension = 50f;
+        [SerializeField, Min(0f)] private float _hurtMaxTension = 75f;
+
         [Header("결과 이름 (비면 깔끔히 버팀 · 피해를 입고 버팀 · 일부를 잃음)")]
         [SerializeField] private string _cleanLabel;
         [SerializeField] private string _hurtLabel;
@@ -178,6 +223,22 @@ namespace SpaceStation.Data
         public float HurtMinAccepted => _hurtMinAccepted;
         public int HurtMaxDeparted => _hurtMaxDeparted;
         public float BandSeconds => Mathf.Max(1f, _bandSeconds);
+        public float StormSeconds => Mathf.Max(1f, _stormSeconds);
+        public float StormSpaceMultiplier => _stormSpaceMultiplier;
+        public float StormHeatOutput => _stormHeatOutput;
+        public float StormHeatRemoval => _stormHeatRemoval;
+        public float StormLeaveInterval => Mathf.Max(1f, _stormLeaveInterval);
+        public int StormLeavePer => Mathf.Max(1, _stormLeavePer);
+        public int HurtMaxDamaged => _hurtMaxDamaged;
+        public float InquirySeconds => Mathf.Max(1f, _inquirySeconds);
+        public int InquiryPetitions => Mathf.Max(1, _inquiryPetitions);
+        public float InquiryFirstLead => Mathf.Max(1f, _inquiryFirstLead);
+        public float InquiryInterval => Mathf.Max(1f, _inquiryInterval);
+        public float InquiryLeaveInterval => Mathf.Max(1f, _inquiryLeaveInterval);
+        public int InquiryLeaveTense => _inquiryLeaveTense;
+        public int InquiryLeaveCritical => _inquiryLeaveCritical;
+        public float CleanMaxTension => _cleanMaxTension;
+        public float HurtMaxTension => _hurtMaxTension;
         public string CleanLabel => _cleanLabel;
         public string HurtLabel => _hurtLabel;
         public string LostLabel => _lostLabel;
@@ -303,6 +364,16 @@ namespace SpaceStation.Data
         [Tooltip("이 장을 마치고 전환 연출에서 재생되는 인간의 옛 녹음 한 줄 (비면 없음)")]
         [SerializeField, TextArea(1, 3)] private string _transmission;
 
+        [Header("D-21 코어가 배운다 (사용자 결정 2026-12-05: 앞 장 위기에서 배운 편의를 이 장 시작에 엶 · 지난 장 것도 누적 · 연구 · 등급 없이)")]
+        [Tooltip("등급으로 열리던 무료 몫 (파손 목록 · 전력 끄는 차례 · 노림 표시 등)")]
+        [SerializeField] private List<ConvenienceFeature> _learnFeatures = new List<ConvenienceFeature>();
+        [Tooltip("연구로 켜지던 효과 (수리 순서 규칙 · 원격 현장 수리 · 연구 대기열 칸 등 — 값의 뜻은 연구 효과와 같음)")]
+        [SerializeField] private List<ResearchModifier> _learnEffects = new List<ResearchModifier>();
+        [Tooltip("알림 카드 '코어가 배운 것: ○○' (비면 알리지 않음)")]
+        [SerializeField] private string _learnName;
+        [Tooltip("알림 카드 뒤에 붙는 쓰는 곳 (합니다체)")]
+        [SerializeField] private string _learnHint;
+
         [Header("준비 목표 · 위기 · 전환")]
         [SerializeField] private List<ChapterGoal> _goals = new List<ChapterGoal>();
         [SerializeField] private ChapterClimaxSettings _climax = new ChapterClimaxSettings();
@@ -353,6 +424,22 @@ namespace SpaceStation.Data
         public float EarthLightsFinal => _earthLightsFinal >= 0f ? Mathf.Clamp01(_earthLightsFinal) : _earthLightsEnd;
         public int EarthDimNotices => _earthDimNotices;
         public string Transmission => _transmission;
+        public IReadOnlyList<ConvenienceFeature> LearnFeatures => _learnFeatures;
+        public IReadOnlyList<ResearchModifier> LearnEffects => _learnEffects;
+        public string LearnName => _learnName;
+        public string LearnHint => _learnHint;
+        /// <summary>D-21 이 장이 여는 편의가 있는지.</summary>
+        public bool Learns => _learnFeatures.Count > 0 || _learnEffects.Count > 0;
+
+        /// <summary>D-21 편집기 · 시험: 이 장이 여는 편의를 정함.</summary>
+        public void EditorSetLearning(IEnumerable<ConvenienceFeature> features, IEnumerable<ResearchModifier> effects, string name, string hint)
+        {
+            _learnFeatures = features != null ? new List<ConvenienceFeature>(features) : new List<ConvenienceFeature>();
+            _learnEffects = effects != null ? new List<ResearchModifier>(effects) : new List<ResearchModifier>();
+            _learnName = name;
+            _learnHint = hint;
+        }
+
         public IReadOnlyList<ChapterGoal> Goals => _goals;
         public ChapterClimaxSettings Climax => _climax;
         public IReadOnlyList<ChapterChoice> Choices => _choices;

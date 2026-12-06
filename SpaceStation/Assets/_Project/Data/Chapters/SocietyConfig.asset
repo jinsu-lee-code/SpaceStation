@@ -15,11 +15,29 @@ MonoBehaviour:
   _controlScale: 1
   _autonomyScale: 0.5
   _max: 100
-  _forecastHit: 3
+  _forecastHit: 1
   _favoredPerMinute: 2
+  _favoredTolerance: 0.15
   _crowdPerMinute: 6
   _backlashPerMinute: 4
-  _calmPerMinute: 1
+  _environmentPerMinute: 3
+  _securityPerMinute: 4
+  _calmPerMinute: 2
   _restless: 25
   _tense: 50
   _critical: 75
+  _stressMoodMax: 20
+  _calmSeconds: 60
+  _securityGoalRatio: 0.8
+  _events: {fileID: 11400000, guid: 7062dca6455608847aacf231b6c1f64b, type: 2}
+  _policyShifts:
+  - Policy: {fileID: 11400000, guid: 5f0baef99a8ada742a4d65149de32252, type: 2}
+    Shifts:
+    - Axis: 1
+      Toward: 2
+      Size: 0
+  - Policy: {fileID: 11400000, guid: b3db958789a30184996c59eba5470b88, type: 2}
+    Shifts:
+    - Axis: 0
+      Toward: 2
+      Size: 0

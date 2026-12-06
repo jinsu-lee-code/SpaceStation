@@ -49,6 +49,12 @@ namespace SpaceStation.Simulation
                     return new GreatMigrationClimax();
                 case ChapterClimaxKind.DebrisBand:
                     return new DebrisBandClimax();
+                case ChapterClimaxKind.StellarStorm:
+                    return new StellarStormClimax();
+                case ChapterClimaxKind.Inquiry:
+                    return new InquiryClimax();
+                case ChapterClimaxKind.Armada:
+                    return new ArmadaClimax();
                 default:
                     return new NoClimax();
             }
@@ -71,6 +77,12 @@ namespace SpaceStation.Simulation
         internal virtual string Capture() => null;
 
         internal virtual void Restore(string state) { }
+
+        protected static string Clock(float seconds)
+        {
+            int s = Mathf.Max(0, Mathf.CeilToInt(seconds));
+            return $"{s / 60}:{s % 60:00}";
+        }
     }
 
     /// <summary>절정 없음: 시작하자마자 '깔끔히 버팀'.</summary>
@@ -615,12 +627,6 @@ namespace SpaceStation.Simulation
             return step;
         }
 
-        protected static string Clock(float seconds)
-        {
-            int s = Mathf.Max(0, Mathf.CeilToInt(seconds));
-            return $"{s / 60}:{s % 60:00}";
-        }
-
         /// <summary>새로 시작: 셈을 비우고 구독, 이민선이 있으면 첫 배 (없으면 false — 봇 · 시험).</summary>
         protected bool BeginConvoy()
         {
@@ -792,6 +798,529 @@ namespace SpaceStation.Simulation
                 _settle = s.Settle;
             }
             Subscribe(); // 오는 배 · 답을 기다리는 배는 이민선 시스템이 저장
+        }
+    }
+
+    /// <summary>
+    /// 14-2d 5장 위기 '항성 폭풍' (사용자 결정 2026-11-01): 예고 뒤 6분 동안 바깥 칸 우주 방사선 3배(main M-120 <see cref="RadiationSystem.SpaceMultiplier"/>) +
+    /// 발열 1.5배 · 방열판 효율 절반 — 안쪽으로 숨으면 더워지는 딜레마. 힘든 주민이 있으면 30초마다 떠남 (1 + 힘든 주민 ÷ 50명, 대피 정원은 힘든 주민에서 빠짐).
+    /// 판정 = 떠난 주민 · 과열 파손 · 생명 유지 바닥 (깔끔 3명 · 0개 · 0초 / 빠듯 30명 · 5개 · 60초 / 그 밖). 결과 이름 = 무사한 안쪽 · 그을린 바깥 · 타 버린 자리.
+    /// </summary>
+    internal sealed class StellarStormClimax : ChapterClimax
+    {
+        private float _left, _leaveTimer, _shortage;
+        private int _departed;
+        /// <summary>과열로 파손된 모듈 자리 — 수리 뒤 또 파손돼도 하나로 셈 (11-01 측정: 안쪽 위험 모듈 2개가 수리 · 파손을 되풀이해 9개로 불어남. 되풀이 값은 수리비로 이미 치름).</summary>
+        private readonly HashSet<Vector3Int> _damaged = new HashSet<Vector3Int>();
+        private bool _subscribed;
+
+        public override float Progress => Finished ? 1f : Mathf.Clamp(1f - _left / Settings.StormSeconds, 0f, 0.99f);
+
+        public override string Status => $"{Clock(_left)} 남음 · 떠남 {_departed} · 과열 파손 {_damaged.Count}"; // 장 카드는 "위기 이름 + 이 줄"
+
+        internal override void Begin()
+        {
+            _left = Settings.StormSeconds;
+            _leaveTimer = _shortage = 0f;
+            _departed = 0;
+            _damaged.Clear();
+            Apply();
+            Subscribe();
+        }
+
+        /// <summary>폭풍 배율을 켬 (시작 · 복원 — 배율은 저장하지 않음).</summary>
+        private void Apply()
+        {
+            Sim.Radiation.SpaceMultiplier = Settings.StormSpaceMultiplier;
+            Sim.Heat.OutputScale = Settings.StormHeatOutput;
+            Sim.Heat.RemovalScale = Settings.StormHeatRemoval;
+        }
+
+        internal override void Tick(float dt)
+        {
+            if (Finished)
+                return;
+            var r = Sim.Resources;
+            if (r.Population > 0 && (r.IsDepleted(ResourceType.Oxygen) || r.IsDepleted(ResourceType.Water) || r.IsDepleted(ResourceType.Food)))
+                _shortage += dt;
+            TickLeaving(dt);
+            _left -= dt;
+            if (_left <= 0f)
+                Judge();
+        }
+
+        /// <summary>힘든 주민이 있는 동안 간격마다 떠남 (대피 정원은 힘든 주민에서 이미 빠짐). 없으면 시계를 되돌림 — 잠깐 힘들었다고 바로 떠나지 않게.</summary>
+        private void TickLeaving(float dt)
+        {
+            int stressed = Sim.Residents != null ? Sim.Residents.StressedCount : 0;
+            if (stressed <= 0)
+            {
+                _leaveTimer = 0f;
+                return;
+            }
+            _leaveTimer += dt;
+            if (_leaveTimer < Settings.StormLeaveInterval)
+                return;
+            _leaveTimer -= Settings.StormLeaveInterval;
+            Sim.Population.Remove(1 + stressed / Settings.StormLeavePer, PopulationChangeReason.Environment);
+        }
+
+        private void Judge()
+        {
+            bool Within(int maxDeparted, int maxDamaged, float maxShortage) =>
+                _departed <= maxDeparted && _damaged.Count <= maxDamaged && _shortage <= maxShortage + 1e-3f;
+            if (Within(Settings.CleanMaxDeparted, Settings.CleanMaxDamaged, Settings.CleanMaxShortageSeconds))
+                Outcome = ChapterOutcome.Clean;
+            else if (Within(Settings.HurtMaxDeparted, Settings.HurtMaxDamaged, Settings.HurtMaxShortageSeconds))
+                Outcome = ChapterOutcome.Hurt;
+            else
+                Outcome = ChapterOutcome.Lost;
+            Summary = $"떠난 주민 {_departed}명 · 과열 파손 {_damaged.Count}개 · 생명 유지 바닥 {Mathf.FloorToInt(_shortage)}초";
+            Finished = true;
+            Detach();
+        }
+
+        private void HandlePopulation(int delta, PopulationChangeReason reason)
+        {
+            if (!Finished && delta < 0)
+                _departed -= delta;
+        }
+
+        /// <summary>위험 수준으로 달아오른 모듈이 파손되면 과열 파손 (운석에 맞은 파손은 세지 않음).</summary>
+        private void HandleDamaged(DamageInfo info)
+        {
+            if (!Finished && info != null && Sim.Heat.IsDanger(info.Module))
+                _damaged.Add(info.Module.Origin);
+        }
+
+        private void Subscribe()
+        {
+            if (_subscribed)
+                return;
+            Sim.Population.PopulationChanged += HandlePopulation;
+            Sim.Damage.Damaged += HandleDamaged;
+            _subscribed = true;
+        }
+
+        internal override void Detach()
+        {
+            Sim.Radiation.SpaceMultiplier = 1f;
+            Sim.Heat.OutputScale = 1f;
+            Sim.Heat.RemovalScale = 1f;
+            if (!_subscribed)
+                return;
+            Sim.Population.PopulationChanged -= HandlePopulation;
+            Sim.Damage.Damaged -= HandleDamaged;
+            _subscribed = false;
+        }
+
+        [Serializable]
+        private sealed class State
+        {
+            public float Left;
+            public float LeaveTimer;
+            public float Shortage;
+            public int Departed;
+            public List<Vector3Int> Damaged = new List<Vector3Int>();
+        }
+
+        internal override string Capture() => JsonUtility.ToJson(new State
+        {
+            Left = _left,
+            LeaveTimer = _leaveTimer,
+            Shortage = _shortage,
+            Departed = _departed,
+            Damaged = new List<Vector3Int>(_damaged),
+        });
+
+        internal override void Restore(string state)
+        {
+            var s = string.IsNullOrEmpty(state) ? null : JsonUtility.FromJson<State>(state);
+            if (s != null)
+            {
+                _left = s.Left;
+                _leaveTimer = s.LeaveTimer;
+                _shortage = s.Shortage;
+                _departed = s.Departed;
+                _damaged.Clear();
+                foreach (var cell in s.Damaged)
+                    _damaged.Add(cell);
+            }
+            Apply();
+            Subscribe();
+        }
+    }
+
+    /// <summary>
+    /// 14-4 6장 위기 '물음의 시간' (사용자 결정 2026-11-02): 6분 동안 종족 대표 청원 4건이 90초마다 옴 (<see cref="SocialEventSystem.SendPetition"/>, 게임을 멈추고 답을 고름).
+    /// 앞서 내린 결정을 근거로 물음. 긴장도가 '팽팽함' 이상이면 30초마다 주민이 떠남 (1명 · '곧 터질 듯'이면 3명).
+    /// 판정 = 떠난 주민 · 끝 긴장도 · 생명 유지 바닥 (깔끔 3명 · 50 아래 · 0초 / 빠듯 30명 · 75 아래 · 60초 / 그 밖). 결과 이름 = 이어진 믿음 · 금 간 믿음 · 등 돌린 무리.
+    /// </summary>
+    internal sealed class InquiryClimax : ChapterClimax
+    {
+        private float _left, _timer, _leaveTimer, _shortage;
+        private int _sent, _answered, _departed;
+        private bool _subscribed;
+
+        private SocialEventSystem Social => Sim.GetSystem<SocialEventSystem>();
+        private float TensionValue => Sim.GetSystem<TensionSystem>()?.Value ?? 0f;
+        private int Petitions => Social != null ? Settings.InquiryPetitions : 0;
+
+        public override float Progress => Finished ? 1f : Mathf.Clamp(1f - _left / Settings.InquirySeconds, 0f, 0.99f);
+
+        public override string Status => $"{Clock(_left)} 남음 · 청원 {_answered}/{Petitions} · 떠남 {_departed}"; // 장 카드는 "위기 이름 + 이 줄", 긴장도는 카드 아래 줄
+
+        internal override void Begin()
+        {
+            _left = Settings.InquirySeconds;
+            _timer = Settings.InquiryFirstLead;
+            _leaveTimer = _shortage = 0f;
+            _sent = _answered = _departed = 0;
+            Subscribe();
+        }
+
+        internal override void Tick(float dt)
+        {
+            if (Finished)
+                return;
+            var r = Sim.Resources;
+            if (r.Population > 0 && (r.IsDepleted(ResourceType.Oxygen) || r.IsDepleted(ResourceType.Water) || r.IsDepleted(ResourceType.Food)))
+                _shortage += dt;
+            TickLeaving(dt);
+            _left = Mathf.Max(0f, _left - dt);
+            TickPetitions(dt);
+            if (_left <= 0f && _sent <= _answered) // 시간이 다 되면 남은 청원은 보내지 않고, 답을 기다리는 청원이 없으면 판정 (청원이 막혀 위기가 끝나지 않던 것, 11-23)
+                Judge();
+        }
+
+        private void TickPetitions(float dt)
+        {
+            var social = Social;
+            if (social == null || _left <= 0f || _sent >= Petitions || _sent > _answered)
+                return;
+            _timer -= dt;
+            if (_timer > 0f || social.Busy)
+                return;
+            if (social.SendPetition(Settings.Title, _sent, Petitions))
+                _sent++;
+            else
+            {
+                _sent = _answered = Petitions; // 남은 청원이 없음
+            }
+        }
+
+        private void TickLeaving(float dt)
+        {
+            var social = Social;
+            int level = social != null ? social.EffectiveLevel : 0;
+            int leave = level >= 3 ? Settings.InquiryLeaveCritical : level == 2 ? Settings.InquiryLeaveTense : 0;
+            if (leave <= 0)
+            {
+                _leaveTimer = 0f;
+                return;
+            }
+            _leaveTimer += dt;
+            if (_leaveTimer < Settings.InquiryLeaveInterval)
+                return;
+            _leaveTimer -= Settings.InquiryLeaveInterval;
+            Sim.Population.Remove(leave, PopulationChangeReason.Crisis);
+        }
+
+        private void Judge()
+        {
+            float tension = TensionValue;
+            bool Within(int maxDeparted, float maxTension, float maxShortage) =>
+                _departed <= maxDeparted && tension < maxTension && _shortage <= maxShortage + 1e-3f;
+            if (Within(Settings.CleanMaxDeparted, Settings.CleanMaxTension, Settings.CleanMaxShortageSeconds))
+                Outcome = ChapterOutcome.Clean;
+            else if (Within(Settings.HurtMaxDeparted, Settings.HurtMaxTension, Settings.HurtMaxShortageSeconds))
+                Outcome = ChapterOutcome.Hurt;
+            else
+                Outcome = ChapterOutcome.Lost;
+            Summary = $"떠난 주민 {_departed}명 · 끝 긴장도 {tension:0} · 생명 유지 바닥 {Mathf.FloorToInt(_shortage)}초";
+            Finished = true;
+            Detach();
+        }
+
+        private void HandleResolved(SocialPending pending, int answer)
+        {
+            if (Finished || pending == null || !pending.Petition)
+                return;
+            _answered++;
+            _timer = Settings.InquiryInterval * Sim.Effects.Policy(PolicyStat.CrisisWarning);
+        }
+
+        private void HandlePopulation(int delta, PopulationChangeReason reason)
+        {
+            if (!Finished && delta < 0)
+                _departed -= delta;
+        }
+
+        private void Subscribe()
+        {
+            if (_subscribed)
+                return;
+            var social = Social;
+            if (social != null)
+                social.Resolved += HandleResolved;
+            Sim.Population.PopulationChanged += HandlePopulation;
+            _subscribed = true;
+        }
+
+        internal override void Detach()
+        {
+            if (!_subscribed)
+                return;
+            var social = Social;
+            if (social != null)
+                social.Resolved -= HandleResolved;
+            Sim.Population.PopulationChanged -= HandlePopulation;
+            _subscribed = false;
+        }
+
+        [Serializable]
+        private sealed class State
+        {
+            public float Left;
+            public float Timer;
+            public float LeaveTimer;
+            public float Shortage;
+            public int Sent;
+            public int Answered;
+            public int Departed;
+        }
+
+        internal override string Capture() => JsonUtility.ToJson(new State
+        {
+            Left = _left,
+            Timer = _timer,
+            LeaveTimer = _leaveTimer,
+            Shortage = _shortage,
+            Sent = _sent,
+            Answered = _answered,
+            Departed = _departed,
+        });
+
+        internal override void Restore(string state)
+        {
+            var s = string.IsNullOrEmpty(state) ? null : JsonUtility.FromJson<State>(state);
+            if (s != null)
+            {
+                _left = s.Left;
+                _timer = s.Timer;
+                _leaveTimer = s.LeaveTimer;
+                _shortage = s.Shortage;
+                _sent = s.Sent;
+                _answered = s.Answered;
+                _departed = s.Departed;
+            }
+            Subscribe(); // 답을 기다리는 청원은 사회 사건 시스템이 저장
+        }
+    }
+
+    /// <summary>
+    /// 14-5b 7장 위기 '대함대' (사용자 결정 2026-11-30): 평판이 가장 낮은 세력(같으면 무법 선단 먼저)이 기함 단계로 바로 옴 — 공통 함대 습격
+    /// (<see cref="RaidFleetSystem.Start"/>, M-338 · M-339 · M-382 세부 전투는 함대 설정이 정함). 앞 습격 · 유성우가 진행 중이면 끝난 뒤.
+    /// 기함이 꺾이거나 물러가면 (물러갈 때 남긴 큰 포격이 끝날 때까지 기다림) 정리 시간 뒤 판정:
+    /// 잃음 = 주민 0명 (엔딩 '홀로 남은 AI' — 위기 동안 빈 정거장은 게임 오버가 아님, <see cref="ChapterRaid"/>) / 깔끔 = 기함을 꺾음 + 떠난 주민 기준 이하 / 그 밖 = 피해.
+    /// 함선 · 체력 · 남은 시간은 함대 습격이 저장 (이 쪽은 부른 세력 · 결과 · 정리 시간 · 떠난 주민만).
+    /// </summary>
+    internal sealed class ArmadaClimax : ChapterClimax
+    {
+        private bool _requested;
+        private ContactFaction _faction = ContactFaction.Outlaw;
+        private RaidOutcome _result = RaidOutcome.None;
+        private bool _awaitShower;
+        private float _settle = -1f;
+        private int _departed;
+        private bool _subscribed;
+
+        private RaidFleetSystem Raid => Sim.RaidFleet;
+        private bool Ours => _requested && Raid != null && Raid.Active && Raid.Stage == RaidStage.Flagship && Raid.Faction == _faction;
+        private string FactionName => ContactConfig.FactionName(_faction);
+
+        public override float Progress
+        {
+            get
+            {
+                if (Finished)
+                    return 1f;
+                if (_result != RaidOutcome.None)
+                    return 0.99f;
+                var f = Ours ? Raid.Flagship : null;
+                return f != null && f.MaxHp > 0f ? Mathf.Clamp(1f - f.Hp / f.MaxHp, 0f, 0.98f) : 0f;
+            }
+        }
+
+        public override string Status
+        {
+            get
+            {
+                if (_result != RaidOutcome.None)
+                    return _awaitShower ? $"기함이 물러가며 마지막 포격 · 떠남 {_departed}" : $"피해 정리 {Clock(_settle)} · 떠남 {_departed}";
+                if (!Ours)
+                    return Raid == null ? "함대 설정 없음" : $"{FactionName} 기함이 다가오는 중 · 떠남 {_departed}";
+                var f = Raid.Flagship;
+                int hp = f != null && f.MaxHp > 0f ? Mathf.CeilToInt(f.Hp / f.MaxHp * 100f) : 0;
+                return $"{FactionName} 기함 {hp}% · {Clock(Raid.TimeLeft)} 남음 · 떠남 {_departed}"; // 장 카드는 "위기 이름 + 이 줄"
+            }
+        }
+
+        internal override void Begin()
+        {
+            _requested = false;
+            _result = RaidOutcome.None;
+            _awaitShower = false;
+            _settle = -1f;
+            _departed = 0;
+            _faction = LowestFaction();
+            Subscribe();
+            TryRequest();
+        }
+
+        /// <summary>평판이 가장 낮은 세력 (같으면 무법 선단 · 상인 연합 · 학술 함대 순).</summary>
+        private ContactFaction LowestFaction()
+        {
+            var contact = Sim.Contact;
+            if (contact == null)
+                return ContactFaction.Outlaw;
+            var order = new[] { ContactFaction.Outlaw, ContactFaction.Merchant, ContactFaction.Scholar };
+            var best = order[0];
+            foreach (var f in order)
+                if (contact.Reputation(f) < contact.Reputation(best))
+                    best = f;
+            return best;
+        }
+
+        /// <summary>앞 습격이 없으면 기함 단계를 부름 (유성우가 진행 중이면 함대 습격이 끝난 뒤 시작함).</summary>
+        private void TryRequest()
+        {
+            var raid = Raid;
+            if (_requested || raid == null || raid.Active || raid.Pending)
+                return;
+            raid.Start(RaidStage.Flagship, _faction, ContactConfig.FactionName(_faction));
+            _requested = true;
+        }
+
+        internal override void Tick(float dt)
+        {
+            if (Finished)
+                return;
+            if (Sim.Resources.Population <= 0 && Sim.Session.HasEverHadPopulation)
+            {
+                Judge(); // 주민이 모두 떠남 = 잃음 (기함이 남아 있어도)
+                return;
+            }
+            if (Raid == null)
+            {
+                Judge(); // 함대 설정이 없는 판 (봇 · 시험) → 바로 판정
+                return;
+            }
+            if (!_requested)
+            {
+                TryRequest();
+                return;
+            }
+            if (_result == RaidOutcome.None)
+                return;
+            if (_awaitShower)
+            {
+                if (Sim.MeteorShower != null && Sim.MeteorShower.Active)
+                    return;
+                _awaitShower = false;
+                _settle = Math.Max(0.01f, Settings.SettleSeconds);
+            }
+            _settle -= dt;
+            if (_settle <= 0f)
+                Judge();
+        }
+
+        private void Judge()
+        {
+            int population = Sim.Resources.Population;
+            if (population <= 0 && Sim.Session.HasEverHadPopulation)
+                Outcome = ChapterOutcome.Lost;
+            else if (_result == RaidOutcome.Defeated && _departed <= Settings.CleanMaxDeparted)
+                Outcome = ChapterOutcome.Clean;
+            else
+                Outcome = ChapterOutcome.Hurt;
+            string fleet = _result == RaidOutcome.Defeated ? "기함을 꺾음" : _result == RaidOutcome.Retreated ? "기함이 물러감" : Raid == null ? "함대 없음" : "기함과 싸우는 중";
+            Summary = population <= 0 && Sim.Session.HasEverHadPopulation
+                ? $"{FactionName} · 주민이 모두 떠남 · 코어만 남음"
+                : $"{FactionName} · {fleet} · 떠난 주민 {_departed}명";
+            Finished = true;
+            Detach();
+        }
+
+        private void HandleEnded(RaidStage stage, RaidOutcome outcome)
+        {
+            if (Finished || !_requested || stage != RaidStage.Flagship || _result != RaidOutcome.None)
+                return;
+            _result = outcome;
+            _awaitShower = outcome == RaidOutcome.Retreated; // 물러가며 남긴 큰 포격이 끝날 때까지
+            _settle = Math.Max(0.01f, Settings.SettleSeconds);
+        }
+
+        private void HandlePopulation(int delta, PopulationChangeReason reason)
+        {
+            if (!Finished && delta < 0)
+                _departed -= delta;
+        }
+
+        private void Subscribe()
+        {
+            if (_subscribed)
+                return;
+            if (Raid != null)
+                Raid.Ended += HandleEnded;
+            Sim.Population.PopulationChanged += HandlePopulation;
+            _subscribed = true;
+        }
+
+        internal override void Detach()
+        {
+            if (!_subscribed)
+                return;
+            if (Raid != null)
+                Raid.Ended -= HandleEnded;
+            Sim.Population.PopulationChanged -= HandlePopulation;
+            _subscribed = false;
+        }
+
+        [Serializable]
+        private sealed class State
+        {
+            public bool Requested;
+            public int Faction;
+            public int Result;
+            public bool AwaitShower;
+            public float Settle;
+            public int Departed;
+        }
+
+        internal override string Capture() => JsonUtility.ToJson(new State
+        {
+            Requested = _requested,
+            Faction = (int)_faction,
+            Result = (int)_result,
+            AwaitShower = _awaitShower,
+            Settle = _settle,
+            Departed = _departed,
+        });
+
+        internal override void Restore(string state)
+        {
+            var s = string.IsNullOrEmpty(state) ? null : JsonUtility.FromJson<State>(state);
+            if (s != null)
+            {
+                _requested = s.Requested;
+                _faction = (ContactFaction)Mathf.Clamp(s.Faction, 0, ContactSystem.FactionCount - 1);
+                _result = (RaidOutcome)s.Result;
+                _awaitShower = s.AwaitShower;
+                _settle = s.Settle;
+                _departed = s.Departed;
+            }
+            Subscribe(); // 함선 · 체력 · 남은 시간은 함대 습격이 저장
         }
     }
 

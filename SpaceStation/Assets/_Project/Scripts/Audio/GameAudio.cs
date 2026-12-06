@@ -731,7 +731,7 @@ namespace SpaceStation.Audio
 
         private void PlayVictory()
         {
-            _audio.Play(_lib.Victory);
+            _audio.Play(_lib.Victory);   // 2026-11-26 바깥 알림: 밝은 성취 음악 3.4초 (예전 1차 합성 4.4초), 등급 상승 소리는 이 순간 안 울림 (HandleGradeChanged)
             _audio.DuckMusic(0.35f);
             _restoreMusicAt = Time.unscaledTime + 4f;
         }

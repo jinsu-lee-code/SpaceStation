@@ -28,12 +28,13 @@ namespace SpaceStation.UI
     /// - 연구소 = 일반 연구 슬롯 사용 수 (레벨 연구 + 연계 · 통합 연구가 잡은 슬롯) / 연구소 슬롯, 연구소가 없으면 "연구소 없음"
     /// - 레시피 = 레시피 연구 진행 수 / 레시피 연구 슬롯 (슬롯이 있을 때만 — 연구소 계통 진화 모듈)
     /// - 포인트 = 연구 포인트 보유 수
+    /// - 판 고리 상태 (<see cref="IResearchGate.Status"/>, 서사판 "기록 조각 N" — 옛 창 맨 위 줄과 같은 글)가 있으면 포인트 앞에 칩 하나 (2026-11-30, M-408 뒤 서사판)
     /// - 슬롯이 꽉 차면 그 칩 앞에 경고 아이콘 + 값 주황 (아이콘이 먼저 — 색만으로 X)
     /// 화면에 고정 (층과 함께 미끄러지지 않음 — 분야와 상관없는 값). 갱신 = 0.25초마다, 글은 바뀔 때만. 공통 코드 (main).
     /// </summary>
     public sealed class ResearchChipRow
     {
-        public const int MaxChips = 3;
+        public const int MaxChips = 4;
         private const float FontSize = 15f, Pad = 9f;
 
         private readonly RectTransform _root;
@@ -51,7 +52,7 @@ namespace SpaceStation.UI
             _root = root;
         }
 
-        /// <summary>그 판의 칩 내용 (순수 — 시험: ResearchTreeTests). 반환 = 칩 수 (2 또는 3, 레시피 슬롯이 없으면 2).</summary>
+        /// <summary>그 판의 칩 내용 (순수 — 시험: ResearchTreeTests). 반환 = 칩 수 (2 또는 3, 레시피 슬롯이 없으면 2 · 판 고리 상태가 있으면 하나 더).</summary>
         public static int Fill(StationSimulation sim, ResearchChip[] chips)
         {
             if (sim == null || chips == null || chips.Length < MaxChips)
@@ -69,15 +70,20 @@ namespace SpaceStation.UI
                 int running = ex.RecipeProjects.Count;
                 chips[n++] = new ResearchChip("module", "레시피", $"{Mathf.Min(running, ex.RecipeSlots)}/{ex.RecipeSlots}", running >= ex.RecipeSlots);
             }
+            string status = research.Gate?.Status; // 판 고리 상태 (M-19, 서사판 "기록 조각 N") — 이름 없이 글 그대로
+            if (!string.IsNullOrEmpty(status))
+                chips[n++] = new ResearchChip("research", null, status, false);
             chips[n++] = new ResearchChip("event", "포인트", sim.Supply.ResearchPoints.ToString(), false);
             return n;
         }
 
-        /// <summary>칩 글 (경고 아이콘 + 아이콘 + 이름 + 값).</summary>
+        /// <summary>칩 글 (경고 아이콘 + 아이콘 + 이름 + 값, 이름이 없으면 값만).</summary>
         public static string Text(ResearchChip chip)
         {
             string warn = chip.Warn ? HudTheme.Icon("warning") : "";
             string value = chip.Warn ? $"<color={HudText.Orange}><b>{chip.Value}</b></color>" : $"<b>{chip.Value}</b>";
+            if (string.IsNullOrEmpty(chip.Label))
+                return $"{warn}{HudTheme.Icon(chip.Icon)} {value}";
             return $"{warn}{HudTheme.Icon(chip.Icon)} <color={HudText.Muted}>{chip.Label}</color> {value}";
         }
 

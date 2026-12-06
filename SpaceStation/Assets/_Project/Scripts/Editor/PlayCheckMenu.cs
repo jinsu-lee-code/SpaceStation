@@ -46,11 +46,37 @@ namespace SpaceStation.Editor
         private static void ChapterThreeResult() => Start("3장 결과 창", 3, chapter: 2, ChapterPhase.Transition);
 
         [MenuItem(Menu + "6. 4장 위기 '파편 띠' 15초 전", priority = 6)]
-        private static void ChapterFourClimax() => Start("4장 위기 15초 전", 4, chapter: 3, ChapterPhase.Warning);
+        private static void ChapterFourClimax() => Start("4장 위기 15초 전", 4, chapter: 3, ChapterPhase.Warning, keepLifeSupport: true);
 
         [MenuItem(Menu + "7. 4장 결과 → 장 전환 연출 → 5장 시작", priority = 7)]
         private static void ChapterFourResult() => Start("4장 결과 창", 4, chapter: 3, ChapterPhase.Transition);
 
+        [MenuItem(Menu + "8. 5장 위기 '항성 폭풍' 15초 전", priority = 8)]
+        private static void ChapterFiveClimax() => Start("5장 위기 15초 전", 5, chapter: 4, ChapterPhase.Warning, keepLifeSupport: true);
+
+        [MenuItem(Menu + "9. 5장 결과 → 장 전환 연출 → 6장 시작", priority = 9)]
+        private static void ChapterFiveResult() => Start("5장 결과 창", 5, chapter: 4, ChapterPhase.Transition);
+
+        [MenuItem(Menu + "10. 6장 위기 '물음의 시간' 15초 전", priority = 10)]
+        private static void ChapterSixClimax() => Start("6장 위기 15초 전", 6, chapter: 5, ChapterPhase.Warning, keepLifeSupport: true);
+
+        [MenuItem(Menu + "11. 6장 결과 → 장 전환 연출 → 7장 시작", priority = 11)]
+        private static void ChapterSixResult() => Start("6장 결과 창", 6, chapter: 5, ChapterPhase.Transition);
+
+        /// <summary>14-5c 7장 위기 '대함대' 15초 전 — 봇은 지구급에 거의 닿지 못해 대륙급 정거장 (7장이 시작되는 등급)으로, 목표는 채운 것으로 덮어씀.</summary>
+        [MenuItem(Menu + "12. 7장 위기 '대함대' 15초 전", priority = 12)]
+        private static void ChapterSevenClimax() => Start("7장 위기 15초 전", 6, chapter: 6, ChapterPhase.Warning, keepLifeSupport: true);
+
+        /// <summary>14-7 7장 결과 '홀로 남은 코어' (대함대에서 주민이 모두 떠남) → 방향 → 장 전환 → 빈 방 1인칭 컷 → 엔딩 '홀로 남은 코어'.</summary>
+        [MenuItem(Menu + "13. 7장 결과 '홀로 남은 코어' → 엔딩", priority = 13)]
+        private static void ChapterSevenAlone() => Start("7장 결과 홀로 남은 코어", 6, chapter: 6, ChapterPhase.Transition, lastOutcome: ChapterOutcome.Lost, empty: true);
+
+        [MenuItem(Menu + "13. 7장 결과 '홀로 남은 코어' → 엔딩", true)]
+        [MenuItem(Menu + "12. 7장 위기 '대함대' 15초 전", true)]
+        [MenuItem(Menu + "10. 6장 위기 '물음의 시간' 15초 전", true)]
+        [MenuItem(Menu + "11. 6장 결과 → 장 전환 연출 → 7장 시작", true)]
+        [MenuItem(Menu + "8. 5장 위기 '항성 폭풍' 15초 전", true)]
+        [MenuItem(Menu + "9. 5장 결과 → 장 전환 연출 → 6장 시작", true)]
         [MenuItem(Menu + "6. 4장 위기 '파편 띠' 15초 전", true)]
         [MenuItem(Menu + "7. 4장 결과 → 장 전환 연출 → 5장 시작", true)]
         [MenuItem(Menu + "1. 1장 결과 → 장 전환 연출 → 2장 시작", true)]
@@ -63,8 +89,12 @@ namespace SpaceStation.Editor
         /// <summary>
         /// grade 등급 정거장 + chapter 장의 phase 단계로 시작. Transition = 그 장 절정이 끝나 결과 창 (기록 '깔끔히'),
         /// Warning = 필수 목표를 채우고 절정 <see cref="WarningLead"/>초 전.
+        /// keepLifeSupport = 14-1e 4장 띠 6분처럼 긴 위기: 봇 정거장은 등급에 막 닿은 적자 상태라 2분쯤이면 무너져 끝을 볼 수 없음 → 생명 유지 재고를 계속 채움.
         /// </summary>
-        private static void Start(string label, int grade, int chapter, ChapterPhase phase)
+        /// <param name="lastOutcome">결과 창 지점: 방금 끝난 장의 결과 (기본 깔끔)</param>
+        /// <param name="empty">주민 0명 정거장 (14-7 대함대 '잃음' = 홀로 남은 코어)</param>
+        private static void Start(string label, int grade, int chapter, ChapterPhase phase, bool keepLifeSupport = false,
+            ChapterOutcome lastOutcome = ChapterOutcome.Clean, bool empty = false)
         {
             var config = FindChapters();
             if (config == null || chapter >= config.Count)
@@ -78,7 +108,12 @@ namespace SpaceStation.Editor
                 Debug.LogError($"[플레이 확인] 봇이 등급 {grade}에 닿지 못해 시작 정거장을 만들지 못함");
                 return;
             }
-            SetSystem(station, ChapterSystem.SystemKey, JsonUtility.ToJson(ChapterState(config, chapter, phase)));
+            if (empty)
+            {
+                station.Population = 0;
+                station.Residents.Clear();
+            }
+            SetSystem(station, ChapterSystem.SystemKey, JsonUtility.ToJson(ChapterState(config, chapter, phase, lastOutcome)));
             if (chapter >= 1)
                 SetSystem(station, ArkShipSystem.SystemKey, JsonUtility.ToJson(ArkState(config, chapter, phase, station)));
 
@@ -107,7 +142,8 @@ namespace SpaceStation.Editor
             File.WriteAllText(path, JsonUtility.ToJson(file));
 
             UnityEditor.SessionState.SetString(PlayCheckBoot.StartKey, path); // (SpaceStation.Simulation.SessionState와 다른 것)
-            Debug.Log($"[플레이 확인] {label} · {gradeName} 정거장 (봇 {playSeconds / 60f:0}분)으로 플레이 시작");
+            UnityEditor.SessionState.SetBool(PlayCheckBoot.KeepLifeSupportKey, keepLifeSupport);
+            Debug.Log($"[플레이 확인] {label} · {gradeName} 정거장 (봇 {playSeconds / 60f:0}분)으로 플레이 시작{(keepLifeSupport ? " · 생명 유지 재고 계속 채움" : "")}");
             EditorApplication.EnterPlaymode();
         }
 
@@ -129,7 +165,7 @@ namespace SpaceStation.Editor
             playSeconds = 0f;
             for (int seed = 1; seed <= 4; seed++)
             {
-                var s = BalanceSimulatorWindow.DefaultSettings(60f, 1, seed);
+                var s = BalanceSimulatorWindow.DefaultSettings(grade >= 5 ? 150f : 60f, 1, seed); // 14-2e 공통 봇 국가급 평균 약 84분
                 s.CaptureGrades = new[] { grade };
                 s.StopAtGrade = grade;
                 s.SampleInterval = 60f;
@@ -192,7 +228,7 @@ namespace SpaceStation.Editor
             public string Climax;
         }
 
-        private static ChapterStateData ChapterState(ChapterConfig config, int chapter, ChapterPhase phase)
+        private static ChapterStateData ChapterState(ChapterConfig config, int chapter, ChapterPhase phase, ChapterOutcome lastOutcome = ChapterOutcome.Clean)
         {
             var data = config.Chapters[chapter];
             var s = new ChapterStateData
@@ -214,7 +250,13 @@ namespace SpaceStation.Editor
                 s.Records.Add(Record(i, past.Choices.Count > 0 ? past.Choices[0].Id : ""));
             }
             if (phase == ChapterPhase.Transition)
-                s.Records.Add(Record(chapter, "")); // 방금 끝난 장 (방향은 결과 창에서 고름)
+            {
+                var last = Record(chapter, ""); // 방금 끝난 장 (방향은 결과 창에서 고름)
+                last.Outcome = lastOutcome;
+                if (lastOutcome != ChapterOutcome.Clean)
+                    last.Summary = "플레이 확인용 기록 · " + lastOutcome;
+                s.Records.Add(last);
+            }
             return s;
         }
 

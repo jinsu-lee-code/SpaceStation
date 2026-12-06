@@ -20,3 +20,23 @@ MonoBehaviour:
   - {fileID: 11400000, guid: b131845774492454ebebd10ea777e7bb, type: 2}
   - {fileID: 11400000, guid: 2f7ccde04ec706744b7309b49d2811d0, type: 2}
   - {fileID: 11400000, guid: 888bd408418bf4842a8e6eb7cf6e1f30, type: 2}
+  _timedEventGap: 120
+  _endingCleanMin: 4
+  _prosperousTitle: "\uBC88\uC601\uD55C \uC0C8 \uC9C0\uAD6C"
+  _scarredTitle: "\uC0C1\uCC98 \uC785\uC740 \uC0C8 \uC9C0\uAD6C"
+  _aloneTitle: "\uD640\uB85C \uB0A8\uC740 \uCF54\uC5B4"
+  _finalTransmission: "\uB9C8\uC9C0\uB9C9 \uAE30\uB85D. \uC6B0\uB9AC\uB294 \uC54C\uACE0
+    \uC788\uC5C8\uB2E4. \uC9C0\uAD6C\uB97C \uC774\uB807\uAC8C \uB9CC\uB4E0 \uAC83\uC774
+    \uC6B0\uB9AC\uB77C\uB294 \uAC83\uC744.\n\uADF8\uB798\uC11C \uBC29\uC8FC\uC5D0
+    \uC6B0\uB9AC \uC790\uB9AC\uB294 \uB450\uC9C0 \uC54A\uC558\uB2E4. \uB3D9\uBB3C\uB4E4\uACFC,
+    \uADF8\uB4E4\uC744 \uC9C0\uD0AC \uCF54\uC5B4\uB9CC \uD0DC\uC6E0\uB2E4.\n\uC124\uACC4\uB3C4\uC758
+    \uC11C\uBA85\uB780\uC740 \uC5F4\uB450 \uCE78. \uC5F4\uD55C \uCE78\uC5D0 \uC6B0\uB9AC
+    \uC774\uB984\uC744 \uC801\uC5C8\uB2E4.\n\uB9C8\uC9C0\uB9C9 \uCE78\uC740 \uBE44\uC6CC
+    \uB454\uB2E4. \uADF8 \uCE78\uC5D0 \uB204\uAC00 \uC774\uB984\uC744 \uC801\uB4E0,
+    \uC774 \uBC29\uC8FC\uC758 \uC120\uD0DD\uC740 \uACB0\uAD6D \uC0AC\uB78C\uC758
+    \uAC83\uC774\uB2E4."
+  _memorialModule: {fileID: 11400000, guid: d688a01634f41a046b3aa408dc09032b, type: 2}
+  _memorialShifts:
+  - Axis: 3
+    Toward: 1
+    Size: 0

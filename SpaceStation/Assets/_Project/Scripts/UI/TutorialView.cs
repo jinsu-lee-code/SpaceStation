@@ -50,6 +50,9 @@ namespace SpaceStation.UI
         [Tooltip("자원 패널 아래 간격")]
         [SerializeField] private float _dockGap = 10f;
 
+        /// <summary>합본: 모드마다 카드 자리 (캠페인 = 왼쪽 위 · 엔드리스 = 자원 패널 아래, <see cref="CombinedModeScene"/>가 Start 전에 정함).</summary>
+        public bool UnderResources { get => _dockUnderResources; set => _dockUnderResources = value; }
+
         private HoloUi _ui;
         private ResearchPanel _research;
         private StationSimulation _sim;
@@ -280,6 +283,15 @@ namespace SpaceStation.UI
             }
             else
                 target = new Vector2(home.x, home.y - (_runner.InsideInterior ? _insideDrop : 0f));
+            // 합본 (사용자 확인 2026-12-06): 1인칭 작은 X-레이 지도도 자원 창 바로 아래 오른쪽이라 카드와 겹쳤음 → 지도가 보이면 지도 (방 이름 줄까지) 아래로
+            var map = SpaceStation.Interior.InteriorXRayMap.VisibleSmallBottom;
+            if (map != null)
+            {
+                map.GetWorldCorners(_corners);
+                float below = ((Vector2)self.InverseTransformPoint(_corners[0]) + self.anchoredPosition).y - self.rect.yMax - _dockGap;
+                if (below < target.y)
+                    target.y = below;
+            }
             var offset = new Vector2(Mathf.Round(target.x - home.x), Mathf.Round(target.y - home.y));
             if (self.anchoredPosition != offset)
                 self.anchoredPosition = offset;
@@ -474,6 +486,9 @@ namespace SpaceStation.UI
                     break;
                 case TutorialGoal.InteriorIncident:
                     _lines.Add(Check(false, $"말풍선 안내대로 사고 처리하기 ({KeyBindings.Label(GameAction.Interact)} 길게)"));
+                    break;
+                case TutorialGoal.OpenEnvironmentMap: // M-121
+                    _lines.Add(Check(false, $"열 · 방사선 지도 열기: {KeyBindings.Label(GameAction.HeatMap)}"));
                     break;
                 // M-51 합성 안내
                 case TutorialGoal.OpenRecipes:

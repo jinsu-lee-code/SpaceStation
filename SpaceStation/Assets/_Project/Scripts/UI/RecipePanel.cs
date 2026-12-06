@@ -47,6 +47,9 @@ namespace SpaceStation.UI
         [Tooltip("M-52 창 위치 (화면 가운데 기준). 서사판 = 왼쪽 위 안내 카드 · 오른쪽 장 카드 사이로 (-50, 40)")]
         [SerializeField] private Vector2 _windowOffset = new Vector2(-150f, 40f);
 
+        /// <summary>합본: 모드마다 창 위치 (<see cref="CombinedModeScene"/>가 Start 전에 정함).</summary>
+        public Vector2 WindowOffset { get => _windowOffset; set => _windowOffset = value; }
+
         private HoloUi _ui;
         private StationSimulation _sim;
         private SynthesisSystem _syn;

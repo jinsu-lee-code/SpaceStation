@@ -172,6 +172,21 @@ namespace SpaceStation.Tests
             public string Note(ResearchCategoryData category, int level) => null;
             public bool Linked = true;
             public bool ShowLinked => Linked;
+            public bool Bridges = true;
+            public bool ShowBridges => Bridges;
+        }
+
+        [Test]
+        public void Gate_HidesBridges()
+        {
+            var sim = Sim(Category(ResearchStat.RepairCostRate, 0.25f));
+            var gate = new FakeGate();
+            sim.Research.Gate = gate;
+            Assert.IsTrue(sim.Research.ShowBridges, "고리가 다리를 보이면 그대로");
+            gate.Bridges = false;
+            Assert.IsFalse(sim.Research.ShowBridges, "판 고리가 다리를 숨김 (서사판)");
+            sim.Research.Gate = null;
+            Assert.IsTrue(sim.Research.ShowBridges, "고리가 없으면 늘 보임 (타이쿤 · 봇)");
         }
 
         [Test]
@@ -523,6 +538,117 @@ namespace SpaceStation.Tests
             sim.Automation.AutoMaintain = false;
             var (maintained, rebuilt) = sim.Automation.RunBatch();
             Assert.AreEqual(1, maintained + rebuilt, "일괄 정비는 보호선 무시");
+        }
+
+        private ModuleData Priced(float metal)
+        {
+            var module = Module();
+            var so = new SerializedObject(module);
+            Fill(so.FindProperty("_buildCost"), R(ResourceType.Metal, metal));
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return module;
+        }
+
+        /// <summary>M-123: 비용 + 보호선이 저장 한도를 넘으면 금속이 꽉 차도 자동 정비 전체가 멈췄음 → 꽉 찼을 때 처리.</summary>
+        [Test]
+        public void Automation_CostAboveReserveRoom_RunsWhenFull()
+        {
+            var (sim, category) = AutomationSim();
+            sim.Research.SetLevel(category, 1);
+            sim.Grid.TryPlace(Priced(300f), Vector3Int.left, 0, out var module);
+            sim.Durability.ApplyImpact(module, 60f); // 정비 180 + 보호선 80 > 한도 200
+            sim.Resources.SetStock(ResourceType.Metal, 190f);
+            Ticks(sim, 2);
+            sim.Durability.TryGetInfo(module, out var d);
+            Assert.AreEqual(40f, d.Current, Eps, "꽉 차기 전에는 모은다");
+            Assert.IsTrue(sim.Automation.WaitingForReserve);
+            Assert.AreEqual(10f, sim.Automation.WaitingShortfall, Eps, "한도까지 남은 양");
+
+            sim.Resources.SetStock(ResourceType.Metal, 200f);
+            Ticks(sim, 2);
+            Assert.AreEqual(85f, d.Current, Eps, "꽉 차면 처리");
+            Assert.IsFalse(sim.Automation.WaitingForReserve);
+        }
+
+        /// <summary>M-123: 저장 한도보다 비싼 작업은 건너뛰고 다음 작업을 처리.</summary>
+        [Test]
+        public void Automation_CostOverCapacity_DoesNotBlockNext()
+        {
+            var (sim, category) = AutomationSim();
+            sim.Research.SetLevel(category, 1);
+            sim.Grid.TryPlace(Priced(1000f), Vector3Int.left, 0, out var huge);
+            sim.Durability.ApplyImpact(huge, 70f); // 더 낡아 맨 앞 — 정비 비용 > 한도 200
+            sim.Grid.TryPlace(_block, Vector3Int.back, 0, out var block);
+            sim.Durability.ApplyImpact(block, 60f);
+            sim.Resources.SetStock(ResourceType.Metal, 200f);
+            Ticks(sim, 2);
+            sim.Durability.TryGetInfo(huge, out var h);
+            sim.Durability.TryGetInfo(block, out var b);
+            Assert.AreEqual(30f, h.Current, Eps, "낼 수 없어 그대로");
+            Assert.AreEqual(85f, b.Current, Eps, "뒤 순번은 막히지 않음");
+        }
+
+        /// <summary>M-125: 아직 여유가 있는 비싼 작업은 건너뛰고 싼 작업을 먼저.</summary>
+        [Test]
+        public void Automation_ExpensiveNotUrgent_CheapGoesFirst()
+        {
+            var (sim, category) = AutomationSim();
+            sim.Research.SetLevel(category, 1);
+            sim.Grid.TryPlace(Priced(300f), Vector3Int.left, 0, out var dear);
+            sim.Durability.ApplyImpact(dear, 60f); // 비율 0.4 · 정비 180
+            sim.Grid.TryPlace(_block, Vector3Int.back, 0, out var block);
+            sim.Durability.ApplyImpact(block, 50f); // 비율 0.5 · 정비 20
+            sim.Resources.SetStock(ResourceType.Metal, 100f);
+            Ticks(sim, 2);
+            sim.Durability.TryGetInfo(dear, out var d);
+            sim.Durability.TryGetInfo(block, out var b);
+            Assert.AreEqual(40f, d.Current, Eps);
+            Assert.AreEqual(85f, b.Current, Eps, "싼 작업이 먼저");
+            Assert.IsTrue(sim.Automation.WaitingForReserve, "비싼 작업은 아직 기다리는 중");
+        }
+
+        /// <summary>M-125: 파괴가 가까운 모듈은 건너뛰지 않고 그 몫을 모은다.</summary>
+        [Test]
+        public void Automation_ExpensiveUrgent_HoldsQueue()
+        {
+            var (sim, category) = AutomationSim();
+            sim.Research.SetLevel(category, 1);
+            sim.Grid.TryPlace(Priced(200f), Vector3Int.left, 0, out var dear);
+            sim.Durability.ApplyImpact(dear, 80f); // 비율 0.2 · 정비 160
+            sim.Grid.TryPlace(_block, Vector3Int.back, 0, out var block);
+            sim.Durability.ApplyImpact(block, 50f);
+            sim.Resources.SetStock(ResourceType.Metal, 100f);
+            Ticks(sim, 2);
+            sim.Durability.TryGetInfo(block, out var b);
+            Assert.AreEqual(50f, b.Current, Eps, "급한 모듈 몫을 모으는 동안 뒤는 기다림");
+            Assert.IsTrue(sim.Automation.WaitingForReserve);
+        }
+
+        /// <summary>M-125: 자동 수리는 켜야 돌고, 파손을 대기열에 넣음. 저장에 남음.</summary>
+        [Test]
+        public void Automation_AutoRepair_QueuesDamaged_Saved()
+        {
+            var (sim, category) = AutomationSim();
+            sim.Research.SetLevel(category, 1);
+            sim.Grid.TryPlace(_block, Vector3Int.left, 0, out var block);
+            sim.Damage.Damage(block);
+            sim.Resources.SetStock(ResourceType.Metal, 200f);
+            Ticks(sim, 2);
+            Assert.IsTrue(sim.Damage.TryGetInfo(block, out var off) && !off.IsRepairing && !off.IsQueued, "꺼져 있으면 그대로");
+
+            sim.Automation.AutoRepair = true;
+            Assert.IsTrue(sim.Automation.AutoRepairActive);
+            Ticks(sim, 2);
+            Assert.IsTrue(sim.Damage.TryGetInfo(block, out var on) && (on.IsRepairing || on.IsQueued));
+            Assert.AreEqual(1, sim.Automation.AutoRepairCount);
+            var state = StationStateSerializer.Capture(sim);
+            Assert.IsTrue(state.Automation.HasAutoRepair && state.Automation.AutoRepair);
+            // ⑨ (2026-11-30): M-125는 자동 수리 규칙 하나로 합침 — 판이 연 자동 수리 = 그 규칙 (정거장 전체 · 보호선 지킴이 기본)
+            Assert.IsTrue(sim.AutomationRules.AutoRepairGranted && sim.AutomationRules.AutoRepair.Running);
+            Assert.IsTrue(sim.AutomationRules.AutoRepairKeepsReserve, "기본 = 보호선 지킴 (옛 M-125 = 무시)");
+            sim.Automation.AutoRepair = false;
+            Assert.IsFalse(sim.AutomationRules.AutoRepair.Enabled, "옛 창 단추 끔 = 규칙 끔");
+            Assert.IsTrue(sim.AutomationRules.AutoRepairGranted, "판이 연 것은 그대로");
         }
 
         /// <summary>M-49: 자동 · 일괄 정비가 처리하는 동안만 Executing (소리가 모듈마다 나지 않게), 직접 정비는 아님.</summary>

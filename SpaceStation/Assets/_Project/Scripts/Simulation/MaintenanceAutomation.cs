@@ -12,8 +12,11 @@ namespace SpaceStation.Simulation
     ///   정비 직후는 항상 100%라 다시 대상이 되지 않는다.
     /// - 정비해도 최대 내구도가 **새 모듈(100) × 기준%** 미만이면 정비 대신 재건축.
     /// - 자동 실행은 자원 보호선을 지킨다: 낸 뒤에도 각 자원이 저장 한도 × 보호 비율 이상 남아야 한다.
-    ///   못 내면 그 자리에서 멈추고 다음 검사 때 다시 시도 (가장 급한 모듈부터 자원을 모음).
+    ///   못 내면 건너뛰고 더 싼 작업을 먼저 하되, 내구도가 <see cref="UrgentRatio"/> 아래인 모듈이면 거기서 멈춰 그 모듈 몫을 모은다 (M-125).
     /// - 일괄 정비(<see cref="RunBatch"/>)는 보호선을 무시하고 지금 낼 수 있는 만큼 처리한다.
+    /// - 자동 수리(<see cref="AutoRepair"/>, M-125): 연구 화면 ⑨ (사용자 결정 2026-11-30)부터 자동 수리 규칙 (<see cref="AutomationSystem.AutoRepair"/>) 하나로 합침 —
+    ///   여기 이름 (AutoRepair · AutoRepairCount · AutoRepairActive)은 판 (서사판 장 시스템) · 옛 창 단추 · 세이브가 쓰는 옛 이름으로 그 규칙을 가리킴.
+    ///   켜면 = 판이 연구 없이 엶 (<see cref="AutomationSystem.AutoRepairGranted"/>, 정거장 전체) + 켬. 보호선은 기본 지킴 (옛 M-125 = 무시 → <see cref="AutomationSystem.AutoRepairKeepsReserve"/>).
     /// - 연구 화면 ⑨ (2026-11-30): 자동화 규칙 시스템 (<see cref="AutomationSystem"/>)의 "정비 규칙" 하나로 감싸짐 — 틱 · 세이브 (<see cref="AutomationState"/>)는 그대로.
     ///   정비 규칙 확장 (모듈 분류마다 다른 기준)은 <see cref="ThresholdFor"/> 고리로만 들어옴 (비어 있으면 모든 모듈 = <see cref="Threshold"/> — 지금과 같은 계산).
     /// </summary>
@@ -26,6 +29,8 @@ namespace SpaceStation.Simulation
         public const float DefaultReserveRatio = 0.4f;
         public const float MaxReserveRatio = 0.8f;
         private const float CheckInterval = 1f;
+        /// <summary>내구도가 최대의 이 비율 아래면 파괴가 가까움 → 못 내도 건너뛰지 않고 그 모듈 몫을 모은다.</summary>
+        public const float UrgentRatio = 0.25f;
 
         /// <summary>처리할 모듈 하나와 방법.</summary>
         public readonly struct Job
@@ -61,6 +66,29 @@ namespace SpaceStation.Simulation
         public bool Unlocked => _sim.Effects.MaintenanceAutomation;
         public bool AutoMaintain { get; set; } = true;
         public bool AutoRebuild { get; set; } = true;
+        /// <summary>
+        /// M-125 공통 고리 (⑨부터 자동 수리 규칙을 가리키는 옛 이름): 판이 연 자동 수리가 켜져 있는지. 기본 꺼짐 (창의 단추 또는 모드가 켬).
+        /// 켬 = 판이 연구 없이 엶 (<see cref="AutomationSystem.AutoRepairGranted"/>) + 규칙 켬, 끔 = 판이 연 것일 때만 규칙 끔 (판이 연 것은 그대로 — 새 화면 카드에서 다시 켤 수 있음).
+        /// </summary>
+        public bool AutoRepair
+        {
+            get => Rules != null && Rules.AutoRepairGranted && Rules.AutoRepair.Enabled;
+            set
+            {
+                if (Rules == null)
+                    return;
+                if (value)
+                {
+                    Rules.AutoRepairGranted = true;
+                    Rules.AutoRepair.Enabled = true;
+                }
+                else if (Rules.AutoRepairGranted)
+                    Rules.AutoRepair.Enabled = false; // 판이 열지 않은 자동 수리 (연구 몫)는 옛 이름 · 옛 세이브 칸으로 끄지 않음
+            }
+        }
+
+        /// <summary>⑨ 자동화 규칙 (시뮬레이션이 이 객체 다음에 만듦 — 만들기 전에는 null).</summary>
+        private AutomationSystem Rules => _sim.AutomationRules;
 
         /// <summary>기준 % (30~90). 내구도가 최대 내구도의 이 % 미만이면 정비/재건축 대상.</summary>
         public float Threshold
@@ -87,6 +115,18 @@ namespace SpaceStation.Simulation
 
         public int AutoMaintainCount { get; internal set; }
         public int AutoRebuildCount { get; internal set; }
+        /// <summary>자동 수리가 대기열에 넣은 수 (⑨ 규칙의 횟수 — 옛 세이브 칸도 이 이름).</summary>
+        public int AutoRepairCount
+        {
+            get => Rules != null ? Rules.AutoRepair.Count : 0;
+            internal set
+            {
+                if (Rules != null)
+                    Rules.AutoRepair.Count = Math.Max(0, value);
+            }
+        }
+        /// <summary>자동 수리가 실제로 돌고 있는지 (⑨ 규칙: 연구 또는 판이 엶 + 정비 자동화 + 켬) — 파손 알림 문구용.</summary>
+        public bool AutoRepairActive => Rules != null && Rules.AutoRepair.Running;
         /// <summary>
         /// 자동 정비 · 일괄 정비가 모듈을 처리하는 중 (M-49): 화면 쪽(소리 등)이 모듈마다 반응하지 않게.
         /// 사용자 피드백 2026-10-25: 모듈이 많아지면 자동 정비 소리가 끊이지 않아 다른 소리가 안 들림.
@@ -167,10 +207,13 @@ namespace SpaceStation.Simulation
             if (_timer < CheckInterval)
                 return;
             _timer = 0f;
+            // M-125 자동 수리는 ⑨ 자동 수리 규칙 (AutomationSystem — 같은 틱 단계에서 정비 규칙 바로 앞)이 맡음
 
             int maintained = 0, rebuilt = 0;
             bool wasWaiting = WaitingForReserve;
-            WaitingForReserve = false;
+            bool waiting = false;
+            ResourceType waitResource = default;
+            float waitShortfall = 0f;
             Executing = true;
             try
             {
@@ -178,12 +221,20 @@ namespace SpaceStation.Simulation
                 {
                     if (job.Rebuild ? !AutoRebuild : !AutoMaintain)
                         continue;
-                    if (!KeepsReserve(CostOf(job)))
+                    var cost = CostOf(job);
+                    if (OverCapacity(cost))
+                        continue; // 저장 한도보다 비싸 영원히 못 모음 → 뒤 순번을 막지 않는다
+                    if (!KeepsReserve(cost))
                     {
-                        WaitingForReserve = true;
-                        if (!wasWaiting)
-                            ReserveWaitStarted?.Invoke(WaitingResource, WaitingShortfall);
-                        break; // 가장 급한 모듈부터 자원을 모은다
+                        if (!waiting) // 표시는 가장 급한 모듈 기준
+                        {
+                            waiting = true;
+                            waitResource = WaitingResource;
+                            waitShortfall = WaitingShortfall;
+                        }
+                        if (IsUrgent(job.Module))
+                            break; // 파괴가 가까우면 이 모듈 몫을 모은다
+                        continue; // 아직 여유가 있으면 더 싼 작업을 먼저 (비싼 작업 하나가 전부를 기다리게 하지 않게)
                     }
                     if (Execute(job))
                     {
@@ -196,11 +247,22 @@ namespace SpaceStation.Simulation
             {
                 Executing = false;
             }
+            WaitingForReserve = waiting;
+            if (waiting)
+            {
+                WaitingResource = waitResource;
+                WaitingShortfall = waitShortfall;
+                if (!wasWaiting)
+                    ReserveWaitStarted?.Invoke(WaitingResource, WaitingShortfall);
+            }
             AutoMaintainCount += maintained;
             AutoRebuildCount += rebuilt;
             if (maintained + rebuilt > 0)
                 Performed?.Invoke(maintained, rebuilt, false);
         }
+
+        private bool IsUrgent(ModuleInstance module)
+            => _sim.Durability.TryGetInfo(module, out var info) && info.Max > 0f && info.Current < info.Max * UrgentRatio;
 
         /// <summary>일괄 정비: 기준값 미만 모듈을 지금 처리 (보호선 무시, 못 내는 모듈은 건너뜀). 반환: (정비, 재건축).</summary>
         public (int maintained, int rebuilt) RunBatch()
@@ -239,6 +301,15 @@ namespace SpaceStation.Simulation
             return true;
         }
 
+        /// <summary>어떤 자원이든 비용이 저장 한도보다 큼 (아무리 모아도 낼 수 없음).</summary>
+        private bool OverCapacity(IReadOnlyList<ResourceAmount> cost)
+        {
+            foreach (var a in cost)
+                if (ResourceSimulation.IsStock(a.Type) && a.Amount > _sim.Resources.GetCapacity(a.Type) + 1e-4f)
+                    return true;
+            return false;
+        }
+
         /// <summary>비용을 낸 뒤에도 각 자원이 저장 한도 × 보호 비율 이상 남는지. 아니면 막은 자원 · 모자란 양을 기록.</summary>
         private bool KeepsReserve(IReadOnlyList<ResourceAmount> cost)
         {
@@ -257,7 +328,9 @@ namespace SpaceStation.Simulation
                     WaitingShortfall = 0f;
                     return false;
                 }
-                float line = res.GetCapacity(type) * _reserveRatio;
+                // 비용 + 보호선이 저장 한도를 넘으면 모아도 닿지 않음 → 꽉 찼을 때 처리 (안 그러면 자동 정비 전체가 멈춤)
+                float capacity = res.GetCapacity(type);
+                float line = Math.Min(capacity * _reserveRatio, Math.Max(0f, capacity - _required[i]));
                 if (res.GetStock(type) - _required[i] < line)
                 {
                     WaitingResource = type;

@@ -56,6 +56,11 @@ namespace SpaceStation.Simulation
         private bool[] _done = new bool[0];
         private ChapterClimax _climax;
         private int _earthStep; // 이 장에서 이미 알린 불빛 단계 (저장 안 함 — 장 시간에서 다시 셈)
+        // D-21 코어가 배운다: 지금 장까지 연 편의 (저장 안 함 — 장 번호에서 다시 모음) · 알릴 장 (-1 = 없음, 장 전환 연출 뒤 화면이 부름)
+        private readonly List<ConvenienceFeature> _learnFeatures = new List<ConvenienceFeature>();
+        private readonly List<ResearchModifier> _learnEffects = new List<ResearchModifier>();
+        private int _learnPending = -1;
+        private string _learnDefaults = "";
 
         /// <summary>새 장 시작 (장 인덱스).</summary>
         public event Action<int> ChapterStarted;
@@ -107,6 +112,10 @@ namespace SpaceStation.Simulation
             Begin(0, raise: false);
             RunId = Guid.NewGuid().ToString("N");
             Sim.ProgressLabel = ProgressText; // main M-44: 이어하기 · 저장 목록 · 로딩 화면 "3장 · 무리 합류"
+            Sim.Automation.AutoRepair = true; // 14-3 보완 (main M-125 고리): 정비 자동화 연구 뒤 파손 등록은 코어가 맡음 (창에서 끌 수 있음)
+            if (Sim.AutomationRules != null) // main M-408 (⑨ 자동 수리 규칙으로 합침): 캠페인은 예전처럼 보호선을 따지지 않음 — 파손 수리가 우선 (사용자 결정 2026-11-30)
+                Sim.AutomationRules.AutoRepairKeepsReserve = false;
+            Sim.Events.MinGapAfterEnd = _config.TimedEventGap;
             HookRecipes();
         }
 
@@ -435,6 +444,8 @@ namespace SpaceStation.Simulation
                 parts.Add($"연구 포인트 +{g.RewardResearchPoints}");
             if (g.RewardFreeRepairs > 0)
                 parts.Add($"무료 수리권 +{g.RewardFreeRepairs}");
+            if (g.RewardFragments > 0)
+                parts.Add($"기록 조각 +{g.RewardFragments}");
             return string.Join(" · ", parts);
         }
 
@@ -465,6 +476,8 @@ namespace SpaceStation.Simulation
                 Sim.Resources.AddStock(r.Type, r.Amount);
             if (g.RewardResearchPoints > 0 || g.RewardFreeRepairs > 0)
                 Sim.Supply.SetCounts(Sim.Supply.ResearchPoints + g.RewardResearchPoints, Sim.Supply.FreeRepairs + g.RewardFreeRepairs);
+            if (g.RewardFragments > 0)
+                Sim.GetSystem<RecordArchiveSystem>()?.AddFragments(g.RewardFragments); // 알림은 장 목표 완료 줄에 함께
         }
 
         // ---------------- 진행 ----------------
@@ -581,18 +594,89 @@ namespace SpaceStation.Simulation
             GradeUpApplied = false;
             _done = new bool[Current.Goals.Count];
             ReleaseEvents();
+            ApplyLearning(); // D-21: 불러올 때도 (저장 안 함 — 장 번호로 다시 엶)
+            _learnPending = -1;
+            if (raise && Current.Learns)
+            {
+                _learnDefaults = ApplyLearnedDefaults();
+                _learnPending = Index;
+            }
             if (raise)
             {
                 Sim.RefreshModuleStats(); // 새 요구 · 규칙이 바로 반영되게
                 var sb = new System.Text.StringBuilder();
                 foreach (var m in Current.Unlocks)
-                    if (m != null)
+                    if (m != null && UnlockStage(m) == Index) // 14-4 앞 장에서 이미 연 모듈은 다시 알리지 않음
                         sb.Append($"  ·  {m.DisplayName} 해금");
                 if (Current.Recipes.Count > 0)
                     sb.Append($"  ·  합성 레시피 {Current.Recipes.Count}종 (합성 창 K)"); // 14-1c
                 Sim.Report(CoreSay("chapter.start", "{0} 시작{1}", Current.DisplayName, sb.ToString()), true);
                 ChapterStarted?.Invoke(Index);
             }
+        }
+
+        // ---------------- D-21 코어가 배운다 (사용자 결정 2026-12-05) ----------------
+
+        /// <summary>지금 장까지 연 편의를 판 효과에 넣음 (<see cref="ResearchEffects.SetBoardUnlocks"/> — 통째로 바꿈).</summary>
+        private void ApplyLearning()
+        {
+            ChapterLearning.Collect(_config.Chapters, Index, _learnFeatures, _learnEffects);
+            Sim.Effects.SetBoardUnlocks(_learnFeatures, _learnEffects);
+        }
+
+        /// <summary>이 장이 처음 연 규칙의 기본값을 코어 성격으로 (여는 순간 한 번 — 불러올 때는 안 함). 알림 카드 뒤 설명을 돌려줌.</summary>
+        private string ApplyLearnedDefaults()
+        {
+            var core = Core;
+            var care = core != null ? core.Lean(CoreAxis.Care) : CorePole.Neutral;
+            var scope = core != null ? core.Lean(CoreAxis.Scope) : CorePole.Neutral;
+            RepairOrder? repair = null;
+            bool lifeLast = false;
+            if (ChapterLearning.Gives(Current, ResearchStat.RepairPriorityRules) && Sim.AutomationRules != null)
+            {
+                repair = ChapterLearning.RepairOrderFor(care, scope);
+                Sim.AutomationRules.RepairOrder = repair.Value;
+            }
+            if (ChapterLearning.Opens(Current, ConvenienceFeature.PowerOrder) && Sim.PowerPriority != null)
+            {
+                lifeLast = care == CorePole.Second;
+                Sim.PowerPriority.SetOrder(ChapterLearning.PowerOrderFor(care));
+            }
+            return ChapterLearning.DefaultsNote(repair, lifeLast);
+        }
+
+        /// <summary>이 장 시작에 연 편의를 아직 알리지 않았는지 (장 전환 연출 뒤 화면이 <see cref="AnnounceLearned"/>).</summary>
+        public bool LearnPending => _learnPending >= 0 && _learnPending == Index;
+
+        /// <summary>
+        /// D-21 알림: 코어 혼잣말 (<c>learn.N</c>, 코어 기록에도) + 알림 카드 "코어가 배운 것: ○○ · 쓰는 곳 (· 코어 성향대로 …)". 한 장에 한 번 — 알렸으면 true.
+        /// 장 전환 연출이 끝난 뒤 화면 (<c>ChapterView</c>)이 부름 (연출 중 알림 카드는 가려짐). 봇 · 시험은 부르지 않아도 편의는 이미 열려 있음.
+        /// </summary>
+        public bool AnnounceLearned()
+        {
+            if (!LearnPending)
+                return false;
+            _learnPending = -1;
+            var data = Current;
+            var core = Core;
+            string line = core != null ? core.SayAndLog("learn." + (Index + 1), "") : "";
+            // 카드 한 장에 두 줄 (2026-12-05 플레이 확인: 장 카드 아래 자리가 좁아 두 장으로 내면 가장 새 것 하나만 보였음)
+            var sb = new System.Text.StringBuilder();
+            if (!string.IsNullOrEmpty(line))
+                sb.Append("코어 · ").Append(line);
+            if (!string.IsNullOrEmpty(data.LearnName))
+            {
+                if (sb.Length > 0)
+                    sb.Append('\n');
+                sb.Append("코어가 배운 것: ").Append(data.LearnName);
+                if (!string.IsNullOrEmpty(data.LearnHint))
+                    sb.Append(" · ").Append(data.LearnHint);
+                if (!string.IsNullOrEmpty(_learnDefaults))
+                    sb.Append(" · ").Append(_learnDefaults);
+            }
+            if (sb.Length > 0)
+                Sim.Report(sb.ToString(), true);
+            return true;
         }
 
         private void BeginWarning()

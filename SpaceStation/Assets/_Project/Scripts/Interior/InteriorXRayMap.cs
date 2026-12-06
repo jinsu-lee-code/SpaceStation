@@ -61,6 +61,23 @@ namespace SpaceStation.Interior
         /// <summary>큰 지도가 열려 있음 (시점 · 이동 멈춤).</summary>
         public bool IsLarge => _large;
 
+        private static InteriorXRayMap s_current;
+
+        /// <summary>
+        /// 합본 (사용자 확인 2026-12-06 — 엔드리스에서 자원 창 아래 튜토리얼 카드와 작은 지도가 겹침): 작은 지도가 보이면 그 아래 끝
+        /// (지도 아래 방 이름 줄까지), 없거나 크게 · 숨김이면 null. 자원 창 아래에 붙는 카드가 이 아래로 비켜 감.
+        /// </summary>
+        public static RectTransform VisibleSmallBottom
+        {
+            get
+            {
+                var map = s_current;
+                if (map == null || map._large || map._frame == null || !map._frame.gameObject.activeInHierarchy)
+                    return null;
+                return map._caption != null ? map._caption.rectTransform : map._frame;
+            }
+        }
+
         private bool _hidden;
 
         // 8번 HUD H5: 목적지 고르기 (위아래 장치 F) — 갈 수 있는 방만 밝게, 고른 방 깜빡임, 아래에 "→ 이름" + 키 줄
@@ -240,10 +257,13 @@ namespace SpaceStation.Interior
             MarkerPart(PrimitiveType.Sphere, Vector3.one * 0.14f, _c.Line, PinCore, 101);
             Layout();
             Rebuild();
+            s_current = this;
         }
 
         private void OnDestroy()
         {
+            if (s_current == this)
+                s_current = null;
             if (_root != null)
                 Destroy(_root.gameObject);
             if (_frame != null)

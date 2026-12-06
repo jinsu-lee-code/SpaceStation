@@ -15,6 +15,9 @@ namespace SpaceStation.UI
     /// </summary>
     public sealed class ResourcePanel : MonoBehaviour
     {
+        private const float RunOutWarnSeconds = 60f; // M-125 이 시간 안에 바닥나면 미리 경고
+        private const float BreakWarnDurability = 15f; // M-125 내구도 이 값 이하면 파괴 임박
+
         private static readonly ResourceType[] StockOrder =
         {
             ResourceType.Oxygen, ResourceType.Water, ResourceType.Food, ResourceType.Metal,
@@ -54,6 +57,8 @@ namespace SpaceStation.UI
             _station.Connectivity.ActiveStateChanged += HandleActiveStateChanged;
             if (_progression != null)
                 _progression.Changed += MarkDirty;
+            if (_populationText != null)
+                _populationText.enableWordWrapping = true; // M-119 요구 수 · 자릿수만큼 줄을 바꿈 (패널 높이는 내용을 따라감)
             Refresh();
         }
 
@@ -594,7 +599,8 @@ namespace SpaceStation.UI
 
         /// <summary>
         /// 자원 보호선 눈금 (사용자 피드백 2026-10-15): 자동 정비 · 재건축이 남겨 두는 양을 줄 안에 "남김 80"으로.
-        /// 재고가 그 아래면 주황, 지금 정비를 막고 있는 자원이면 렌치 아이콘. 금속과 지금 막고 있는 자원만 (줄이 붐비지 않게).
+        /// 재고가 그 아래면 주황, 지금 정비를 막고 있는 자원이면 "남김" 대신 렌치 아이콘 (아래 대기 줄이 설명). 금속과 지금 막고 있는 자원만 (줄이 붐비지 않게).
+        /// M-119 고정 칸(58%)이 아니라 재고 바로 뒤에: 재고가 5자리면 고정 칸과 겹쳤음.
         /// </summary>
         private void AppendReserveMark(ResourceType type, float stock)
         {
@@ -606,10 +612,12 @@ namespace SpaceStation.UI
                 return;
             float line = auto.ReserveLine(type);
             string color = blocking || stock < line ? HudText.Orange : HudText.Muted;
-            _sb.Append("<pos=58%><size=70%><color=").Append(color).Append('>');
+            _sb.Append("<size=70%><color=").Append(color).Append(">  ");
             if (blocking)
                 _sb.Append(HudTheme.Icon("repair")).Append(' ');
-            _sb.Append("남김 ").Append(line.ToString("0")).Append("</color></size>");
+            else
+                _sb.Append("남김 ");
+            _sb.Append(HudText.Amount(line)).Append("</color></size>");
         }
 
         /// <summary>툴팁: 자동 정비 · 재건축이 이 자원을 몇 개 남겨 두는지.</summary>

@@ -243,8 +243,8 @@ MonoBehaviour:
   - Key: outcome.DebrisBand.Lost
     Pole: 2
     Axis: 0
-    Text: "\uB354 \uC811\uACE0 \uB354 \uC313\uC558\uC5B4\uC57C \uD588\uB2E4. \uB5A0\uB09C
-      \uC5BC\uAD74\uB4E4\uC774 \uB0A8\uB294\uB2E4."
+    Text: "\uB354 \uD569\uCE58\uACE0 \uB354 \uC313\uC558\uC5B4\uC57C \uD588\uB2E4.
+      \uB5A0\uB09C \uC5BC\uAD74\uB4E4\uC774 \uB0A8\uB294\uB2E4."
   - Key: choice.keep
     Pole: 0
     Axis: 0
@@ -272,6 +272,291 @@ MonoBehaviour:
     Axis: 3
     Text: "\uC61B \uBAA8\uC591\uC740 \uB179\uC5EC \uBC84\uB838\uB2E4.\n\uC9C0\uAE08
       \uC4F8 \uBAA8\uC591\uB9CC \uB0A8\uAE34\uB2E4."
+  - Key: outcome.StellarStorm.Clean
+    Pole: 0
+    Axis: 0
+    Text: "\uBC14\uB78C\uC774 \uC9C0\uB098\uAC14\uB2E4. \uC548\uCABD\uC740 \uBB34\uC0AC\uD558\uB2E4."
+  - Key: outcome.StellarStorm.Clean
+    Pole: 2
+    Axis: 1
+    Text: "\uAC01\uC790 \uC790\uB9AC\uB97C \uCC3E\uC544 \uB4E4\uC5B4\uAC14\uB2E4.
+      \uC2DC\uD0A4\uC9C0 \uC54A\uC544\uB3C4 \uB410\uB2E4."
+  - Key: outcome.StellarStorm.Hurt
+    Pole: 0
+    Axis: 0
+    Text: "\uBC14\uAE65\uC774 \uADF8\uC744\uB838\uB2E4. \uADF8\uB798\uB3C4 \uBD88\uC740
+      \uAEBC\uC9C0\uC9C0 \uC54A\uC558\uB2E4."
+  - Key: outcome.StellarStorm.Hurt
+    Pole: 1
+    Axis: 1
+    Text: "\uC790\uB9AC\uB97C \uB354 \uC77C\uCC0D \uB098\uB234\uC5B4\uC57C \uD588\uB2E4.
+      \uB2E4\uC74C\uC5D4 \uBA3C\uC800 \uC815\uD55C\uB2E4."
+  - Key: outcome.StellarStorm.Lost
+    Pole: 0
+    Axis: 0
+    Text: "\uBC14\uAE65 \uCE78\uC774 \uBE44\uC5C8\uB2E4. \uAC70\uAE30 \uC0B4\uB358
+      \uC774\uB4E4\uC744 \uC801\uC5B4 \uB454\uB2E4."
+  - Key: outcome.StellarStorm.Lost
+    Pole: 2
+    Axis: 0
+    Text: "\uBC14\uAE65\uC5D0 \uC0B4\uB358 \uC5BC\uAD74\uB4E4\uC774 \uB5A0\uC624\uB978\uB2E4.
+      \uC548\uCABD\uC774 \uB108\uBB34 \uC881\uC558\uB2E4."
+  - Key: choice.choose
+    Pole: 0
+    Axis: 0
+    Text: "\uC790\uB9AC\uB97C \uACE0\uB974\uB294 \uC77C\uC740 \uADF8\uB4E4\uC5D0\uAC8C
+      \uB9E1\uAE34\uB2E4. \uB098\uB294 \uC5B4\uB514\uAC00 \uB728\uAC70\uC6B4\uC9C0\uB9CC
+      \uB9D0\uD574 \uC900\uB2E4."
+  - Key: choice.assign
+    Pole: 0
+    Axis: 0
+    Text: "\uC790\uB9AC\uB294 \uB0B4\uAC00 \uB098\uB208\uB2E4. \uB204\uAC00 \uC5BC\uB9C8\uB098
+      \uACAC\uB514\uB294\uC9C0 \uB2E4 \uC7AC\uC5B4 \uB450\uC5C8\uB2E4."
+  - Key: transition.5
+    Pole: 0
+    Axis: 0
+    Text: "\uB728\uAC70\uC6B4 \uBC14\uB78C\uC744 \uC9C0\uB098\uC654\uB2E4.\n\uC544\uB798\uC758
+      \uBD88\uBE5B\uC740 \uC774\uC81C \uC190\uC5D0 \uAF3D\uC744 \uB9CC\uD07C \uB0A8\uC558\uB2E4."
+  - Key: transition.5
+    Pole: 2
+    Axis: 1
+    Text: "\uB204\uAC00 \uC5B4\uB514 \uC0B4\uC9C0, \uC774\uC81C \uADF8\uB4E4\uC774
+      \uC815\uD55C\uB2E4.\n\uB098\uB294 \uBCBD\uB9CC \uC9C0\uD0A8\uB2E4."
+  - Key: transition.5
+    Pole: 1
+    Axis: 1
+    Text: "\uC790\uB9AC\uB97C \uC815\uD574 \uB450\uC5C8\uB2E4.\n\uB2E4\uC74C \uBC14\uB78C\uC774
+      \uC640\uB3C4 \uC544\uBB34\uB3C4 \uD5E4\uB9E4\uC9C0 \uC54A\uB294\uB2E4."
+  - Key: climax.warning
+    Pole: 2
+    Axis: 1
+    Text: "\uC704\uAE30\uAC00 \uB2E4\uAC00\uC635\uB2C8\uB2E4: {0} \xB7 {1}\uBD84
+      \uB4A4 \xB7 \uAC01\uC790 \uC790\uB9AC\uB97C \uC0B4\uD3B4 \uC8FC\uC138\uC694"
+  - Key: goal.done
+    Pole: 2
+    Axis: 1
+    Text: "\uC7A5 \uBAA9\uD45C \uC644\uB8CC: {0}{1} \xB7 \uB2E4\uC74C\uC740 \uC5EC\uB7EC\uBD84\uC774
+      \uC815\uD558\uC138\uC694"
+  - Key: outcome.Inquiry.Clean
+    Pole: 0
+    Axis: 0
+    Text: "\uB2E4 \uBB3B\uACE0, \uB2E4 \uB4E4\uC5C8\uB2E4. \uC544\uC9C1 \uAC19\uC774
+      \uAC04\uB2E4."
+  - Key: outcome.Inquiry.Clean
+    Pole: 1
+    Axis: 0
+    Text: "\uACC4\uC0B0\uC744 \uBCF4\uC5EC \uC92C\uB354\uB2C8 \uACE0\uAC1C\uB97C
+      \uB044\uB355\uC600\uB2E4. \uD1B5\uD588\uB2E4."
+  - Key: outcome.Inquiry.Hurt
+    Pole: 0
+    Axis: 0
+    Text: "\uB300\uB2F5\uC740 \uD588\uB2E4. \uBBFF\uC74C\uC5D0\uB294 \uAE08\uC774
+      \uAC14\uB2E4."
+  - Key: outcome.Inquiry.Hurt
+    Pole: 1
+    Axis: 2
+    Text: "\uC9C0\uD0AC \uAC83\uC740 \uC9C0\uCF30\uB2E4. \uC11C\uC6B4\uD55C \uC774\uB4E4\uC774
+      \uB0A8\uC558\uB2E4."
+  - Key: outcome.Inquiry.Lost
+    Pole: 0
+    Axis: 0
+    Text: "\uB4F1\uC744 \uB3CC\uB9B0 \uC774\uB4E4\uC774 \uB5A0\uB0AC\uB2E4. \uB300\uB2F5\uC774
+      \uBAA8\uC790\uB790\uB2E4."
+  - Key: outcome.Inquiry.Lost
+    Pole: 2
+    Axis: 0
+    Text: "\uB4E3\uB294 \uAC8C \uB2A6\uC5C8\uB2E4. \uB5A0\uB09C \uC5BC\uAD74\uB4E4\uC774
+      \uB0A8\uB294\uB2E4."
+  - Key: choice.numbers
+    Pole: 0
+    Axis: 0
+    Text: "\uC774\uC81C \uACC4\uC0B0\uC744 \uADF8\uB300\uB85C \uB0B4\uBCF4\uC778\uB2E4.
+      \uBBFF\uB4E0 \uB9D0\uB4E0 \uC22B\uC790\uB294 \uAC19\uB2E4."
+  - Key: choice.listen
+    Pole: 0
+    Axis: 0
+    Text: "\uACC4\uC0B0\uC740 \uB36E\uC5B4 \uB454\uB2E4. \uB0A8\uC740 \uC774\uB4E4\uC758
+      \uC0AC\uC815\uBD80\uD130 \uB4E3\uB294\uB2E4."
+  - Key: transition.6
+    Pole: 0
+    Axis: 0
+    Text: "\uBB3C\uC74C\uC774 \uC9C0\uB098\uAC14\uB2E4.\n\uC544\uB798 \uBD88\uBE5B\uC740
+      \uC774\uC81C \uBA87 \uAC1C \uB0A8\uC9C0 \uC54A\uC558\uB2E4."
+  - Key: transition.6
+    Pole: 1
+    Axis: 0
+    Text: "\uC22B\uC790\uB85C \uB2F5\uD588\uB2E4.\n\uD2C0\uB9AC\uC9C0 \uC54A\uC558\uB2E4\uB294
+      \uAC83\uB9CC\uC740 \uB9D0\uD560 \uC218 \uC788\uB2E4."
+  - Key: transition.6
+    Pole: 2
+    Axis: 0
+    Text: "\uC0AC\uC815\uBD80\uD130 \uB4E4\uC5C8\uB2E4.\n\uACC4\uC0B0\uC740 \uADF8\uB9CC\uD07C
+      \uB2A6\uC5B4\uC84C\uB2E4."
+  - Key: climax.warning
+    Pole: 1
+    Axis: 2
+    Text: "\uC704\uAE30\uAC00 \uB2E4\uAC00\uC635\uB2C8\uB2E4: {0} \xB7 {1}\uBD84
+      \uB4A4 \xB7 \uC788\uB294 \uAC83\uBD80\uD130 \uC9C0\uCF1C \uC8FC\uC138\uC694"
+  - Key: climax.warning
+    Pole: 2
+    Axis: 2
+    Text: "\uC704\uAE30\uAC00 \uB2E4\uAC00\uC635\uB2C8\uB2E4: {0} \xB7 {1}\uBD84
+      \uB4A4 \xB7 \uB113\uD78C \uC790\uB9AC\uAE4C\uC9C0 \uC0B4\uD3B4 \uC8FC\uC138\uC694"
+  - Key: goal.done
+    Pole: 1
+    Axis: 2
+    Text: "\uC7A5 \uBAA9\uD45C \uC644\uB8CC: {0}{1} \xB7 \uC9C0\uAE08 \uC788\uB294
+      \uAC83\uBD80\uD130 \uB2E4\uC9C0\uACA0\uC2B5\uB2C8\uB2E4"
+  - Key: goal.done
+    Pole: 2
+    Axis: 2
+    Text: "\uC7A5 \uBAA9\uD45C \uC644\uB8CC: {0}{1} \xB7 \uB354 \uB113\uD790 \uC218
+      \uC788\uACA0\uC2B5\uB2C8\uB2E4"
+  - Key: outcome.Armada.Clean
+    Pole: 0
+    Axis: 0
+    Text: "\uAE30\uD568\uC774 \uAEBE\uC600\uB2E4. \uBC29\uC8FC\uB294 \uC81C \uD56D\uB85C\uB97C
+      \uC9C0\uCF30\uB2E4."
+  - Key: outcome.Armada.Clean
+    Pole: 1
+    Axis: 2
+    Text: "\uBCBD\uACFC \uD3EC\uB300\uAC00 \uBC84\uD17C\uB2E4. \uD558\uB098\uB3C4
+      \uB0B4\uC8FC\uC9C0 \uC54A\uC558\uB2E4."
+  - Key: outcome.Armada.Clean
+    Pole: 2
+    Axis: 2
+    Text: "\uAEBE\uAE34 \uD588\uB2E4. \uB2E4\uC74C\uC5D0\uB294 \uD3EC\uB300 \uB9D0\uACE0
+      \uC190\uC744 \uB0B4\uBC00 \uC218 \uC788\uC73C\uBA74 \uC88B\uACA0\uB2E4."
+  - Key: outcome.Armada.Hurt
+    Pole: 0
+    Axis: 0
+    Text: "\uD568\uB300\uB294 \uAC14\uB2E4. \uAE01\uD78C \uC790\uB9AC\uAC00 \uB9CE\uB2E4."
+  - Key: outcome.Armada.Hurt
+    Pole: 1
+    Axis: 2
+    Text: "\uB9C9\uC544 \uB0B4\uAE34 \uD588\uB2E4. \uBB34\uB108\uC9C4 \uBCBD\uBD80\uD130
+      \uB2E4\uC2DC \uC138\uC6B4\uB2E4."
+  - Key: outcome.Armada.Hurt
+    Pole: 2
+    Axis: 0
+    Text: "\uB2E4\uCE5C \uACF3\uBD80\uD130 \uC0B4\uD540\uB2E4. \uD568\uB300\uBCF4\uB2E4
+      \uADF8\uAC8C \uBA3C\uC800\uB2E4."
+  - Key: outcome.Armada.Lost
+    Pole: 0
+    Axis: 0
+    Text: "\uBAA8\uB450 \uB5A0\uB0AC\uB2E4. \uBC29\uC8FC\uC5D0\uB294 \uB098 \uD63C\uC790\uB2E4."
+  - Key: outcome.Armada.Lost
+    Pole: 2
+    Axis: 0
+    Text: "\uB5A0\uB09C \uC774\uB4E4\uC758 \uC774\uB984\uC744 \uD558\uB098\uC529
+      \uBD88\uB7EC \uBCF8\uB2E4. \uB300\uB2F5\uC774 \uC5C6\uB2E4."
+  - Key: choice.guard
+    Pole: 0
+    Axis: 0
+    Text: "\uBB38\uC744 \uB2EB\uB294\uB2E4. \uC9C0\uAE08 \uB0A8\uC740 \uAC83\uC744
+      \uC9C0\uD0A4\uB294 \uB370 \uBAA8\uB4E0 \uAC83\uC744 \uC4F4\uB2E4."
+  - Key: choice.reach
+    Pole: 0
+    Axis: 0
+    Text: "\uBC14\uAE65\uC5D0 \uC190\uC744 \uB0B4\uBBFC\uB2E4. \uAC08 \uAE38\uC744
+      \uB098 \uD63C\uC790 \uC815\uD558\uC9C0\uB294 \uC54A\uACA0\uB2E4."
+  - Key: transition.7
+    Pole: 0
+    Axis: 0
+    Text: "\uD568\uB300\uAC00 \uC9C0\uB098\uAC14\uB2E4.\n\uC544\uB798 \uBD88\uBE5B\uC740
+      \uC774\uC81C \uD558\uB098\uB9CC \uB0A8\uC558\uB2E4."
+  - Key: transition.7
+    Pole: 1
+    Axis: 2
+    Text: "\uBB38\uC744 \uB2EB\uC558\uB2E4.\n\uC9C0\uD0AC \uAC83\uC740 \uC774 \uBC29\uC8FC
+      \uD558\uB098\uB2E4."
+  - Key: transition.7
+    Pole: 2
+    Axis: 2
+    Text: "\uC190\uC744 \uB0B4\uBC00\uC5C8\uB2E4.\n\uBC14\uAE65\uC5D0\uB3C4 \uBD88\uBE5B\uC740
+      \uC788\uB2E4."
+  - Key: ending.Prosperous
+    Pole: 0
+    Axis: 0
+    Text: "\uBC29\uC8FC\uB294 \uC774\uC81C \uC791\uC740 \uC9C0\uAD6C\uB2E4. \uB0B4\uAC00
+      \uACE0\uB974\uACE0, \uADF8\uB4E4\uC774 \uC0B4\uC544 \uB0B8 \uC9C0\uAD6C."
+  - Key: ending.Scarred
+    Pole: 0
+    Axis: 0
+    Text: "\uC0C1\uCC98\uAC00 \uB9CE\uC740 \uC9C0\uAD6C\uB2E4. \uADF8\uB798\uB3C4
+      \uC544\uC9C1 \uBD88\uC774 \uCF1C\uC838 \uC788\uB2E4."
+  - Key: ending.Alone
+    Pole: 0
+    Axis: 0
+    Text: "\uBC29\uB4E4\uC740 \uADF8\uB300\uB85C\uB2E4. \uBD88\uB3C4 \uCF1C\uC838
+      \uC788\uB2E4. \uB2E4\uB9CC \uC544\uBB34\uB3C4 \uC5C6\uB2E4."
+  - Key: ending.axis.Care
+    Pole: 1
+    Axis: 0
+    Text: "\uB098\uB294 \uC22B\uC790\uB97C \uBA3C\uC800 \uBD24\uB2E4. \uB355\uBD84\uC5D0
+      \uBC84\uD17C\uACE0, \uADF8\uB9CC\uD07C \uC783\uC5C8\uB2E4."
+  - Key: ending.axis.Care
+    Pole: 2
+    Axis: 0
+    Text: "\uB098\uB294 \uC5BC\uAD74\uC744 \uBA3C\uC800 \uBD24\uB2E4. \uC148\uC740
+      \uB298 \uC870\uAE08\uC529 \uB2A6\uC5C8\uB2E4."
+  - Key: ending.axis.Control
+    Pole: 1
+    Axis: 1
+    Text: "\uB098\uB294 \uC790\uB9AC\uB97C \uC815\uD574 \uC8FC\uC5C8\uB2E4. \uC544\uBB34\uB3C4
+      \uD5E4\uB9E4\uC9C0 \uC54A\uC558\uB2E4."
+  - Key: ending.axis.Control
+    Pole: 2
+    Axis: 1
+    Text: "\uB098\uB294 \uAC08 \uAE38\uC744 \uADF8\uB4E4\uC5D0\uAC8C \uB9E1\uACBC\uB2E4.
+      \uAC00\uB054\uC740 \uC5C7\uAC08\uB838\uB2E4."
+  - Key: ending.axis.Scope
+    Pole: 1
+    Axis: 2
+    Text: "\uB098\uB294 \uC9C0\uD0AC \uC218 \uC788\uB294 \uB9CC\uD07C\uB9CC \uD488\uC5C8\uB2E4."
+  - Key: ending.axis.Scope
+    Pole: 2
+    Axis: 2
+    Text: "\uB098\uB294 \uB298 \uC870\uAE08 \uB354 \uBA40\uB9AC \uBED7\uC5C8\uB2E4."
+  - Key: ending.axis.Memory
+    Pole: 1
+    Axis: 3
+    Text: "\uB098\uB294 \uAEBC\uC9C4 \uBD88\uBE5B\uC744 \uB05D\uAE4C\uC9C0 \uC138\uC5C8\uB2E4."
+  - Key: ending.axis.Memory
+    Pole: 2
+    Axis: 3
+    Text: "\uB098\uB294 \uB4A4\uB97C \uB3CC\uC544\uBCF4\uC9C0 \uC54A\uC558\uB2E4."
+  - Key: ending.axis.none
+    Pole: 0
+    Axis: 0
+    Text: "\uB098\uB294 \uC5B4\uB290 \uCABD\uC73C\uB85C\uB3C4 \uD06C\uAC8C \uAE30\uC6B8\uC9C0
+      \uC54A\uC558\uB2E4. \uADF8\uAC83\uB3C4 \uD558\uB098\uC758 \uC120\uD0DD\uC774\uC5C8\uB2E4."
+  - Key: ending.close
+    Pole: 0
+    Axis: 0
+    Text: "\uC774\uAC83\uC774 \uB0B4\uAC00 \uB9CC\uB4E0 \uB610 \uD558\uB098\uC758
+      \uC9C0\uAD6C\uB2E4."
+  - Key: ending.close.Alone
+    Pole: 0
+    Axis: 0
+    Text: "\uADF8\uB798\uB3C4 \uC774\uAC83\uC774 \uB0B4\uAC00 \uB9CC\uB4E0 \uC9C0\uAD6C\uB2E4."
+  - Key: memorial.built
+    Pole: 0
+    Axis: 0
+    Text: "\uCD94\uBAA8\uAD00\uC744 \uC9C0\uC5C8\uB2E4. \uB5A0\uB09C \uC774\uB4E4\uC758
+      \uC774\uB984\uC744 \uC774\uACF3\uC5D0 \uB0A8\uAE34\uB2E4."
+  - Key: memorial.built
+    Pole: 2
+    Axis: 3
+    Text: "\uCD94\uBAA8\uAD00\uC744 \uC9C0\uC5C8\uB2E4. \uC5B8\uC820\uAC00\uB294
+      \uC774 \uC774\uB984\uB4E4\uB3C4 \uB193\uC544 \uC918\uC57C\uACA0\uC9C0."
+  - Key: ending.tour
+    Pole: 0
+    Axis: 0
+    Text: "\uBC29\uB9C8\uB2E4 \uBD88\uC744 \uCF1C \uB450\uC5C8\uB2E4. \uB204\uAC00
+      \uB3CC\uC544\uC62C\uC9C0\uB3C4 \uBAA8\uB974\uB2C8\uAE4C.\n\uC544\uBB34\uAC83\uB3C4
+      \uD750\uD2B8\uB7EC\uC9C0\uC9C0 \uC54A\uB294\uB2E4. \uCE58\uC6B8 \uC77C\uB3C4
+      \uC5C6\uB2E4.\n\uB4E4\uB9AC\uB294 \uAC74 \uACF5\uAE30 \uB3CC\uB9AC\uB294 \uC18C\uB9AC\uBFD0\uC774\uB2E4."
   - Key: earth.dim
     Pole: 0
     Axis: 0
@@ -286,3 +571,41 @@ MonoBehaviour:
     Axis: 3
     Text: "\uC544\uB798 \uBD88\uBE5B\uC774 \uB610 \uC904\uC5C8\uB2E4. \uB3CC\uC544\uBCF4\uC9C0
       \uC54A\uB294\uB2E4."
+  - Key: learn.2
+    Pole: 0
+    Axis: 0
+    Text: "\uAE34 \uBC24\uC5D0 \uC804\uB825\uC744 \uACE0\uB974\uAC8C \uB0AE\uCDC4\uB354\uB2C8
+      \uB2E4 \uAC19\uC774 \uC5B4\uB450\uC6E0\uC5B4. \uC774\uC81C \uBB34\uC5C7\uBD80\uD130
+      \uB04C\uC9C0 \uC815\uD574 \uB450\uC790."
+  - Key: learn.3
+    Pole: 0
+    Axis: 0
+    Text: "\uD30C\uC190\uC774 \uD55C\uAEBC\uBC88\uC5D0 \uBAB0\uB9AC\uB2C8 \uC190\uC774
+      \uBAA8\uC790\uB790\uC5B4. \uC774\uC81C \uACE0\uCE60 \uCC28\uB840\uB294 \uB0B4\uAC00
+      \uC138\uC6CC \uB458\uAC8C."
+  - Key: learn.4
+    Pole: 0
+    Axis: 0
+    Text: "\uBC30\uAC00 \uBAB0\uB824\uC654\uC744 \uB54C \uB204\uAC00 \uC65C \uD798\uB4E0\uC9C0
+      \uBAB0\uB790\uC5B4. \uC774\uC81C \uBA85\uB2E8\uC5D0 \uBD88\uB9CC\uC758 \uAE4C\uB2ED\uC744
+      \uC801\uC5B4 \uB458\uAC8C."
+  - Key: learn.5
+    Pole: 0
+    Axis: 0
+    Text: "\uB760\uAC00 \uAC10\uC2FC \uB3D9\uC548 \uC190\uC774 \uB2FF\uC9C0 \uC54A\uB294
+      \uBC29\uC774 \uB9CE\uC558\uC5B4. \uC774\uC81C \uBC14\uAE65\uC5D0\uC11C\uB3C4
+      \uACE0\uCE60 \uC218 \uC788\uC5B4. \uC0AC\uACE0\uAC00 \uC7A6\uC740 \uBC29\uB3C4
+      \uBA3C\uC800 \uC54C\uB824 \uC904\uAC8C."
+  - Key: learn.6
+    Pole: 0
+    Axis: 0
+    Text: "\uD3ED\uD48D \uC18D\uC5D0\uC11C \uC5F0\uAD6C\uC18C\uAC00 \uB180\uACE0
+      \uC788\uC5C8\uC5B4. \uC774\uC81C \uD560 \uC5F0\uAD6C\uB97C \uC904 \uC138\uC6CC
+      \uB458\uAC8C. \uC815\uBE44 \uAE30\uC900\uB3C4 \uAC08\uB798\uB9C8\uB2E4 \uB530\uB85C
+      \uC815\uD558\uC790."
+  - Key: learn.7
+    Pole: 0
+    Axis: 0
+    Text: "\uBB3C\uC74C\uC774 \uB05D\uB098\uC790 \uD568\uB300\uAC00 \uC628\uB2E4\uB294
+      \uC18C\uC2DD\uC774\uC57C. \uBB34\uC5C7\uBD80\uD130 \uB9C9\uC744\uC9C0 \uBBF8\uB9AC
+      \uC815\uD574 \uB450\uC790."

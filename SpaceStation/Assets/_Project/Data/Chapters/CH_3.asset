@@ -25,6 +25,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 57be1da226ec1fe43987b71b6a5118a5, type: 2}
   - {fileID: 11400000, guid: baf82f88d7dd8af4485e679bf6e430d9, type: 2}
   - {fileID: 11400000, guid: d0262f6ccfbe2fa489c03788c788b3a4, type: 2}
+  - {fileID: 11400000, guid: d688a01634f41a046b3aa408dc09032b, type: 2}
   _newNeeds: 
   _rules: 2
   _recipes: []
@@ -48,7 +49,7 @@ MonoBehaviour:
   _signals: 
   _signalDistanceMin: 6
   _signalDistanceMax: 10
-  _cleanFragments: 0
+  _cleanFragments: 1
   _firstShowerDelay: 0
   _firstShowerWaves: 1
   _policySlots: 1
@@ -67,6 +68,13 @@ MonoBehaviour:
   _earthDimNotices: 3
   _transmission: "\uAE30\uB85D 19. \uD310\uB2E8\uC740 \uCF54\uC5B4\uC5D0\uAC8C \uB9E1\uAE34\uB2E4.
     \uC6B0\uB9AC\uBCF4\uB2E4 \uB098\uC740 \uC120\uD0DD\uC744 \uD558\uAE30\uB97C."
+  _learnFeatures: 02000000
+  _learnEffects:
+  - Stat: 51
+    Value: 1
+  _learnName: "\uD30C\uC190 \uBAA9\uB85D \xB7 \uC218\uB9AC \uC21C\uC11C"
+  _learnHint: "\uC67C\uCABD \uC704 \uD30C\uC190 \uCE69\uC744 \uB204\uB974\uBA74 \uBAA9\uB85D\uACFC
+    \uC21C\uC11C\uAC00 \uBCF4\uC785\uB2C8\uB2E4"
   _goals:
   - _kind: 0
     _text: 
@@ -80,6 +88,7 @@ MonoBehaviour:
     _rewardResources: []
     _rewardResearchPoints: 0
     _rewardFreeRepairs: 0
+    _rewardFragments: 0
   - _kind: 4
     _text: "\uCCAB \uC774\uBBFC\uC120 \uB9DE\uC774\uD558\uAE30 (\uBAA8\uB450 \uBC1B\uAE30
       \xB7 \uBE48 \uC9D1\uB9CC\uD07C \xB7 \uAC70\uBD80 \uBB34\uC5C7\uC774\uB4E0)"
@@ -93,6 +102,7 @@ MonoBehaviour:
     _rewardResources: []
     _rewardResearchPoints: 0
     _rewardFreeRepairs: 0
+    _rewardFragments: 0
   - _kind: 4
     _text: "\uC815\uCC45 \uD558\uB098 \uC2DC\uD589"
     _optional: 0
@@ -105,6 +115,7 @@ MonoBehaviour:
     _rewardResources: []
     _rewardResearchPoints: 0
     _rewardFreeRepairs: 0
+    _rewardFragments: 0
   - _kind: 1
     _text: "\uD734\uAC8C\uC2E4 \uAC00\uB3D9 (\uACF0\uC758 \uC5EC\uAC00)"
     _optional: 1
@@ -119,6 +130,7 @@ MonoBehaviour:
       Amount: 100
     _rewardResearchPoints: 0
     _rewardFreeRepairs: 0
+    _rewardFragments: 0
   - _kind: 1
     _text: "\uC5EC\uAC1D \uB3C4\uD0B9 \uD3EC\uD2B8 \uC9D3\uAE30"
     _optional: 1
@@ -131,12 +143,14 @@ MonoBehaviour:
     _rewardResources: []
     _rewardResearchPoints: 1
     _rewardFreeRepairs: 0
+    _rewardFragments: 0
   _climax:
     _kind: 4
     _title: "\uB300\uC774\uC8FC"
     _description: "\uC11E\uC778 \uBB34\uB9AC\uB97C \uD0DC\uC6B4 \uC774\uBBFC\uC120
-      3\uCC99\uC774 \uC787\uB2EC\uC544 \uC635\uB2C8\uB2E4 \xB7 \uCC99\uB2F9 5~7\uBA85
-      \xB7 \uBE48 \uC9D1\uACFC \uC0DD\uBA85 \uC720\uC9C0\uB97C \uBBF8\uB9AC \uB109\uB109\uD788"
+      3\uCC99\uC774 \uC787\uB2EC\uC544 \uC635\uB2C8\uB2E4 \xB7 \uCC99\uB2F9 5~7\uBA85,
+      \uC5EC\uAC1D \uD3EC\uD2B8\uB9C8\uB2E4 +2 \xB7 \uBE48 \uC9D1\uACFC \uC0DD\uBA85
+      \uC720\uC9C0\uB97C \uBBF8\uB9AC \uB109\uB109\uD788"
     _warningSeconds: 180
     _waves: 4
     _waveInterval: 20
@@ -161,6 +175,22 @@ MonoBehaviour:
     _hurtMinAccepted: 0.3
     _hurtMaxDeparted: 3
     _bandSeconds: 360
+    _stormSeconds: 360
+    _stormSpaceMultiplier: 3
+    _stormHeatOutput: 1.5
+    _stormHeatRemoval: 0.5
+    _stormLeaveInterval: 30
+    _stormLeavePer: 50
+    _hurtMaxDamaged: 3
+    _inquirySeconds: 360
+    _inquiryPetitions: 4
+    _inquiryFirstLead: 30
+    _inquiryInterval: 90
+    _inquiryLeaveInterval: 30
+    _inquiryLeaveTense: 1
+    _inquiryLeaveCritical: 3
+    _cleanMaxTension: 50
+    _hurtMaxTension: 75
     _cleanLabel: "\uB109\uB109\uD788 \uB9DE\uC774\uD568"
     _hurtLabel: "\uBE60\uB4EF\uD558\uAC8C \uB9DE\uC774\uD568"
     _lostLabel: "\uB9CE\uC740 \uC774\uB97C \uB193\uCE68"

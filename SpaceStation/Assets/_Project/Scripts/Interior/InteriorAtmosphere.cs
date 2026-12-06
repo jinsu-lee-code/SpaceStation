@@ -52,6 +52,8 @@ namespace SpaceStation.Interior
             public Transform BeaconHead;
             public float NextSpark;
             public GameObject Emergency;
+            public bool EmergencyBlackout;
+            public readonly List<Light> EmergencyLights = new List<Light>();
             public float LastFactor = -1f;
             public Color LastTint;
         }
@@ -158,7 +160,8 @@ namespace SpaceStation.Interior
 
         public bool IsAlarm(ModuleInstance module)
         {
-            return module != null && _byModule.TryGetValue(module, out var r) && r.HasMood && r.Mood.Mode == RoomLightMode.Alarm;
+            return module != null && _byModule.TryGetValue(module, out var r) && r.HasMood
+                   && (r.Mood.Mode == RoomLightMode.Alarm || r.Mood.Mode == RoomLightMode.Blackout); // 14-7b 정전의 밤도 경보음
         }
 
         private void Update()
@@ -180,6 +183,8 @@ namespace SpaceStation.Interior
                 Apply(room, factor, tint);
                 if (room.Mood.Mode == RoomLightMode.Alarm)
                     UpdateAlarm(room, now, dt);
+                else if (room.Mood.Mode == RoomLightMode.Blackout)
+                    PulseBlackout(room, now);
             }
         }
 
@@ -223,7 +228,7 @@ namespace SpaceStation.Interior
             if (!room.HasMood || mood.Mode != room.Mood.Mode)
             {
                 SetAlarm(room, mood.Mode == RoomLightMode.Alarm);
-                SetEmergency(room, mood.Mode == RoomLightMode.Emergency);
+                SetEmergency(room, mood.Mode == RoomLightMode.Emergency || mood.Mode == RoomLightMode.Blackout, mood.Mode == RoomLightMode.Blackout);
             }
             room.Mood = mood;
             room.HasMood = true;
@@ -244,7 +249,7 @@ namespace SpaceStation.Interior
         {
             var m = room.Mood;
             tint = m.Tint;
-            if (m.Mode == RoomLightMode.Emergency)
+            if (m.Mode == RoomLightMode.Emergency || m.Mode == RoomLightMode.Blackout)
                 return 0f;
             float f = m.Brightness;
 
@@ -350,19 +355,20 @@ namespace SpaceStation.Interior
 
         // ---------------- 비활성: 비상등 ----------------
 
-        private void SetEmergency(Room room, bool on)
+        /// <param name="blackout">14-7b 정전의 밤 = 붉은 비상등 (맥박은 <see cref="PulseBlackout"/>) · 아니면 비활성 방의 호박색</param>
+        private void SetEmergency(Room room, bool on, bool blackout = false)
         {
-            if (!on)
+            if (room.Emergency != null && (!on || room.EmergencyBlackout != blackout))
             {
-                if (room.Emergency != null)
-                    Destroy(room.Emergency);
+                Destroy(room.Emergency); // 끄거나 비활성 ↔ 정전으로 바뀜 (색 · 세기가 다름)
                 room.Emergency = null;
-                return;
+                room.EmergencyLights.Clear();
             }
-            if (room.Emergency != null || room.Parent == null)
+            if (!on || room.Emergency != null || room.Parent == null)
                 return;
-            room.Emergency = new GameObject("EmergencyLights");
+            room.Emergency = new GameObject(blackout ? "BlackoutLights" : "EmergencyLights");
             room.Emergency.transform.SetParent(room.Parent, false);
+            room.EmergencyBlackout = blackout;
             foreach (var cell in room.Module.Cells)
             {
                 var go = new GameObject("Emergency");
@@ -371,10 +377,21 @@ namespace SpaceStation.Interior
                 var light = go.AddComponent<Light>();
                 light.type = LightType.Point;
                 light.shadows = LightShadows.None;
-                light.color = _tuning.EmergencyColor;
-                light.intensity = _tuning.EmergencyIntensity;
-                light.range = _tuning.EmergencyRange;
+                light.color = blackout ? _tuning.BlackoutColor : _tuning.EmergencyColor;
+                light.intensity = blackout ? _tuning.BlackoutIntensity : _tuning.EmergencyIntensity;
+                light.range = blackout ? _tuning.BlackoutRange : _tuning.EmergencyRange;
+                room.EmergencyLights.Add(light);
             }
+        }
+
+        /// <summary>14-7b 정전의 밤: 붉은 비상등이 천천히 밝아졌다 어두워짐 (방마다 조금씩 어긋나게).</summary>
+        private void PulseBlackout(Room room, float now)
+        {
+            float wave = 0.5f + 0.5f * Mathf.Sin((now * _tuning.BlackoutPulse + room.Seed) * Mathf.PI * 2f);
+            float intensity = _tuning.BlackoutIntensity * (0.3f + 0.7f * wave);
+            foreach (var light in room.EmergencyLights)
+                if (light != null)
+                    light.intensity = intensity;
         }
 
         // ---------------- 파손: 경광등 · 연기 · 스파크 ----------------

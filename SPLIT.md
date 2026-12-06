@@ -67,6 +67,7 @@
 
 - **바닥 수정 때마다 [MERGE_NOTES.md](MERGE_NOTES.md)에 각 판으로 합칠 때 예상 충돌 · 해결 방법을 체크리스트로 적는다** (사용자 결정 2026-10-15). 체크 표시도 `main`에서 하고 합친다 (판 브랜치에서 고치면 합칠 때 충돌).
 - **바닥 수정은 `main`에서** 하고 두 브랜치로 합친다(merge). 급하게 한쪽에서 고쳤다면 `main`으로 옮긴(cherry-pick) 뒤 다른 쪽에도 합친다.
+  - **임시 규칙 (사용자 결정 2026-11-24, 엔드리스 PC가 `main`을 쓰는 동안)**: 서사판 PC의 바닥 수정은 `narrative`에 **공통 파일만 담은 커밋**(메시지 `MM.DD/공통 대기/요약`)으로 따로 쌓고, 서사판 값 · 문구는 다른 커밋에. 목록 = [MERGE_PENDING.md](MERGE_PENDING.md). 모아서 한 번에 `main`으로 cherry-pick → 그때 M 번호 · MERGE_NOTES · SPLIT 6번 → push → `narrative`에 `main` 합침. 대상: REVIEW_1115 5번 **주민 추방** · 6번 **외부 위협 직접 대응** — 이 둘은 서사판 PC에서만 만들고, 그동안 엔드리스 쪽은 외부 접촉 · 습격 · 주민 명단 · 정책 · 포탑 · 실드를 건드리면 먼저 알림
 - **모드 고유 기능은 바닥을 바꾸지 말고 위에 얹는다** — 새 시스템은 `StationSystem` 상속으로 붙이고, 차이는 설정(SO) · 플래그로 둔다. 예: 타이쿤판의 1인칭 의무 콘텐츠 줄이기 = 코드를 지우지 않고 빈도 · 켜기 설정으로.
 - 공개 API(호출 방식)를 한쪽 판만 바꾸지 않는다. 바꿔야 하면 `main`에서 바꾸고 두 판을 함께 맞춘다.
 - **테스트(현재 382개)와 봇 기준선**은 `main`에서 항상 통과해야 한다. 각 판이 깨뜨리는 테스트는 그 판에서 "버릴 것 / 고칠 것"을 정하고 진행.
@@ -142,10 +143,27 @@
 | `StationSimulation.Arrivals` (M-42) | 캠페인 = 서사판 이민선 | 엔드리스 = 포트 시계(기본) — 모드에 붙는 시스템이 정함 |
 | `ResultScreen.RetryOptions` (M-45) | 캠페인 체크포인트가 채움 | 엔드리스는 비움 ([재시작]) |
 | 튜토리얼 (`GameModeData.TutorialChoice` · 게임 씬 `SimulationHost._tutorial`) | 서사판 = 코어 기동(TUT_CoreBoot), 타이쿤판 = 공통 튜토리얼 | 게임 씬 튜토리얼을 모드별로 |
-| `BalanceRunSettings.Extension` (측정 도구, M-46) · `BalanceBot.MaintainAtFor` · `RebuildBelowFor` · `TryBuild(점수)` (M-47) | 서사판 캠페인 봇(`CampaignBotExtension`, 메뉴 Balance/Campaign Bot)이 채움, 타이쿤판 = 비움(공통 봇) | 둘 다 그대로 — 측정 메뉴가 모드마다 따로. 공통 요약의 "연구 최종 레벨" 줄은 공통 6분야 기준이라 캠페인은 campaign.txt의 기록 연구 줄을 봄 |
+| `BalanceRunSettings.Extension` (측정 도구, M-46) · `BalanceBot.MaintainAtFor` · `RebuildBelowFor` · `TryBuild(점수)` (M-47) · `SynthesisWanted` (M-117) | 서사판 캠페인 봇(`CampaignBotExtension`, 메뉴 Balance/Campaign Bot)이 채움, 타이쿤판 = 비움(공통 봇) | 둘 다 그대로 — 측정 메뉴가 모드마다 따로. 공통 요약의 "연구 최종 레벨" 줄은 공통 6분야 기준이라 캠페인은 campaign.txt의 기록 연구 줄을 봄 |
 | `SynthesisSystem.OpensDirectly` · `StationSimulation.BuildZone`(+ 사유 `IBuildZone.Reason`) · `ResidentTrait.Artisan`(합성 속도 통로) (M-50, M-52, M-53) | 서사판 = 장이 그 장 레시피를 엶(자동 해금 레시피도 장이 정함) · 4장 위기 동안 새 칸 금지 · 여우 종족 기술, 타이쿤판 = 비움(연구 · 자동 해금 · 칸 제한 없음 · 통로 안 씀) | 엔드리스 = 비움 — 캠페인 시스템을 붙일 때만 채워짐 |
 | `TutorialData.Free` · `TutorialGoal.OpenRecipes / PlaceSynthesis / StartSynthesis` (M-51) | 서사판 = 4장 합성 안내(장 안내, 막지 않음), 타이쿤판 = 안 씀(기존 튜토리얼은 막는 안내) | 둘 다 그대로 — 엔드리스에서 합성 안내가 필요하면 같은 단계로 |
+| `StationRule.Radiation` · `RadiationSystem.SpaceMultiplier` · `HeatSystem.OutputScale` · `RemovalScale` · `ResidentRoster.HomeStress` · `StressExempt` (M-120) | 서사판 = 5장이 규칙을 열고 종족 견딤 × 집 환경을 붙임, 항성 폭풍이 배율을 바꿈 / 타이쿤판 = 비움(방사선 닫힘, 차폐실 · 차폐벽 잠김) — 국가 단계에서 규칙을 열지 그때 정함 | 캠페인 = 장이 엶, 엔드리스 = 타이쿤판 해금 규칙을 따름. 힘든 주민 고리는 종족이 없으면 보통 주민 기준으로 붙이면 됨 |
+| `TutorialView._dockUnderResources` (게임 씬 값 하나) · `RecipePanel._windowOffset` (게임 씬 값, M-52) | 서사판 씬 = 끔(카드 왼쪽 위 — 오른쪽 자원 패널 아래는 장 목표 카드 자리) · (-50, 40), 타이쿤판 씬 = 켬(카드 자원 패널 아래 — 왼쪽 위는 [관리] 메뉴) · 기본 (-150, 40) | **모드별로 나눔**: 캠페인 = 끔 · (-50, 40), 엔드리스 = 켬 · (-150, 40). 아래 "합본 주의사항" 참고 |
+| `StationRule.Exile` · `ExileSystem.Exiled` · `PreviewSuffix` · `Returned` · `Departed` · `ResidentRoster.ArrivalTemplate` · `TraitWeightScale` (M-336) | 서사판 = 6장이 규칙을 엶 · 추방 대가에 긴장도 · 코어 축을 더함 (사면 · 이주 지원은 처음 발효될 때 코어 축), 타이쿤판 = 해금 선택 규칙이 모르면 닫힘 (늘 열기로 — MERGE_NOTES M-336) | 그대로 — 모드마다 대가 고리만 |
+| `ExplorationSystem.Signals` (`IExploreSignals`) · `ReachRule` · `Revealed` · `Reached` · `ExploreSite.Reserve` (M-337) | 서사판 = `ChapterExploration` (장 신호 · 장 이름 · 기록 조각 · 난파선 로그), 타이쿤판 = 아직 안 붙임 (광맥 예정 — 신호 · 매장량 · 채굴 태그 닿음) | 모드마다 신호를 정하는 쪽 하나 |
+| `StationRule.FleetRaid` · `ContactConfig._fleet` · `ContactSystem.RaidOverride` · `RaidFleetSystem.Start` · `DamageShip` · `DamageFlagship` · `SizeScale` · 비장의 카드 `ChooseTrump` (M-338 · M-339) | 서사판 = 7장이 규칙을 엶 (예정) · 위기에서 `Start`를 바로 부름, 타이쿤판 = 지구급에서 열지 정함 · 성장 비례 위협이 `SizeScale`을 바꿀 수 있음 | 그대로 — 모드마다 여는 때만 |
+| `ResidentTrait.Spotter` · `ResearchEffects.TraitInterceptMultiplier` (M-424) | 서사판 = 고양이 종족 기술 '요격 눈' (포탑 격추 배율), 타이쿤판 = 안 씀 (배율 1) | 그대로 — 엔드리스에 그 종족 · 특성을 쓸 때만 |
+| `GameSession.EmptyStationAllowed` (M-425) | 서사판 = 7장 위기 (주민이 모두 떠나도 게임 오버가 아니라 결과 '잃음' → 엔딩 '홀로 남은 AI'), 타이쿤판 = 비움 (인구 0 = 게임 오버) | 엔드리스 = 비움 |
+| `InteriorMode.Tour` (M-427) | 서사판 = 엔딩 컷 '홀로 남은 코어'가 부름, 타이쿤판 = 안 씀 | 그대로 — 모드의 연출이 부를 때만 |
+| `InteriorMoodTuning.BlackoutBelow` (씬 값, M-428) | 서사판 씬 = 0.4 (14-7b '정전의 밤'), 타이쿤판 씬 = 0 (정전 연출 없음) | **모드별로 나눔** (게임 씬 값 — 위 "합본 주의사항"과 같은 종류) |
+| `IResearchGate.ShowBridges` · `IResearchGate.Status` 칩 (M-430) | 서사판 = 기록 보관소 고리가 통합 연구 (다리)를 숨김 · 칩 "기록 조각 N", 타이쿤판 = 고리 없음 (다리 보임 · 칩 없음) | 그대로 — 캠페인 시스템을 붙일 때만 고리가 생김 |
 
+- **합본 주의사항** (사용자 확인 2026-11-01: 합본 캠페인 모드에서 튜토리얼 카드와 장 목표 패널이 겹침)
+  - 원인: 합본은 게임 씬을 타이쿤판으로 받으므로 `TutorialView._dockUnderResources` = 켬으로 남고, 캠페인에서는 튜토리얼 카드와 장 목표 카드(`ChapterView`)가 둘 다 자원 패널 바로 아래에 붙는다
+  - 합칠 때 할 일: 위 표대로 이 씬 값들을 모드 전환에서 모드별로 정한다. 게임 씬을 한쪽 판 것으로 받으면 다른 판의 씬 값은 사라지므로, 두 판 `Main.unity`에서 값이 다른 HUD 칸을 먼저 비교해 모드별로 나눌 것을 찾는다
+  - 확인: 실행 시험(오류 로그 0)은 화면 겹침을 잡지 못한다. 캠페인 · 엔드리스 각각 새 게임에서 튜토리얼 카드가 뜬 화면을 보고, 캠페인은 장 목표 카드와 겹치지 않는지 · 4장 합성 창을 열어도 안내 카드와 겹치지 않는지까지 본다
+  - 합본 2차 (2026-12-06, combined 브랜치에서 함): 위 "모드별로 나눔" 씬 값 세 가지 = `CombinedModeScene` 한 곳 (캠페인 · 엔드리스 값을 따로 들고 SimulationHost 모드로 고름). 두 판 값이 다른 설정 에셋 (이웃 효과 규칙 · 정책 · 방문 세력 · 연구 확장) = 캠페인 사본 `Data/Campaign/*_Campaign.asset` + `SimulationHost._campaign*` 칸. 두 판이 같은 설정을 다르게 바꾸면 다음 합본 때 그 사본을 서사판 원본으로 다시 덮을 것
 - 그 밖에 판마다 다른 게임 씬 · 메뉴 씬 설정 (합칠 때 모드별로 나눔): `SimulationHost` 연구 목록(서사판 = 기록 4갈래 + 자동화) · 장 데이터 · 이민선 · 탐사 · 기록 설정 (메뉴 Chapters/Setup Greybox), 메인 메뉴 배경(서사판 = 꺼져 가는 지구), 난이도 장별 간격(서사판 `DifficultyPreset._chapter*`)
 - 문서: BALANCE.md 번호 — 공통 1~40, 타이쿤판 41~, 서사판 "서사판 N번"(번호가 겹치지 않게 따로) → 합칠 때 한 차례로 다시 매김
+- `MaintenanceAutomation.AutoRepair` · `EventScheduler.MinGapAfterEnd` (M-125): 서사판 = 장 시스템이 켬 (자동 수리 켬, 폭풍 뒤 120초) / 타이쿤판 = 꺼짐 (창의 단추로 자동 수리는 켤 수 있음, 간격 0) / 합칠 때 = 모드마다 값만
+- `ResearchStat.TensionCalmBonus` · `ResidentTrait.Peacemaker` · `ResearchEffects.TraitCalmMultiplier` (M-127): 서사판 = 긴장도가 읽음 (강아지 · 연계 연구 '이웃 모임') / 타이쿤판 = 읽는 곳 없음 (중립) / 합칠 때 = 그대로, 엔드리스에 긴장도를 쓸 때만 읽으면 됨
 - 새 고리를 만들 때마다 이 표에 한 줄 더한다

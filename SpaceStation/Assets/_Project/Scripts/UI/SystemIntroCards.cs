@@ -29,6 +29,7 @@ namespace SpaceStation.UI
         private Card _shown;
         private float _nextAt;
         private SpaceStation.Interior.InteriorMode _interior;
+        private SpaceStation.Core.SimulationClock _clock;
         private float _interiorLookup;
 
         public static bool Seen(string id) => PlayerPrefs.GetInt(PrefPrefix + id, 0) == 1;
@@ -108,13 +109,17 @@ namespace SpaceStation.UI
 
         private bool Blocked()
         {
-            if (_interior == null && Time.unscaledTime >= _interiorLookup)
+            if ((_interior == null || _clock == null) && Time.unscaledTime >= _interiorLookup)
             {
                 _interiorLookup = Time.unscaledTime + 2f;
-                _interior = FindFirstObjectByType<SpaceStation.Interior.InteriorMode>();
+                if (_interior == null)
+                    _interior = FindFirstObjectByType<SpaceStation.Interior.InteriorMode>();
+                if (_clock == null)
+                    _clock = FindFirstObjectByType<SpaceStation.Core.SimulationClock>();
             }
             // 연구 화면 ② 같은 화면 전체 창이 열린 동안도 기다림 (떠 있던 카드는 잠깐 숨김, 닫으면 다시)
-            return HudWindows.FullScreen || (_interior != null && _interior.IsInside);
+            // 시간을 잠근 창 (일시정지 메뉴 · 게임 결과 · 서사판 장 결과 · 연출)이 떠 있는 동안도 — 그 창 위에 카드가 겹쳤음 (서사판 7장 플레이 확인 2026-11-30)
+            return HudWindows.FullScreen || (_interior != null && _interior.IsInside) || (_clock != null && _clock.InputLocked);
         }
 
         private void Show(Card card)

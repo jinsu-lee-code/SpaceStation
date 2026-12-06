@@ -39,12 +39,19 @@ namespace SpaceStation.UI
         [Tooltip("13-8 장 결과 창: 지구 쪽 시점으로 가는 시간 (실제 초) · 지구가 놓이는 화면 가로 자리 (결과 창은 왼쪽)")]
         [SerializeField] private float _frameSeconds = 1.6f;
         [SerializeField, Range(0.5f, 0.95f)] private float _earthScreenX = 0.72f;
+        [Tooltip("14-6 엔딩: 마지막 송신 자막 위 작은 글씨 · 정거장에서 멀리 물러나는 시간 (실제 초)")]
+        [SerializeField] private string _finalSpeaker = "방주 기록 · 마지막 녹음";
+        [SerializeField] private float _endingPullSeconds = 7f;
+        [Tooltip("14-7 '홀로 남은 코어' 컷: 빈 방 하나에 머무는 시간 (실제 초) · 지나가는 방 수 (거주 · 휴게실)")]
+        [SerializeField] private float _tourRoomSeconds = 5.5f;
+        [SerializeField, Min(1)] private int _tourRooms = 3;
 
         private StationSimulation _sim;
         private HoloUi _ui;
         private CinematicStage _stage;
         private EarthView _earth;
         private bool _moving;
+        private bool _pulling;
         private bool _framing;
         private Coroutine _frameRoutine;
 
@@ -181,9 +188,10 @@ namespace SpaceStation.UI
             }
             else
             {
-                // 마지막 장: 원래 시점으로 → 부른 쪽이 '이어질 이야기'
+                // 마지막 장: 14-6 엔딩 '또 하나의 지구' → 원래 시점으로 → 부른 쪽이 연대기
                 _moving = false;
                 _earth?.HoldLights(toLights);
+                yield return Ending(core);
                 yield return _stage.ReturnCamera(1.4f);
                 _stage.End();
             }
@@ -192,18 +200,120 @@ namespace SpaceStation.UI
         }
 
         /// <summary>"첫 줄\n둘째 줄" → 줄 목록 (빈 줄 뺌).</summary>
-        private static List<string> Lines(string text)
+        private static List<string> Lines(string text) => CampaignEnding.Lines(text);
+
+        /// <summary>
+        /// 14-6 엔딩 (사용자 결정 2026-11-30, REDESIGN M1 '또 하나의 지구'): 카메라가 정거장에서 천천히 멀리 물러나며 (지구 앞의 작은 불빛이 되도록)
+        /// 갈래 제목 카드 → 코어 독백 (갈래 한 줄 + 4축 한 줄씩 + 맺는 줄, 코어 기록에도) → 마지막 송신 (인간 미스터리의 답).
+        /// 장 전환을 ESC로 건너뛰었어도 엔딩은 처음부터 (엔딩 안에서 ESC = 건너뛰기).
+        /// </summary>
+        private IEnumerator Ending(CorePersonalitySystem core)
         {
-            var list = new List<string>();
-            if (string.IsNullOrEmpty(text))
-                return list;
-            foreach (var part in text.Split('\n'))
+            var chapters = _sim.Chapters;
+            var branch = CampaignEnding.Branch(chapters);
+            _stage.Skip = false;
+            _stage.ClearText();
+            if (branch == EndingBranch.Alone)
+                yield return AloneTour(core);
+            _pulling = true;
+            StartCoroutine(PullBack());
+            for (float t = 0f; t < 1.5f && !_stage.Skip; t += CinematicStage.Dt)
+                yield return null;
+            _stage.SetTitle(CampaignEnding.Title(chapters, branch), "또 하나의 지구");
+            yield return _stage.Fade(_stage.SetTitleAlpha, 0f, 1f, _stage.Skip ? 0.2f : 0.9f);
+            float hold = _stage.Skip ? 0.6f : _titleSeconds + 0.8f;
+            for (float t = 0f; t < hold; t += CinematicStage.Dt)
+                yield return null;
+            yield return _stage.Fade(_stage.SetTitleAlpha, 1f, 0f, 0.6f);
+            var lines = CampaignEnding.CoreLines(core, branch);
+            if (lines.Count > 0 && !_stage.Skip)
+                yield return _stage.Say("코어", ChapterView.CoreTint, lines, _charsPerSecond, line => core?.Log(line));
+            var last = Lines(chapters.Config.FinalTransmission);
+            if (last.Count > 0 && !_stage.Skip)
             {
-                var line = part.Trim();
-                if (line.Length > 0)
-                    list.Add(line);
+                _stage.ClearText();
+                for (float t = 0f; t < 0.8f && !_stage.Skip; t += CinematicStage.Dt)
+                    yield return null;
+                yield return _stage.Say(_finalSpeaker, CinematicStage.Soft, last, _charsPerSecond * 0.8f, line => core?.Log("마지막 녹음 · " + line));
             }
-            return list;
+            _stage.ClearText();
+            for (float t = 0f; t < 1f && !_stage.Skip; t += CinematicStage.Dt)
+                yield return null;
+            _pulling = false;
+        }
+
+        /// <summary>
+        /// 14-7 '홀로 남은 코어' (사용자 결정 2026-11-30, REDESIGN M1): '홀로' 갈래면 엔딩 앞에 1인칭으로 빈 거주 · 휴게실 몇 곳을 천천히 지나감
+        /// (공통 고리 <see cref="Interior.InteriorMode.Tour"/>) + 코어 혼잣말 (`ending.tour`, 줄마다 자막). ESC = 건너뛰기 (엔딩도 함께).
+        /// </summary>
+        private IEnumerator AloneTour(CorePersonalitySystem core)
+        {
+            var interior = FindFirstObjectByType<Interior.InteriorMode>();
+            var rooms = TourRooms();
+            if (interior == null || rooms.Count == 0)
+                yield break;
+            var lines = Lines(core?.Say("ending.tour", null));
+            Coroutine say = lines.Count > 0 ? StartCoroutine(TourSay(core, lines)) : null;
+            yield return interior.Tour(rooms, _tourRoomSeconds, () => _stage.Skip);
+            if (say != null)
+                StopCoroutine(say);
+            _stage.ClearText();
+        }
+
+        private IEnumerator TourSay(CorePersonalitySystem core, List<string> lines)
+        {
+            for (float t = 0f; t < 1.4f && !_stage.Skip; t += CinematicStage.Dt)
+                yield return null; // 안으로 들어가 밝아진 뒤
+            yield return _stage.Say("코어", ChapterView.CoreTint, lines, _charsPerSecond * 0.85f, line => core?.Log(line));
+        }
+
+        /// <summary>지나갈 빈 방: 가동 중인 거주 → 휴게실(여가) → 다른 거주 순으로 <see cref="_tourRooms"/>곳 (코어 빼고, 같은 방 두 번 없음).</summary>
+        private List<ModuleInstance> TourRooms()
+        {
+            var housing = new List<ModuleInstance>();
+            var leisure = new List<ModuleInstance>();
+            foreach (var m in _sim.Grid.Modules)
+            {
+                if (m == null || m.Data == null || m == _sim.Core || !_sim.Connectivity.IsActive(m))
+                    continue;
+                if (m.Data.HousingCapacity > 0)
+                    housing.Add(m);
+                else if (m.Data.ServiceNeed == ResidentNeed.Recreation)
+                    leisure.Add(m);
+            }
+            var rooms = new List<ModuleInstance>();
+            if (housing.Count > 0)
+                rooms.Add(housing[0]);
+            if (leisure.Count > 0)
+                rooms.Add(leisure[0]);
+            if (housing.Count > 1)
+                rooms.Add(housing[housing.Count - 1]);
+            for (int i = 1; i < housing.Count - 1 && rooms.Count < _tourRooms; i++)
+                rooms.Add(housing[i]);
+            if (rooms.Count > _tourRooms)
+                rooms.RemoveRange(_tourRooms, rooms.Count - _tourRooms);
+            return rooms;
+        }
+
+        /// <summary>14-6 엔딩: 정거장 뒤에서 지구 쪽을 본 채 천천히 멀리 물러남 (다 물러난 뒤에도 아주 천천히).</summary>
+        private IEnumerator PullBack()
+        {
+            var cam = _stage.Camera;
+            StationBounds(out var center, out float radius);
+            var dir = _earth != null ? _earth.Direction : new Vector3(0.5f, -0.45f, 0.75f).normalized;
+            Vector3 startPos = cam.position;
+            Quaternion startRot = cam.rotation;
+            float near = radius * 2.4f + 10f, far = radius * 7f + 60f;
+            for (float t = 0f; _pulling; t += CinematicStage.Dt)
+            {
+                float k = CinematicStage.Smooth(Mathf.Clamp01(t / Mathf.Max(0.01f, _endingPullSeconds)));
+                float back = Mathf.Lerp(near, far, k) + t * 0.5f;
+                var pos = center - dir * back + Vector3.up * (radius * 0.5f + 3f + k * radius);
+                var rot = Quaternion.LookRotation(center + dir * 60f - pos, Vector3.up);
+                float blend = CinematicStage.Smooth(Mathf.Clamp01(t / 1.5f));
+                cam.SetPositionAndRotation(Vector3.Lerp(startPos, pos, blend), Quaternion.Slerp(startRot, rot, blend));
+                yield return null;
+            }
         }
 
         // ---------------- 카메라 · 불빛 ----------------

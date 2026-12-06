@@ -280,7 +280,11 @@ namespace SpaceStation.Interior
         public static bool NoticeUnlocked(StationSimulation sim)
         {
             var config = sim?.ResearchExpansion?.Config;
-            if (config == null || config.IncidentNoticeGrade < 0 || sim.Progression == null)
+            if (config == null)
+                return false;
+            if (sim.Effects.BoardOpened(ConvenienceFeature.IncidentNotice)) // D-21 판 (서사판 장)이 엶
+                return true;
+            if (config.IncidentNoticeGrade < 0 || sim.Progression == null)
                 return false;
             return sim.Progression.HighestGradeIndex >= config.IncidentNoticeGrade;
         }

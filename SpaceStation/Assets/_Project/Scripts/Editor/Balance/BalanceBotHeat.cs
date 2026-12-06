@@ -38,7 +38,7 @@ namespace SpaceStation.Editor.Balance
 
         // 진단 기록 (X1 ⑥ 열 추적 — 값 · 순서에 영향 없음)
         private float _modelSolar, _modelOther, _modelDemand;
-        internal float NightDeficit => _nightDeficit;
+        // NightDeficit = BalanceBot.cs (서사판 캠페인 봇이 public으로 엶 — 합본: 한 곳만)
         internal float SpareDayPower => _spareDayPower;
         internal float ModelSolar => _modelSolar;
         internal float ModelOther => _modelOther;

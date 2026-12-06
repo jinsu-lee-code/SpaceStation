@@ -304,6 +304,8 @@ namespace SpaceStation.Simulation
                 foreach (var m in group)
                 {
                     var r = PlacementRules.Evaluate(grid, m.Data, m.Origin, m.Rotation, m);
+                    if (r == PlacementResult.Valid && !InZone(m.Data, m.Origin, m.Rotation))
+                        r = PlacementResult.OutsideZone; // 한 개 옮기기와 같은 칸 제한 (서사판 4장 위기 등)
                     if (r == PlacementResult.Valid)
                         r = CheckPending(m.Data, m.Origin, m.Rotation);
                     if (r != PlacementResult.Valid)

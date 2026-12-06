@@ -29,6 +29,8 @@ namespace SpaceStation.Simulation
         public float TraitResearchSpeedMultiplier { get; set; } = 1f;  // 과학자
         public float TraitSynthesisSpeedMultiplier { get; set; } = 1f; // 손재주 (M-50)
         public float TraitHeatRemovalMultiplier { get; set; } = 1f;    // 방열 (M-120)
+        public float TraitCalmMultiplier { get; set; } = 1f;           // 달램 (M-127)
+        public float TraitInterceptMultiplier { get; set; } = 1f;      // 요격 눈 (서사판 고양이)
 
         // 12-3c 국가급 정책 · 사회 위기 일시 효과 (PolicySystem이 바꿀 때 갱신, 없으면 모두 중립 = 기존 결과 그대로)
         private readonly float[] _policy = NeutralPolicy();
@@ -82,7 +84,8 @@ namespace SpaceStation.Simulation
         public int DefenseRadiusBonus => (int)Math.Round(Get(ResearchStat.DefenseRadiusBonus, 0f));
         public float HitImmunityChance => Get(ResearchStat.HitImmunityChance, 0f);
         public float RicochetChance => Get(ResearchStat.RicochetChance, _config.ShieldRicochetChance);
-        public float TurretInterceptMultiplier => Get(ResearchStat.TurretInterceptMultiplier, 1f);
+        /// <summary>포탑 격추 확률 배율 = 연구 × 요격 눈 (상한 <see cref="TurretMaxIntercept"/>은 그대로).</summary>
+        public float TurretInterceptMultiplier => Get(ResearchStat.TurretInterceptMultiplier, 1f) * TraitInterceptMultiplier;
         public float TurretMaxIntercept => Get(ResearchStat.TurretMaxIntercept, _config.TurretMaxIntercept);
         /// <summary>운석·태양 폭풍을 몇 초 전에 알리는지 (0 = 경보 없음). 방어 레벨 값만 — 실제 경보 시간은 <see cref="EarlyWarningLead"/>.</summary>
         public float EarlyWarningSeconds => Math.Max(0f, Get(ResearchStat.EarlyWarningSeconds, 0f));
@@ -132,6 +135,10 @@ namespace SpaceStation.Simulation
         public int ServiceRadiusExtra => (int)Math.Round(Get(ResearchStat.ServiceRadiusExtra, 0f));
         /// <summary>M-127 모듈 발열 배율 (냉각 순환).</summary>
         public float HeatOutputMultiplier => Math.Max(0f, Get(ResearchStat.HeatOutputMultiplier, 1f));
+        /// <summary>M-127 치안 모듈 반경 +칸 (공동 순찰).</summary>
+        public int SecurityRadiusExtra => (int)Math.Round(Get(ResearchStat.SecurityRadiusExtra, 0f));
+        /// <summary>M-127 긴장도 가라앉음 분당 +N (긴장도를 쓰는 판만 읽음).</summary>
+        public float TensionCalmBonus => Get(ResearchStat.TensionCalmBonus, 0f);
 
         // 연구 화면 ⑧ 연계 연구 첫 묶음 (2026-11-30, docs/DESIGN_research_screen.md 2-3 · 2-7 "연계 (더하기 전용)") — 레벨이 정하지 않는 새 값이라 Get이 가리지 않음.
         // 읽는 곳: 탐광 = OreVeinSystem.RespawnDelay (타이쿤) · 비상 연결 = StationSimulation.IsRunning · 자재 회수 = 위 DemolishRefundRate · RebuildCostMultiplier ·
@@ -228,7 +235,7 @@ namespace SpaceStation.Simulation
         public int TurretRadius(ModuleData data) => data != null && data.TurretRadius > 0 ? data.TurretRadius + DefenseRadiusBonus : 0;
         public int DecoyRadius(ModuleData data) => data != null && data.DecoyRadius > 0 ? data.DecoyRadius + DefenseRadiusBonus : 0;
         public int ControlRadius(ModuleData data) => data != null && data.ControlRadius > 0 ? data.ControlRadius + DefenseRadiusBonus : 0;
-        public int ServiceRadius(ModuleData data) => data != null && data.IsService ? data.ServiceRadius + ServiceRadiusBonus + ServiceRadiusExtra : 0;
+        public int ServiceRadius(ModuleData data) => data != null && data.IsService ? data.ServiceRadius + ServiceRadiusBonus + ServiceRadiusExtra + (data.Serves(ResidentNeed.Security) ? SecurityRadiusExtra : 0) : 0;
         public int Housing(ModuleData data) => data != null && data.HousingCapacity > 0 ? data.HousingCapacity + HousingBonus : 0;
         public float BatteryCapacity(ModuleData data) => data != null ? data.BatteryCapacity * BatteryMultiplier : 0f;
         public float StorageBonus(ModuleData data) => data != null && data.StorageBonus > 0f ? data.StorageBonus + StorageBonusAdd : 0f;
@@ -277,9 +284,38 @@ namespace SpaceStation.Simulation
         // ---------------- 계산 ----------------
 
         public float Get(ResearchStat stat, float fallback)
-            => _values.TryGetValue(stat, out var v) ? v : _linked.TryGetValue(stat, out var l) ? l : fallback;
+            => _values.TryGetValue(stat, out var v) ? v : _linked.TryGetValue(stat, out var l) ? l : _board.TryGetValue(stat, out var b) ? b : fallback;
 
         private readonly Dictionary<ResearchStat, float> _linked = new Dictionary<ResearchStat, float>();
+
+        // ---------------- 판이 여는 편의 (SPLIT 3-1 U1, 2026-12-05 서사판 D-21 '코어가 배운다') ----------------
+
+        private readonly Dictionary<ResearchStat, float> _board = new Dictionary<ResearchStat, float>();
+        private readonly HashSet<ConvenienceFeature> _boardFeatures = new HashSet<ConvenienceFeature>();
+
+        /// <summary>
+        /// 판이 연구 · 등급 없이 여는 편의로 통째로 바꿈 (서사판 = 지금 장까지 누적, 엔드리스 = 부르지 않음 → 지금 그대로).
+        /// features = 등급으로 열리던 무료 몫 (<see cref="BoardOpened"/>), effects = 연구로 켜지던 효과 — 레벨 · 연계 층에 값이 없을 때 읽힘
+        /// (다리 효과 <see cref="GetBridge"/>도 다리 값이 없거나 규칙이 닫혔을 때). 세이브 없음: 여는 쪽이 불러온 뒤 다시 부름. 모듈 가동 조건 없음 (판이 연 것 = 늘 켜짐, 자동 수리 <c>AutoRepairGranted</c>와 같음).
+        /// </summary>
+        public void SetBoardUnlocks(IEnumerable<ConvenienceFeature> features, IEnumerable<ResearchModifier> effects)
+        {
+            _boardFeatures.Clear();
+            _board.Clear();
+            if (features != null)
+                foreach (var f in features)
+                    _boardFeatures.Add(f);
+            if (effects != null)
+                foreach (var m in effects)
+                    _board[m.Stat] = _board.TryGetValue(m.Stat, out var old) ? Math.Max(old, m.Value) : m.Value; // 여러 장이 같은 효과를 주면 큰 값
+            Changed?.Invoke();
+        }
+
+        /// <summary>판이 그 무료 몫을 열었는지 (<see cref="SetBoardUnlocks"/>, 등급 판정 앞에서 봄).</summary>
+        public bool BoardOpened(ConvenienceFeature feature) => _boardFeatures.Contains(feature);
+
+        /// <summary>판이 연 효과 값 (없으면 fallback) — 시험 · 화면용.</summary>
+        public float BoardValue(ResearchStat stat, float fallback) => _board.TryGetValue(stat, out var v) ? v : fallback;
 
         /// <summary>12-4 지금 켜진 연계 연구 효과로 바꿈 (레벨 표와 다른 값 — 같은 값이 겹치면 레벨 쪽).</summary>
         public void SetLinked(IEnumerable<ResearchModifier> modifiers)
@@ -304,9 +340,9 @@ namespace SpaceStation.Simulation
         public float GetBridge(ResearchStat stat, float fallback)
         {
             if (!_bridges.TryGetValue(stat, out var v))
-                return fallback;
+                return _board.TryGetValue(stat, out var b) ? b : fallback; // D-21 판이 연 효과 (다리를 숨긴 판 — 서사판)
             if (BridgeRuleOpen != null && _bridgeRules.TryGetValue(stat, out var rule) && rule != StationRule.None && !BridgeRuleOpen(rule))
-                return fallback; // ⑥ 규칙 닫힘 = 효과 없음 (연구는 마친 채로 남음)
+                return _board.TryGetValue(stat, out var b2) ? b2 : fallback; // ⑥ 규칙 닫힘 = 효과 없음 (연구는 마친 채로 남음)
             return v;
         }
 

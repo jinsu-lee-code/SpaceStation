@@ -66,6 +66,8 @@ namespace SpaceStation.Simulation
             get
             {
                 var config = Sim?.ResearchExpansion?.Config;
+                if (config != null && Sim.Effects.BoardOpened(ConvenienceFeature.PowerOrder)) // D-21 판 (서사판 장)이 엶
+                    return true;
                 return config != null && config.PowerOrderGrade >= 0 && Sim.Progression != null && Sim.Progression.HighestGradeIndex >= config.PowerOrderGrade;
             }
         }

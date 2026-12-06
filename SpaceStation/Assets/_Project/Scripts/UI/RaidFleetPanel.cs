@@ -41,6 +41,8 @@ namespace SpaceStation.UI
         private TMP_Text _title, _detail, _parts, _barText;
         /// <summary>연구 화면 ⑩-7 "포탑 반격 노림" 줄 (무료 등급 · 요격 교범부터, 습격 중에만).</summary>
         private TMP_Text _target;
+        /// <summary>노림 줄 아래 [규칙 바꾸기] (방어 목표 규칙이 켜졌을 때만 — 연구 카드가 없는 판 (서사판 D-21)도 여기서 고름, 2026-12-05).</summary>
+        private Button _rule;
         private Button _choiceA, _choiceB, _use;
         private TMP_Text _choiceALabel, _choiceBLabel, _useLabel;
         private float _nextRefresh;
@@ -106,6 +108,8 @@ namespace SpaceStation.UI
             HoloUi.Place(_parts.rectTransform, new Vector2(20f, -118f), new Vector2(BoxWidth - 40f, 24f));
             _target = _ui.Label(_box, "", 16f, TextAlignmentOptions.Left, wrap: true); // ⑩-7 자리는 Refresh가 (습격 창 = 왼쪽 위에 붙은 좁은 창)
             _target.gameObject.SetActive(false);
+            _rule = _ui.TechButton(_box, DefensePriorityUi.CycleText, 16f, () => { DefensePriorityUi.Cycle(_sim); Refresh(); }, clickSound: true);
+            _rule.gameObject.SetActive(false);
             _choiceA = Btn(() => Choose(TrumpCard.ArkShield), new Vector2(150f, -146f), out _choiceALabel);
             _choiceB = Btn(() => Choose(TrumpCard.OrbitalStrike), new Vector2(490f, -146f), out _choiceBLabel);
             _use = Btn(Use, new Vector2(320f, -146f), out _useLabel);
@@ -230,6 +234,8 @@ namespace SpaceStation.UI
             SetActive(_parts.rectTransform, raid && _raid.Stage == RaidStage.Flagship && _raid.Detailed);
             string targetLine = raid ? DefensePriorityUi.RaidLine(_sim) : null; // 연구 화면 ⑩-7 (무료 등급 전 · 요격 교범 전 = null = 지금 창 그대로)
             SetActive(_target.rectTransform, targetLine != null);
+            bool ruleButton = targetLine != null && _sim.DefensePriority != null && _sim.DefensePriority.CanChoose;
+            SetActive(_rule.transform, ruleButton);
             SetActive(_choiceA.transform, choose);
             SetActive(_choiceB.transform, choose);
             bool canUse = _raid.CanUseTrump(out string why);
@@ -306,6 +312,11 @@ namespace SpaceStation.UI
                 float h = Mathf.Max(22f, _target.GetPreferredValues(text, w, 0f).y);
                 HoloUi.Place(_target.rectTransform, new Vector2(DockPad, -height), new Vector2(w, h));
                 height += h + 6f;
+                if (ruleButton) // 노림 줄 바로 아래 왼쪽 (줄 끝 "· 규칙 ○○"이 지금 규칙)
+                {
+                    HoloUi.Place((RectTransform)_rule.transform, new Vector2(DockPad, -height), new Vector2(170f, 34f));
+                    height += 42f;
+                }
             }
             if (_use.gameObject.activeSelf)
             {

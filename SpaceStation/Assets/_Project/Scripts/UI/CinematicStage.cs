@@ -306,8 +306,10 @@ namespace SpaceStation.UI
                     group.blocksRaycasts = blocks;
                 }
                 _hidden.Clear();
+                HideMap(false);
                 return;
             }
+            HideMap(true);
             var parent = _root.parent;
             if (parent == null)
                 return;
@@ -323,6 +325,18 @@ namespace SpaceStation.UI
                 group.alpha = 0f;
                 group.blocksRaycasts = false;
             }
+        }
+
+        /// <summary>14-2e 열 · 방사선 지도는 HUD 밖 자기 캔버스 + 매 프레임 그리는 상자 — 5장부터 안내 줄 · 라벨이 연출 · 결과 창 위에 남았음.</summary>
+        public static void HideMap(bool hide)
+        {
+            var map = UnityEngine.Object.FindFirstObjectByType<SpaceStation.Building.HeatMapView>();
+            if (map == null)
+                return;
+            map.enabled = !hide;
+            var canvas = map.GetComponentInChildren<Canvas>(true);
+            if (canvas != null)
+                canvas.enabled = !hide;
         }
 
         private static RectTransform Bar(RectTransform parent, string name, bool top)

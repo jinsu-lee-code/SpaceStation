@@ -172,6 +172,12 @@ namespace SpaceStation.Simulation
         /// </summary>
         public bool ShowLinked => Sim.RuleOpen(StationRule.Synthesis, true);
 
+        /// <summary>
+        /// 통합 연구 (다리, main M-404 ~ M-406 타이쿤 연구 화면)는 캠페인에서 숨김 (사용자 결정 2026-11-30, M-408 뒤 — 캠페인 연구 = 기록 조각 중심,
+        /// 다리는 조각 없이 자원만으로 시작돼 그대로 두면 새 효과가 더해짐).
+        /// </summary>
+        public bool ShowBridges => false;
+
         // ---------------- 완료 · 선택 ----------------
 
         public RecordChoice ChoiceOf(RecordTrack track) => track != null && _choices.TryGetValue(track, out var c) ? c : RecordChoice.None;
@@ -209,6 +215,19 @@ namespace SpaceStation.Simulation
         }
 
         /// <summary>봉인 단계 선택 (이미 골랐거나 아직 마치지 않았으면 false).</summary>
+        /// <summary>14-4 덮어쓴 봉인 기록 수 (청원 근거).</summary>
+        public int OverwrittenCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var kv in _choices)
+                    if (kv.Value == RecordChoice.Overwrite)
+                        n++;
+                return n;
+            }
+        }
+
         public bool Choose(RecordTrack track, bool preserve)
         {
             if (track == null || track.Category == null || ChoiceOf(track) != RecordChoice.None
