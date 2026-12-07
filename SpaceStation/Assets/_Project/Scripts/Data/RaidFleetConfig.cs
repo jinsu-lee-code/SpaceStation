@@ -32,6 +32,9 @@ namespace SpaceStation.Data
         [SerializeField, Min(1)] private int _fleetsToFlagship = 2;
         [Tooltip("기함을 꺾으면 그 세력 습격이 이 시간(초) 동안 멈춤")]
         [SerializeField, Min(0f)] private float _flagshipPause = 1200f;
+        [Header("격추 누적 (외부 위협 2차, 2026-12-07)")]
+        [Tooltip("함선 격추 누적에 더하는 값: 정찰선 · 함대 · 호위함 = 1, 기함 = 이 값 (방어 갈래 조건)")]
+        [SerializeField, Min(1)] private int _flagshipKillScore = 5;
         [Tooltip("포격 예보 (초)")]
         [SerializeField, Min(1f)] private float _warning = 30f;
 
@@ -120,6 +123,7 @@ namespace SpaceStation.Data
 
         public int FleetsToFlagship => _fleetsToFlagship;
         public float FlagshipPause => _flagshipPause;
+        public int FlagshipKillScore => Mathf.Max(1, _flagshipKillScore);
         public float Warning => _warning;
         public int ScoutShips => _scoutShips;
         public float ScoutHp => _scoutHp;

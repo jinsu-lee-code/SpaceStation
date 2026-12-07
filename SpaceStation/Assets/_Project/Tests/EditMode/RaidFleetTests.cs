@@ -189,6 +189,25 @@ namespace SpaceStation.Tests
             Assert.AreEqual(raid.TimeLeft, loaded.RaidFleet.TimeLeft, 1e-3f);
         }
 
+        [Test]
+        public void KillScore_Accumulates_KeepsAfterFlagship_AndSaves()
+        {
+            // 외부 위협 2차 (2026-12-07): 함선 격추 누적 — 정찰선 · 함대 · 호위함 1, 기함 5, 기함을 잡아도 안 줄어듦
+            var sim = Sim(StationRule.Contact | StationRule.FleetRaid);
+            var raid = sim.RaidFleet;
+            raid.Start(RaidStage.Fleet, ContactFaction.Outlaw, "무법 선단");
+            for (int i = 0; i < raid.Ships.Count; i++)
+                raid.DamageShip(i, 100f);
+            Assert.AreEqual(4, raid.KillScore, "함대 넷 = 4");
+            raid.Start(RaidStage.Flagship, ContactFaction.Outlaw, "무법 선단");
+            Assert.IsTrue(raid.DamageFlagship(1000f));
+            Assert.AreEqual(9, raid.KillScore, "기함 = 5 (물러간 호위함은 안 셈)");
+            string state = raid.Capture(_ => -1);
+            var loaded = Sim(StationRule.Contact | StationRule.FleetRaid);
+            loaded.RaidFleet.Restore(state, _ => null);
+            Assert.AreEqual(9, loaded.RaidFleet.KillScore, "저장");
+        }
+
         // ---------------- X1b 비장의 카드 ----------------
 
         [Test]

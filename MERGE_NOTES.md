@@ -4799,3 +4799,11 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - tycoon만: `Editor/EvolvedAdjacencySetup` (레시피에서 태그 · 단계 · 안 받는 관계 계산 → 진화 모듈 48개 태그 + 규칙 묶음, 진화 전용 규칙 둘) — 관계 설정 메뉴 (`AdjacencyRelationSetup`)가 규칙 목록을 통째로 다시 쓰므로 그 뒤에 다시 돌림
 - 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음. 서사판 진화 모듈에 태그를 줄 때는 tycoon `EvolvedAdjacencySetup`을 가져가 서사판 규칙 묶음에 돌리면 됨 (통합 밸런싱 때)
 - [ ] narrative에 합침
+
+## M-464. 외부 위협 2차 ① 함선 격추 누적 (2026-12-07, `main` — tycoon 032f0097과 같은 파일)
+
+- CONNECT 12번 (외부 위협 2차 — 방어 갈래 조건 "방어 줄기 Lv 8 + 함선 격추 누적 20"): 지금까지 격추 수를 세는 저장 값이 없었음 (`_fleetsHeld`는 기함을 잡으면 0)
+  - `RaidFleetSystem.KillScore` — 함선이 꺾일 때 (`DamageShip`) 정찰선 · 함대 · 호위함 1, 기함 `RaidFleetConfig.FlagshipKillScore` (5). 판 내내 쌓이고 저장 (`State.KillScore`)
+  - 시험 `RaidFleetTests.KillScore_Accumulates_KeepsAfterFlagship_AndSaves`
+- 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음
+- [ ] narrative에 합침
