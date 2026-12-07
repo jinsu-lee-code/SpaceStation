@@ -2202,6 +2202,7 @@ Claude Code에게는 "TASKS.md의 [현재 항목]을 진행해줘" 식으로 요
     - 포수 의자 (`InteriorGunnerSeat` 218 · 223, 1.5 / 0.6초): 요격형 = 간격 0.4초 · 보호막형 = 기함 부위 + 선체 함께 (관통) · 반격형 = 가까운 호위함에도 절반 (범위)
     - 화면: 방어 줄기 Lv 8 노드 카드 (`ResearchNodeCard` — 요격 교범 `DefensePriorityUi` 방식) = 세 갈래 글 (고른 것 [굵게]) + [갈래 바꾸기] (미리 보기) · [이 갈래로 정하기] (되돌릴 수 없음) / 조건 전이면 "격추 N/20" 줄 · 고른 뒤 "갈래: 요격형"
     - 시험: 조건 · 한 번만 · 저장 · 요격 +15%p · 반격 ×2 · 되튐 · 실드 반경
+  - [x] ③ 방어 편대 (2026-12-07): `RaidFleetSystem` 편대 (`SquadronCapacity` = 연계 연구 "방어 편대" 켜짐 + 가동 조선소 (최대 3) × 2 · `SquadronShips` · `TickSquadron` = 160초마다 한 척 · 습격 중 2초마다 0.5 × 척 수 × 반격형 1.5 → 집중 목표 (`SetSquadronFocus`) 또는 노림 규칙 (`HitByRule` — 반격과 같은 길) · 기함 일제 사격마다 25% 한 척 잃음 · 반격형 = 드론 막음 · 저장) · 습격 창 둘째 줄 (`RaidFleetPanel.AppendSquadron`) · `LR_DefenseSquadron` 준비 중 뗌 + tycoon `RaidFleetConfig` 연결. 시험 `Squadron_SizeFromShipyards_RebuildsAndAttacks` · EditMode 1134 통과 · main M-466. 남은 것 = 3D 목표 고리 클릭으로 집중 목표 (④와 함께)
   - ③ 방어 편대 구현 계획 (2026-12-07, 공유 코드 = `RaidFleetSystem` 안, 값 = `RaidFleetConfig` 편대 묶음):
     - 열림: 연계 연구 "방어 편대" (`LR_DefenseSquadron` — 지금 준비 중 `_comingSoon` · 효과 없음 → 준비 중 풀고 효과 하나 (편대 열림 표시 — `ResearchStat` 새 값 또는 연계 완료 조회) + 조선소 가동 (`LinkedResearchSetup.cs` 292 ~ 307에서 만듦)
     - 규모: 가동 중인 조선소 (`MD_Evo_Shipyard`, 연결 · 파손 아님 · 멈춤 아님) 수 × 2척, 조선소 최대 3동 = 6척

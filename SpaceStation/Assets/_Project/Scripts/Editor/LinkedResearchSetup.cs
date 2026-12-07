@@ -293,8 +293,8 @@ namespace SpaceStation.Editor
             new Def
             {
                 File = "LR_DefenseSquadron", Name = "방어 편대", Category = ResearchCategory.Defense, Kind = LinkedResearchKind.Module,
-                Module = "MD_Evo_Shipyard", Bracket = Planet, Row = 8, ComingSoon = true,
-                Description = "조선소가 방어 편대를 만듦 (외부 위협 2차와 함께 열림)",
+                Module = "MD_Evo_Shipyard", Bracket = Planet, Row = 8, // 외부 위협 2차 ③ (2026-12-07): 준비 중 풀림
+                Description = "가동 중인 조선소 1동마다 방어 편대함 2척 (최대 3동 = 6척) · 습격 때 알아서 공격 · 3D 목표 고리를 눌러 집중 목표 · 잃은 배는 조선소가 다시 만듦",
                 Modifiers = new ResearchModifier[0],
             },
             // ⑪-1 근접 방어 (2-3 표 "근접 방어 | 방어 (Lv.8) | 해 봄: 침입 드론 직접 끔 | 반격형 갈래 조건 → 빈자리 (준비 중)") — 기능 없음, 빈자리로만 그림 (기록 키는 이미 남음)

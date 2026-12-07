@@ -339,9 +339,10 @@ namespace SpaceStation.Tests
             Assert.AreEqual("통신 중계소", relay.DisplayName);
             Assert.IsTrue(SpaceStation.UI.CargoRouteUi.IsGiver(CreateOne(route)));
 
+            Assert.IsFalse(squadron.ComingSoon, "방어 편대 = 외부 위협 2차 ③ (2026-12-07)에서 준비 중을 뗌");
+            Assert.IsTrue(close.ComingSoon, "근접 방어 = 준비 중 (빈자리 — 반격형 조건은 쓰지 않기로, CONNECT 12번)");
             foreach (var def in new[] { squadron, close })
             {
-                Assert.IsTrue(def.ComingSoon, def.File + " = 준비 중 (빈자리)");
                 Assert.AreEqual(ResearchCategory.Defense, def.Category, def.File + " 방어");
                 Assert.AreEqual(0, def.Modifiers.Length, def.File + " 효과 없음");
                 Assert.AreEqual(LinkedResearchSetup.Planet, def.Bracket, def.File + " 지구 = Lv.8 줄");

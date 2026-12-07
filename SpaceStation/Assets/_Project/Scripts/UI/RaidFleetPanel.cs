@@ -155,6 +155,31 @@ namespace SpaceStation.UI
         }
 
         /// <summary>가운데 (카드 고르기) ↔ 왼쪽 위 (전투 중) 자리 · 글자 정렬 바꾸기.</summary>
+        /// <summary>
+        /// 외부 위협 2차 ③ 방어 편대 한 줄 (둘째 줄): "방어 편대 4/6척 · 집중 호위함 2 (3D 목표 고리를 눌러 바꿈) · 다시 만드는 중 1:20 · 드론 막음".
+        /// 편대가 없으면 (연구 전 · 조선소 없음) 줄 없음 = 지금 창 그대로.
+        /// </summary>
+        private void AppendSquadron(System.Text.StringBuilder sb)
+        {
+            int cap = _raid.SquadronCapacity;
+            if (cap <= 0)
+                return;
+            sb.Append($"\n방어 편대 {_raid.SquadronShips} / {cap}척");
+            int focus = _raid.SquadronFocus;
+            if (focus >= 0)
+            {
+                var s = _raid.Ships[focus];
+                string name = s.Class == RaidShipClass.Flagship ? "기함" : s.Class == RaidShipClass.Scout ? "정찰선" : "호위함";
+                sb.Append($" · 집중 <b>{name} {focus + 1}</b>");
+            }
+            else
+                sb.Append($" · <color={HudText.Muted}>집중 = 노림 규칙 (3D 목표 고리를 눌러 바꿈)</color>");
+            if (_raid.SquadronRebuildLeft > 0f)
+                sb.Append($" · 다시 만드는 중 {SpaceStation.Core.TimeText.Clock(_raid.SquadronRebuildLeft)}");
+            if (_raid.Branch == DefenseBranch.Counter && _raid.SquadronShips > 0)
+                sb.Append(" · 드론 막음");
+        }
+
         private void Arrange(bool dock)
         {
             int want = dock ? 1 : 0;
@@ -276,6 +301,7 @@ namespace SpaceStation.UI
                 sb.Append($" · <color={Good}>방주 방패 {SpaceStation.Core.TimeText.Clock(_raid.ShieldTimeLeft)}</color>");
             if (_raid.StrikeCharging)
                 sb.Append($" · <color={Good}>궤도 포격 충전 {SpaceStation.Core.TimeText.Clock(_raid.StrikeTimeLeft)} (발사대를 지키세요)</color>");
+            AppendSquadron(sb);
             _detail.SetText(sb.Append("</color>").ToString());
             float height = 44f + Mathf.Max(24f, _detail.GetPreferredValues(_detail.text, DockWidth - DockPad * 2f, 0f).y) + 10f;
             var f = _raid.Flagship;

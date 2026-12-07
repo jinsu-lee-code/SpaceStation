@@ -217,6 +217,91 @@ namespace SpaceStation.Simulation
         /// <summary>반격형: 방어 편대 피해 배율 (③).</summary>
         public float SquadronDamageMultiplier => Branch == DefenseBranch.Counter ? _config.BranchSquadronMultiplier : 1f;
 
+        // ---------------- 방어 편대 (외부 위협 2차 ③, CONNECT 12번, 사용자 결정 2026-12-07) ----------------
+
+        private int _squadron;
+        private float _squadronRebuild = -1f;
+        private float _squadronCooldown;
+        private int _squadronFocus = -1;
+
+        /// <summary>편대 규모 = 연계 연구 "방어 편대"가 켜져 있으면 가동 중인 조선소 (최대 3동) × 2척, 아니면 0.</summary>
+        public int SquadronCapacity
+        {
+            get
+            {
+                var research = _config.SquadronResearch;
+                var expansion = Sim.ResearchExpansion;
+                if (research == null || expansion == null || !expansion.IsActive(research))
+                    return 0;
+                return Math.Min(expansion.RunningModuleCount(research), _config.SquadronMaxShipyards) * _config.SquadronShipsPerShipyard;
+            }
+        }
+
+        /// <summary>지금 편대함 수.</summary>
+        public int SquadronShips => Math.Min(_squadron, SquadronCapacity);
+
+        /// <summary>다음 한 척까지 남은 초 (모자랄 때만, 아니면 0).</summary>
+        public float SquadronRebuildLeft => _squadron < SquadronCapacity ? Math.Max(0f, _squadronRebuild) : 0f;
+
+        /// <summary>플레이어가 고른 집중 목표 (함선 번호, -1 = '노림' 규칙).</summary>
+        public int SquadronFocus => _squadronFocus >= 0 && _squadronFocus < _ships.Count && _ships[_squadronFocus].Alive ? _squadronFocus : -1;
+
+        /// <summary>3D 목표 고리 · 습격 창에서 집중 목표를 고름 (살아 있는 함선만, 같은 것을 다시 고르면 '노림' 규칙으로).</summary>
+        public bool SetSquadronFocus(int shipIndex)
+        {
+            if (!Active || shipIndex < 0 || shipIndex >= _ships.Count || !_ships[shipIndex].Alive)
+                return false;
+            _squadronFocus = _squadronFocus == shipIndex ? -1 : shipIndex;
+            Changed?.Invoke();
+            return true;
+        }
+
+        private void TickSquadron(float dt)
+        {
+            int cap = SquadronCapacity;
+            if (_squadron > cap)
+                _squadron = cap;
+            if (_squadron < cap)
+            {
+                if (_squadronRebuild < 0f)
+                    _squadronRebuild = _config.SquadronRebuildSeconds;
+                _squadronRebuild -= dt;
+                if (_squadronRebuild <= 0f)
+                {
+                    _squadron++;
+                    _squadronRebuild = _squadron < cap ? _config.SquadronRebuildSeconds : -1f;
+                    Changed?.Invoke();
+                }
+            }
+            else
+                _squadronRebuild = -1f;
+            if (!Active || _squadron <= 0 || !_bombarding && Stage != RaidStage.Flagship)
+                return;
+            _squadronCooldown -= dt;
+            if (_squadronCooldown > 0f)
+                return;
+            _squadronCooldown = _config.SquadronInterval;
+            float damage = _squadron * _config.SquadronDamage * SquadronDamageMultiplier;
+            if (damage <= 0f)
+                return;
+            int focus = SquadronFocus;
+            if (focus < 0)
+                HitByRule(damage);
+            else if (_ships[focus].Class == RaidShipClass.Flagship)
+                DamageFlagship(damage);
+            else
+                DamageShip(focus, damage);
+        }
+
+        /// <summary>반격형: 편대가 한 척이라도 있으면 침입 드론을 막음 (근접 방어).</summary>
+        private bool SquadronBlocksDrones()
+        {
+            if (Branch != DefenseBranch.Counter || SquadronShips <= 0)
+                return false;
+            Sim.Report("방어 편대가 침입 드론을 막았습니다 (반격형 · 근접 방어)", false);
+            return true;
+        }
+
         /// <summary>포수 의자 사격 간격 (요격형 = 연사).</summary>
         public float GunnerCooldown(float baseCooldown) => Branch == DefenseBranch.Intercept ? Math.Min(baseCooldown, _config.BranchGunnerCooldown) : baseCooldown;
 
@@ -611,6 +696,11 @@ namespace SpaceStation.Simulation
 
         private void Bombard(int waves, int hits, string label)
         {
+            if (Stage == RaidStage.Flagship && _squadron > 0 && _random01() < _config.SquadronLossChance) // ③ 기함 일제 사격 = 편대함을 잃을 수 있음 (편대가 있을 때만 주사위)
+            {
+                _squadron--;
+                Sim.Report("기함 일제 사격에 방어 편대함 한 척을 잃었습니다 · 조선소가 다시 만듭니다", false);
+            }
             var shower = Sim.MeteorShower;
             int h = Math.Max(1, (int)Math.Ceiling(hits * _hitScale));
             // 같은 함대는 같은 쪽에서 — 첫 포격이 방향을 정하고, 다음부터는 그 방향
@@ -637,7 +727,10 @@ namespace SpaceStation.Simulation
             if (Sim.Session.IsGameOver)
                 return;
             if (dt > 0f)
+            {
                 TickTrump(dt);
+                TickSquadron(dt);
+            }
             if (!Active)
             {
                 TryStartPending();
@@ -658,7 +751,8 @@ namespace SpaceStation.Simulation
                     if (Stage == RaidStage.Fleet && !_dronesSent && AliveShips > 0)
                     {
                         _dronesSent = true;
-                        Sim.Contact?.BeginBoardingRaid(Math.Max(1, (int)Math.Round(_config.FleetDrones * _hitScale)), _config.DroneSeconds, _scale, Source);
+                        if (!SquadronBlocksDrones())
+                            Sim.Contact?.BeginBoardingRaid(Math.Max(1, (int)Math.Round(_config.FleetDrones * _hitScale)), _config.DroneSeconds, _scale, Source);
                     }
                     End(RaidOutcome.Withdrew);
                     break;
@@ -678,7 +772,8 @@ namespace SpaceStation.Simulation
                     if (!_dronesSent && Flagship != null && Flagship.Hp <= Flagship.MaxHp * 0.5f && Sim.Contact != null && !Sim.Contact.Boarding)
                     {
                         _dronesSent = true;
-                        Sim.Contact.BeginBoardingRaid(Math.Max(1, (int)Math.Round(_config.FlagshipDrones * _hitScale)), _config.DroneSeconds, _scale, Source);
+                        if (!SquadronBlocksDrones())
+                            Sim.Contact.BeginBoardingRaid(Math.Max(1, (int)Math.Round(_config.FlagshipDrones * _hitScale)), _config.DroneSeconds, _scale, Source);
                     }
                     if (!_bombarding)
                     {
@@ -730,6 +825,12 @@ namespace SpaceStation.Simulation
                 amount = _config.CounterDamage; // 방어 갈래 보호막형 = 실드가 빗겨낸 포탄이 되튐 (주사위는 보호막형일 때만)
             else
                 return;
+            HitByRule(amount);
+        }
+
+        /// <summary>'노림' 규칙 (요격 교범) 대상 → 없으면 기함 · 첫 함선 (반격 · 편대 공통).</summary>
+        private void HitByRule(float amount)
+        {
             var rule = DefensePriority.ActiveRule(Sim);
             if (rule != null)
             {
@@ -818,6 +919,8 @@ namespace SpaceStation.Simulation
 
         private void End(RaidOutcome outcome)
         {
+            _squadronFocus = -1;
+            _squadronCooldown = 0f;
             var stage = Stage;
             if (_bombarding && outcome != RaidOutcome.Retreated)
                 Sim.MeteorShower.EndRaid();
@@ -874,11 +977,14 @@ namespace SpaceStation.Simulation
             public int Launcher = -1;
             public int KillScore;
             public int Branch;
+            public int Squadron;
+            public float SquadronRebuild = -1f;
+            public int SquadronFocus = -1;
         }
 
         public override string Capture(Func<ModuleInstance, int> indexOf)
         {
-            bool any = Active || Pending || Trump != TrumpCard.None || _killScore > 0 || Branch != DefenseBranch.None;
+            bool any = Active || Pending || Trump != TrumpCard.None || _killScore > 0 || Branch != DefenseBranch.None || _squadron > 0 || _squadronRebuild >= 0f;
             for (int i = 0; i < FactionCount && !any; i++)
                 any = _fleetsHeld[i] > 0 || _pausedUntil[i] > 0f;
             if (!any)
@@ -894,6 +1000,7 @@ namespace SpaceStation.Simulation
                 Launcher = _launcher != null ? indexOf(_launcher) : -1,
                 KillScore = _killScore,
                 Branch = (int)Branch,
+                Squadron = _squadron, SquadronRebuild = _squadronRebuild, SquadronFocus = _squadronFocus,
             });
         }
 
@@ -935,6 +1042,9 @@ namespace SpaceStation.Simulation
             _killScore = Math.Max(0, s.KillScore);
             Branch = (DefenseBranch)Mathf.Clamp(s.Branch, 0, 3);
             ApplyBranch();
+            _squadron = Math.Max(0, s.Squadron);
+            _squadronRebuild = s.SquadronRebuild;
+            _squadronFocus = s.SquadronFocus;
             Changed?.Invoke();
         }
     }

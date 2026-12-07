@@ -14,6 +14,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: SpaceStation::SpaceStation.Data.RaidFleetConfig
   _fleetsToFlagship: 2
   _flagshipPause: 600
+  _flagshipKillScore: 5
+  _branchLevel: 8
+  _branchKills: 20
+  _branchInterceptBonus: 0.15
+  _branchCounterMultiplier: 2
+  _branchReflectChance: 0.3
+  _branchShieldRadius: 1
+  _branchSquadronMultiplier: 1.5
+  _branchGunnerCooldown: 0.4
+  _branchGunnerPierce: 1.5
+  _branchGunnerSplash: 0.5
+  _squadronResearch: {fileID: 11400000, guid: 8a7e5308980a07b45824e67d9dca8b15, type: 2}
+  _squadronShipsPerShipyard: 2
+  _squadronMaxShipyards: 3
+  _squadronDamage: 0.5
+  _squadronInterval: 2
+  _squadronLossChance: 0.25
+  _squadronRebuildSeconds: 160
   _warning: 30
   _scoutShips: 2
   _scoutHp: 3

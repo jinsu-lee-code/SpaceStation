@@ -56,6 +56,21 @@ namespace SpaceStation.Data
         [SerializeField, Min(1f)] private float _branchGunnerPierce = 1.5f;
         [Tooltip("반격형 포수 의자: 다른 함선 하나에 주는 몫 (범위)")]
         [SerializeField, Range(0f, 1f)] private float _branchGunnerSplash = 0.5f;
+        [Header("방어 편대 (외부 위협 2차 ③, 사용자 결정 2026-12-07)")]
+        [Tooltip("편대를 여는 연계 연구 (조선소 계통 — 비우면 편대 없음)")]
+        [SerializeField] private LinkedResearchData _squadronResearch;
+        [Tooltip("가동 중인 조선소 1동마다 편대함 수")]
+        [SerializeField, Min(0)] private int _squadronShipsPerShipyard = 2;
+        [Tooltip("편대 규모에 세는 조선소 최대 수")]
+        [SerializeField, Min(0)] private int _squadronMaxShipyards = 3;
+        [Tooltip("편대함 한 척이 공격마다 주는 피해")]
+        [SerializeField, Min(0f)] private float _squadronDamage = 0.5f;
+        [Tooltip("편대 공격 간격 (초)")]
+        [SerializeField, Min(0.1f)] private float _squadronInterval = 2f;
+        [Tooltip("기함 일제 사격마다 편대함 한 척을 잃을 확률")]
+        [SerializeField, Range(0f, 1f)] private float _squadronLossChance = 0.25f;
+        [Tooltip("모자란 편대함 한 척을 다시 만드는 시간 (초, 습격 밖에서도)")]
+        [SerializeField, Min(1f)] private float _squadronRebuildSeconds = 160f;
         [Tooltip("포격 예보 (초)")]
         [SerializeField, Min(1f)] private float _warning = 30f;
 
@@ -155,6 +170,16 @@ namespace SpaceStation.Data
         public float BranchGunnerCooldown => _branchGunnerCooldown;
         public float BranchGunnerPierce => _branchGunnerPierce;
         public float BranchGunnerSplash => _branchGunnerSplash;
+        public LinkedResearchData SquadronResearch => _squadronResearch;
+        public int SquadronShipsPerShipyard => _squadronShipsPerShipyard;
+        public int SquadronMaxShipyards => _squadronMaxShipyards;
+        public float SquadronDamage => _squadronDamage;
+        public float SquadronInterval => _squadronInterval;
+        public float SquadronLossChance => _squadronLossChance;
+        public float SquadronRebuildSeconds => _squadronRebuildSeconds;
+
+        /// <summary>시험 · 편집기: 편대를 여는 연계 연구를 정함.</summary>
+        public void EditorSetSquadronResearch(LinkedResearchData research) => _squadronResearch = research;
         public float Warning => _warning;
         public int ScoutShips => _scoutShips;
         public float ScoutHp => _scoutHp;
