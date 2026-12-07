@@ -4818,3 +4818,14 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
   - 시험 `RaidFleetTests.Branch_NeedsDefenseLevelAndKills_ChosenOnce_AppliesAndSaves` (시험 도우미 `Sim`이 연구 분야를 받음)
 - 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음 (서사판에서 갈래를 코어 성격 축과 묶을지 = CONNECT 7번)
 - [ ] narrative에 합침
+
+## M-466. 외부 위협 2차 ③ 방어 편대 (2026-12-07, `main` — tycoon 72f71fde과 같은 파일)
+
+- CONNECT 12번 (사용자 결정 2026-12-07): 규모 = 가동 중인 조선소 수 · 자동 + 집중 목표 · 기함 일제 사격에 잃고 조선소가 다시 만듦
+  - `RaidFleetSystem`: `SquadronCapacity` (`RaidFleetConfig.SquadronResearch` 연계 연구가 켜져 있으면 `ResearchExpansion.RunningModuleCount` (최대 3) × 2, 연구가 비면 0 = main · 서사판은 지금과 같음) · `SquadronShips` · `SquadronRebuildLeft` · `SquadronFocus` · `SetSquadronFocus` · `TickSquadron` (모자라면 160초마다 한 척 · 습격 포격 중 / 기함 단계에 2초마다 0.5 × 척 수 × 반격형 1.5 → 집중 목표 또는 노림 규칙) · `Bombard` (기함 일제 사격마다 25%로 한 척 잃음 — 편대가 있을 때만 주사위) · 반격형 = 침입 드론 막음 (`SquadronBlocksDrones`) · 반격 대상 고르기를 `HitByRule`로 뺌 (반격 · 편대 같은 길) · 저장 (`State.Squadron` · `SquadronRebuild` · `SquadronFocus`)
+  - `RaidFleetConfig` 편대 묶음 (연계 연구 · 조선소당 2척 · 최대 3동 · 피해 0.5 · 간격 2초 · 손실 25% · 재건 160초) · `EditorSetSquadronResearch`
+  - `RaidFleetPanel.AppendSquadron`: 습격 창 둘째 줄 "방어 편대 4/6척 · 집중 호위함 2 · 다시 만드는 중 1:20 · 드론 막음" (편대가 없으면 줄 없음)
+  - 시험 `RaidFleetTests.Squadron_SizeFromShipyards_RebuildsAndAttacks`
+- tycoon만: `LR_DefenseSquadron` 준비 중 뗌 · 설명 · tycoon `RaidFleetConfig.asset` 연결 (`LinkedResearchSetup` · `LinkedResearchTycoonTests`)
+- 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음 — 서사판에서 편대를 열려면 서사판 설정 에셋에 연계 연구를 연결
+- [ ] narrative에 합침

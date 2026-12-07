@@ -243,6 +243,49 @@ namespace SpaceStation.Tests
             Assert.AreEqual(1, loaded.Defense.ShieldRadiusBonus, "불러오면 효과도");
         }
 
+        [Test]
+        public void Squadron_SizeFromShipyards_RebuildsAndAttacks()
+        {
+            // 외부 위협 2차 ③ (2026-12-07): 연계 연구 "방어 편대" 끝남 + 가동 조선소 1동 = 2척, 160초마다 한 척씩, 습격 중 2초마다 공격
+            var shipyard = Module("MD_TShipyard", true);
+            var lr = Create<LinkedResearchData>();
+            lr.name = "LR_TSquadron";
+            lr.EditorSet("방어 편대", ResearchCategory.Defense, shipyard, new ResearchLevel
+            {
+                StartCost = new List<ResourceAmount>(), PowerDemand = 0f, Duration = 1f, Description = "편대",
+                Modifiers = new List<ResearchModifier>(),
+            });
+            _fleet.EditorSetSquadronResearch(lr);
+            var expansion = Create<ResearchExpansionConfig>();
+            expansion.EditorSet(new List<RecipeResearchCost>(), new List<LinkedResearchData> { lr });
+            var sim = new StationSimulation(new StationSimulationSettings
+            {
+                Balance = _config, Grades = _grades, CoreModule = _core, Events = new List<GameEventData>(),
+                Random01 = () => 0.5f, HazardRandom01 = () => 0.5f, Contact = _contact, ResearchExpansion = expansion,
+                ResearchCategories = new List<ResearchCategoryData>(),
+            });
+            sim.SetRules(new Rules { Open = StationRule.Contact | StationRule.FleetRaid });
+            Assert.IsTrue(sim.Grid.TryPlace(shipyard, new Vector3Int(1, 0, 0), 0, out _));
+            sim.ResearchExpansion.Restore("{\"Researched\":[],\"LinkedDone\":[\"" + lr.name + "\"],\"Recipes\":[],\"LinkedProjects\":[]}", _ => null);
+            sim.Tick(1f);
+            var raid = sim.RaidFleet;
+            Assert.AreEqual(2, raid.SquadronCapacity, "조선소 1동 = 2척");
+            Assert.AreEqual(0, raid.SquadronShips, "처음엔 비어 있음 — 조선소가 만듦");
+            for (int i = 0; i < 330; i++)
+                sim.Tick(1f);
+            Assert.AreEqual(2, raid.SquadronShips, "160초마다 한 척");
+            raid.Start(RaidStage.Fleet, ContactFaction.Outlaw, "무법 선단");
+            float before = raid.Ships[0].Hp;
+            sim.Tick(1f);
+            sim.Tick(1f);
+            Assert.Less(raid.Ships[0].Hp, before, "편대가 첫 함선을 공격 (노림 규칙 전 = 첫 함선)");
+            Assert.IsTrue(raid.SetSquadronFocus(2));
+            Assert.AreEqual(2, raid.SquadronFocus, "집중 목표");
+            string state = raid.Capture(_ => -1);
+            Assert.IsTrue(state.Contains("\"Squadron\":2"), "저장");
+            _fleet.EditorSetSquadronResearch(null);
+        }
+
         // ---------------- X1b 비장의 카드 ----------------
 
         [Test]
