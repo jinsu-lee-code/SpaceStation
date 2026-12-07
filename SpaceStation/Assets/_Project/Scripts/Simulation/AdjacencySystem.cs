@@ -18,8 +18,11 @@ namespace SpaceStation.Simulation
         public int Stacks;
         /// <summary>연구로 더해진 이웃당 값 (좋은 효과 쪽 부호, Phase 6).</summary>
         public float Boost;
+        /// <summary>CONNECT 11번 (2026-12-07): 이웃 배율 평균 — 진화 이웃이 주는 보너스의 단계 배율 · 진화 주거의 수용 비율. 0 = 1.</summary>
+        public float Scale;
+        public float Factor => Scale > 0f ? Scale : 1f;
         public float PerNeighbor => Rule.ValuePerNeighbor + Boost;
-        public float Total => PerNeighbor * Stacks;
+        public float Total => PerNeighbor * Stacks * Factor;
     }
 
     /// <summary>CONNECT A5 안쪽 얼굴 하나: 이 방(대상)과 이웃 방 사이의 관계 (사고가 생길 때 변형 · 원인 한 줄 · 번짐).</summary>
@@ -49,7 +52,9 @@ namespace SpaceStation.Simulation
         /// <summary>새로 더해지는 중첩 수.</summary>
         public int AddedStacks;
         public float Boost;
-        public float Total => (Rule.ValuePerNeighbor + Boost) * AddedStacks;
+        /// <summary>CONNECT 11번: 이웃 배율 (<see cref="AppliedAdjacency.Scale"/>과 같음). 0 = 1.</summary>
+        public float Scale;
+        public float Total => (Rule.ValuePerNeighbor + Boost) * AddedStacks * (Scale > 0f ? Scale : 1f);
     }
 
     /// <summary>
@@ -108,7 +113,7 @@ namespace SpaceStation.Simulation
                 return null;
             foreach (var rule in _rules.Rules)
             {
-                if (!rule.AppliesTo(target) || rule.AnyNeighbor || rule.Effect != AdjacencyEffect.Production || rule.ValuePerNeighbor <= 0f)
+                if (!_rules.Applies(rule, target) || rule.AnyNeighbor || rule.Effect != AdjacencyEffect.Production || rule.ValuePerNeighbor <= 0f)
                     continue;
                 if (rule.Neighbor != null)
                 {
@@ -231,12 +236,12 @@ namespace SpaceStation.Simulation
                     {
                         int was = StacksOf(before, a.Rule);
                         if (a.Stacks != was)
-                            neighborEffects.Add(new NeighborAdjacencyPreview { Module = o, Rule = a.Rule, AddedStacks = a.Stacks - was, Boost = a.Boost });
+                            neighborEffects.Add(new NeighborAdjacencyPreview { Module = o, Rule = a.Rule, AddedStacks = a.Stacks - was, Boost = a.Boost, Scale = a.Scale });
                     }
                     foreach (var b in before)
                     {
                         if (StacksOf(_groupScratch, b.Rule) == 0)
-                            neighborEffects.Add(new NeighborAdjacencyPreview { Module = o, Rule = b.Rule, AddedStacks = -b.Stacks, Boost = b.Boost });
+                            neighborEffects.Add(new NeighborAdjacencyPreview { Module = o, Rule = b.Rule, AddedStacks = -b.Stacks, Boost = b.Boost, Scale = b.Scale });
                     }
                 }
                 return PlacementResult.Valid;
@@ -285,18 +290,54 @@ namespace SpaceStation.Simulation
                 return;
             foreach (var rule in _rules.Rules)
             {
-                if (rule.Effect == AdjacencyEffect.InnerOnly || !rule.AppliesTo(target))
+                if (rule.Effect == AdjacencyEffect.InnerOnly || !_rules.Applies(rule, target))
                     continue; // 안쪽만 관계는 바깥 효과 없음 (InnerFor)
-                int count = 0;
+                _scaleScratch.Clear();
                 foreach (var n in neighbors)
                 {
                     if (n != null && rule.Matches(target, n))
-                        count++;
+                        _scaleScratch.Add(ScaleFor(rule, target, n));
                 }
+                int count = _scaleScratch.Count;
                 int stacks = Math.Min(rule.MaxStacks, Math.Max(0, count - rule.FreeNeighbors));
                 if (stacks > 0)
-                    results.Add(new AppliedAdjacency { Rule = rule, Target = target, Stacks = stacks, Boost = BoostFor(rule) });
+                    results.Add(new AppliedAdjacency { Rule = rule, Target = target, Stacks = stacks, Boost = BoostFor(rule), Scale = TopAverage(_scaleScratch, stacks) });
             }
+        }
+
+        private readonly List<float> _scaleScratch = new List<float>();
+
+        /// <summary>
+        /// CONNECT 11번 (사용자 결정 2026-12-07): 이웃 하나의 배율.
+        /// 진화 주거가 받는 수용 효과 = 규칙 값 × 그 주거의 기본 수용 × 비율 (A12 — +1 → 기본 수용의 8%, 단계 배율 없음).
+        /// 그 밖의 좋은 효과 = 이웃이 진화 모듈이면 그 단계 배율 (A2 — 1 · 1.5 · 2 · 2.5배), 나쁜 효과는 안 세짐 (A10).
+        /// 진화 목록이 비어 있으면 늘 1 (지금까지와 같음).
+        /// </summary>
+        public float ScaleFor(AdjacencyRule rule, ModuleData target, ModuleData neighbor)
+        {
+            if (rule == null || _rules == null)
+                return 1f;
+            if (rule.Effect == AdjacencyEffect.Housing && target != null && _rules.TryGetProfile(target, out _) && target.HousingCapacity > 0)
+                return Mathf.Max(0f, target.HousingCapacity * _rules.EvolvedHousingRatio);
+            return IsBeneficial(rule, rule.ValuePerNeighbor) ? _rules.StageMultiplier(neighbor) : 1f;
+        }
+
+        /// <summary>배율이 큰 이웃부터 stacks개의 평균 (중첩 상한 · 면제가 있으면 센 이웃이 먼저 셈).</summary>
+        private static float TopAverage(List<float> scales, int stacks)
+        {
+            if (stacks <= 0 || scales.Count == 0)
+                return 1f;
+            bool same = true;
+            for (int i = 1; i < scales.Count && same; i++)
+                same = Mathf.Approximately(scales[i], scales[0]);
+            if (same)
+                return scales[0];
+            scales.Sort((a, b) => b.CompareTo(a));
+            float sum = 0f;
+            int n = Math.Min(stacks, scales.Count);
+            for (int i = 0; i < n; i++)
+                sum += scales[i];
+            return sum / n;
         }
 
         public float GetProductionMultiplier(ModuleInstance module) => Multiplier(module, AdjacencyEffect.Production);
@@ -370,7 +411,7 @@ namespace SpaceStation.Simulation
                     continue;
                 foreach (var rule in _rules.Rules)
                 {
-                    if (rule.Effect == AdjacencyEffect.InnerOnly || !rule.AppliesTo(neighbor.Data) || !rule.Matches(neighbor.Data, data))
+                    if (rule.Effect == AdjacencyEffect.InnerOnly || !_rules.Applies(rule, neighbor.Data) || !rule.Matches(neighbor.Data, data))
                         continue;
                     int current = 0;
                     foreach (var a in GetApplied(neighbor))
@@ -390,6 +431,7 @@ namespace SpaceStation.Simulation
                         neighborEffects.Add(new NeighborAdjacencyPreview
                         {
                             Module = neighbor, Rule = rule, AddedStacks = after - current, Boost = BoostFor(rule),
+                            Scale = ScaleFor(rule, neighbor.Data, data), // 새 모듈이 주는 쪽
                         });
                 }
             }
@@ -411,7 +453,7 @@ namespace SpaceStation.Simulation
             AddRelayed(grid, module, _innerNeighbors);
             foreach (var rule in _rules.Rules)
             {
-                if (rule.AnyNeighbor || !rule.AppliesTo(module.Data))
+                if (rule.AnyNeighbor || !_rules.Applies(rule, module.Data))
                     continue;
                 bool bad = rule.Effect != AdjacencyEffect.InnerOnly && !IsBeneficial(rule, rule.ValuePerNeighbor);
                 if (rule.Inner == InnerFace.None && !bad)
@@ -431,7 +473,7 @@ namespace SpaceStation.Simulation
                 return null;
             foreach (var rule in _rules.Rules)
             {
-                if ((rule.Inner & face) != 0 && !rule.AnyNeighbor && rule.AppliesTo(target))
+                if ((rule.Inner & face) != 0 && !rule.AnyNeighbor && _rules.Applies(rule, target))
                     return rule;
             }
             return null;
@@ -499,9 +541,9 @@ namespace SpaceStation.Simulation
         /// 1 = 이 모듈이 받는 규칙, 2 = 이 모듈이 이웃으로 주는 규칙, 0 = 붙지 않음.
         /// 모든 모듈 규칙은 이웃 쪽 줄로만 (모든 모듈 설명에 같은 줄이 붙지 않게).
         /// </summary>
-        private static int SideOf(AdjacencyRule rule, ModuleData data)
+        private int SideOf(AdjacencyRule rule, ModuleData data)
         {
-            if (rule.AppliesTo(data) && !rule.AnyTarget)
+            if (_rules.Applies(rule, data) && !rule.AnyTarget)
                 return 1;
             if (!rule.AnyNeighbor && rule.CouldNeighbor(data) && (rule.Target != null || rule.TargetTag != null || rule.AnyTarget))
                 return 2;

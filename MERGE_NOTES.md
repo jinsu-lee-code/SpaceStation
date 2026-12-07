@@ -4788,3 +4788,14 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - [ ] narrative에 합침
 
 **확인 (tycoon)**: 검증용 빌드 새 게임에서 태양광을 고르고 코어 왼쪽 · 오른쪽 아래 빈 곳을 가리킴 → 가까운 면에 초록 미리보기 + 점, 빈 곳 클릭 = 그 자리에 지음 (모듈 1 → 2), Esc = 미리보기 · 점 사라짐. EditMode 전체 통과. main = 파일 복사 (작업 전 두 판이 같은 blob), 새로 부르는 `PlacementRules.AnchorOnFace` · `DockFrontWorld` · `GridDirections.Faces` · `PlacementResult` 값은 main에도 있음
+
+## M-462. 진화 태그 표의 공유 틀 — 진화 목록 · 단계 배율 · 진화 주거 수용 비율 · 진화 전용 규칙 (2026-12-07, `main` — tycoon과 같은 파일)
+
+- CONNECT 11번 (5번 진화 48종 태그 표, 사용자 결정 2026-12-07 — 넷 다 추천안). **값은 tycoon 규칙 묶음에만** — main · 서사판 규칙 묶음은 진화 목록이 비어 지금과 같음
+  - `AdjacencyRuleSet`: 진화 목록 `EvolvedAdjacencyProfile` (모듈 · 단계 · 다시 받지 않는 태그 쌍 `AdjacencyTagPair`) · 단계 배율 (1 · 1.5 · 2 · 2.5) · 진화 주거 수용 비율 (0.08) · `Applies` (= `AppliesTo` + 진화 전용 규칙 + 안 받는 관계) · `StageMultiplier` · `EditorSetEvolved`
+  - `AdjacencyRule._evolvedOnly` ("진화 모듈만" — 모듈을 콕 집은 기본 규칙이 따로 있는 관계를 진화 모듈에 넓힐 때), `Create(..., evolvedOnly)`
+  - `AdjacencySystem`: 규칙 판정을 모두 `_rules.Applies`로 · `ScaleFor` (진화 주거가 받는 수용 효과 = 값 × 기본 수용 × 비율 / 그 밖의 좋은 효과 = 이웃 진화 모듈의 단계 배율 / 나쁜 효과 = 1) · `AppliedAdjacency.Scale` · `NeighborAdjacencyPreview.Scale` (`Total`에 곱함, 0 = 1) · 중첩 상한이 있으면 센 이웃부터 (`TopAverage`)
+  - 시험 `EvolvedAdjacencyTests` 5 (안 받는 관계 · 단계 배율 · 벌칙 그대로 · 주거 비율 · 진화 전용 · 목록 없으면 예전 그대로)
+- tycoon만: `Editor/EvolvedAdjacencySetup` (레시피에서 태그 · 단계 · 안 받는 관계 계산 → 진화 모듈 48개 태그 + 규칙 묶음, 진화 전용 규칙 둘) — 관계 설정 메뉴 (`AdjacencyRelationSetup`)가 규칙 목록을 통째로 다시 쓰므로 그 뒤에 다시 돌림
+- 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음. 서사판 진화 모듈에 태그를 줄 때는 tycoon `EvolvedAdjacencySetup`을 가져가 서사판 규칙 묶음에 돌리면 됨 (통합 밸런싱 때)
+- [ ] narrative에 합침
