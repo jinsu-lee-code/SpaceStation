@@ -101,6 +101,7 @@ namespace SpaceStation.Simulation
         private readonly List<RaidShip> _ships = new List<RaidShip>();
         private readonly int[] _fleetsHeld = new int[FactionCount];
         private readonly float[] _pausedUntil = new float[FactionCount];
+        private int _killScore;
         private bool _bombarding;
         private bool _dronesSent;
         private float _gap;
@@ -168,6 +169,12 @@ namespace SpaceStation.Simulation
 
         /// <summary>그 세력의 적대 함대를 막아 낸 횟수 (기함까지).</summary>
         public int FleetsHeld(ContactFaction f) => _fleetsHeld[(int)f];
+
+        /// <summary>
+        /// 외부 위협 2차 (CONNECT 12번, 2026-12-07): 함선 격추 누적 — 정찰선 · 함대 · 호위함 1, 기함 <see cref="RaidFleetConfig.FlagshipKillScore"/>.
+        /// 판 내내 쌓이고 (기함을 잡아도 안 줄어듦) 저장됨. 방어 갈래 조건.
+        /// </summary>
+        public int KillScore => _killScore;
 
         /// <summary>그 세력 습격이 기함을 꺾여 멈춰 있는 동안 (남은 초, 0 = 아님).</summary>
         public float PausedFor(ContactFaction f) => Math.Max(0f, _pausedUntil[(int)f] - Sim.ElapsedSeconds);
@@ -694,6 +701,7 @@ namespace SpaceStation.Simulation
             Changed?.Invoke();
             if (s.Alive)
                 return false;
+            _killScore += s.Class == RaidShipClass.Flagship ? _config.FlagshipKillScore : 1;
             ShipDestroyed?.Invoke(s);
             if (s.Class == RaidShipClass.Flagship)
             {
@@ -795,11 +803,12 @@ namespace SpaceStation.Simulation
             public float Shield;
             public float Strike;
             public int Launcher = -1;
+            public int KillScore;
         }
 
         public override string Capture(Func<ModuleInstance, int> indexOf)
         {
-            bool any = Active || Pending || Trump != TrumpCard.None;
+            bool any = Active || Pending || Trump != TrumpCard.None || _killScore > 0;
             for (int i = 0; i < FactionCount && !any; i++)
                 any = _fleetsHeld[i] > 0 || _pausedUntil[i] > 0f;
             if (!any)
@@ -813,6 +822,7 @@ namespace SpaceStation.Simulation
                 PendingVisitScale = _pendingVisitScale, PendingDefense = _pendingDefense,
                 Trump = (int)Trump, TrumpUsed = TrumpUsed, Shield = ShieldTimeLeft, Strike = StrikeTimeLeft,
                 Launcher = _launcher != null ? indexOf(_launcher) : -1,
+                KillScore = _killScore,
             });
         }
 
@@ -851,6 +861,7 @@ namespace SpaceStation.Simulation
             ShieldTimeLeft = Math.Max(0f, s.Shield);
             _launcher = s.Launcher >= 0 ? moduleAt(s.Launcher) : null;
             StrikeTimeLeft = _launcher != null ? Math.Max(0f, s.Strike) : 0f;
+            _killScore = Math.Max(0, s.KillScore);
             Changed?.Invoke();
         }
     }
