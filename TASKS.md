@@ -2195,3 +2195,9 @@ Claude Code에게는 "TASKS.md의 [현재 항목]을 진행해줘" 식으로 요
   - 결정 (사용자 2026-12-07, 넷 다 추천안): ① 편대 규모 = **가동 중인 조선소 수** (1동 = 편대함 2척 · 최대 3동 = 6척, 항로 개설과 같은 방식) ② **자동 + 집중 목표 지정** (기본 목표 = 지금 '노림' 규칙, 3D 목표 고리를 눌러 바꿈 · 기함 일제 사격에 편대함을 잃을 수 있고 조선소가 시간 들여 다시 만듦) ③ 갈래 조건 = **방어 줄기 Lv 8 + 함선 격추 누적 20** (새 저장 값: 정찰선 · 함대 · 호위함 1, 기함 5) ④ 갈래 효과 = **정거장 방어 방식이 갈림** — 요격형: 포탑 요격 +15%p · 요격한 포탄의 반격 피해 ×2 / 보호막형: 실드가 빗겨낸 포탄의 30%가 함선에 되튐 · 실드 반경 +1 / 반격형: 편대 피해 ×1.5 · 편대가 침입 드론을 막음 (근접 방어) / 셋 다 포수 의자 사격이 달라짐 (연사 · 관통 · 범위)
   - [x] ① 격추 누적 (2026-12-07): `RaidFleetSystem.KillScore` (정찰선 · 함대 · 호위함 1, 기함 `RaidFleetConfig.FlagshipKillScore` 5, 기함을 잡아도 안 줄어듦 · 저장), 시험 `KillScore_Accumulates_KeepsAfterFlagship_AndSaves` · EditMode 1132 통과 · main M-464
   - 순서: ① 격추 누적 (저장) → ② 갈래 (연구 화면 갈림길 카드 · 효과 · 포수 의자) → ③ 방어 편대 (시스템 · 자동 공격 · 집중 목표 · 손실 · 재건 · 습격 창 줄) → ④ 편대 3D 모습 → ⑤ 늦은 세이브 봇 측정 → ⑥ 항성 프리즘 엔드리스 2차
+  - ② 갈래 구현 계획 (2026-12-07, 공유 코드 = main에 같은 파일):
+    - 상태 = `RaidFleetSystem` (`Branch` · `CanChooseBranch` · `ChooseBranch`, 저장) — 조건 = 방어 연구 Lv ≥ `RaidFleetConfig._branchLevel` (8) + `KillScore` ≥ `_branchKills` (20) · 한 번만 (고르면 나머지 닫힘)
+    - 효과: 요격형 = `DefenseSystem.GetInterceptChance` + `_branchInterceptBonus` 0.15 (포탑이 덮을 때만, 상한 그대로) · `HandleResolved` 반격 피해 × `_branchCounterMultiplier` 2 / 보호막형 = 실드가 빗겨낸 습격 포탄 (tycoon `StationMeteors` 252 ~ 261 → 새 `RaidFleetSystem.HandleDeflected`) 의 `_branchReflectChance` 30%가 반격 피해 1 · 실드 반경 + `_branchShieldRadius` 1 (`DefenseSystem`의 `Effects.ShieldRadius` 세 곳) / 반격형 = 편대 피해 × 1.5 · 침입 드론 막음 (③에서)
+    - 포수 의자 (`InteriorGunnerSeat` 218 · 223, 1.5 / 0.6초): 요격형 = 간격 0.4초 · 보호막형 = 기함 부위 + 선체 함께 (관통) · 반격형 = 가까운 호위함에도 절반 (범위)
+    - 화면: 방어 줄기 Lv 8 노드 카드 (`ResearchNodeCard` — 요격 교범 `DefensePriorityUi` 방식) = 세 갈래 글 (고른 것 [굵게]) + [갈래 바꾸기] (미리 보기) · [이 갈래로 정하기] (되돌릴 수 없음) / 조건 전이면 "격추 N/20" 줄 · 고른 뒤 "갈래: 요격형"
+    - 시험: 조건 · 한 번만 · 저장 · 요격 +15%p · 반격 ×2 · 되튐 · 실드 반경
