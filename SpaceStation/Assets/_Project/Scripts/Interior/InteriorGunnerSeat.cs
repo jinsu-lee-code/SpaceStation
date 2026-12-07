@@ -204,7 +204,7 @@ namespace SpaceStation.Interior
             ShowTarget(aim);
             if (mouse.leftButton.wasPressedThisFrame && _cooldown <= 0f)
             {
-                _cooldown = cfg.GunnerCooldown;
+                _cooldown = _raid.GunnerCooldown(cfg.GunnerCooldown); // 외부 위협 2차 방어 갈래 요격형 = 연사
                 _shots++;
                 var to = aim.Valid ? aim.Point : _eye + Aim * Vector3.forward * 120f;
                 _fleet.GunnerShot(_eye + Aim * Vector3.forward * 0.4f, to, aim.Valid);
@@ -212,15 +212,19 @@ namespace SpaceStation.Interior
                 if (aim.Valid)
                 {
                     _hits++;
+                    float damage = cfg.GunnerDamage * _raid.GunnerDamageScale; // 방어 갈래 보호막형 = 관통
                     if (aim.IsPart)
                     {
                         bool wasAlive = _raid.PartAlive(aim.Part);
-                        _raid.DamagePart(aim.Part, cfg.GunnerDamage);
+                        _raid.DamagePart(aim.Part, damage);
                         if (wasAlive && !_raid.PartAlive(aim.Part))
                             PartDestroyed?.Invoke(aim.Part); // 12-13 도전 과제 (포수석 탄으로 꺾음)
                     }
                     else
-                        _raid.DamageShip(aim.Index, cfg.GunnerDamage);
+                    {
+                        _raid.DamageShip(aim.Index, damage);
+                        _raid.GunnerSplash(aim.Index, damage); // 방어 갈래 반격형 = 범위
+                    }
                 }
             }
         }

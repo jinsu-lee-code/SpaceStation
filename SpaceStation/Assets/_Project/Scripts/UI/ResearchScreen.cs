@@ -1293,6 +1293,12 @@ namespace SpaceStation.UI
                 return;
             }
             var model = _front.Model;
+            if (DefenseBranchUi.CanPick(_c.Sim, model, _pinned)) // 외부 위협 2차 ② 방어 갈래 (줄기 끝 카드 첫 단추 = 정하기)
+            {
+                DefenseBranchUi.Pick(_c.Sim);
+                RefreshResearch();
+                return;
+            }
             if (model.Data == null || _pinned == 0 || _pinned != model.NextLevel)
                 return;
             ResearchActions.Start(_c.Sim, model.Data, _usePoint); // 옛 창 "연구 시작"과 같음 (소리 포함)
@@ -1377,6 +1383,12 @@ namespace SpaceStation.UI
             if (repairOrder != null && DefensePriorityUi.CanCycle(_c.Sim, repairOrder)) // ⑩-7 요격 교범 (끝남) = 셋째 단추 [규칙 바꾸기]
             {
                 DefensePriorityUi.Cycle(_c.Sim);
+                RefreshResearch();
+                return;
+            }
+            if (repairOrder == null && DefenseBranchUi.CanPick(_c.Sim, _front.Model, _pinned)) // 외부 위협 2차 ② 방어 갈래 = 셋째 단추 [갈래 바꾸기]
+            {
+                DefenseBranchUi.Cycle();
                 RefreshResearch();
                 return;
             }

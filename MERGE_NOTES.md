@@ -4807,3 +4807,14 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
   - 시험 `RaidFleetTests.KillScore_Accumulates_KeepsAfterFlagship_AndSaves`
 - 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음
 - [ ] narrative에 합침
+
+## M-465. 외부 위협 2차 ② 방어 갈래 — 요격형 · 보호막형 · 반격형 (2026-12-07, `main` — tycoon ce01b6cf과 같은 파일)
+
+- CONNECT 12번 (사용자 결정 2026-12-07): 방어 줄기의 유일한 갈림길, 조건 = 방어 연구 Lv 8 + 함선 격추 누적 20 (M-464), 한 번 고르면 나머지는 닫힘 · 저장
+  - 새 `Simulation/DefenseBranch` (열거 · 이름 · 설명) · `UI/DefenseBranchUi` (방어 줄기 끝 노드 카드 — 조건 전 "격추 N/20" · 세 갈래 [굵게 = 미리 보기] · 첫 단추 [이 갈래로 정하기] · 셋째 단추 [갈래 바꾸기], 요격 교범 규칙 고르기와 같은 꼴)
+  - `RaidFleetSystem`: `Branch` · `DefenseLevel` · `CanChooseBranch` · `ChooseBranch` · 저장 (`State.Branch`) · `HandleResolved` (요격형 = 반격 피해 × 2, 보호막형 = 실드가 빗겨낸 습격 포탄 30% 되튐 — 주사위는 보호막형일 때만이라 다른 판 난수 그대로) · 포수 의자 `GunnerCooldown` (요격형 연사 0.4초) · `GunnerDamageScale` (보호막형 관통 ×1.5) · `GunnerSplash` (반격형 범위 50%) · `SquadronDamageMultiplier` (반격형 ×1.5, ③ 편대용)
+  - `DefenseSystem.InterceptBonus` (요격형 +15%p, 포탑이 덮는 곳만 · 상한 그대로) · `ShieldRadiusBonus` (보호막형 +1)
+  - `RaidFleetConfig` 방어 갈래 묶음 (값 전부) · `ResearchNodeCard` · `ResearchScreen` (카드 단추) · `InteriorGunnerSeat`
+  - 시험 `RaidFleetTests.Branch_NeedsDefenseLevelAndKills_ChosenOnce_AppliesAndSaves` (시험 도우미 `Sim`이 연구 분야를 받음)
+- 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음 (서사판에서 갈래를 코어 성격 축과 묶을지 = CONNECT 7번)
+- [ ] narrative에 합침

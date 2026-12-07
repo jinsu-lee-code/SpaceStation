@@ -208,6 +208,41 @@ namespace SpaceStation.Tests
             Assert.AreEqual(9, loaded.RaidFleet.KillScore, "저장");
         }
 
+        [Test]
+        public void Branch_NeedsDefenseLevelAndKills_ChosenOnce_AppliesAndSaves()
+        {
+            // 외부 위협 2차 ② (2026-12-07): 방어 줄기 Lv 8 + 격추 20 → 한 번만, 보호막형 = 실드 반경 +1
+            var defense = Create<ResearchCategoryData>();
+            var so = new SerializedObject(defense);
+            so.FindProperty("_category").enumValueIndex = (int)ResearchCategory.Defense;
+            so.FindProperty("_levels").arraySize = 8;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var sim = Sim(StationRule.Contact | StationRule.FleetRaid, defense);
+            var raid = sim.RaidFleet;
+            Assert.IsFalse(raid.CanChooseBranch, "레벨 · 격추 전");
+            sim.Research.SetLevel(defense, 8);
+            Assert.AreEqual(8, raid.DefenseLevel);
+            Assert.IsFalse(raid.CanChooseBranch, "격추 0");
+            for (int n = 0; n < 5; n++)
+            {
+                raid.Start(RaidStage.Fleet, ContactFaction.Outlaw, "무법 선단");
+                for (int i = 0; i < raid.Ships.Count; i++)
+                    raid.DamageShip(i, 100f);
+            }
+            Assert.AreEqual(20, raid.KillScore);
+            Assert.IsTrue(raid.CanChooseBranch);
+            Assert.IsTrue(raid.ChooseBranch(DefenseBranch.Shield));
+            Assert.IsFalse(raid.ChooseBranch(DefenseBranch.Intercept), "한 번만 (나머지는 닫힘)");
+            Assert.AreEqual(1, sim.Defense.ShieldRadiusBonus);
+            Assert.AreEqual(0f, sim.Defense.InterceptBonus, 1e-6f);
+            Assert.AreEqual(1.5f, raid.GunnerDamageScale, 1e-6f, "보호막형 포수 의자 = 관통");
+
+            var loaded = Sim(StationRule.Contact | StationRule.FleetRaid, defense);
+            loaded.RaidFleet.Restore(raid.Capture(_ => -1), _ => null);
+            Assert.AreEqual(DefenseBranch.Shield, loaded.RaidFleet.Branch, "저장");
+            Assert.AreEqual(1, loaded.Defense.ShieldRadiusBonus, "불러오면 효과도");
+        }
+
         // ---------------- X1b 비장의 카드 ----------------
 
         [Test]
@@ -306,7 +341,7 @@ namespace SpaceStation.Tests
 
         // ---------------- 도우미 ----------------
 
-        private StationSimulation Sim(StationRule open)
+        private StationSimulation Sim(StationRule open, params ResearchCategoryData[] research)
         {
             var sim = new StationSimulation(new StationSimulationSettings
             {
@@ -317,6 +352,7 @@ namespace SpaceStation.Tests
                 Random01 = () => 0.5f,
                 HazardRandom01 = () => 0.5f,
                 Contact = _contact,
+                ResearchCategories = research != null && research.Length > 0 ? new List<ResearchCategoryData>(research) : null,
             });
             sim.SetRules(new Rules { Open = open });
             return sim;

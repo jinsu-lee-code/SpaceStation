@@ -494,6 +494,8 @@ namespace SpaceStation.UI
                 sb.Append(ResearchQueueUi.CardLine(sim, entry, mode, now));
                 enterQueue = ResearchQueueUi.EnterText(mode, now);
             }
+            if (DefenseBranchUi.IsBranchNode(sim, model, level)) // 외부 위협 2차 ② 방어 갈래 (줄기 끝)
+                sb.Append(DefenseBranchUi.CardLines(sim));
             sb.Append($"\n<size=78%><color={HudText.Muted}>{KeyLine(node, pinned, cancelArmed, enterQueue)}</color></size>");
             return sb.ToString();
         }
@@ -521,6 +523,14 @@ namespace SpaceStation.UI
             }
             if (node.State != ResearchNodeState.Lit)
                 ResearchQueueUi.Apply(ref b, ResearchQueueUi.Mode(sim, ResearchQueueUi.LevelEntry(model, level), level == model.NextLevel && node.CanStartNow));
+            else if (DefenseBranchUi.CanPick(sim, model, level)) // 외부 위협 2차 ② 방어 갈래: 첫 단추 = 정하기 · 셋째 단추 = 미리 보기 바꾸기
+            {
+                b.Start = true;
+                b.StartEnabled = true;
+                b.StartText = DefenseBranchUi.PickText;
+                b.Queue = true;
+                b.QueueText = DefenseBranchUi.CycleText;
+            }
             return b;
         }
 

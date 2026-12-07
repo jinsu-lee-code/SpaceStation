@@ -42,6 +42,13 @@ namespace SpaceStation.Simulation
         /// <summary>Phase 6 연구 효과 (반경 +칸, 격추 배율·상한). StationSimulation이 공유 인스턴스로 바꿔 끼운다.</summary>
         public ResearchEffects Effects { get; set; }
 
+        /// <summary>외부 위협 2차 방어 갈래 요격형: 포탑이 덮는 곳의 요격 확률 더하기 (<see cref="RaidFleetSystem"/>가 정함, 0 = 없음).</summary>
+        public float InterceptBonus { get; set; }
+        /// <summary>외부 위협 2차 방어 갈래 보호막형: 실드 반경 더하기 (칸, 0 = 없음).</summary>
+        public int ShieldRadiusBonus { get; set; }
+
+        private int ShieldRange(ModuleData data) => Effects.ShieldRadius(data) + (data != null && data.IsShield ? ShieldRadiusBonus : 0);
+
         /// <summary>방어 모듈의 현재 가동률 (0~1).</summary>
         public float GetStrength(ModuleInstance defender) => Mathf.Clamp01(_strength(defender));
 
@@ -56,7 +63,7 @@ namespace SpaceStation.Simulation
             foreach (var d in grid.Modules)
             {
                 var data = d.Data;
-                if (data == null || !data.IsShield || !InRange(d.Cells, target.Cells, Effects.ShieldRadius(data)))
+                if (data == null || !data.IsShield || !InRange(d.Cells, target.Cells, ShieldRange(data)))
                     continue;
                 float chance = data.ShieldReduction * GetStrength(d);
                 if (chance > best)
@@ -70,7 +77,7 @@ namespace SpaceStation.Simulation
 
         /// <summary>이 실드의 범위 안인지 (튕김 대상 제외용).</summary>
         public bool IsInShieldRange(ModuleInstance shield, ModuleInstance module)
-            => shield?.Data != null && InRange(shield.Cells, module.Cells, Effects.ShieldRadius(shield.Data));
+            => shield?.Data != null && InRange(shield.Cells, module.Cells, ShieldRange(shield.Data));
 
         /// <summary>이 모듈로 오는 운석 1발의 격추 확률.</summary>
         public float GetInterceptChance(StationGrid grid, ModuleInstance target)
@@ -83,11 +90,13 @@ namespace SpaceStation.Simulation
                     continue;
                 sum += data.TurretInterceptChance * Effects.TurretInterceptMultiplier * GetStrength(d) * Adj(d, AdjacencyEffect.InterceptChance); // CONNECT A8 요격 ← 감지
             }
+            if (sum > 0f)
+                sum += InterceptBonus; // 방어 갈래 요격형 (포탑이 덮는 곳만, 상한 그대로)
             return Mathf.Min(sum, Effects.TurretMaxIntercept);
         }
 
         /// <summary>미리보기 반경 (연구 반영). 방어 모듈이 아니면 0.</summary>
-        public int RangeOf(ModuleData data) => Math.Max(Math.Max(Effects.DecoyRadius(data), Effects.ControlRadius(data)), Math.Max(Effects.ShieldRadius(data), Effects.TurretRadius(data)));
+        public int RangeOf(ModuleData data) => Math.Max(Math.Max(Effects.DecoyRadius(data), Effects.ControlRadius(data)), Math.Max(ShieldRange(data), Effects.TurretRadius(data)));
 
         /// <summary>
         /// 8-5 장갑 격벽 끌어오기: 운석 대상 목록에서, 가동 중인(활성·정상) 미끼 반경 안의 모듈을 노린 운석을 확률로 가장 가까운 미끼로 돌린다.
