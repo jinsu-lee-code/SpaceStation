@@ -2202,3 +2202,13 @@ Claude Code에게는 "TASKS.md의 [현재 항목]을 진행해줘" 식으로 요
     - 포수 의자 (`InteriorGunnerSeat` 218 · 223, 1.5 / 0.6초): 요격형 = 간격 0.4초 · 보호막형 = 기함 부위 + 선체 함께 (관통) · 반격형 = 가까운 호위함에도 절반 (범위)
     - 화면: 방어 줄기 Lv 8 노드 카드 (`ResearchNodeCard` — 요격 교범 `DefensePriorityUi` 방식) = 세 갈래 글 (고른 것 [굵게]) + [갈래 바꾸기] (미리 보기) · [이 갈래로 정하기] (되돌릴 수 없음) / 조건 전이면 "격추 N/20" 줄 · 고른 뒤 "갈래: 요격형"
     - 시험: 조건 · 한 번만 · 저장 · 요격 +15%p · 반격 ×2 · 되튐 · 실드 반경
+  - ③ 방어 편대 구현 계획 (2026-12-07, 공유 코드 = `RaidFleetSystem` 안, 값 = `RaidFleetConfig` 편대 묶음):
+    - 열림: 연계 연구 "방어 편대" (`LR_DefenseSquadron` — 지금 준비 중 `_comingSoon` · 효과 없음 → 준비 중 풀고 효과 하나 (편대 열림 표시 — `ResearchStat` 새 값 또는 연계 완료 조회) + 조선소 가동 (`LinkedResearchSetup.cs` 292 ~ 307에서 만듦)
+    - 규모: 가동 중인 조선소 (`MD_Evo_Shipyard`, 연결 · 파손 아님 · 멈춤 아님) 수 × 2척, 조선소 최대 3동 = 6척
+    - 습격 중: 편대함마다 `_squadronInterval` 초마다 피해 `_squadronDamage` × `SquadronDamageMultiplier` (반격형 1.5) → 집중 목표 (`SetSquadronFocus` — 플레이어가 고른 함선, 없으면 '노림' 규칙 `DefensePriority.CounterTargetFor` → 첫 함선 · 기함)
+    - 손실 · 재건: 기함 일제 사격 (30초마다)마다 `_squadronLossChance`로 한 척 잃음 · 모자라면 `_squadronRebuildSeconds` (160)마다 한 척 다시 (습격 밖에서도)
+    - 반격형: 편대가 한 척이라도 있으면 침입 드론을 막음 (함대 단계 드론 `:589-593` · 기함 50% 아래 드론) + 알림
+    - 저장: 편대함 수 · 재건 남은 시간 · 집중 목표
+    - 화면: 습격 창 (`RaidFleetPanel`) 줄 "방어 편대 4/6 · 집중 ○○ · 다시 만드는 중 1:20" + 3D 목표 고리 클릭 (`RaidFleetView.RingTargetsFor` · `Aim`)으로 집중 목표 바꾸기 (안 되면 습격 창 [집중 목표 바꾸기] 단추)
+    - 시험: 규모 = 조선소 수 · 피해 · 집중 목표 · 손실 · 재건 · 반격형 드론 막음 · 저장
+    - ④ 편대 3D (`RaidFleetView`에 아군 함선 — 조선소에서 나와 정거장 앞에 진형) · ⑤ 늦은 세이브 (대륙급 시작 `slot3`) 봇 측정 + 화면 확인 (갈래 카드 · 편대 줄) · ⑥ 항성 프리즘 엔드리스 2차
