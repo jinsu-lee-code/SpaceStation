@@ -176,6 +176,68 @@ namespace SpaceStation.Simulation
         /// </summary>
         public int KillScore => _killScore;
 
+        // ---------------- 방어 갈래 (외부 위협 2차 ②, CONNECT 12번, 사용자 결정 2026-12-07) ----------------
+
+        /// <summary>고른 방어 갈래 (None = 아직). 한 번 고르면 나머지는 닫힘 · 저장.</summary>
+        public DefenseBranch Branch { get; private set; }
+
+        /// <summary>방어 연구 레벨 (갈래 조건).</summary>
+        public int DefenseLevel
+        {
+            get
+            {
+                var research = Sim.Research;
+                return research != null ? research.GetLevel(research.Find(ResearchCategory.Defense)) : 0;
+            }
+        }
+
+        /// <summary>갈래를 고를 수 있음 = 아직 안 고름 + 방어 연구 Lv ≥ 8 + 격추 누적 ≥ 20.</summary>
+        public bool CanChooseBranch => Branch == DefenseBranch.None && DefenseLevel >= _config.BranchLevel && _killScore >= _config.BranchKills;
+
+        public bool ChooseBranch(DefenseBranch branch)
+        {
+            if (branch == DefenseBranch.None || !CanChooseBranch)
+                return false;
+            Branch = branch;
+            ApplyBranch();
+            Sim.Report($"방어 갈래: {DefenseBranches.Name(branch)} · 나머지 갈래는 닫혔습니다", true);
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>정거장 방어에 갈래 효과를 건다 (요격형 = 요격 확률 · 보호막형 = 실드 반경).</summary>
+        private void ApplyBranch()
+        {
+            if (Sim.Defense == null)
+                return;
+            Sim.Defense.InterceptBonus = Branch == DefenseBranch.Intercept ? _config.BranchInterceptBonus : 0f;
+            Sim.Defense.ShieldRadiusBonus = Branch == DefenseBranch.Shield ? _config.BranchShieldRadius : 0;
+        }
+
+        /// <summary>반격형: 방어 편대 피해 배율 (③).</summary>
+        public float SquadronDamageMultiplier => Branch == DefenseBranch.Counter ? _config.BranchSquadronMultiplier : 1f;
+
+        /// <summary>포수 의자 사격 간격 (요격형 = 연사).</summary>
+        public float GunnerCooldown(float baseCooldown) => Branch == DefenseBranch.Intercept ? Math.Min(baseCooldown, _config.BranchGunnerCooldown) : baseCooldown;
+
+        /// <summary>포수 의자 피해 배율 (보호막형 = 관통).</summary>
+        public float GunnerDamageScale => Branch == DefenseBranch.Shield ? _config.BranchGunnerPierce : 1f;
+
+        /// <summary>반격형 포수 의자 (범위): 맞힌 함선 말고 살아 있는 다른 함선 하나에 피해의 일부.</summary>
+        public void GunnerSplash(int hitIndex, float damage)
+        {
+            if (Branch != DefenseBranch.Counter || _config.BranchGunnerSplash <= 0f)
+                return;
+            for (int i = 0; i < _ships.Count; i++)
+            {
+                if (i != hitIndex && _ships[i].Alive && _ships[i].Class != RaidShipClass.Flagship)
+                {
+                    DamageShip(i, damage * _config.BranchGunnerSplash);
+                    return;
+                }
+            }
+        }
+
         /// <summary>그 세력 습격이 기함을 꺾여 멈춰 있는 동안 (남은 초, 0 = 아님).</summary>
         public float PausedFor(ContactFaction f) => Math.Max(0f, _pausedUntil[(int)f] - Sim.ElapsedSeconds);
 
@@ -659,7 +721,14 @@ namespace SpaceStation.Simulation
         /// </summary>
         private void HandleResolved(MeteorFlight flight)
         {
-            if (!Active || !_bombarding || !Sim.MeteorShower.IsRaid || flight.InterceptedAt == null || _config.CounterDamage <= 0f)
+            if (!Active || !_bombarding || !Sim.MeteorShower.IsRaid || _config.CounterDamage <= 0f)
+                return;
+            float amount;
+            if (flight.InterceptedAt != null)
+                amount = _config.CounterDamage * (Branch == DefenseBranch.Intercept ? _config.BranchCounterMultiplier : 1f); // 방어 갈래 요격형 = 반격 ×2
+            else if (Branch == DefenseBranch.Shield && flight.DeflectedBy != null && _random01() < _config.BranchReflectChance)
+                amount = _config.CounterDamage; // 방어 갈래 보호막형 = 실드가 빗겨낸 포탄이 되튐 (주사위는 보호막형일 때만)
+            else
                 return;
             var rule = DefensePriority.ActiveRule(Sim);
             if (rule != null)
@@ -668,17 +737,17 @@ namespace SpaceStation.Simulation
                 if (!target.Valid)
                     return;
                 if (target.RandomPart)
-                    DamageFlagship(_config.CounterDamage); // 거주 쪽 먼저 = 기함은 기본 (파츠 무작위 · 같은 난수)
+                    DamageFlagship(amount); // 거주 쪽 먼저 = 기함은 기본 (파츠 무작위 · 같은 난수)
                 else if (target.HasPart)
-                    DamagePart(target.Part, _config.CounterDamage); // 함교 = 선체 (방패 발생기가 살아 있으면 줄어듦)
+                    DamagePart(target.Part, amount); // 함교 = 선체 (방패 발생기가 살아 있으면 줄어듦)
                 else
-                    DamageShip(target.Ship, _config.CounterDamage);
+                    DamageShip(target.Ship, amount);
                 return;
             }
             if (Stage == RaidStage.Flagship)
-                DamageFlagship(_config.CounterDamage);
+                DamageFlagship(amount);
             else
-                DamageShip(FirstAlive(), _config.CounterDamage);
+                DamageShip(FirstAlive(), amount);
         }
 
         private int FirstAlive()
@@ -804,11 +873,12 @@ namespace SpaceStation.Simulation
             public float Strike;
             public int Launcher = -1;
             public int KillScore;
+            public int Branch;
         }
 
         public override string Capture(Func<ModuleInstance, int> indexOf)
         {
-            bool any = Active || Pending || Trump != TrumpCard.None || _killScore > 0;
+            bool any = Active || Pending || Trump != TrumpCard.None || _killScore > 0 || Branch != DefenseBranch.None;
             for (int i = 0; i < FactionCount && !any; i++)
                 any = _fleetsHeld[i] > 0 || _pausedUntil[i] > 0f;
             if (!any)
@@ -823,6 +893,7 @@ namespace SpaceStation.Simulation
                 Trump = (int)Trump, TrumpUsed = TrumpUsed, Shield = ShieldTimeLeft, Strike = StrikeTimeLeft,
                 Launcher = _launcher != null ? indexOf(_launcher) : -1,
                 KillScore = _killScore,
+                Branch = (int)Branch,
             });
         }
 
@@ -862,6 +933,8 @@ namespace SpaceStation.Simulation
             _launcher = s.Launcher >= 0 ? moduleAt(s.Launcher) : null;
             StrikeTimeLeft = _launcher != null ? Math.Max(0f, s.Strike) : 0f;
             _killScore = Math.Max(0, s.KillScore);
+            Branch = (DefenseBranch)Mathf.Clamp(s.Branch, 0, 3);
+            ApplyBranch();
             Changed?.Invoke();
         }
     }

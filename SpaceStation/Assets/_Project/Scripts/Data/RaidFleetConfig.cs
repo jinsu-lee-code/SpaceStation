@@ -35,6 +35,27 @@ namespace SpaceStation.Data
         [Header("격추 누적 (외부 위협 2차, 2026-12-07)")]
         [Tooltip("함선 격추 누적에 더하는 값: 정찰선 · 함대 · 호위함 = 1, 기함 = 이 값 (방어 갈래 조건)")]
         [SerializeField, Min(1)] private int _flagshipKillScore = 5;
+        [Header("방어 갈래 (외부 위협 2차 ②, 사용자 결정 2026-12-07)")]
+        [Tooltip("갈래를 고를 수 있는 방어 연구 레벨 (방어 줄기 끝)")]
+        [SerializeField, Min(0)] private int _branchLevel = 8;
+        [Tooltip("갈래를 고를 수 있는 함선 격추 누적")]
+        [SerializeField, Min(0)] private int _branchKills = 20;
+        [Tooltip("요격형: 포탑 요격 확률 더하기 (포탑이 덮는 곳만, 상한 그대로)")]
+        [SerializeField, Range(0f, 1f)] private float _branchInterceptBonus = 0.15f;
+        [Tooltip("요격형: 요격한 포탄의 반격 피해 배율")]
+        [SerializeField, Min(1f)] private float _branchCounterMultiplier = 2f;
+        [Tooltip("보호막형: 실드가 빗겨낸 습격 포탄이 함선에 되튈 확률 (반격 피해 1)")]
+        [SerializeField, Range(0f, 1f)] private float _branchReflectChance = 0.3f;
+        [Tooltip("보호막형: 실드 반경 더하기 (칸)")]
+        [SerializeField, Min(0)] private int _branchShieldRadius = 1;
+        [Tooltip("반격형: 방어 편대 피해 배율")]
+        [SerializeField, Min(1f)] private float _branchSquadronMultiplier = 1.5f;
+        [Tooltip("요격형 포수 의자: 사격 간격 (초, 연사)")]
+        [SerializeField, Min(0.05f)] private float _branchGunnerCooldown = 0.4f;
+        [Tooltip("보호막형 포수 의자: 피해 배율 (관통)")]
+        [SerializeField, Min(1f)] private float _branchGunnerPierce = 1.5f;
+        [Tooltip("반격형 포수 의자: 다른 함선 하나에 주는 몫 (범위)")]
+        [SerializeField, Range(0f, 1f)] private float _branchGunnerSplash = 0.5f;
         [Tooltip("포격 예보 (초)")]
         [SerializeField, Min(1f)] private float _warning = 30f;
 
@@ -124,6 +145,16 @@ namespace SpaceStation.Data
         public int FleetsToFlagship => _fleetsToFlagship;
         public float FlagshipPause => _flagshipPause;
         public int FlagshipKillScore => Mathf.Max(1, _flagshipKillScore);
+        public int BranchLevel => _branchLevel;
+        public int BranchKills => _branchKills;
+        public float BranchInterceptBonus => _branchInterceptBonus;
+        public float BranchCounterMultiplier => _branchCounterMultiplier;
+        public float BranchReflectChance => _branchReflectChance;
+        public int BranchShieldRadius => _branchShieldRadius;
+        public float BranchSquadronMultiplier => _branchSquadronMultiplier;
+        public float BranchGunnerCooldown => _branchGunnerCooldown;
+        public float BranchGunnerPierce => _branchGunnerPierce;
+        public float BranchGunnerSplash => _branchGunnerSplash;
         public float Warning => _warning;
         public int ScoutShips => _scoutShips;
         public float ScoutHp => _scoutHp;
