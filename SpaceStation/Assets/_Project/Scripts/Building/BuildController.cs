@@ -48,6 +48,12 @@ namespace SpaceStation.Building
         [SerializeField] private LayerMask _moduleMask = ~0;
         [SerializeField] private float _maxRayDistance = 500f;
 
+        [Header("빈 곳 자석 (4b ⑦, 2026-12-07)")]
+        [Tooltip("빈 곳을 가리키면 커서에서 이 거리(화면 픽셀) 안의 가장 가까운 붙일 자리에 미리보기 (0 = 끔)")]
+        [SerializeField, Min(0f)] private float _snapMaxPixels = 280f;
+        [SerializeField, Range(0.02f, 0.3f)] private float _snapDotSize = 0.07f;
+        [SerializeField, Range(0f, 1f)] private float _snapDotAlpha = 0.55f;
+
         private ModuleData _selected;
         private ModuleInstance _moving; // 12-3b 이동 모드 (null = 건설) · 묶음이면 대표 모듈
         private readonly List<Collider> _movingColliders = new List<Collider>();
@@ -266,6 +272,7 @@ namespace SpaceStation.Building
                 UpdateTarget(mouse.position.ReadValue());
             UpdateGhost();
             UpdateLanes();
+            UpdateSnapLine();
 
             if (_hasTarget && mouse.leftButton.wasPressedThisFrame)
             {
@@ -405,6 +412,8 @@ namespace SpaceStation.Building
             _hasTarget = false;
             RebuildGhost();
             UpdateLanes(); // 해제하면 접근로 표시도 숨김
+            _snapped = false;
+            UpdateSnapLine(); // 자석 점도
             SelectionChanged?.Invoke(_selected);
         }
 
@@ -435,14 +444,21 @@ namespace SpaceStation.Building
         private void UpdateTarget(Vector2 screenPosition)
         {
             _hasTarget = false;
+            _snapped = false;
             var ray = _camera.ScreenPointToRay(screenPosition);
             // 배치는 칸 상자(Visual)로 면을 판정한다 — 모델 모양 Pick 콜라이더(12-0)는 제외
             if (!Physics.Raycast(ray, out var hit, _maxRayDistance, ModulePick.PlacementMask(_moduleMask), QueryTriggerInteraction.Ignore))
+            {
+                TrySnap(screenPosition); // 4b ⑦: 빈 곳 = 가장 가까운 붙일 자리
                 return;
+            }
 
             var hitCell = GridConfig.GetHitCell(hit.point, hit.normal);
             if (!_station.Grid.IsOccupied(hitCell))
-                return; // 모듈이 아닌 콜라이더
+            {
+                TrySnap(screenPosition); // 모듈이 아닌 콜라이더 (광맥 바위 등)
+                return;
+            }
 
             _targetCell = GridConfig.GetAdjacentCell(hit.point, hit.normal);
             var outward = _targetCell - hitCell;
@@ -495,16 +511,177 @@ namespace SpaceStation.Building
         /// </summary>
         private void AutoOrientDock(Vector3Int outward)
         {
+            _rotation = DockRotationFor(outward, _rotation);
+        }
+
+        private int DockRotationFor(Vector3Int outward, int fallback)
+        {
             if (outward.y != 0)
-                return;
+                return fallback;
             for (int r = 0; r < 4; r++)
             {
                 if (PlacementRules.DockFrontWorld(_selected, r) == outward)
+                    return r;
+            }
+            return fallback;
+        }
+
+        // ---------------- 4b ⑦ 빈 곳 자석 (2026-12-07, 사용자 고른 A) ----------------
+        // 검증 판 6 · 7: 모듈을 고른 뒤 빈 곳을 가리키면 미리보기가 안 떠 "안 지어진다"고 헤맴 (모듈 면을 가리켜야만 떴음)
+        // → 빈 곳이면 커서에서 가장 가까운 (화면 거리) 붙일 자리에 미리보기 + 커서 → 자리 옅은 점. 모듈 면을 가리키면 지금과 같음.
+
+        private struct SnapCandidate
+        {
+            public Vector3Int Cell;
+            public int Rotation;
+            public Vector3 Center;
+        }
+
+        private readonly List<SnapCandidate> _snapCandidates = new List<SnapCandidate>();
+        private readonly HashSet<(Vector3Int, int)> _snapSeen = new HashSet<(Vector3Int, int)>();
+        private int _snapKeyVersion = -1;
+        private ModuleData _snapKeyData;
+        private int _snapKeyRotation;
+        private ModuleInstance _snapKeyMoving;
+        private bool _snapped;
+        private Vector2 _snapCursor;
+        private readonly List<GameObject> _snapDots = new List<GameObject>();
+        private readonly List<Renderer> _snapDotRenderers = new List<Renderer>();
+        private int _snapDotUsed;
+
+        /// <summary>공간 규칙은 통과한 자리 (비용 · 해금 · 개수 · 튜토리얼로 막힌 것은 빨간 미리보기로 이유를 보여 줌).</summary>
+        private static bool SnapAllowed(PlacementResult r) =>
+            r == PlacementResult.Valid || r == PlacementResult.InsufficientResources || r == PlacementResult.ModuleLocked
+            || r == PlacementResult.LimitReached || r == PlacementResult.TutorialLocked;
+
+        private void TrySnap(Vector2 screenPosition)
+        {
+            if (_movingGroup != null || _selected == null || _snapMaxPixels <= 0f)
+                return;
+            RefreshSnapCandidates();
+            float best = _snapMaxPixels * _snapMaxPixels;
+            int bestIndex = -1;
+            for (int i = 0; i < _snapCandidates.Count; i++)
+            {
+                var sp = _camera.WorldToScreenPoint(_snapCandidates[i].Center);
+                if (sp.z <= 0f)
+                    continue;
+                float d = ((Vector2)sp - screenPosition).sqrMagnitude;
+                if (d < best)
                 {
-                    _rotation = r;
-                    return;
+                    best = d;
+                    bestIndex = i;
                 }
             }
+            if (bestIndex < 0)
+                return;
+            var c = _snapCandidates[bestIndex];
+            _targetCell = c.Cell;
+            _rotation = c.Rotation;
+            _targetResult = _moving != null
+                ? _station.Simulation.EvaluateMove(_moving, _targetCell, _rotation)
+                : _station.EvaluatePlacement(_selected, _targetCell, _rotation);
+            _targetValid = _targetResult == PlacementResult.Valid;
+            _hasTarget = true;
+            _snapped = true;
+            _snapCursor = screenPosition;
+        }
+
+        /// <summary>붙일 수 있는 자리 목록 — 격자 · 고른 모듈 · 회전 (도킹은 면마다 자동) · 옮기는 모듈이 바뀔 때만 다시 셈.</summary>
+        private void RefreshSnapCandidates()
+        {
+            var grid = _station.Grid;
+            int keyRotation = _selected.TerminalOnly ? -1 : _rotation;
+            if (grid.Version == _snapKeyVersion && _selected == _snapKeyData && keyRotation == _snapKeyRotation && _moving == _snapKeyMoving)
+                return;
+            _snapKeyVersion = grid.Version;
+            _snapKeyData = _selected;
+            _snapKeyRotation = keyRotation;
+            _snapKeyMoving = _moving;
+            _snapCandidates.Clear();
+            _snapSeen.Clear();
+            foreach (var m in grid.Modules)
+            {
+                if (m == _moving)
+                    continue;
+                foreach (var cell in m.Cells)
+                {
+                    foreach (var outward in GridDirections.Faces)
+                    {
+                        var adjacent = cell + outward;
+                        if (grid.IsOccupied(adjacent))
+                            continue;
+                        int rotation = _rotation;
+                        if (_selected.TerminalOnly)
+                        {
+                            if (outward.y != 0)
+                                continue; // 도킹은 옆면에만
+                            rotation = DockRotationFor(outward, _rotation);
+                        }
+                        var target = PlacementRules.AnchorOnFace(_selected, adjacent, outward, rotation);
+                        if (!_snapSeen.Add((target, rotation)))
+                            continue;
+                        var result = _moving != null
+                            ? _station.Simulation.EvaluateMove(_moving, target, rotation)
+                            : _station.EvaluatePlacement(_selected, target, rotation);
+                        if (SnapAllowed(result))
+                            _snapCandidates.Add(new SnapCandidate { Cell = target, Rotation = rotation, Center = GridConfig.CellToWorld(target) });
+                    }
+                }
+            }
+        }
+
+        /// <summary>자석으로 붙었을 때 커서 → 미리보기 사이 옅은 점 (고스트 재질 · 색, 양 끝은 비움).</summary>
+        private void UpdateSnapLine()
+        {
+            _snapDotUsed = 0;
+            if (_snapped && _hasTarget && _selected != null)
+            {
+                var ray = _camera.ScreenPointToRay(_snapCursor);
+                Vector3 end = GridConfig.CellToWorld(_targetCell);
+                float depth = Vector3.Dot(end - ray.origin, ray.direction);
+                if (depth > 0f)
+                {
+                    Vector3 start = ray.origin + ray.direction * depth;
+                    float length = Vector3.Distance(start, end);
+                    int count = Mathf.Clamp(Mathf.RoundToInt(length / (GridConfig.CellSize * 0.3f)), 2, 16);
+                    var color = _ghostColor;
+                    color.a *= _snapDotAlpha;
+                    for (int i = 1; i < count; i++)
+                        AddSnapDot(Vector3.Lerp(start, end, i / (float)count), color);
+                }
+            }
+            for (int i = _snapDotUsed; i < _snapDots.Count; i++)
+            {
+                if (_snapDots[i].activeSelf)
+                    _snapDots[i].SetActive(false);
+            }
+        }
+
+        private void AddSnapDot(Vector3 position, Color color)
+        {
+            if (_snapDotUsed >= _snapDots.Count)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = "SnapDot";
+                Destroy(go.GetComponent<Collider>());
+                go.transform.SetParent(transform, false);
+                go.transform.localScale = Vector3.one * (_snapDotSize * GridConfig.CellSize);
+                var r = go.GetComponent<Renderer>();
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                if (_ghostMaterial != null)
+                    r.sharedMaterial = _ghostMaterial;
+                _snapDots.Add(go);
+                _snapDotRenderers.Add(r);
+            }
+            var dot = _snapDots[_snapDotUsed];
+            dot.transform.position = position;
+            if (!dot.activeSelf)
+                dot.SetActive(true);
+            _propertyBlock.SetColor(BaseColorId, color);
+            _snapDotRenderers[_snapDotUsed].SetPropertyBlock(_propertyBlock);
+            _snapDotUsed++;
         }
 
         /// <summary>8-0: 배치 중 도킹 접근로 표시. 이미 지은 도킹 = 호박색, 고스트 도킹 = 고스트 색.</summary>
