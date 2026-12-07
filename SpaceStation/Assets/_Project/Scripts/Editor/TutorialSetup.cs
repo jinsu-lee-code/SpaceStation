@@ -111,7 +111,8 @@ namespace SpaceStation.Editor
                     "안에서는 이동 키와 마우스로 움직이고, <b>Esc</b>로 밖에 나옵니다.",
                     TutorialGoal.EnterInterior, TutorialHighlight.Enter),
                 new TutorialStep("휴대 패드",
-                    "패드에는 정거장 지도가 있습니다. 주민 부탁이나 사고가 생긴 방이 지도에 표시되고, 다른 방으로 바로 이동하거나 모듈을 관리할 수 있습니다.\n" +
+                    // 2026-12-07 4b ① (검증 판 4 · 6): "바로 이동"만 적혀 지도를 눌러도 안 가는 줄 알았음 — 이동은 확대한 지도에서 방을 고른 뒤 버튼
+                    "패드에는 정거장 지도가 있습니다. 주민 부탁이나 사고가 생긴 방이 지도에 표시됩니다. <b>Tab</b>으로 지도를 확대하면 방을 골라 <b>[이 방으로 이동]</b>하거나 모듈을 관리할 수 있습니다.\n" +
                     "패드를 들어 보세요.",
                     TutorialGoal.InteriorPad),
                 new TutorialStep("주민 부탁",

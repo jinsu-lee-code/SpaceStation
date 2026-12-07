@@ -21,7 +21,8 @@ namespace SpaceStation.UI
             switch (result)
             {
                 case PlacementResult.Occupied: return "이미 사용 중인 공간";
-                case PlacementResult.DockNeedsBackContact: return "채굴 도킹은 뒷면(연결 칼라)으로 정거장에 붙여야 함";
+                // 2026-12-07 4b ⑧ (판 7 다시): 윗면에 붙이려다 이 글만 보고 어느 면이 뒷면인지 몰랐음 — 도킹은 옆면에만 (입구는 자동으로 바깥)
+                case PlacementResult.DockNeedsBackContact: return "채굴 도킹은 모듈 옆면에만 붙일 수 있음 (뒷면 연결 칼라가 정거장 쪽 · 위아래 면 X)";
                 case PlacementResult.DockLaneBlocked: return "채굴 도킹 앞쪽 접근로가 막혀 있음 (입구 앞 2칸은 비어 있어야 함)";
                 case PlacementResult.BlockedByDockLane: return "채굴 도킹 접근로 (채굴선이 드나드는 길이라 지을 수 없음)";
                 case PlacementResult.KeepClearBlocked: return "안쪽에 비워 둘 칸이 막혀 있음 (고리 안 빈 칸에 다른 모듈이 있음)";
