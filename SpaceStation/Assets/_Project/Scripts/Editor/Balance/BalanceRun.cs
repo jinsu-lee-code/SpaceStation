@@ -202,6 +202,38 @@ namespace SpaceStation.Editor.Balance
             };
             raid.ShipDestroyed += _ => Result.RaidShipsDestroyed++;
             raid.PartDestroyed += _ => Result.RaidPartsDestroyed++;
+            // 외부 위협 2차 ⑤: 편대 공격 (피해 = 척 수 × 피해 × 반격형 배율 — 시스템과 같은 식) · 잃음
+            raid.SquadronFired += _ =>
+            {
+                Result.SquadronVolleys++;
+                Result.SquadronDamage += raid.SquadronShips * raid.Config.SquadronDamage * raid.SquadronDamageMultiplier;
+            };
+            raid.SquadronShipLost += () => Result.SquadronLost++;
+        }
+
+        /// <summary>
+        /// 외부 위협 2차 ⑤ (2026-12-08): 갈래를 고를 수 있게 되면 바로 고름 — 시드마다 돌려 가며 (1 = 요격형 · 2 = 보호막형 · 3 = 반격형 · 4 = 요격형 …) 세 갈래를 고루 잼.
+        /// 편대 연구 끝난 때 · 편대 가장 많을 때도 여기서 기록.
+        /// </summary>
+        private void StepRaidTwo()
+        {
+            var raid = _sim.RaidFleet;
+            if (raid == null)
+                return;
+            if (raid.CanChooseBranch)
+            {
+                var pick = DefenseBranches.At((Result.Seed - 1 + DefenseBranches.Count) % DefenseBranches.Count);
+                if (raid.ChooseBranch(pick))
+                {
+                    Result.Branch = pick;
+                    Result.BranchAt = Elapsed;
+                }
+            }
+            var research = raid.Config != null ? raid.Config.SquadronResearch : null;
+            if (float.IsNaN(Result.SquadronResearchAt) && research != null && _sim.ResearchExpansion != null && _sim.ResearchExpansion.IsDone(research))
+                Result.SquadronResearchAt = Elapsed;
+            if (raid.SquadronShips > Result.SquadronMax)
+                Result.SquadronMax = raid.SquadronShips;
         }
 
         /// <summary>
@@ -271,6 +303,7 @@ namespace SpaceStation.Editor.Balance
                 _choices.Choose(pick);
             }
             _bot.Decide();
+            StepRaidTwo(); // 외부 위협 2차 ⑤ 갈래 · 편대 기록
             _bot.GunnerStep(s.TickInterval); // X1 ⑥ 포수석 (끄면 아무것도 안 함)
             int destroyed0 = sim.Session.ModulesDestroyed;
             bool raidBefore = sim.RaidFleet != null && sim.RaidFleet.Active;
@@ -470,6 +503,11 @@ namespace SpaceStation.Editor.Balance
             var bot = _bot;
             result.EndSeconds = Elapsed;
             FinishHold();
+            if (sim.RaidFleet != null) // 외부 위협 2차 ⑤
+            {
+                result.KillScore = sim.RaidFleet.KillScore;
+                result.SquadronEnd = sim.RaidFleet.SquadronShips;
+            }
             if (sim.Contact != null) // X1 ⑥
             {
                 result.ContactVisits = sim.Contact.Visits - _visits0;

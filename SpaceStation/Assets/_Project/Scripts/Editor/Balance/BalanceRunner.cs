@@ -141,6 +141,10 @@ namespace SpaceStation.Editor.Balance
         public int RadiatorsBuilt;
         /// <summary>X1 ⑥ 봇 포수석 (2026-12-05): 맞힌 탄 수 · 기함이 내려간 가장 낮은 체력 몫 (기함이 안 오면 NaN) · 기함이 보낸 침입 수.</summary>
         public int GunnerHits, FlagshipBoardings;
+        /// <summary>외부 위협 2차 ⑤: 끝 격추 점수 · 고른 갈래 · 고른 때 (초, 못 고름 = NaN) · 편대 연구 끝난 때 · 편대 가장 많을 때 · 끝 · 잃은 척 · 편대 공격 횟수 · 편대 피해 합.</summary>
+        public int KillScore, SquadronMax, SquadronEnd, SquadronLost, SquadronVolleys;
+        public DefenseBranch Branch;
+        public float BranchAt = float.NaN, SquadronResearchAt = float.NaN, SquadronDamage;
         public float FlagshipMinHp = float.NaN;
         public float[] Reputation = new float[3];
         public float MetalSpentOnUpkeep;
@@ -423,6 +427,8 @@ namespace SpaceStation.Editor.Balance
                 sb.AppendLine($"상징 모듈: {symbols}/{results.Count}판 완성 · 평균 {Avg(results, r => float.IsNaN(r.SymbolAt) ? 0f : r.SymbolAt) * results.Count / symbols / 60f:0.0}분 · 끝 엔드리스 단계 {Avg(results, r => r.EndlessLevel):0.0}");
             if (Avg(results, r => r.ContactVisits) > 0f || Avg(results, r => Sum(r.RaidsByStage)) > 0f)
                 sb.AppendLine(RaidLine(results));
+            if (Avg(results, r => r.KillScore) > 0f || Avg(results, r => r.SquadronMax) > 0f)
+                sb.AppendLine(RaidTwoLine(results));
             if (Avg(results, r => r.WarmModules) > 0f)
                 sb.AppendLine($"열 · 배전 (끝): 따뜻함 모듈 {Avg(results, r => r.WarmModules):0.0} 중 온기 {Avg(results, r => r.WarmInBand):0.0} · 과열 {Avg(results, r => r.Overheated):0.0} · 배전 범위 밖 대전력 {Avg(results, r => r.Overloaded):0.0}");
             sb.AppendLine($"최저 재고 평균  산소 {Avg(results, r => r.MinStock[0]):0}  물 {Avg(results, r => r.MinStock[1]):0}  식량 {Avg(results, r => r.MinStock[2]):0}  금속 {Avg(results, r => r.MinStock[3]):0}");
@@ -479,6 +485,44 @@ namespace SpaceStation.Editor.Balance
                 + $" / 부순 배 {Avg(results, r => r.RaidShipsDestroyed):0.0} · 기함 파츠 {Avg(results, r => r.RaidPartsDestroyed):0.0} · 습격 시간 {Avg(results, r => r.RaidSeconds) / 60f:0.0}분"
                 + $" / 습격 중 파손 {Avg(results, r => r.RaidDamaged):0.0} · 파괴 {Avg(results, r => r.RaidDestroyed):0.0} · 침입 {Avg(results, r => r.Boardings):0.0}번 (함대 · 기함 {Avg(results, r => r.RaidBoardings):0.0}) · 드론 {Avg(results, r => r.BoardingDrones):0.0}기 · 특별 침입 {Avg(results, r => r.ContactBoardings):0.0} (막음 {Avg(results, r => r.ContactBoardingsStopped):0.0})"
                 + $" / 첫 습격 {first} / 끝 평판 상인 {Avg(results, r => r.Reputation[0]):0} · 학술 {Avg(results, r => r.Reputation[1]):0} · 무법 {Avg(results, r => r.Reputation[2]):0}";
+        }
+
+        /// <summary>
+        /// 외부 위협 2차 ⑤ 한 줄 (판 평균): 끝 격추 점수 · 갈래를 고른 판 (평균 때 · 갈래별 판 수) · 편대 연구 끝난 판 (평균 때) · 편대 가장 많을 때 · 끝 · 잃음 · 공격 횟수 · 피해 합.
+        /// 그 아래 판마다 (시드 · 갈래 · 고른 때 · 격추 점수 · 편대) 한 줄씩.
+        /// </summary>
+        private static string RaidTwoLine(List<BalanceRunResult> results)
+        {
+            int chose = 0, researched = 0;
+            float choseSum = 0f, researchSum = 0f;
+            var byBranch = new int[DefenseBranches.Count + 1];
+            foreach (var r in results)
+            {
+                if (!float.IsNaN(r.BranchAt))
+                {
+                    chose++;
+                    choseSum += r.BranchAt;
+                    byBranch[(int)r.Branch]++;
+                }
+                if (!float.IsNaN(r.SquadronResearchAt))
+                {
+                    researched++;
+                    researchSum += r.SquadronResearchAt;
+                }
+            }
+            var sb = new StringBuilder($"외부 위협 2차 (판 평균): 끝 격추 점수 {Avg(results, r => r.KillScore):0.0}");
+            sb.Append(chose > 0 ? $" · 갈래 고름 {chose}/{results.Count}판 (평균 {choseSum / chose / 60f:0.0}분 · " : $" · 갈래 고름 0/{results.Count}판");
+            if (chose > 0)
+            {
+                for (int i = 0; i < DefenseBranches.Count; i++)
+                    sb.Append(i > 0 ? " · " : "").Append(DefenseBranches.Name(DefenseBranches.At(i))).Append(' ').Append(byBranch[(int)DefenseBranches.At(i)]);
+                sb.Append(')');
+            }
+            sb.Append(researched > 0 ? $" / 편대 연구 {researched}/{results.Count}판 (평균 {researchSum / researched / 60f:0.0}분)" : $" / 편대 연구 0/{results.Count}판");
+            sb.Append($" · 편대 최대 {Avg(results, r => r.SquadronMax):0.0}척 · 끝 {Avg(results, r => r.SquadronEnd):0.0}척 · 잃음 {Avg(results, r => r.SquadronLost):0.0}척 · 공격 {Avg(results, r => r.SquadronVolleys):0}번 · 피해 합 {Avg(results, r => r.SquadronDamage):0}");
+            foreach (var r in results)
+                sb.Append($"\n  시드 {r.Seed}: 갈래 {(float.IsNaN(r.BranchAt) ? "없음" : $"{DefenseBranches.Name(r.Branch)} {r.BranchAt / 60f:0.0}분")} · 격추 점수 {r.KillScore} · 편대 연구 {(float.IsNaN(r.SquadronResearchAt) ? "없음" : $"{r.SquadronResearchAt / 60f:0.0}분")} · 최대 {r.SquadronMax}척 · 잃음 {r.SquadronLost} · 피해 {r.SquadronDamage:0}");
+            return sb.ToString();
         }
 
         private static string ResearchPointsLine(List<BalanceRunResult> results)

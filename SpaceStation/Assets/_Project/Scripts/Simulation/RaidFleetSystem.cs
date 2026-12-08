@@ -268,6 +268,13 @@ namespace SpaceStation.Simulation
             Changed?.Invoke();
         }
 
+        /// <summary>개발 메뉴 · 확인용: 격추 점수를 정함 (갈래 카드 화면 확인 — 저장 값 그대로 씀).</summary>
+        public void DevSetKillScore(int score)
+        {
+            _killScore = Math.Max(0, score);
+            Changed?.Invoke();
+        }
+
         /// <summary>개발 메뉴 · 확인용: 기함 일제 사격에 편대함 한 척을 잃은 것처럼 (주사위 없이 — 같은 길).</summary>
         public void DevLoseSquadronShip()
         {

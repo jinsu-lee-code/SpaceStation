@@ -116,13 +116,20 @@ namespace SpaceStation.Editor.Balance
         /// </summary>
         public static bool UseBracketLinked = false;
 
+        /// <summary>
+        /// 외부 위협 2차 ⑤ (2026-12-08): 방어 편대 연계 연구 (구간 표 비용)는 <see cref="UseBracketLinked"/>와 상관없이 삼 — 습격이 오는 판에서 사람이 고를 연구.
+        /// 함대 설정에 편대 연구가 없으면 (main · 서사판) 아무 차이 없음.
+        /// </summary>
+        public static bool UseSquadron = true;
+
         private void TryLinkedResearch(ResearchExpansionSystem ex)
         {
+            var squadron = UseSquadron && _sim.RaidFleet != null && _sim.RaidFleet.Config != null ? _sim.RaidFleet.Config.SquadronResearch : null;
             foreach (var l in ex.Linked)
             {
                 if (l == null || ex.CanStart(l) != ExpansionStartResult.Ok)
                     continue;
-                if (!UseBracketLinked && (l.IsExperience || l.Bracket > 0))
+                if (!UseBracketLinked && (l.IsExperience || l.Bracket > 0) && l != squadron)
                     continue;
                 if (PowerSurplus() < ex.PowerDemandOf(l) || !SafeToSpend(ex.StartCost(l)))
                     continue;
