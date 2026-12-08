@@ -260,10 +260,21 @@ namespace SpaceStation.Building
 
         // ---------------- 우주선 ----------------
 
-        private GameObject SpawnShip(float scale)
+        private GameObject SpawnShip(float scale) => CreateShip(transform, scale);
+
+        /// <summary>정거장 배 모형 길이 (모형 단위 · 배율 1) — 외부 위협 2차 ④ 방어 편대가 크기를 맞출 때.</summary>
+        public float ShipModelLength => _shipMesh != null ? Mathf.Max(0.01f, _shipMesh.bounds.size.z) : 0f;
+
+        /// <summary>
+        /// 정거장 배 하나 (보급선 · 화물선과 같은 모형 + 엔진 꼬리, 코 = +Z). 외부 위협 2차 ④ 방어 편대도 이것을 씀 (조선소가 만든 아군 배 — 새 모형 없음).
+        /// 모형이 없으면 null.
+        /// </summary>
+        public GameObject CreateShip(Transform parent, float scale)
         {
+            if (_shipMesh == null)
+                return null;
             var go = new GameObject("Ship");
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(parent, false);
             go.transform.localScale = Vector3.one * scale;
             go.AddComponent<MeshFilter>().sharedMesh = _shipMesh;
             var r = go.AddComponent<MeshRenderer>();

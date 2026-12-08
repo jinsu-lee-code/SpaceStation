@@ -4829,3 +4829,15 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - tycoon만: `LR_DefenseSquadron` 준비 중 뗌 · 설명 · tycoon `RaidFleetConfig.asset` 연결 (`LinkedResearchSetup` · `LinkedResearchTycoonTests`)
 - 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음 — 서사판에서 편대를 열려면 서사판 설정 에셋에 연계 연구를 연결
 - [ ] narrative에 합침
+
+## M-467. 외부 위협 2차 ④ 편대 3D · 함선을 눌러 집중 목표 (2026-12-08, `main` — tycoon f888ede6과 같은 파일)
+
+- CONNECT 12번 (사용자 결정 2026-12-07 "자동 + 집중 목표 지정"): 편대가 바깥 화면에 보이고, 함선을 눌러 집중 목표를 고름
+  - `RaidFleetSystem`: 알림 `SquadronFired` (집중 목표 번호 · -1 = 노림 규칙, 피해 직전) · `SquadronShipLost` (기함 일제 사격 잃음 — `LoseSquadronShip` 한 길) · 개발용 `DevFillSquadron` · `DevLoseSquadronShip` (판정 · 난수 순서 그대로)
+  - `RaidFleetView` (`[DefaultExecutionOrder(-10)]`): 편대함 = 정거장 배 모형 (`AmbientSpace.CreateShip`) · 가동 조선소 (편대 연계 연구의 필요 · 계통 모듈)에서 나와 정거장과 함대 사이 V자 진형 · 공격마다 쌍발 궤적 (차가운 흰빛) · 잃으면 기함 주포 궤적 → 폭발 → 흩어짐 · 규모가 줄거나 습격이 끝나면 조선소로 돌아감 / 편대 규모 > 0이면 함선을 눌러 `SetSquadronFocus` (`InputGate.ConsumeClick` — 모듈 선택으로 안 넘어감) · 집중 표 = 네모 모서리 넷 (조준 테의 둥근 호와 모양으로 구분) · 마우스가 올라간 함선 = 같은 표 옅게 / 편대 연구가 비면 (main · 서사판 지금 설정) 규모 0 → 아무것도 안 보이고 클릭도 그대로
+  - `AmbientSpace.CreateShip` · `ShipModelLength` (배 만들기를 공개 — 기존 보급선 · 화물선 · 지나가는 배는 그대로)
+  - `RaidFleetPanel`: 집중 줄 글 "함선을 눌러 집중 목표" · "(다시 누르면 풀림)"
+  - 개발 메뉴 `Dev - Squadron: Ready Now (Research + Fill)` · `Dev - Squadron: Lose One (Flagship Salvo)` · 방어 기록에 편대 줄
+  - 시험 `RaidFleetTests.Squadron_SizeFromShipyards_RebuildsAndAttacks`에 알림 두 줄 (노림 규칙 = -1 · 집중 목표 번호)
+- 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음
+- [ ] narrative에 합침

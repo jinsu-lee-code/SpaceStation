@@ -170,10 +170,10 @@ namespace SpaceStation.UI
             {
                 var s = _raid.Ships[focus];
                 string name = s.Class == RaidShipClass.Flagship ? "기함" : s.Class == RaidShipClass.Scout ? "정찰선" : "호위함";
-                sb.Append($" · 집중 <b>{name} {focus + 1}</b>");
+                sb.Append($" · 집중 <b>{name} {focus + 1}</b> <color={HudText.Muted}>(다시 누르면 풀림)</color>");
             }
             else
-                sb.Append($" · <color={HudText.Muted}>집중 = 노림 규칙 (3D 목표 고리를 눌러 바꿈)</color>");
+                sb.Append($" · <color={HudText.Muted}>집중 = 노림 규칙 · 함선을 눌러 집중 목표</color>");
             if (_raid.SquadronRebuildLeft > 0f)
                 sb.Append($" · 다시 만드는 중 {SpaceStation.Core.TimeText.Clock(_raid.SquadronRebuildLeft)}");
             if (_raid.Branch == DefenseBranch.Counter && _raid.SquadronShips > 0)

@@ -116,6 +116,10 @@ namespace SpaceStation.Simulation
         public event Action<RaidStage, RaidOutcome> Ended;
         /// <summary>세부 전투: 기함 파츠 하나가 꺾임.</summary>
         public event Action<RaidPart> PartDestroyed;
+        /// <summary>방어 편대가 한 번 공격함 (④ 바깥 표시 — 집중 목표 함선 번호, -1 = '노림' 규칙). 피해를 주기 직전 (대상이 아직 살아 있음).</summary>
+        public event Action<int> SquadronFired;
+        /// <summary>기함 일제 사격에 편대함 한 척을 잃음 (④ 바깥 표시 — 조선소 가동이 줄어 편대가 줄어든 것과 구분).</summary>
+        public event Action SquadronShipLost;
 
         public RaidFleetSystem(RaidFleetConfig config, Func<float> random01 = null)
         {
@@ -256,6 +260,28 @@ namespace SpaceStation.Simulation
             return true;
         }
 
+        /// <summary>개발 메뉴 · 확인용: 편대를 규모만큼 바로 채움 (재건 시간 없이).</summary>
+        public void DevFillSquadron()
+        {
+            _squadron = SquadronCapacity;
+            _squadronRebuild = -1f;
+            Changed?.Invoke();
+        }
+
+        /// <summary>개발 메뉴 · 확인용: 기함 일제 사격에 편대함 한 척을 잃은 것처럼 (주사위 없이 — 같은 길).</summary>
+        public void DevLoseSquadronShip()
+        {
+            if (_squadron > 0)
+                LoseSquadronShip();
+        }
+
+        private void LoseSquadronShip()
+        {
+            _squadron--;
+            SquadronShipLost?.Invoke();
+            Sim.Report("기함 일제 사격에 방어 편대함 한 척을 잃었습니다 · 조선소가 다시 만듭니다", false);
+        }
+
         private void TickSquadron(float dt)
         {
             int cap = SquadronCapacity;
@@ -285,6 +311,7 @@ namespace SpaceStation.Simulation
             if (damage <= 0f)
                 return;
             int focus = SquadronFocus;
+            SquadronFired?.Invoke(focus);
             if (focus < 0)
                 HitByRule(damage);
             else if (_ships[focus].Class == RaidShipClass.Flagship)
@@ -697,10 +724,7 @@ namespace SpaceStation.Simulation
         private void Bombard(int waves, int hits, string label)
         {
             if (Stage == RaidStage.Flagship && _squadron > 0 && _random01() < _config.SquadronLossChance) // ③ 기함 일제 사격 = 편대함을 잃을 수 있음 (편대가 있을 때만 주사위)
-            {
-                _squadron--;
-                Sim.Report("기함 일제 사격에 방어 편대함 한 척을 잃었습니다 · 조선소가 다시 만듭니다", false);
-            }
+                LoseSquadronShip();
             var shower = Sim.MeteorShower;
             int h = Math.Max(1, (int)Math.Ceiling(hits * _hitScale));
             // 같은 함대는 같은 쪽에서 — 첫 포격이 방향을 정하고, 다음부터는 그 방향
