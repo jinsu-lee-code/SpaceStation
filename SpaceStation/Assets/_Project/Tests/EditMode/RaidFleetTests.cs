@@ -274,13 +274,22 @@ namespace SpaceStation.Tests
             for (int i = 0; i < 330; i++)
                 sim.Tick(1f);
             Assert.AreEqual(2, raid.SquadronShips, "160초마다 한 척");
+            int fired = 0, firedAt = -9;
+            raid.SquadronFired += t => { fired++; firedAt = t; };
             raid.Start(RaidStage.Fleet, ContactFaction.Outlaw, "무법 선단");
             float before = raid.Ships[0].Hp;
             sim.Tick(1f);
             sim.Tick(1f);
             Assert.Less(raid.Ships[0].Hp, before, "편대가 첫 함선을 공격 (노림 규칙 전 = 첫 함선)");
+            Assert.Greater(fired, 0, "④ 공격 알림 (바깥 표시)");
+            Assert.AreEqual(-1, firedAt, "집중 목표 없음 = -1 (노림 규칙)");
             Assert.IsTrue(raid.SetSquadronFocus(2));
             Assert.AreEqual(2, raid.SquadronFocus, "집중 목표");
+            float focusBefore = raid.Ships[2].Hp;
+            for (int i = 0; i < 3; i++)
+                sim.Tick(1f);
+            Assert.AreEqual(2, firedAt, "④ 알림에 집중 목표 번호");
+            Assert.Less(raid.Ships[2].Hp, focusBefore, "집중 목표를 공격");
             string state = raid.Capture(_ => -1);
             Assert.IsTrue(state.Contains("\"Squadron\":2"), "저장");
             _fleet.EditorSetSquadronResearch(null);

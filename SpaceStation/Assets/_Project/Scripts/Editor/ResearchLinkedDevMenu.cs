@@ -465,6 +465,43 @@ namespace SpaceStation.Editor
         private const string DevFlagshipNow = "SpaceStation/Research/Dev - Raid: Flagship Now";
         private const string DevMeteorNow = "SpaceStation/Research/Dev - Defense: Meteor Now";
         private const string DevDefenseLog = "SpaceStation/Research/Dev - Defense Target: Log";
+        private const string DevSquadron = "SpaceStation/Research/Dev - Squadron: Ready Now (Research + Fill)";
+        private const string DevSquadronLose = "SpaceStation/Research/Dev - Squadron: Lose One (Flagship Salvo)";
+
+        /// <summary>외부 위협 2차 ④ 확인용: 기함 일제 사격에 편대함 한 척을 잃은 것처럼 (25% 주사위 없이 — 바깥 표시 = 기함 주포 궤적 → 폭발 → 흩어짐, 조선소가 다시 만듦).</summary>
+        [MenuItem(DevSquadronLose)]
+        private static void SquadronLose()
+        {
+            var raid = PlaySim()?.RaidFleet;
+            if (raid == null)
+                return;
+            raid.DevLoseSquadronShip();
+            var view = UnityEngine.Object.FindFirstObjectByType<SpaceStation.Building.RaidFleetView>();
+            UnityEngine.Debug.Log($"[Defense] 개발: 편대함 하나 잃음 → {raid.SquadronShips} / {raid.SquadronCapacity}척 · 다시 만드는 중 {raid.SquadronRebuildLeft:0}초 · 화면 {(view != null ? view.SquadronDebug : "없음")}");
+        }
+
+        /// <summary>
+        /// 외부 위협 2차 ④ 확인용: 연계 연구 "방어 편대"를 마친 것으로 (저장 복원과 같은 길 — 더하기만) · 편대를 규모만큼 바로 채움.
+        /// 규모 = 가동 조선소 (최대 3동) × 2 — 조선소가 없으면 0 (로그에 까닭). 습격 중이면 조선소에서 편대함이 나옴.
+        /// </summary>
+        [MenuItem(DevSquadron)]
+        private static void SquadronReady()
+        {
+            var sim = PlaySim();
+            var raid = sim != null ? sim.RaidFleet : null;
+            var research = raid != null && raid.Config != null ? raid.Config.SquadronResearch : null;
+            if (research == null || sim.ResearchExpansion == null)
+            {
+                UnityEngine.Debug.Log("[Defense] 개발: 이 판에 방어 편대 연구가 없음 (함대 설정의 편대 연구 칸이 비어 있음)");
+                return;
+            }
+            if (!sim.ResearchExpansion.IsDone(research))
+                sim.ResearchExpansion.Restore("{\"LinkedDone\":[\"" + research.name + "\"]}", _ => null);
+            raid.DevFillSquadron();
+            var view = UnityEngine.Object.FindFirstObjectByType<SpaceStation.Building.RaidFleetView>();
+            UnityEngine.Debug.Log($"[Defense] 개발: 방어 편대 {raid.SquadronShips} / {raid.SquadronCapacity}척 (연구 {(sim.ResearchExpansion.IsActive(research) ? "켜짐" : "꺼짐 — 조선소 가동 필요")})"
+                + $" · 화면 {(view != null ? view.SquadronDebug : "바깥 함대 그림 없음")}");
+        }
 
         /// <summary>
         /// ⑩-7 확인용: 효과가 방어 목표 규칙 (<see cref="SpaceStation.Data.ResearchStat.DefensePriorityRules"/>)인 해 봄형 연계 연구 (요격 교범 = 궤도 방어망 별똥별 막기 1회)의
@@ -563,6 +600,8 @@ namespace SpaceStation.Editor
                 for (int i = 0; i < rings.Count; i++)
                     sb.Append(i > 0 ? ", " : "").Append($"함선 {rings[i].Ship}{(rings[i].OnPart ? " " + SpaceStation.Simulation.RaidFleetSystem.PartName(rings[i].Part) : " 전체")}{(rings[i].Faint ? " (옅음)" : "")}");
                 sb.Append(" · 화면 ").Append(view != null ? view.RingDebug : "바깥 함대 그림 없음");
+                if (sim.RaidFleet.SquadronCapacity > 0)
+                    sb.Append($"\n  방어 편대 {sim.RaidFleet.SquadronShips} / {sim.RaidFleet.SquadronCapacity} · 집중 {sim.RaidFleet.SquadronFocus} · 화면 {(view != null ? view.SquadronDebug : "없음")}");
             }
             int turrets = 0;
             foreach (var m in sim.Grid.Modules)
@@ -588,6 +627,8 @@ namespace SpaceStation.Editor
         [MenuItem(DevFlagshipNow, true)]
         [MenuItem(DevMeteorNow, true)]
         [MenuItem(DevDefenseLog, true)]
+        [MenuItem(DevSquadron, true)]
+        [MenuItem(DevSquadronLose, true)]
         private static bool ValidateDefense() => PlaySim() != null;
 
         // ---------------- ⑩-8 정거장 행사 (2026-11-30) ----------------

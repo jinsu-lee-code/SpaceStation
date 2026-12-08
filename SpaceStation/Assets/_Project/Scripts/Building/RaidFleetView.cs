@@ -4,6 +4,7 @@ using SpaceStation.Core;
 using SpaceStation.Data;
 using SpaceStation.Simulation;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
 namespace SpaceStation.Building
@@ -17,8 +18,13 @@ namespace SpaceStation.Building
     /// - 포탑 노림 조준 테 (연구 화면 ⑩-7 후속, 사용자 결정 2026-11-30): 노림 글이 보이는 판 (무료 등급 · 요격 교범)에서 습격 중 포탑 반격이 지금 노리는 함선 · 기함 파츠에
     ///   화면을 향하는 고리 (틈 넷이 천천히 돎 + 밝기 숨쉬기 — 색만으로 구분하지 않음), 대상이 바뀌면 미끄러져 옮겨 감 · 습격이 끝나면 사라짐 (<see cref="RingTargetsFor"/>).
     ///   기본 기함 "파츠 무작위" = 살아 있는 파츠마다 옅은 작은 테 (꺾이면 그 테가 사라짐) · 반격할 포탑 (가동률 &gt; 0)이 없으면 숨김 (사용자 결정 2026-11-30).
-    /// 판정은 바꾸지 않음 (<see cref="RaidFleetSystem"/>을 읽기만). 시간은 게임 시간 (조준 테만 화면 시간 — 배속 · 멈춤과 상관없이 같은 빠르기).
+    /// - 방어 편대 (외부 위협 2차 ④, 사용자 결정 2026-12-07): 습격 중 편대함 (정거장 배 모형 재사용 — <see cref="AmbientSpace.CreateShip"/>)이 가동 조선소에서 나와
+    ///   정거장과 함대 사이에 V자 진형 · 공격마다 쌍발 궤적 (차가운 흰빛 — 함대 포격 주황과 모양 · 방향으로도 구분), 기함 일제 사격에 잃으면 맞고 폭발해 흩어짐,
+    ///   조선소 가동이 줄면 · 습격이 끝나면 조선소로 돌아감. 함선을 누르면 집중 목표 (<see cref="RaidFleetSystem.SetSquadronFocus"/> — 다시 누르면 '노림' 규칙),
+    ///   집중 목표 = 네모 모서리 표 (조준 테의 둥근 호와 모양으로 구분 · 처음 크게 나타나 조여 듦), 마우스가 올라간 함선 = 같은 표를 옅게 (누를 수 있음을 미리 보임).
+    /// 판정은 바꾸지 않음 (<see cref="RaidFleetSystem"/>을 읽기만 — 집중 목표 클릭만 씀). 시간은 게임 시간 (조준 테 · 집중 표는 화면 시간 — 배속 · 멈춤과 상관없이 같은 빠르기).
     /// </summary>
+    [DefaultExecutionOrder(-10)] // 집중 목표 클릭이 모듈 선택 클릭보다 먼저 (InputGate.ConsumeClick)
     public sealed class RaidFleetView : MonoBehaviour
     {
         [System.Serializable]
@@ -47,6 +53,12 @@ namespace SpaceStation.Building
         [SerializeField, ColorUsage(false, true)] private Color _ringColor = new Color(1.7f, 1.95f, 2.3f, 1f);
         [SerializeField, Min(0f)] private float _ringSpinDegrees = 24f;
         [SerializeField, Min(0.2f)] private float _ringBreathSeconds = 1.6f;
+        [Header("방어 편대 (외부 위협 2차 ④ — 모형 = 정거장 배 AmbientSpace, 효과 재질 = 위 재질 재사용)")]
+        [SerializeField, Min(2f)] private float _wingRatio = 11f;
+        [SerializeField, Min(0.5f)] private float _wingMinLength = 2.2f;
+        [SerializeField, Min(0.5f)] private float _wingLaunchSeconds = 3.5f;
+        [SerializeField, ColorUsage(false, true)] private Color _wingShotColor = new Color(1.5f, 1.85f, 2.4f, 1f);
+        [SerializeField, ColorUsage(false, true)] private Color _focusColor = new Color(2.3f, 2.1f, 1.5f, 1f);
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
@@ -68,6 +80,8 @@ namespace SpaceStation.Building
             public readonly List<GameObject> Fx = new List<GameObject>();
             public readonly HashSet<RaidPartKind> Downed = new HashSet<RaidPartKind>();
             public GameObject Shield;
+            /// <summary>모델 메시 (나타날 때 한 번 모음 — 집중 목표 고르기 · 표 크기, 떨어져 나간 파츠는 뺌).</summary>
+            public readonly List<Renderer> Meshes = new List<Renderer>();
         }
 
         private RaidFleetSystem _raid;
@@ -156,6 +170,11 @@ namespace SpaceStation.Building
             _viewCam = _camera != null ? _camera.GetComponent<Camera>() : null;
             _raid.PartDestroyed += HandlePart;
             _raid.Ended += HandleEnded;
+            _raid.SquadronFired += HandleSquadronFired;
+            _raid.SquadronShipLost += HandleWingLost;
+            _ambient = FindFirstObjectByType<AmbientSpace>();
+            _build = FindFirstObjectByType<BuildController>();
+            _synthesis = FindFirstObjectByType<SynthesisController>();
             _meteorFx = FindFirstObjectByType<MeteorFx>();
             if (_meteorFx != null)
                 _meteorFx.Launched += HandleLaunched;
@@ -169,6 +188,8 @@ namespace SpaceStation.Building
             {
                 _raid.PartDestroyed -= HandlePart;
                 _raid.Ended -= HandleEnded;
+                _raid.SquadronFired -= HandleSquadronFired;
+                _raid.SquadronShipLost -= HandleWingLost;
             }
             if (_meteorFx != null)
                 _meteorFx.Launched -= HandleLaunched;
@@ -177,6 +198,8 @@ namespace SpaceStation.Building
             foreach (var r in _rings)
                 if (r.Mesh != null)
                     Destroy(r.Mesh);
+            if (_markMesh != null)
+                Destroy(_markMesh);
         }
 
         private void Update()
@@ -187,7 +210,11 @@ namespace SpaceStation.Building
                 Spawn(); // 습격마다 한 번 (모델이 없는 함선은 건너뜀 — 매 프레임 다시 만들지 않게)
             FitCamera(_raid.Active);
             if (!_raid.Active)
+            {
+                UpdateWings(Time.deltaTime); // 끝난 뒤 조선소로 돌아가는 편대함
+                _hover = null;
                 return;
+            }
             if (_raid.Direction != Vector3Int.zero && ((Vector3)_raid.Direction).normalized != _dir)
                 Layout(); // 첫 포격이 방향을 정함
             float dt = Time.deltaTime;
@@ -204,10 +231,16 @@ namespace SpaceStation.Building
                 s.Root.transform.rotation = Quaternion.LookRotation(-_dir, _v) * Quaternion.Euler(Mathf.Sin(s.Phase * 0.3f + s.Index) * 2f, 0f, Mathf.Sin(s.Phase * 0.21f) * 3f);
                 TrackDamage(s);
             }
+            UpdateWings(dt);
+            HandleFocusInput();
         }
 
         /// <summary>조준 테는 함선이 움직인 뒤 (같은 프레임) 따라감 — 화면 시간 (배속 · 멈춤과 상관없이 같은 빠르기로 돌고 숨쉼).</summary>
-        private void LateUpdate() => UpdateRing(Time.unscaledDeltaTime);
+        private void LateUpdate()
+        {
+            UpdateRing(Time.unscaledDeltaTime);
+            UpdateMarks(Time.unscaledDeltaTime);
+        }
 
         /// <summary>습격 중에는 카메라가 함대까지 물러날 수 있게 (끝나면 원래 최대 거리).</summary>
         private void FitCamera(bool raid)
@@ -228,6 +261,7 @@ namespace SpaceStation.Building
         private void Spawn()
         {
             Clear(false);
+            _hover = null;
             _spawned = true;
             _shownStage = _raid.Stage;
             MeasureStation();
@@ -247,6 +281,9 @@ namespace SpaceStation.Building
                 model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * model.transform.localRotation;
                 model.transform.position += root.transform.position - RenderCenter(model);
                 var vis = new ShipVis { Ship = ship, Index = i, Root = root, Model = model.transform, LastHp = ship.Hp, Stage = ship.DamageStage, Phase = i * 1.7f };
+                foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+                    if (r is MeshRenderer || r is SkinnedMeshRenderer)
+                        vis.Meshes.Add(r);
                 foreach (Transform t in model.GetComponentsInChildren<Transform>(true))
                     if (t.name.StartsWith("Part_"))
                     {
@@ -265,6 +302,7 @@ namespace SpaceStation.Building
                 _ships.Add(vis);
             }
             _arrive = 0f;
+            _wingLength = Mathf.Max(_wingMinLength * GridConfig.CellSize, _flagshipLength / _wingRatio);
             Layout();
         }
 
@@ -1001,6 +1039,15 @@ namespace SpaceStation.Building
                     PoseRing(r, cam);
                 r.Renderer.forceRenderingOff = !show;
             }
+            foreach (var m in _marks)
+            {
+                if (m.Renderer == null)
+                    continue;
+                bool show = mine && m.Fade > 0f;
+                if (show)
+                    PoseMark(m, cam);
+                m.Renderer.forceRenderingOff = !show;
+            }
         }
 
         private void HandleEndCamera(ScriptableRenderContext context, Camera cam)
@@ -1008,6 +1055,586 @@ namespace SpaceStation.Building
             foreach (var r in _rings)
                 if (r.Renderer != null)
                     r.Renderer.forceRenderingOff = true;
+            foreach (var m in _marks)
+                if (m.Renderer != null)
+                    m.Renderer.forceRenderingOff = true;
+        }
+
+        // ---------------- 방어 편대 (외부 위협 2차 ④, 사용자 결정 2026-12-07) ----------------
+
+        /// <summary>편대함 하나 (조선소에서 나옴 → 진형 → 조선소로 돌아감).</summary>
+        private sealed class WingVis
+        {
+            public GameObject Root;
+            /// <summary>나온 조선소 가운데 (돌아갈 곳).</summary>
+            public Vector3 Yard;
+            /// <summary>0 → 1 출격 (곡선).</summary>
+            public float Launch;
+            public bool Returning;
+            /// <summary>0 → 1 귀환.</summary>
+            public float Back;
+            public Vector3 BackFrom;
+            public int Slot;
+            public float Phase;
+            /// <summary>다 나왔을 때 모형 배율.</summary>
+            public float Scale;
+        }
+
+        private readonly List<WingVis> _wings = new List<WingVis>();
+        private readonly List<ModuleInstance> _yards = new List<ModuleInstance>();
+        private AmbientSpace _ambient;
+        private BuildController _build;
+        private SynthesisController _synthesis;
+        private float _wingLength = 3f;
+        private int _wingsLaunched;
+        private int _wingWant;
+        private bool _canFocus;
+        private float _squadronNextCheck;
+        private ShipVis _hover;
+
+        /// <summary>진형에 있거나 나오는 편대함 수 (돌아가는 배 · 잃은 배 제외).</summary>
+        public int WingCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var w in _wings)
+                    if (!w.Returning && w.Root != null)
+                        n++;
+                return n;
+            }
+        }
+
+        /// <summary>편대 표시 (개발 메뉴 · 확인용): 편대함 수 · 출격 · 귀환 · 집중 표 · 마우스 미리 보기.</summary>
+        public string SquadronDebug
+        {
+            get
+            {
+                int launching = 0, back = 0;
+                foreach (var w in _wings)
+                {
+                    if (w.Root == null)
+                        continue;
+                    if (w.Returning)
+                        back++;
+                    else if (w.Launch < 1f)
+                        launching++;
+                }
+                string focus = _focusMark != null && _focusMark.Fade > 0f && _focusMark.On != null ? $"{_focusMark.On.Root?.name} (나타남 {_focusMark.Fade:0.00})" : "없음";
+                string hover = _hoverMark != null && _hoverMark.Fade > 0f && _hoverMark.On != null ? _hoverMark.On.Root?.name : "없음";
+                return $"편대함 {WingCount} (나오는 중 {launching} · 돌아가는 중 {back}) · 길이 {_wingLength:0.0} · 집중 표 {focus} · 미리 보기 {hover}";
+            }
+        }
+
+        /// <summary>편대함 수를 시뮬레이션에 맞춤 (모자라면 조선소에서 나옴 · 남으면 조선소로 돌아감) · 움직임 (게임 시간).</summary>
+        private void UpdateWings(float dt)
+        {
+            if (Time.unscaledTime >= _squadronNextCheck) // 편대 규모 = 모듈 전체를 훑음 → 0.25초마다
+            {
+                _squadronNextCheck = Time.unscaledTime + 0.25f;
+                _wingWant = _raid.Active ? _raid.SquadronShips : 0;
+                _canFocus = _raid.Active && _raid.SquadronCapacity > 0;
+            }
+            int want = _raid.Active ? _wingWant : 0;
+            int live = WingCount;
+            while (live < want && LaunchWing())
+                live++;
+            for (int i = _wings.Count - 1; i >= 0 && live > want; i--)
+                if (!_wings[i].Returning && _wings[i].Root != null)
+                {
+                    ReturnWing(_wings[i]);
+                    live--;
+                }
+            int slot = 0;
+            foreach (var w in _wings)
+                if (!w.Returning)
+                    w.Slot = slot++;
+            var aim = AimShip();
+            Vector3? aimAt = aim != null && ModelBounds(aim, out var b) ? b.center : (Vector3?)null;
+            for (int i = _wings.Count - 1; i >= 0; i--)
+            {
+                var w = _wings[i];
+                if (w.Root != null && StepWing(w, live, aimAt, dt))
+                    continue;
+                if (w.Root != null)
+                    Destroy(w.Root);
+                _wings.RemoveAt(i);
+            }
+        }
+
+        /// <summary>정거장 배 모형 하나가 조선소에서 나옴 (모형이 없으면 false — 표시 없이 판정만).</summary>
+        private bool LaunchWing()
+        {
+            if (_ambient == null || _ambient.ShipModelLength <= 0f)
+                return false;
+            float scale = _wingLength / _ambient.ShipModelLength / Mathf.Max(1e-4f, transform.lossyScale.x);
+            var go = _ambient.CreateShip(transform, scale);
+            if (go == null)
+                return false;
+            go.name = $"Squadron_{_wingsLaunched}";
+            var yard = YardPoint(_wingsLaunched);
+            _wingsLaunched++;
+            go.transform.SetPositionAndRotation(yard, Quaternion.LookRotation(_v, -_dir));
+            go.transform.localScale = Vector3.one * scale * 0.3f;
+            foreach (var t in go.GetComponentsInChildren<TrailRenderer>())
+                t.Clear(); // 만든 자리 (원점) → 조선소로 옮긴 줄이 꼬리로 남지 않게
+            _wings.Add(new WingVis { Root = go, Yard = yard, Scale = scale, Phase = _wingsLaunched * 1.3f });
+            return true;
+        }
+
+        private static void ReturnWing(WingVis w)
+        {
+            w.Returning = true;
+            w.Back = 0f;
+            w.BackFrom = w.Root.transform.position;
+        }
+
+        /// <summary>편대함이 나올 조선소 (연계 연구 "방어 편대"의 필요 · 계통 모듈 중 연결된 것, 차례로 돌아가며) 가운데, 없으면 정거장 가운데.</summary>
+        private Vector3 YardPoint(int i)
+        {
+            _yards.Clear();
+            var research = _raid.Config != null ? _raid.Config.SquadronResearch : null;
+            if (research != null && _station != null && _station.Grid != null)
+                foreach (var m in _station.Grid.Modules)
+                    if (m.Data != null && IsYard(research, m.Data) && (_station.Connectivity == null || _station.Connectivity.IsActive(m)))
+                        _yards.Add(m);
+            if (_yards.Count == 0)
+                return _stationCenter;
+            var yard = _yards[i % _yards.Count];
+            var c = Vector3.zero;
+            foreach (var cell in yard.Cells)
+                c += GridConfig.CellToWorld(cell);
+            return c / Mathf.Max(1, yard.Cells.Count);
+        }
+
+        private static bool IsYard(LinkedResearchData research, ModuleData data)
+        {
+            if (data == research.RequiredModule)
+                return true;
+            var line = research.LineModules;
+            if (line != null)
+                for (int i = 0; i < line.Count; i++)
+                    if (line[i] == data)
+                        return true;
+            return false;
+        }
+
+        /// <summary>
+        /// 진형 자리 (V자 — 꼭짓점이 함대 쪽): 정거장 겉에서 함대 쪽으로 거리 두기의 반쯤 (함대보다 앞), 홀수면 맨 앞 한 척 + 양옆으로 벌어지며 뒤로.
+        /// </summary>
+        private Vector3 WingSlot(int k, int n)
+        {
+            float gap = _wingLength * 1.5f;
+            var anchor = _stationCenter + _dir * (_stationRadius + _standOff * 0.45f + _wingLength) + _v * (_wingLength * 0.5f);
+            bool lead = n % 2 == 1;
+            if (lead && k == 0)
+                return anchor;
+            int j = lead ? k - 1 : k;
+            float rank = lead ? j / 2 + 1 : j / 2 + 0.5f;
+            float sign = j % 2 == 0 ? -1f : 1f;
+            return anchor + _u * (sign * rank * gap) - _dir * (rank * gap * 0.6f);
+        }
+
+        /// <summary>편대함 하나 움직임 (나옴 · 진형 · 돌아감). 다 돌아갔으면 false.</summary>
+        private bool StepWing(WingVis w, int n, Vector3? aim, float dt)
+        {
+            var t = w.Root.transform;
+            w.Phase += dt;
+            if (w.Returning)
+            {
+                w.Back = Mathf.Min(1f, w.Back + dt / _wingLaunchSeconds);
+                float e = w.Back * w.Back * (3f - 2f * w.Back);
+                var ctrl = Vector3.Lerp(w.BackFrom, w.Yard, 0.5f) + _v * (Vector3.Distance(w.BackFrom, w.Yard) * 0.35f);
+                var pos = Bezier(w.BackFrom, ctrl, w.Yard, e);
+                Face(t, pos - t.position, dt);
+                t.position = pos;
+                t.localScale = Vector3.one * w.Scale * Mathf.Lerp(1f, 0.3f, Mathf.InverseLerp(0.75f, 1f, w.Back)); // 조선소에 들어가며 작아짐
+                return w.Back < 1f;
+            }
+            var bob = _v * (Mathf.Sin(w.Phase * 0.9f + w.Slot) * _wingLength * 0.08f) + _u * (Mathf.Sin(w.Phase * 0.6f + w.Slot * 1.7f) * _wingLength * 0.06f);
+            var slot = WingSlot(w.Slot, n) + bob;
+            if (w.Launch < 1f)
+            {
+                // 조선소에서 위로 솟았다가 진형 자리로 (곡선) — 0.3배에서 커지며 나옴 (조선소 안에서 나오는 느낌)
+                w.Launch = Mathf.Min(1f, w.Launch + dt / _wingLaunchSeconds);
+                float e = w.Launch * w.Launch * (3f - 2f * w.Launch);
+                var ctrl = Vector3.Lerp(w.Yard, slot, 0.35f) + _v * (Vector3.Distance(w.Yard, slot) * 0.4f);
+                var pos = Bezier(w.Yard, ctrl, slot, e);
+                Face(t, pos - t.position, dt);
+                t.position = pos;
+                t.localScale = Vector3.one * w.Scale * Mathf.Lerp(0.3f, 1f, Mathf.Clamp01(w.Launch * 3f));
+                return true;
+            }
+            t.position = Vector3.Lerp(t.position, slot, 1f - Mathf.Exp(-2.5f * dt));
+            Face(t, aim.HasValue ? aim.Value - t.position : _dir, dt);
+            return true;
+        }
+
+        private void Face(Transform t, Vector3 forward, float dt)
+        {
+            if (forward.sqrMagnitude < 1e-6f)
+                return;
+            var want = Quaternion.LookRotation(forward.normalized, Mathf.Abs(Vector3.Dot(forward.normalized, _v)) > 0.98f ? -_dir : _v);
+            t.rotation = Quaternion.Slerp(t.rotation, want, 1f - Mathf.Exp(-5f * dt));
+        }
+
+        private static Vector3 Bezier(Vector3 a, Vector3 b, Vector3 c, float t)
+        {
+            float u = 1f - t;
+            return u * u * a + 2f * u * t * b + t * t * c;
+        }
+
+        /// <summary>편대가 바라볼 함선 (집중 목표 → 기함 → 살아 있는 첫 함선 — 매 프레임이라 노림 규칙은 안 훑음).</summary>
+        private ShipVis AimShip()
+        {
+            int focus = _raid.Active ? _raid.SquadronFocus : -1;
+            ShipVis flag = null, first = null;
+            foreach (var s in _ships)
+            {
+                if (s.Dead || s.Root == null)
+                    continue;
+                if (s.Index == focus)
+                    return s;
+                if (s.Ship.Class == RaidShipClass.Flagship)
+                    flag = s;
+                if (first == null)
+                    first = s;
+            }
+            return flag ?? first;
+        }
+
+        /// <summary>편대 사격 대상 = 집중 목표, 없으면 포탑 반격과 같은 노림 (<see cref="RaidFleetSystem.CounterTargetNow"/>), 그것도 없으면 살아 있는 첫 함선.</summary>
+        private ShipVis ShotTarget(int focus)
+        {
+            int index = focus;
+            if (index < 0)
+            {
+                var t = _raid.CounterTargetNow;
+                index = t.Valid ? t.Ship : -1;
+            }
+            ShipVis first = null;
+            foreach (var s in _ships)
+            {
+                if (s.Dead || s.Root == null)
+                    continue;
+                if (s.Index == index)
+                    return s;
+                if (first == null)
+                    first = s;
+            }
+            return first;
+        }
+
+        private void HandleSquadronFired(int focus)
+        {
+            var target = ShotTarget(focus);
+            if (target == null)
+                return;
+            int k = 0;
+            foreach (var w in _wings)
+                if (!w.Returning && w.Launch >= 1f && w.Root != null)
+                    StartCoroutine(WingShot(w, target, k++ * 0.11f));
+        }
+
+        /// <summary>편대함 한 척의 사격: 양 날개 쪽에서 나란히 쌍발 (함대 포격 = 주황 한 줄과 색 · 모양으로 구분) → 맞은 자리 불꽃.</summary>
+        private IEnumerator WingShot(WingVis w, ShipVis target, float delay)
+        {
+            if (delay > 0f)
+                yield return new WaitForSeconds(delay);
+            if (w.Root == null || w.Returning || target.Root == null || target.Dead)
+                yield break;
+            var t = w.Root.transform;
+            var nose = t.position + t.forward * (_wingLength * 0.5f);
+            var hit = target.Root.transform.TransformPoint(RandomOn(target));
+            float width = Mathf.Max(0.12f, _wingLength * 0.045f);
+            var side = t.right * (_wingLength * 0.14f);
+            StartCoroutine(Tracer(nose - side, hit - side * 0.3f, width, _wingShotColor));
+            StartCoroutine(Tracer(nose + side, hit + side * 0.3f, width, _wingShotColor));
+            yield return new WaitForSeconds(0.2f);
+            if (target.Root != null && !target.Dead)
+                Sparks(hit, Mathf.Max(0.4f, _wingLength * 0.12f), 8);
+        }
+
+        /// <summary>기함 일제 사격에 편대함을 잃음: 기함 주포에서 궤적 → 폭발 → 어두워져 돌며 흩어짐.</summary>
+        private void HandleWingLost()
+        {
+            WingVis w = null;
+            for (int i = _wings.Count - 1; i >= 0 && w == null; i--)
+                if (!_wings[i].Returning && _wings[i].Root != null)
+                    w = _wings[i];
+            _wingWant = Mathf.Max(0, _wingWant - 1); // 다음 확인 전에 새 배가 나오지 않게
+            if (w == null)
+                return;
+            _wings.Remove(w);
+            StartCoroutine(WingDown(w));
+        }
+
+        private IEnumerator WingDown(WingVis w)
+        {
+            ShipVis flag = null;
+            foreach (var s in _ships)
+                if (s.Ship.Class == RaidShipClass.Flagship && !s.Dead && s.Root != null)
+                    flag = s;
+            if (flag != null && w.Root != null)
+            {
+                Transform gun = null;
+                if (!flag.Downed.Contains(RaidPartKind.MainGunA) && flag.Parts.TryGetValue(PartName(RaidPartKind.MainGunA), out var a) && a != null)
+                    gun = a;
+                else if (!flag.Downed.Contains(RaidPartKind.MainGunB) && flag.Parts.TryGetValue(PartName(RaidPartKind.MainGunB), out var b) && b != null)
+                    gun = b;
+                var muzzle = gun != null ? Center(gun) : flag.Root.transform.position;
+                StartCoroutine(Tracer(muzzle, w.Root.transform.position, Mathf.Max(0.2f, flag.Length * 0.012f)));
+                yield return new WaitForSeconds(0.25f);
+            }
+            if (w.Root == null)
+                yield break;
+            var t = w.Root.transform;
+            Explode(t.position, _wingLength * 0.6f); // 0.3이면 궤도 카메라 거리에서 폭발이 안 보임 (2026-12-08 확인)
+            foreach (var trail in w.Root.GetComponentsInChildren<TrailRenderer>())
+                trail.emitting = false;
+            Darken(t);
+            var away = t.position - _stationCenter;
+            away = away.sqrMagnitude > 1e-4f ? away.normalized : Random.onUnitSphere;
+            StartCoroutine(Drift(t, (away + Random.insideUnitSphere * 0.5f).normalized * (_wingLength * 0.5f), Random.insideUnitSphere * 120f, 3f));
+        }
+
+        // ---- 집중 목표 고르기 (함선을 누름) ----
+
+        /// <summary>편대가 있으면 (규모 &gt; 0) 마우스 아래 함선 = 미리 보기 표, 누르면 집중 목표 (같은 것을 다시 누르면 '노림' 규칙) — 모듈 선택 클릭으로 넘기지 않음.</summary>
+        private void HandleFocusInput()
+        {
+            _hover = null;
+            var mouse = Mouse.current;
+            if (!_canFocus || mouse == null || _viewCam == null || InputGate.Blocked || SpaceStation.UI.HudWindows.FullScreen)
+                return;
+            if ((_build != null && _build.Selected != null) || (_synthesis != null && _synthesis.Active))
+                return;
+            var picked = PickShipAt(mouse.position.ReadValue());
+            if (picked == null || UiPointer.IsOverUi())
+                return;
+            _hover = picked;
+            if (mouse.leftButton.wasPressedThisFrame && !InputGate.ClickConsumedThisFrame && _raid.SetSquadronFocus(picked.Index))
+                InputGate.ConsumeClick();
+        }
+
+        /// <summary>화면 점에 가장 가까운 살아 있는 함선 (함선이 화면에서 차지하는 원 안 — 작은 배도 22픽셀은 잡힘, 원 가운데에 가까울수록 먼저).</summary>
+        private ShipVis PickShipAt(Vector2 screen)
+        {
+            ShipVis best = null;
+            float bestScore = 1f;
+            float half = _viewCam.pixelHeight * 0.5f;
+            foreach (var s in _ships)
+            {
+                if (s.Dead || s.Root == null || !s.Ship.Alive || !ModelBounds(s, out var b))
+                    continue;
+                var sp = _viewCam.WorldToScreenPoint(b.center);
+                if (sp.z <= 0.01f)
+                    continue;
+                float unit = ScreenUnit(_viewCam, b.center);
+                if (unit <= 1e-4f)
+                    continue;
+                float radius = Mathf.Max(22f, b.extents.magnitude * 0.7f / unit * half);
+                float score = Vector2.Distance(screen, new Vector2(sp.x, sp.y)) / radius;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = s;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>함선 모델 겉 (떨어져 나간 파츠 · 연기 · 방패 거품 제외).</summary>
+        private static bool ModelBounds(ShipVis s, out Bounds bounds)
+        {
+            bounds = default;
+            if (s == null || s.Root == null)
+                return false;
+            var root = s.Root.transform;
+            bool any = false;
+            foreach (var m in s.Meshes)
+            {
+                if (m == null || !m.transform.IsChildOf(root))
+                    continue;
+                if (any)
+                    bounds.Encapsulate(m.bounds);
+                else
+                {
+                    bounds = m.bounds;
+                    any = true;
+                }
+            }
+            return any;
+        }
+
+        // ---- 집중 표 (네모 모서리 넷 — 조준 테의 둥근 호와 모양으로 구분) ----
+
+        private sealed class MarkVis
+        {
+            public GameObject Go;
+            public MeshRenderer Renderer;
+            public ShipVis On;
+            public Vector3 Center;
+            public float Radius, Reach, Fade;
+            /// <summary>1 = 집중 목표, 옅게 = 마우스 미리 보기.</summary>
+            public float Strength = 1f;
+        }
+
+        /// <summary>모서리 팔 길이 (반 변 대비).</summary>
+        public const float MarkCorner = 0.42f;
+        /// <summary>모서리 팔 굵기 (반 변 대비).</summary>
+        public const float MarkWidth = 0.1f;
+        /// <summary>미리 보기 표 밝기 (집중 표 대비).</summary>
+        public const float MarkHoverStrength = 0.4f;
+
+        private readonly List<MarkVis> _marks = new List<MarkVis>();
+        private MarkVis _focusMark, _hoverMark;
+        private Mesh _markMesh;
+        private MaterialPropertyBlock _markBlock;
+
+        /// <summary>집중 표 · 미리 보기 표 따라가기 (화면 시간): 새 대상 = 1.7배에서 조여 듦 · 숨쉬기 (1.2초).</summary>
+        private void UpdateMarks(float dt)
+        {
+            if (_raid == null)
+                return;
+            ShipVis focus = null;
+            int f = _raid.Active ? _raid.SquadronFocus : -1;
+            if (f >= 0)
+                foreach (var s in _ships)
+                    if (s.Index == f && !s.Dead && s.Root != null)
+                        focus = s;
+            var hover = _hover != null && _hover != focus ? _hover : null;
+            if (_focusMark == null)
+            {
+                if (focus == null && hover == null)
+                    return;
+                _focusMark = CreateMark("SquadronFocusMark");
+                _hoverMark = CreateMark("SquadronHoverMark");
+                if (_focusMark == null)
+                    return;
+            }
+            StepMark(_focusMark, focus, 1f, dt);
+            StepMark(_hoverMark, hover, MarkHoverStrength, dt);
+        }
+
+        private MarkVis CreateMark(string name)
+        {
+            var mat = _flashMaterial != null ? _flashMaterial : _trailMaterial;
+            if (mat == null)
+                return null;
+            if (_markMesh == null)
+                _markMesh = BuildMarkMesh();
+            if (_markBlock == null)
+                _markBlock = new MaterialPropertyBlock();
+            var m = new MarkVis { Go = new GameObject(name) };
+            m.Go.transform.SetParent(transform, false);
+            m.Go.AddComponent<MeshFilter>().sharedMesh = _markMesh;
+            m.Renderer = m.Go.AddComponent<MeshRenderer>();
+            m.Renderer.sharedMaterial = mat;
+            m.Renderer.shadowCastingMode = ShadowCastingMode.Off;
+            m.Renderer.receiveShadows = false;
+            m.Renderer.lightProbeUsage = LightProbeUsage.Off;
+            m.Renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            m.Renderer.forceRenderingOff = true; // 바깥 궤도 카메라가 그릴 때만 켬 (HandleBeginCamera)
+            _marks.Add(m);
+            return m;
+        }
+
+        private void StepMark(MarkVis m, ShipVis on, float strength, float dt)
+        {
+            if (m == null)
+                return;
+            if (on != null && ModelBounds(on, out var b))
+            {
+                float reach = b.extents.magnitude;
+                float screen = ScreenUnit(_viewCam, b.center);
+                float radius = Mathf.Max(reach * 0.62f, screen * 0.06f);
+                if (m.Fade <= 0f)
+                {
+                    m.Center = b.center;
+                    m.Reach = reach;
+                }
+                if (m.Fade <= 0f || m.On != on)
+                    m.Radius = radius * 1.7f; // 새 대상 = 크게 나타나 조여 듦 (눌렀다는 것을 움직임으로)
+                m.On = on;
+                float k = 1f - Mathf.Exp(-10f * dt);
+                m.Center = Vector3.Lerp(m.Center, b.center, k);
+                m.Radius = Mathf.Lerp(m.Radius, radius, k);
+                m.Reach = Mathf.Lerp(m.Reach, reach, k);
+                m.Strength = strength;
+                m.Fade = Mathf.MoveTowards(m.Fade, 1f, dt * 5f);
+            }
+            else
+            {
+                m.Fade = Mathf.MoveTowards(m.Fade, 0f, dt * 5f);
+                if (m.Fade <= 0f)
+                    m.On = null;
+            }
+            if (m.Fade > 0f && m.Renderer != null)
+            {
+                float breath = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f / 1.2f);
+                float glow = Mathf.Lerp(0.7f, 1f, breath) * m.Fade * m.Strength * RingBoost;
+                _markBlock.SetColor(BaseColorId, new Color(_focusColor.r * glow, _focusColor.g * glow, _focusColor.b * glow, 1f));
+                m.Renderer.SetPropertyBlock(_markBlock);
+            }
+        }
+
+        /// <summary>화면을 향하게 (돌지 않음) · 대상 앞으로 당긴 만큼 줄여 화면 크기 그대로 (조준 테와 같은 방식).</summary>
+        private void PoseMark(MarkVis m, Camera cam)
+        {
+            var to = cam.transform.position - m.Center;
+            float d = to.magnitude;
+            float off = d > 1e-3f ? Mathf.Min(m.Reach, d * 0.5f) : 0f;
+            float shrink = !cam.orthographic && d > 1e-3f ? (d - off) / d : 1f;
+            var pos = d > 1e-3f ? m.Center + to * (off / d) : m.Center;
+            m.Go.transform.SetPositionAndRotation(pos, cam.transform.rotation);
+            m.Go.transform.localScale = Vector3.one * (m.Radius * shrink / Mathf.Max(1e-4f, transform.lossyScale.x));
+        }
+
+        /// <summary>반 변 1 네모의 모서리 넷 (L자 — 모서리 = 밝게 · 팔 끝 = 옅게), 앞뒤 두 면.</summary>
+        private static Mesh BuildMarkMesh()
+        {
+            var verts = new List<Vector3>();
+            var colors = new List<Color>();
+            var uv = new List<Vector2>();
+            var tris = new List<int>();
+            for (int c = 0; c < 4; c++)
+            {
+                float sx = c % 2 == 0 ? -1f : 1f, sy = c < 2 ? -1f : 1f;
+                AddArm(verts, colors, uv, tris, new Vector3(sx, sy, 0f), new Vector3(sx * (1f - MarkCorner), sy, 0f), new Vector3(0f, -sy * MarkWidth, 0f));
+                // 세로 팔은 가로 팔 굵기만큼 안쪽부터 (겹쳐 더해지면 모서리만 두 배로 밝음)
+                AddArm(verts, colors, uv, tris, new Vector3(sx, sy * (1f - MarkWidth), 0f), new Vector3(sx, sy * (1f - MarkCorner), 0f), new Vector3(-sx * MarkWidth, 0f, 0f));
+            }
+            var mesh = new Mesh { name = "SquadronFocusMark" };
+            mesh.SetVertices(verts);
+            mesh.SetColors(colors);
+            mesh.SetUVs(0, uv);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static void AddArm(List<Vector3> verts, List<Color> colors, List<Vector2> uv, List<int> tris, Vector3 from, Vector3 to, Vector3 inward)
+        {
+            int p = verts.Count;
+            verts.Add(from);
+            verts.Add(from + inward);
+            verts.Add(to);
+            verts.Add(to + inward);
+            var bright = new Color(1f, 1f, 1f, 1f);
+            var faint = new Color(1f, 1f, 1f, 0.35f);
+            colors.Add(bright);
+            colors.Add(bright);
+            colors.Add(faint);
+            colors.Add(faint);
+            uv.Add(new Vector2(0f, 0f));
+            uv.Add(new Vector2(0f, 1f));
+            uv.Add(new Vector2(1f, 0f));
+            uv.Add(new Vector2(1f, 1f));
+            tris.Add(p); tris.Add(p + 1); tris.Add(p + 2);
+            tris.Add(p + 1); tris.Add(p + 3); tris.Add(p + 2);
+            tris.Add(p); tris.Add(p + 2); tris.Add(p + 1);
+            tris.Add(p + 1); tris.Add(p + 2); tris.Add(p + 3);
         }
 
         // ---------------- 포수 의자 (X1d) ----------------
@@ -1130,7 +1757,8 @@ namespace SpaceStation.Building
             Destroy(go);
         }
 
-        private IEnumerator Tracer(Vector3 from, Vector3 to, float width)
+        /// <summary>궤적 하나 (tint = 재질 색을 바꿈 — ④ 편대 사격 = 차가운 흰빛, 없으면 재질 그대로 = 함대 포격 주황).</summary>
+        private IEnumerator Tracer(Vector3 from, Vector3 to, float width, Color? tint = null)
         {
             var go = new GameObject("RaidTracer");
             go.transform.SetParent(transform, false);
@@ -1139,6 +1767,12 @@ namespace SpaceStation.Building
             lr.positionCount = 2;
             lr.useWorldSpace = true;
             lr.shadowCastingMode = ShadowCastingMode.Off;
+            if (tint.HasValue)
+            {
+                var block = new MaterialPropertyBlock();
+                block.SetColor(BaseColorId, tint.Value);
+                lr.SetPropertyBlock(block);
+            }
             float t = 0f;
             const float duration = 0.35f;
             while (t < duration)
