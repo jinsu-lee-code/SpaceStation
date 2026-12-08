@@ -467,6 +467,26 @@ namespace SpaceStation.Editor
         private const string DevDefenseLog = "SpaceStation/Research/Dev - Defense Target: Log";
         private const string DevSquadron = "SpaceStation/Research/Dev - Squadron: Ready Now (Research + Fill)";
         private const string DevSquadronLose = "SpaceStation/Research/Dev - Squadron: Lose One (Flagship Salvo)";
+        private const string DevBranchReady = "SpaceStation/Research/Dev - Defense Branch: Ready (Defense Lv + Kills)";
+
+        /// <summary>
+        /// 외부 위협 2차 ⑤ 확인용: 갈래 조건을 채움 — 방어 연구를 갈래 레벨 (8)까지 올리고 격추 점수를 조건 (20)까지 (이미 넘으면 그대로).
+        /// 연구 화면 방어 줄기 Lv 8 카드에 [이 갈래로 정하기] · [갈래 바꾸기]가 켜짐.
+        /// </summary>
+        [MenuItem(DevBranchReady)]
+        private static void BranchReady()
+        {
+            var sim = PlaySim();
+            var raid = sim?.RaidFleet;
+            if (raid == null || sim.Research == null)
+                return;
+            var defense = sim.Research.Find(SpaceStation.Data.ResearchCategory.Defense);
+            if (defense != null && sim.Research.GetLevel(defense) < raid.Config.BranchLevel)
+                sim.Research.SetLevel(defense, raid.Config.BranchLevel);
+            if (raid.KillScore < raid.Config.BranchKills)
+                raid.DevSetKillScore(raid.Config.BranchKills);
+            UnityEngine.Debug.Log($"[Defense] 개발: 갈래 조건 — 방어 Lv {raid.DefenseLevel} / {raid.Config.BranchLevel} · 격추 {raid.KillScore} / {raid.Config.BranchKills} · 고를 수 있음 {raid.CanChooseBranch} · 지금 {raid.Branch}");
+        }
 
         /// <summary>외부 위협 2차 ④ 확인용: 기함 일제 사격에 편대함 한 척을 잃은 것처럼 (25% 주사위 없이 — 바깥 표시 = 기함 주포 궤적 → 폭발 → 흩어짐, 조선소가 다시 만듦).</summary>
         [MenuItem(DevSquadronLose)]
@@ -629,6 +649,7 @@ namespace SpaceStation.Editor
         [MenuItem(DevDefenseLog, true)]
         [MenuItem(DevSquadron, true)]
         [MenuItem(DevSquadronLose, true)]
+        [MenuItem(DevBranchReady, true)]
         private static bool ValidateDefense() => PlaySim() != null;
 
         // ---------------- ⑩-8 정거장 행사 (2026-11-30) ----------------

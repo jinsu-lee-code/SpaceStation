@@ -4841,3 +4841,12 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
   - 시험 `RaidFleetTests.Squadron_SizeFromShipyards_RebuildsAndAttacks`에 알림 두 줄 (노림 규칙 = -1 · 집중 목표 번호)
 - 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음
 - [ ] narrative에 합침
+
+## M-468. 외부 위협 2차 ⑤ 개발 메뉴 · 타이쿤판 PC 이전 기록 (2026-12-08, `main` — tycoon 311afbd0 · c229ecb2와 같은 파일)
+
+- `RaidFleetSystem.DevSetKillScore` (개발 메뉴 · 확인용 — 판정 · 저장 그대로) · 개발 메뉴 `Dev - Defense Branch: Ready (Defense Lv + Kills)` (방어 연구를 갈래 레벨까지 · 격추 점수를 조건까지 → 연구 화면 갈래 카드 확인)
+- `HANDOFF.md` 5번: 타이쿤판 개발 PC (mbc) → 원래 PC (wlstn)로 옮김 — 옮길 것 · 원래 PC 준비 (타이쿤판은 따로 작업 폴더) · 멈춘 자리
+- `CONNECT_1121.md` 12번 진행 줄: ⑤ 화면 확인 · 봇 준비 · ⑥ 결정 (습격이 엔드리스 단계마다 커짐 · 프리즘 빛 반격 · 정예 기함)
+- 봇 쪽 (`BalanceBotExpansion.UseSquadron` · `BalanceRun.StepRaidTwo` · `BalanceRunner.RaidTwoLine`)은 tycoon만 — main 봇 파일과 이미 다름
+- 서사판에 합칠 때: 충돌 없음
+- [ ] narrative에 합침
