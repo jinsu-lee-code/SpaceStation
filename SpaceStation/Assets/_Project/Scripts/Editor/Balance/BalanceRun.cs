@@ -215,11 +215,27 @@ namespace SpaceStation.Editor.Balance
         /// 외부 위협 2차 ⑤ (2026-12-08): 갈래를 고를 수 있게 되면 바로 고름 — 시드마다 돌려 가며 (1 = 요격형 · 2 = 보호막형 · 3 = 반격형 · 4 = 요격형 …) 세 갈래를 고루 잼.
         /// 편대 연구 끝난 때 · 편대 가장 많을 때도 여기서 기록.
         /// </summary>
+        /// <summary>
+        /// 외부 위협 2차 ⑤ 짧은 측정 (사용자 결정 2026-12-22): true면 판 첫 틱에 갈래 조건을 채움 — 방어 연구를 갈래 레벨까지 · 격추 점수를 조건까지
+        /// (실제로 닿는 데 2시간 넘게 걸려, 갈래 · 편대 효과만 짧게 보려고). 기본 false = 지금과 같음.
+        /// </summary>
+        public static bool PrefillBranch;
+        private bool _prefilled;
+
         private void StepRaidTwo()
         {
             var raid = _sim.RaidFleet;
             if (raid == null)
                 return;
+            if (PrefillBranch && !_prefilled)
+            {
+                _prefilled = true;
+                var defense = _sim.Research != null ? _sim.Research.Find(ResearchCategory.Defense) : null;
+                if (defense != null && _sim.Research.GetLevel(defense) < raid.Config.BranchLevel)
+                    _sim.Research.SetLevel(defense, raid.Config.BranchLevel);
+                if (raid.KillScore < raid.Config.BranchKills)
+                    raid.DevSetKillScore(raid.Config.BranchKills);
+            }
             if (raid.CanChooseBranch)
             {
                 var pick = DefenseBranches.At((Result.Seed - 1 + DefenseBranches.Count) % DefenseBranches.Count);
