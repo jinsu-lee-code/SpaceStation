@@ -143,6 +143,8 @@ namespace SpaceStation.Editor.Balance
         public int GunnerHits, FlagshipBoardings;
         /// <summary>외부 위협 2차 ⑤: 끝 격추 점수 · 고른 갈래 · 고른 때 (초, 못 고름 = NaN) · 편대 연구 끝난 때 · 편대 가장 많을 때 · 끝 · 잃은 척 · 편대 공격 횟수 · 편대 피해 합.</summary>
         public int KillScore, SquadronMax, SquadronEnd, SquadronLost, SquadronVolleys;
+        /// <summary>조선소 파손 · 수리 · 파괴 기록 (편대 규모가 0이 된 까닭).</summary>
+        public readonly List<string> YardLog = new List<string>();
         public DefenseBranch Branch;
         public float BranchAt = float.NaN, SquadronResearchAt = float.NaN, SquadronDamage;
         public float FlagshipMinHp = float.NaN;
@@ -521,7 +523,11 @@ namespace SpaceStation.Editor.Balance
             sb.Append(researched > 0 ? $" / 편대 연구 {researched}/{results.Count}판 (평균 {researchSum / researched / 60f:0.0}분)" : $" / 편대 연구 0/{results.Count}판");
             sb.Append($" · 편대 최대 {Avg(results, r => r.SquadronMax):0.0}척 · 끝 {Avg(results, r => r.SquadronEnd):0.0}척 · 잃음 {Avg(results, r => r.SquadronLost):0.0}척 · 공격 {Avg(results, r => r.SquadronVolleys):0}번 · 피해 합 {Avg(results, r => r.SquadronDamage):0}");
             foreach (var r in results)
+            {
                 sb.Append($"\n  시드 {r.Seed}: 갈래 {(float.IsNaN(r.BranchAt) ? "없음" : $"{DefenseBranches.Name(r.Branch)} {r.BranchAt / 60f:0.0}분")} · 격추 점수 {r.KillScore} · 편대 연구 {(float.IsNaN(r.SquadronResearchAt) ? "없음" : $"{r.SquadronResearchAt / 60f:0.0}분")} · 최대 {r.SquadronMax}척 · 잃음 {r.SquadronLost} · 피해 {r.SquadronDamage:0}");
+                foreach (var line in r.YardLog)
+                    sb.Append("\n    ").Append(line);
+            }
             return sb.ToString();
         }
 

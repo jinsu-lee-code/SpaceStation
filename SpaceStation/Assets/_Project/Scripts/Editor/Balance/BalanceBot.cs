@@ -819,7 +819,8 @@ namespace SpaceStation.Editor.Balance
             foreach (var info in _maintainQueue)
             {
                 var module = info.Module;
-                if (durability.MaxAfterMaintenance(info) < RebuildBelowMax)
+                bool maintain = durability.MaxAfterMaintenance(info) >= RebuildBelowMax;
+                if (!maintain)
                 {
                     float cost = MetalOf(_sim.GetRebuildCost(module));
                     var result = _sim.TryRebuild(module, out _);
@@ -833,8 +834,10 @@ namespace SpaceStation.Editor.Balance
                         pending = true;
                         break; // 우선순위가 높은 것부터 돈을 모음
                     }
+                    else
+                        maintain = info.Current < info.Max * MaintainAt / 100f; // 재건축할 수 없으면 (레시피 잠김 · 도킹 한도) 정비라도 — 게임 자동 정비 (MaintenanceAutomation)와 같음. 전에는 그냥 넘어가 노후로 사라졌음 (2026-12-22 조선소)
                 }
-                else
+                if (maintain)
                 {
                     float cost = MetalOf(durability.GetMaintenanceCost(module));
                     var result = _sim.TryMaintain(module);
