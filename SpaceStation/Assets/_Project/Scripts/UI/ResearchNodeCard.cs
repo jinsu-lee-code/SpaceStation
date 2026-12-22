@@ -528,7 +528,7 @@ namespace SpaceStation.UI
                 b.Start = true;
                 b.StartEnabled = true;
                 b.StartText = DefenseBranchUi.PickText;
-                b.Queue = true;
+                b.Queue = DefenseBranchUi.CanCycle(sim, model, level); // 근접 방어로 반격형만 열렸으면 바꿀 것이 없음
                 b.QueueText = DefenseBranchUi.CycleText;
             }
             return b;

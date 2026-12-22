@@ -594,7 +594,7 @@ namespace SpaceStation.Simulation
             if (!Boarding)
                 return;
             DronesLeft--;
-            Sim.Experience.Mark(ExperienceKeys.DroneOff); // 연구 화면 ⑧ 해 봄 기록 (한 대마다 1, 근접 방어 — 준비 중)
+            Sim.Experience.Mark(ExperienceKeys.DroneOff); // 연구 화면 ⑧ 해 봄 기록 (한 대마다 1, 근접 방어)
             if (DronesLeft <= 0)
             {
                 Sim.Report($"침입 드론을 모두 껐습니다 · {ModuleName(BoardingTarget)} 안전", true);

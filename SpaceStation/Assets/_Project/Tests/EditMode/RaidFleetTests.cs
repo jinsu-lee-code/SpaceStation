@@ -244,6 +244,65 @@ namespace SpaceStation.Tests
         }
 
         [Test]
+        public void CloseDefense_OpensCounterOnly_WithoutKills()
+        {
+            // 근접 방어 (사용자 결정 2026-12-22): 침입 드론을 끄고 연구를 마치면 격추가 모자라도 반격형만 · 방어 레벨은 그대로 필요 · 격추를 채우면 셋 다
+            var defense = Create<ResearchCategoryData>();
+            var so = new SerializedObject(defense);
+            so.FindProperty("_category").enumValueIndex = (int)ResearchCategory.Defense;
+            so.FindProperty("_levels").arraySize = 8;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var lr = Create<LinkedResearchData>();
+            lr.name = "LR_TCloseDefense";
+            lr.EditorSet("근접 방어", ResearchCategory.Defense, null, new ResearchLevel
+            {
+                StartCost = new List<ResourceAmount>(), PowerDemand = 0f, Duration = 1f, Description = "근접 방어",
+                Modifiers = new List<ResearchModifier>(),
+            });
+            lr.EditorSetLinkKind(LinkedResearchKind.Experience, ExperienceKeys.DroneOff, 1, "침입 드론을 직접 끄기 1회", 0, false, 0);
+            _fleet.EditorSetCloseDefenseResearch(lr);
+            var expansion = Create<ResearchExpansionConfig>();
+            expansion.EditorSet(new List<RecipeResearchCost>(), new List<LinkedResearchData> { lr });
+            StationSimulation Make()
+            {
+                var s = new StationSimulation(new StationSimulationSettings
+                {
+                    Balance = _config, Grades = _grades, CoreModule = _core, Events = new List<GameEventData>(),
+                    Random01 = () => 0.5f, HazardRandom01 = () => 0.5f, Contact = _contact, ResearchExpansion = expansion,
+                    ResearchCategories = new List<ResearchCategoryData> { defense },
+                });
+                s.SetRules(new Rules { Open = StationRule.Contact | StationRule.FleetRaid });
+                return s;
+            }
+            var sim = Make();
+            var raid = sim.RaidFleet;
+            sim.Research.SetLevel(defense, 8);
+            Assert.IsFalse(raid.CanChooseBranch, "연구 전 · 격추 0");
+            StringAssert.Contains("근접 방어 연구로도", SpaceStation.UI.DefenseBranchUi.CardLines(sim));
+
+            sim.ResearchExpansion.Restore("{\"Researched\":[],\"LinkedDone\":[\"" + lr.name + "\"],\"Recipes\":[],\"LinkedProjects\":[]}", _ => null);
+            Assert.IsTrue(raid.CloseDefenseDone);
+            sim.Research.SetLevel(defense, 7);
+            Assert.IsFalse(raid.CanChooseBranch, "방어 레벨은 그대로 필요");
+            sim.Research.SetLevel(defense, 8);
+            Assert.IsTrue(raid.CanChooseBranch);
+            Assert.IsTrue(raid.CanChoose(DefenseBranch.Counter));
+            Assert.IsFalse(raid.CanChoose(DefenseBranch.Intercept));
+            Assert.IsFalse(raid.CanChoose(DefenseBranch.Shield));
+            Assert.AreEqual(DefenseBranch.Counter, SpaceStation.UI.DefenseBranchUi.Shown(raid), "카드 = 열린 반격형");
+            string card = SpaceStation.UI.DefenseBranchUi.CardLines(sim);
+            StringAssert.Contains("[반격형]", card);
+            StringAssert.Contains("요격형 · 잠김", card);
+            Assert.IsFalse(raid.ChooseBranch(DefenseBranch.Shield), "닫힌 갈래는 못 고름");
+
+            raid.DevSetKillScore(_fleet.BranchKills);
+            Assert.IsTrue(raid.CanChoose(DefenseBranch.Intercept), "격추를 채우면 셋 다");
+            raid.DevSetKillScore(0);
+            Assert.IsTrue(raid.ChooseBranch(DefenseBranch.Counter));
+            Assert.AreEqual(_fleet.BranchSquadronMultiplier, raid.SquadronDamageMultiplier, 1e-6f);
+        }
+
+        [Test]
         public void Squadron_SizeFromShipyards_RebuildsAndAttacks()
         {
             // 외부 위협 2차 ③ (2026-12-07): 연계 연구 "방어 편대" 끝남 + 가동 조선소 1동 = 2척, 160초마다 한 척씩, 습격 중 2초마다 공격

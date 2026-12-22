@@ -4870,3 +4870,13 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 확인: tycoon 플레이에서 코어 환풍구 = 처음 서는 자리에서 1.3 m · F로 끝남 / main은 컴파일만 확인
 - 서사판에 합칠 때: 충돌 없음 예상 (튜토리얼 · 1장 안내의 부탁도 같은 길)
 - [ ] narrative에 합침
+
+## M-471. 근접 방어 연구 = 방어 갈래 반격형을 여는 또 다른 길 (2026-12-22, `main` — tycoon과 같은 파일)
+
+- 결정 (사용자 2026-12-22): 격추 누적을 채우면 세 갈래 모두, 모자라도 연계 연구 "근접 방어" (침입 드론을 직접 1회 끄면 바로 완료 · 안 껐으면 줄 레벨에서 비용을 내고 연구)를 마치면 **반격형만**. 방어 연구 레벨은 둘 다 필요
+- `RaidFleetConfig._closeDefenseResearch` (비우면 예전 그대로) · `RaidFleetSystem.CanChoose(갈래)` · `BranchKillsReached` · `CloseDefenseDone` · `CanChooseBranch` = 하나라도 열림
+- 연구 카드 (`DefenseBranchUi`): 닫힌 갈래 = "잠김 (함선 격추 N/M)" · 열린 것이 하나면 [갈래 바꾸기] 없음 · 시험 `CloseDefense_OpensCounterOnly_WithoutKills`
+- tycoon만: `LR_CloseDefense` 준비 중 풀림 · 타이쿤 `RaidFleetConfig.asset` 연결
+- 확인: tycoon EditMode 1140 모두 통과 · 플레이에서 카드와 [이 갈래로 정하기] 마우스 입력 / main은 컴파일만 확인
+- 서사판에 합칠 때: 충돌 없음 예상. 근접 방어를 쓰려면 `RaidFleetCampaign.asset`에 연구를 연결 (비우면 격추로만)
+- [ ] narrative에 합침

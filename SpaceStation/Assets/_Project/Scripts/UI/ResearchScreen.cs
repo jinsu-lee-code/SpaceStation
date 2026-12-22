@@ -1386,7 +1386,7 @@ namespace SpaceStation.UI
                 RefreshResearch();
                 return;
             }
-            if (repairOrder == null && DefenseBranchUi.CanPick(_c.Sim, _front.Model, _pinned)) // 외부 위협 2차 ② 방어 갈래 = 셋째 단추 [갈래 바꾸기]
+            if (repairOrder == null && DefenseBranchUi.CanCycle(_c.Sim, _front.Model, _pinned)) // 외부 위협 2차 ② 방어 갈래 = 셋째 단추 [갈래 바꾸기]
             {
                 DefenseBranchUi.Cycle();
                 RefreshResearch();

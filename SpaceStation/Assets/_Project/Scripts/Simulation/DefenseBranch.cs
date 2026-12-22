@@ -4,7 +4,7 @@ namespace SpaceStation.Simulation
 {
     /// <summary>
     /// 외부 위협 2차 ② 방어 갈래 (CONNECT 12번, 사용자 결정 2026-12-07): 연구 트리 방어 줄기의 유일한 갈림길.
-    /// 조건 = 방어 연구 Lv 8 + 함선 격추 누적 20, 한 번 고르면 나머지는 닫힘 (<see cref="RaidFleetSystem.ChooseBranch"/>).
+    /// 조건 = 방어 연구 Lv 8 + 함선 격추 누적 (<see cref="RaidFleetConfig.BranchKills"/>), 반격형은 격추 대신 연계 연구 "근접 방어"로도. 한 번 고르면 나머지는 닫힘 (<see cref="RaidFleetSystem.ChooseBranch"/>).
     /// </summary>
     public enum DefenseBranch
     {
