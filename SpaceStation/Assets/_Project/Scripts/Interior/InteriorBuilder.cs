@@ -175,12 +175,14 @@ namespace SpaceStation.Interior
         /// <summary>
         /// CONNECT_1121 3번 ③ 위치 표시 (2026-11-28): from 방에서 to 방으로 가는 첫걸음 자리 (월드) — 열린 통로로 이어진 방을 넓이 우선으로 찾아
         /// 다음 방으로 가는 옆문 가운데 (near에 가장 가까운 것, 문 높이), 위아래로만 이어졌으면 이 방 위아래 이동 장치. 길이 없으면 false.
+        /// doors를 주면 다음 방으로 가는 옆문 자리 · 나가는 방향을 모두 담음 (같은 방 문이 여럿일 때 걸어서 가까운 것을 고르게).
         /// </summary>
-        public bool TryGetWayPoint(ModuleInstance from, ModuleInstance to, Vector3 near, out Vector3 point, out ModuleInstance next, out bool lift)
+        public bool TryGetWayPoint(ModuleInstance from, ModuleInstance to, Vector3 near, out Vector3 point, out ModuleInstance next, out bool lift, List<(Vector3 Point, Vector3 Out)> doors = null)
         {
             point = default;
             next = null;
             lift = false;
+            doors?.Clear();
             if (from == null || to == null || from == to || _layout == null || !_linksOf.ContainsKey(from))
                 return false;
             _wayPrev.Clear();
@@ -220,6 +222,7 @@ namespace SpaceStation.Interior
                     }
                     var p = CellCenter(cell) + (Vector3)dir * (InteriorGeometry.CellSize * 0.5f);
                     p.y = _root.position.y + InteriorGeometry.FloorY(cell) + 1.1f;
+                    doors?.Add((p, dir));
                     float d = (p - near).sqrMagnitude;
                     if (d < best)
                     {
@@ -236,6 +239,9 @@ namespace SpaceStation.Interior
             lift = true;
             return true;
         }
+
+        /// <summary>그 방과 열린 통로로 바로 이어진 방들 (없으면 null) — 위아래 이동 장치가 목표 방향을 고를 때.</summary>
+        public IReadOnlyList<ModuleInstance> LinksOf(ModuleInstance module) => module != null && _linksOf.TryGetValue(module, out var links) ? links : null;
 
         /// <summary>들어갈 때 서는 곳 (템플릿 지정 또는 원점 칸 바닥 가운데).</summary>
         public Vector3 SpawnPoint(ModuleInstance module, out float yaw)

@@ -67,10 +67,12 @@ namespace SpaceStation.Interior
         private Func<ModuleInstance> _destSelected;
         private readonly HashSet<ModuleInstance> _destStops = new HashSet<ModuleInstance>();
         private string _destKeys;
+        private ModuleInstance _destToward;   // 사고 · 부탁 쪽으로 가는 목적지 (2026-12-22)
+        private string _destNote;
 
         public bool ChoosingDestination => _destSelected != null;
 
-        public void ShowDestinations(IEnumerable<ModuleInstance> stops, Func<ModuleInstance> selected, string keys)
+        public void ShowDestinations(IEnumerable<ModuleInstance> stops, Func<ModuleInstance> selected, string keys, ModuleInstance toward = null, string towardNote = null)
         {
             _destStops.Clear();
             foreach (var m in stops)
@@ -78,6 +80,8 @@ namespace SpaceStation.Interior
                     _destStops.Add(m);
             _destSelected = selected;
             _destKeys = keys;
+            _destToward = toward;
+            _destNote = towardNote;
             _large = true;
             Layout();
         }
@@ -87,6 +91,7 @@ namespace SpaceStation.Interior
             if (_destSelected == null)
                 return;
             _destSelected = null;
+            _destToward = null;
             _destStops.Clear();
             _large = false;
             Layout();
@@ -515,7 +520,7 @@ namespace SpaceStation.Interior
                 float k = damaged ? (blinkOn ? 1.6f : 0.4f) // 손상 = 붉은색 + 밝기 깜빡임 (사용자 2026-11-29)
                     : here ? 1.7f : issues > 0 ? (blinkOn ? 1.8f : 0.35f) : sameFloor ? 0.6f : 0.25f; // 다른 층은 흐리게 (X-레이 층 겹침)
                 if (_destSelected != null && !damaged) // H5 목적지 고르기: 고른 방 깜빡임 · 갈 수 있는 방 밝게 · 나머지 아주 흐리게
-                    k = p.Module == _destSelected() ? (blinkOn ? 2.0f : 1.2f) : _destStops.Contains(p.Module) ? 0.9f : here ? 0.6f : 0.12f;
+                    k = p.Module == _destSelected() ? (blinkOn ? 2.0f : 1.2f) : p.Module == _destToward ? 1.4f : _destStops.Contains(p.Module) ? 0.9f : here ? 0.6f : 0.12f;
                 var color = damaged ? DamageRed : Holo;
                 Tint(p.Fill, color, k * 0.5f);
                 Tint(p.Lines, color, k);
@@ -535,7 +540,8 @@ namespace SpaceStation.Interior
             if (_destSelected != null)
             {
                 var sel = _destSelected();
-                _caption.SetText($"<b>→ {(sel?.Data != null ? sel.Data.DisplayName : "")}</b>\n<size=80%>{_destKeys}</size>");
+                string note = sel != null && sel == _destToward ? $"  {_destNote}" : "";
+                _caption.SetText($"<b>→ {(sel?.Data != null ? sel.Data.DisplayName : "")}</b>{note}\n<size=80%>{_destKeys}</size>");
                 return;
             }
             _caption.SetText(alerts.Count > 0

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using SpaceStation.Core;
 
@@ -91,6 +92,49 @@ namespace SpaceStation.Interior
                 return a.Module.Origin.z.CompareTo(b.Module.Origin.z);
             });
             return found;
+        }
+
+        /// <summary>
+        /// 목표 방으로 가려면 내릴 곳 (2026-12-22, 검증 판 3 — 목적지에 코어가 없어 어디로 갈지 몰랐음): 내려서 지나갈 방이 가장 적은 목적지.
+        /// 지금 방에서 걸어가는 것보다 나아지지 않으면 (옆문으로 가면 되면) null. 같으면 목표 층에 가까운 곳.
+        /// </summary>
+        public static ModuleInstance StopToward(ModuleInstance from, ModuleInstance target, List<TransitStop> stops, Func<ModuleInstance, IReadOnlyList<ModuleInstance>> links)
+        {
+            if (from == null || target == null || from == target || stops == null || stops.Count == 0 || links == null)
+                return null;
+            var rooms = new Dictionary<ModuleInstance, int> { [target] = 0 };
+            var queue = new Queue<ModuleInstance>();
+            queue.Enqueue(target);
+            while (queue.Count > 0)
+            {
+                var m = queue.Dequeue();
+                var next = links(m);
+                if (next == null)
+                    continue;
+                foreach (var o in next)
+                {
+                    if (rooms.ContainsKey(o))
+                        continue;
+                    rooms[o] = rooms[m] + 1;
+                    queue.Enqueue(o);
+                }
+            }
+            if (!rooms.TryGetValue(from, out int best))
+                return null;
+            ModuleInstance pick = null;
+            int pickFloors = int.MaxValue, floor = FloorOf(target);
+            foreach (var s in stops)
+            {
+                if (!rooms.TryGetValue(s.Module, out int left) || left > best || (pick == null && left == best))
+                    continue;
+                int floors = Math.Abs(s.Floor - floor);
+                if (left == best && floors >= pickFloors)
+                    continue;
+                best = left;
+                pick = s.Module;
+                pickFloors = floors;
+            }
+            return pick;
         }
 
         /// <summary>모듈의 층 = 가장 낮은 칸 y.</summary>

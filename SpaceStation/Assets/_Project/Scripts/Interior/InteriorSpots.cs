@@ -14,7 +14,7 @@ namespace SpaceStation.Interior
     /// 벽 자리는 앞 0.55 ~ 1.05m에 갈 수 있는 바닥이 있고 그 눈높이에서 가리는 것 없이 닿을 때, 바닥 자리는 둘레에 그런 바닥이 있을 때만.
     /// 격자는 층(칸 y)마다 따로 — 아콜로지 · 거주 타워 · 코어처럼 여러 층인 모듈.
     /// </summary>
-    public static class InteriorSpots
+    public static partial class InteriorSpots
     {
         private const float ReachStep = 0.25f;     // 바닥 격자 간격
         private const float ReachSpan = 4f;        // 칸 가운데에서 훑는 범위 (칸 크기 8의 반 → 이웃 칸과 이어짐)
