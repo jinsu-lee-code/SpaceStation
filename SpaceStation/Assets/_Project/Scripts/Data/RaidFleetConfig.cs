@@ -35,6 +35,14 @@ namespace SpaceStation.Data
         [Header("격추 누적 (외부 위협 2차, 2026-12-07)")]
         [Tooltip("함선 격추 누적에 더하는 값: 정찰선 · 함대 · 호위함 = 1, 기함 = 이 값 (방어 갈래 조건)")]
         [SerializeField, Min(1)] private int _flagshipKillScore = 5;
+
+        [Header("정예 기함 (외부 위협 2차 ⑥, 사용자 결정 2026-12-22 — 언제 나오는지는 판이 정함: 타이쿤판 = 엔드리스 단계)")]
+        [Tooltip("파츠 체력 배율 (함교는 그대로)")]
+        [SerializeField, Min(1f)] private float _elitePartHp = 1.5f;
+        [Tooltip("방패 발생기가 꺾이고 이 초 뒤 한 번 되살아남 (0 = 되살아나지 않음)")]
+        [SerializeField, Min(0f)] private float _eliteShieldRevive = 90f;
+        [Tooltip("꺾으면 격추 점수에 더함")]
+        [SerializeField, Min(0)] private int _eliteKillBonus = 5;
         [Header("방어 갈래 (외부 위협 2차 ②, 사용자 결정 2026-12-07)")]
         [Tooltip("갈래를 고를 수 있는 방어 연구 레벨 (방어 줄기 끝)")]
         [SerializeField, Min(0)] private int _branchLevel = 8;
@@ -210,6 +218,9 @@ namespace SpaceStation.Data
         public float ExteriorStep => _exteriorStep;
         public float SizeScaleMax => _sizeScaleMax;
         public float TotalScaleMax => _totalScaleMax;
+        public float ElitePartHp => _elitePartHp;
+        public float EliteShieldRevive => _eliteShieldRevive;
+        public int EliteKillBonus => _eliteKillBonus;
         public float HpScaleShare => _hpScaleShare;
 
         /// <summary>규모 배율 → 배 체력 배율 (늘어난 몫에 <see cref="HpScaleShare"/>를 곱함, 1 아래로는 그대로).</summary>

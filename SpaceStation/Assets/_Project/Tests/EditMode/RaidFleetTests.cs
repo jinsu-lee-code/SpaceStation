@@ -295,6 +295,72 @@ namespace SpaceStation.Tests
             _fleet.EditorSetSquadronResearch(null);
         }
 
+        // ---------------- 외부 위협 2차 ⑥ 엔드리스 2차 (2026-12-22) ----------------
+
+        [Test]
+        public void EndlessScale_MultipliesAboveCap()
+        {
+            var sim = Sim(StationRule.Contact | StationRule.FleetRaid);
+            var raid = sim.RaidFleet;
+            raid.SizeScale = () => 1000f; // 큰 정거장 = 상한
+            raid.Start(RaidStage.Fleet, ContactFaction.Outlaw, "무법 선단");
+            float capped = raid.Ships[0].MaxHp;
+            for (int i = 0; i < raid.Ships.Count; i++)
+                raid.DamageShip(i, 1e6f);
+            raid.EndlessScale = () => 1.5f;
+            raid.Start(RaidStage.Fleet, ContactFaction.Outlaw, "무법 선단");
+            Assert.AreEqual(1f + (_fleet.TotalScaleMax * 1.5f - 1f) * _fleet.HpScaleShare, raid.Ships[0].MaxHp / _fleet.FleetHp, 1e-2f, "상한에 닿은 정거장도 커짐");
+            Assert.Greater(raid.Ships[0].MaxHp, capped);
+        }
+
+        [Test]
+        public void EliteFlagship_TougherParts_ShieldRevivesOnce_BonusKill_Saves()
+        {
+            _fleet.EditorSetDetailed(true);
+            var sim = Sim(StationRule.Contact | StationRule.FleetRaid);
+            var raid = sim.RaidFleet;
+            raid.EliteFlagship = () => true;
+            raid.Start(RaidStage.Flagship, ContactFaction.Outlaw, "무법 선단");
+            var f = raid.Flagship;
+            Assert.IsTrue(f.Elite);
+            var gen = f.Part(RaidPartKind.ShieldGen);
+            Assert.AreEqual(f.MaxHp * _fleet.PartHpRatio(RaidPartKind.ShieldGen) * _fleet.ElitePartHp, gen.MaxHp, 1e-3f, "파츠 ×1.5 (함교는 그대로)");
+            int revived = 0;
+            raid.PartRevived += _ => revived++;
+            raid.DamagePart(RaidPartKind.ShieldGen, 1e6f);
+            Assert.IsFalse(raid.ShieldUp);
+            Assert.AreEqual(_fleet.EliteShieldRevive, f.ShieldReviveLeft, 1e-3f);
+
+            var loaded = Sim(StationRule.Contact | StationRule.FleetRaid);
+            loaded.RaidFleet.Restore(raid.Capture(_ => -1), _ => null);
+            Assert.IsTrue(loaded.RaidFleet.Flagship.Elite, "저장");
+            Assert.AreEqual(_fleet.EliteShieldRevive, loaded.RaidFleet.Flagship.ShieldReviveLeft, 1e-3f, "되살아날 시간도 저장");
+
+            for (int i = 0; i < (int)_fleet.EliteShieldRevive + 1 && revived == 0; i++)
+                sim.Tick(1f);
+            Assert.AreEqual(1, revived, "90초 뒤 되살아남");
+            Assert.IsTrue(raid.ShieldUp);
+            raid.DamagePart(RaidPartKind.ShieldGen, 1e6f);
+            Assert.AreEqual(0f, f.ShieldReviveLeft, 1e-6f, "한 번만");
+            raid.DamageHull(1e6f, true);
+            Assert.AreEqual(_fleet.FlagshipKillScore + _fleet.EliteKillBonus, raid.KillScore, "격추 점수 +5");
+        }
+
+        [Test]
+        public void Beam_HitsTarget_NothingOutsideRaid()
+        {
+            var sim = Sim(StationRule.Contact | StationRule.FleetRaid);
+            var raid = sim.RaidFleet;
+            Assert.IsFalse(raid.FireBeam(sim.Core, 8f), "습격이 없으면 쏘지 않음");
+            raid.Start(RaidStage.Flagship, ContactFaction.Outlaw, "무법 선단");
+            int fired = 0;
+            raid.BeamFired += (from, t) => { fired++; Assert.AreSame(sim.Core, from); Assert.IsTrue(t.Valid); };
+            float before = raid.Flagship.Hp;
+            Assert.IsTrue(raid.FireBeam(sim.Core, 8f));
+            Assert.AreEqual(1, fired);
+            Assert.AreEqual(before - 8f, raid.Flagship.Hp, 1e-3f, "피해 8 (세부 전투가 아니면 기함 체력)");
+        }
+
         // ---------------- X1b 비장의 카드 ----------------
 
         [Test]
