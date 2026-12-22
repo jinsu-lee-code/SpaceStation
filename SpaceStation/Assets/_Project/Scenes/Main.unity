@@ -2193,6 +2193,7 @@ MonoBehaviour:
   _smokeMaterial: {fileID: 2100000, guid: 32f7ae759c8ab0d44a233714e2d892c3, type: 2}
   _trailMaterial: {fileID: 2100000, guid: 2c3d8510407eb2248b3423df0dd04871, type: 2}
   _shieldMaterial: {fileID: 2100000, guid: 014c655c16185ee478ec7cc12774dce4, type: 2}
+  _beamMaterial: {fileID: 2100000, guid: b6a91d5f82626414e8e7ef981369fd7f, type: 2}
   _flagshipToStation: 0.8
   _flagshipMin: 30
   _escortRatio: 5
@@ -2201,6 +2202,11 @@ MonoBehaviour:
   _ringColor: {r: 1.7, g: 1.95, b: 2.3, a: 1}
   _ringSpinDegrees: 24
   _ringBreathSeconds: 1.6
+  _wingRatio: 11
+  _wingMinLength: 2.2
+  _wingLaunchSeconds: 3.5
+  _wingShotColor: {r: 1.5, g: 1.85, b: 2.4, a: 1}
+  _focusColor: {r: 2.3, g: 2.1, b: 1.5, a: 1}
 --- !u!1 &262210104
 GameObject:
   m_ObjectHideFlags: 0
@@ -6202,6 +6208,9 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   _maxRayDistance: 500
+  _snapMaxPixels: 280
+  _snapDotSize: 0.07
+  _snapDotAlpha: 0.55
 --- !u!114 &968511355
 MonoBehaviour:
   m_ObjectHideFlags: 0
