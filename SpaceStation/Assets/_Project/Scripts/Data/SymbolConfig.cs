@@ -43,7 +43,7 @@ namespace SpaceStation.Data
         [Tooltip("프리즘 빛 반격: 습격 중 이 초마다 한 번 (0 = 없음)")]
         [SerializeField, Min(0f)] private float _beamSeconds = 40f;
         [Tooltip("프리즘 빛 반격 피해")]
-        [SerializeField, Min(0f)] private float _beamDamage = 8f;
+        [SerializeField, Min(0f)] private float _beamDamage = 20f;
 
         public ModuleData Symbol => _symbol;
         public float ProductionBonus => _productionBonus;
