@@ -463,13 +463,61 @@ namespace SpaceStation.Interior
             return false;
         }
 
+        /// <summary>
+        /// 벽 자리 <paramref name="spots"/> (씨앗 순서) 앞쪽 <paramref name="take"/>개 중 들어와서 처음 서는 자리 둘레와 방 안 갈 수 있는 바닥에서 가장 잘 보이는 것의 번호 (비었으면 -1).
+        /// 2026-12-22: 코어 환풍구가 늘 기둥 바로 뒤 벽에 걸려, 기둥에 겹친 표시를 보고 F를 눌러도 안 먹었음 (검증 판 2 · 3 튜토리얼 12단계).
+        /// 코어는 가운데 기둥 때문에 어느 벽이든 방 전체로는 비슷하게 보여, 처음 서는 자리를 같은 무게로 봄.
+        /// </summary>
+        public static int MostSeen(InteriorBuilder builder, ModuleInstance module, List<(Vector3 Position, Vector3 Normal)> spots, int take = 12)
+        {
+            if (spots.Count == 0)
+                return -1;
+            var walk = ReachOf(builder, module);
+            if (walk == null)
+                return 0;
+            var entry = builder.SpawnPoint(module, out _) + Vector3.up * PlayerEye;
+            int best = 0;
+            float bestScore = -1f;
+            for (int i = 0; i < Mathf.Min(take, spots.Count); i++)
+            {
+                var target = spots[i].Position + spots[i].Normal * 0.05f;
+                int seen = 0, looked = 0, atEntry = 0;
+                foreach (var c in walk.Reached)
+                {
+                    if ((c.x & 1) != 0 || (c.z & 1) != 0)
+                        continue;   // 0.5m 간격이면 충분
+                    looked++;
+                    if (Unblocked(PointOf(walk, c, walk.Floor[c] + PlayerEye), target))
+                        seen++;
+                }
+                for (int k = 0; k < Steps8.Length; k++)
+                {
+                    if (Unblocked(entry + (Vector3)Steps8[k] * 0.5f, target))
+                        atEntry++;
+                }
+                float score = (float)atEntry / Steps8.Length + (looked > 0 ? (float)seen / looked : 0f);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = i;
+                }
+            }
+            return best;
+        }
+
         /// <summary>눈에서 목표까지 상호작용 거리 안이고 가리는 것이 없는지 (주민 · 상호작용 물건 · 목표 바로 앞 5cm는 봐 줌).</summary>
         private static bool Sight(Vector3 eye, Vector3 target)
         {
             var to = target - eye;
             float dist = to.magnitude;
-            if (dist > UseDistance)
-                return false;
+            return dist <= UseDistance && Unblocked(eye, target);
+        }
+
+        /// <summary>눈에서 목표까지 가리는 것이 없는지 (거리는 안 봄).</summary>
+        private static bool Unblocked(Vector3 eye, Vector3 target)
+        {
+            var to = target - eye;
+            float dist = to.magnitude;
             if (dist < 0.05f)
                 return true;
             int n = Physics.RaycastNonAlloc(eye, to / dist, _sightHits, dist - 0.05f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
