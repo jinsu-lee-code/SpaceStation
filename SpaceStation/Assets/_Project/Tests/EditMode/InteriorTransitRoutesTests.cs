@@ -108,5 +108,27 @@ namespace SpaceStation.Tests
             Assert.AreEqual("3F", InteriorTransitRoutes.FloorLabel(2));
             Assert.AreEqual("B1", InteriorTransitRoutes.FloorLabel(-1));
         }
+
+        /// <summary>검증 판 3 모양: 코어 옆 물 재활용기 위에 거주 모듈 — 거주 모듈에서 코어로 가려면 아래로 내려야 함.</summary>
+        [Test]
+        public void StopToward_PicksFloorThatLeadsToTarget()
+        {
+            var core = Place(Single, Vector3Int.zero);
+            var water = Place(Single, Vector3Int.right);
+            var home = Place(Single, Vector3Int.right + Vector3Int.up);
+            var solar = Place(Single, Vector3Int.right + Vector3Int.up * 2);
+            var links = new Dictionary<ModuleInstance, IReadOnlyList<ModuleInstance>>
+            {
+                [core] = new[] { water }, [water] = new[] { core, home }, [home] = new[] { water, solar }, [solar] = new[] { home },
+            };
+            var routes = new InteriorTransitRoutes(InteriorLayout.Build(_grid, _ => true, core));
+            ModuleInstance Toward(ModuleInstance from, ModuleInstance to) => InteriorTransitRoutes.StopToward(from, to, routes.From(from), m => links[m]);
+
+            Assert.AreSame(water, Toward(home, core));
+            Assert.AreSame(water, Toward(solar, core), "한 번에 내려갈 수 있는 층");
+            Assert.AreSame(solar, Toward(home, solar), "목표 방 자체");
+            Assert.IsNull(Toward(water, core), "옆문으로 가면 되면 고르지 않음");
+            Assert.IsNull(Toward(home, home));
+        }
     }
 }

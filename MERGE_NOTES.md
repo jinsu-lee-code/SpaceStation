@@ -4880,3 +4880,15 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 확인: tycoon EditMode 1140 모두 통과 · 플레이에서 카드와 [이 갈래로 정하기] 마우스 입력 / main은 컴파일만 확인
 - 서사판에 합칠 때: 충돌 없음 예상. 근접 방어를 쓰려면 `RaidFleetCampaign.asset`에 연구를 연결 (비우면 격추로만)
 - [ ] narrative에 합침
+
+## M-472. 위치 표시가 모퉁이를 가리킴 · 승강기 목적지 미리 고름 (2026-12-23, `main` — tycoon과 같은 파일)
+
+- 결정 (사용자 2026-12-22): "모퉁이 표시에 승강기 목적지 표시 더해서". 까닭 = 사용자 플레이에서 안에서 코어 쪽 문 찾기가 오래 걸림
+- 문 · 승강기 · 사고 자리가 벽에 가렸으면 걸어가는 길의 모퉁이를 "이쪽으로"로 가리킴 (`InteriorFocusGuide` · `InteriorSpots.Corner` · `InteriorWalkField`). 보이면 예전처럼 목표 테두리
+- 같은 방으로 가는 문이 여럿이면 보이는 것 중 가까운 것, 다 가렸으면 걸어서 가까운 것
+- 문 앞에 서면 (앞뒤 1.5 m · 옆 1.2 m) 문 너머 안쪽을 가리킴 (`InteriorMode.UpdateFocusMarker`) — 전에는 화살표가 발밑의 문을 가리켰음
+- 승강기 지도 (`InteriorTransitPanel` · `InteriorTransitRoutes`): 사고 난 곳 또는 그쪽으로 가는 층이 골라진 채 열리고 "사고 난 곳" 표시
+- `InteriorBuilder.TryGetWayPoint`의 `doors`가 (문 자리, 나가는 방향) 목록으로 바뀜
+- 확인: tycoon EditMode 모두 통과 · 플레이에서 실제 키 · 마우스 입력으로 가려진 자리에서 여섯 길 / main은 컴파일만 확인
+- 서사판에 합칠 때: `InteriorMode` · `InteriorXRayMap`은 판마다 달라 충돌할 수 있음
+- [ ] narrative에 합침
