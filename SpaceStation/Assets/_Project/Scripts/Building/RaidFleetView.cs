@@ -22,6 +22,8 @@ namespace SpaceStation.Building
     ///   정거장과 함대 사이에 V자 진형 · 공격마다 쌍발 궤적 (차가운 흰빛 — 함대 포격 주황과 모양 · 방향으로도 구분), 기함 일제 사격에 잃으면 맞고 폭발해 흩어짐,
     ///   조선소 가동이 줄면 · 습격이 끝나면 조선소로 돌아감. 함선을 누르면 집중 목표 (<see cref="RaidFleetSystem.SetSquadronFocus"/> — 다시 누르면 '노림' 규칙),
     ///   집중 목표 = 네모 모서리 표 (조준 테의 둥근 호와 모양으로 구분 · 처음 크게 나타나 조여 듦), 마우스가 올라간 함선 = 같은 표를 옅게 (누를 수 있음을 미리 보임).
+    /// - 엔드리스 2차 (외부 위협 2차 ⑥, 사용자 결정 2026-12-22): 항성 프리즘 빛 반격 = 꼭대기에서 넓게 시작하는 태양 빛기둥 (<see cref="LightBeamFx"/> 규칙 — 가는 선 X, 정거장을 지나야 하면 바깥에서 한 번 꺾임) ·
+    ///   정예 기함 = 있던 장식 띠 · 빛 재질 자리를 금빛으로 (새 모형 없음, 습격 창 글 "정예 기함"으로도 구분) · 방패 발생기가 되살아나면 방패 막이 다시 켜짐.
     /// 판정은 바꾸지 않음 (<see cref="RaidFleetSystem"/>을 읽기만 — 집중 목표 클릭만 씀). 시간은 게임 시간 (조준 테 · 집중 표는 화면 시간 — 배속 · 멈춤과 상관없이 같은 빠르기).
     /// </summary>
     [DefaultExecutionOrder(-10)] // 집중 목표 클릭이 모듈 선택 클릭보다 먼저 (InputGate.ConsumeClick)
@@ -43,6 +45,8 @@ namespace SpaceStation.Building
         [SerializeField] private Material _smokeMaterial;
         [SerializeField] private Material _trailMaterial;
         [SerializeField] private Material _shieldMaterial;
+        [Tooltip("⑥ 항성 프리즘 빛줄기 (M_LightShaft — 비면 빛줄기 없이 맞은 자리만)")]
+        [SerializeField] private Material _beamMaterial;
         [Header("크기 (칸)")]
         [SerializeField, Range(0.3f, 1.5f)] private float _flagshipToStation = 0.8f;
         [SerializeField, Min(5f)] private float _flagshipMin = 30f;
@@ -172,6 +176,8 @@ namespace SpaceStation.Building
             _raid.Ended += HandleEnded;
             _raid.SquadronFired += HandleSquadronFired;
             _raid.SquadronShipLost += HandleWingLost;
+            _raid.BeamFired += HandleBeam;
+            _raid.PartRevived += HandlePartRevived;
             _ambient = FindFirstObjectByType<AmbientSpace>();
             _build = FindFirstObjectByType<BuildController>();
             _synthesis = FindFirstObjectByType<SynthesisController>();
@@ -190,6 +196,8 @@ namespace SpaceStation.Building
                 _raid.Ended -= HandleEnded;
                 _raid.SquadronFired -= HandleSquadronFired;
                 _raid.SquadronShipLost -= HandleWingLost;
+                _raid.BeamFired -= HandleBeam;
+                _raid.PartRevived -= HandlePartRevived;
             }
             if (_meteorFx != null)
                 _meteorFx.Launched -= HandleLaunched;
@@ -299,6 +307,9 @@ namespace SpaceStation.Building
                 vis.Length = want;
                 if (ship.Class == RaidShipClass.Flagship && _raid.ShieldUp)
                     vis.Shield = ShieldBubble(root.transform, want);
+                if (ship.Elite)
+                    foreach (var m in vis.Meshes)
+                        Gild(m);
                 _ships.Add(vis);
             }
             _arrive = 0f;
@@ -627,6 +638,7 @@ namespace SpaceStation.Building
         {
             foreach (var r in t.GetComponentsInChildren<Renderer>())
             {
+                Ungild(r); // 재질 자리마다 건 금빛이 남으면 꺾여도 밝음
                 r.GetPropertyBlock(_block);
                 _block.SetColor(EmissionId, Color.black);
                 r.SetPropertyBlock(_block);
@@ -638,6 +650,188 @@ namespace SpaceStation.Building
                     }
                 r.SetPropertyBlock(_block);
             }
+        }
+
+        // ---------------- 엔드리스 2차 (외부 위협 2차 ⑥, 사용자 결정 2026-12-22) ----------------
+
+        private static readonly Color GoldBase = new Color(0.95f, 0.70f, 0.22f, 1f);
+        private static readonly Color GoldGlow = new Color(1f, 0.72f, 0.25f, 1f);
+        private const float BeamRise = 0.35f, BeamHold = 0.8f, BeamFade = 0.7f;
+
+        /// <summary>정예 기함: 장식 띠 (Accent · Trim)와 빛 (Glow) 재질 자리만 금빛으로 — 몸체 색은 그대로라 세력은 계속 알아봄.</summary>
+        private void Gild(Renderer r)
+        {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null)
+                    continue;
+                string name = mats[i].name;
+                bool band = name.EndsWith("_Accent") || name.EndsWith("_Trim"), glow = name.EndsWith("_Glow");
+                if (!band && !glow)
+                    continue;
+                _block.Clear();
+                _block.SetColor(BaseColorId, GoldBase);
+                if (mats[i].HasProperty(EmissionId))
+                    _block.SetColor(EmissionId, glow ? GoldGlow * Mathf.Max(2.2f, mats[i].GetColor(EmissionId).maxColorComponent) : GoldGlow * 0.6f);
+                r.SetPropertyBlock(_block, i);
+            }
+            _block.Clear();
+        }
+
+        private static void Ungild(Renderer r)
+        {
+            int n = r.sharedMaterials.Length;
+            for (int i = 0; i < n; i++)
+                r.SetPropertyBlock(null, i);
+        }
+
+        /// <summary>정예 기함의 방패 발생기가 되살아남: 불 · 연기를 끄고 원래 색 (금빛 띠)으로 · 방패 막이 다시 켜짐.</summary>
+        private void HandlePartRevived(RaidPart part)
+        {
+            foreach (var s in _ships)
+            {
+                if (s.Ship.Class != RaidShipClass.Flagship || s.Dead || !s.Downed.Remove(part.Kind))
+                    continue;
+                if (s.Parts.TryGetValue(PartName(part.Kind), out var t) && t != null)
+                {
+                    for (int i = s.Fx.Count - 1; i >= 0; i--)
+                    {
+                        if (s.Fx[i] == null || !s.Fx[i].transform.IsChildOf(t))
+                            continue;
+                        Destroy(s.Fx[i]);
+                        s.Fx.RemoveAt(i);
+                    }
+                    foreach (var r in t.GetComponentsInChildren<Renderer>())
+                    {
+                        if (!(r is MeshRenderer) && !(r is SkinnedMeshRenderer))
+                            continue;
+                        r.SetPropertyBlock(null);
+                        if (s.Ship.Elite)
+                            Gild(r);
+                    }
+                    StartCoroutine(Flash(Center(t), s.Length * 0.05f));
+                }
+                if (s.Shield == null && _raid.ShieldUp)
+                    s.Shield = ShieldBubble(s.Root.transform, s.Length);
+            }
+        }
+
+        private void HandleBeam(ModuleInstance from, CounterTarget target)
+        {
+            foreach (var s in _ships)
+                if (s.Index == target.Ship && !s.Dead && s.Root != null)
+                {
+                    StartCoroutine(Beam(from, s, target));
+                    return;
+                }
+        }
+
+        private IEnumerator Beam(ModuleInstance prism, ShipVis s, CounterTarget target)
+        {
+            var hit = target.HasPart && s.Parts.TryGetValue(PartName(target.Part), out var part) && part != null
+                ? Center(part)
+                : ModelBounds(s, out var b) ? b.center : s.Root.transform.position;
+            PrismTop(prism, out var top, out float width);
+            var bend = BeamBend(prism, top, hit, out bool bent);
+            float end = Mathf.Max(width * 0.35f, s.Length * 0.05f);
+            if (_beamMaterial != null)
+            {
+                var go = new GameObject("PrismBeam");
+                go.transform.SetParent(transform, true);
+                go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var fx = go.AddComponent<LightBeamFx>();
+                float mid = Mathf.Lerp(width, end, 0.4f);
+                if (bent)
+                    fx.Configure(_beamMaterial, new[] { top, bend }, new[] { bend, hit }, new[] { width, mid }, new[] { (bend - top).normalized, (hit - bend).normalized }, end);
+                else
+                    fx.Configure(_beamMaterial, new[] { top }, new[] { hit }, new[] { width }, new[] { (hit - top).normalized }, end);
+                float t = 0f;
+                bool struck = false;
+                while (t < BeamRise + BeamHold + BeamFade)
+                {
+                    t += Time.deltaTime;
+                    fx.SetLevel(t < BeamRise ? t / BeamRise : 1f - Mathf.Clamp01((t - BeamRise - BeamHold) / BeamFade));
+                    if (!struck && t >= BeamRise)
+                    {
+                        struck = true;
+                        Strike(s, hit);
+                    }
+                    yield return null;
+                }
+                Destroy(go);
+            }
+            else
+                Strike(s, hit);
+        }
+
+        private void Strike(ShipVis s, Vector3 at)
+        {
+            StartCoroutine(Flash(at, Mathf.Max(0.8f, s.Length * 0.04f)));
+            Sparks(at, Mathf.Max(0.8f, s.Length * 0.05f), 24);
+        }
+
+        /// <summary>프리즘 꼭대기 (빛이 나오는 곳)와 빛줄기 시작 지름 (꼭대기 층 너비의 0.7).</summary>
+        private void PrismTop(ModuleInstance prism, out Vector3 top, out float width)
+        {
+            top = _stationCenter;
+            width = GridConfig.CellSize;
+            if (prism == null || prism.Cells.Count == 0)
+                return;
+            int y = int.MinValue;
+            foreach (var c in prism.Cells)
+                y = Mathf.Max(y, c.y);
+            Vector3 lo = Vector3.one * float.MaxValue, hi = Vector3.one * float.MinValue;
+            foreach (var c in prism.Cells)
+                if (c.y == y)
+                {
+                    lo = Vector3.Min(lo, c);
+                    hi = Vector3.Max(hi, c);
+                }
+            top = ((lo + hi) * 0.5f + Vector3.up * 0.6f) * GridConfig.CellSize;
+            width = Mathf.Max(1f, Mathf.Min(hi.x - lo.x, hi.z - lo.z) + 1f) * 0.7f * GridConfig.CellSize;
+        }
+
+        /// <summary>
+        /// 곧게 쏘면 정거장을 뚫는지 보고, 뚫으면 정거장 바깥 한 점에서 꺾음 (둘레 열여섯 방향 × 두 거리 가운데 두 토막이 모두 트이고 가장 짧은 길). 못 찾으면 곧게.
+        /// </summary>
+        private Vector3 BeamBend(ModuleInstance prism, Vector3 top, Vector3 hit, out bool bent)
+        {
+            bent = false;
+            if (Clear(prism, top, hit))
+                return hit;
+            var best = hit;
+            float bestLength = float.MaxValue;
+            var axis = (hit - _stationCenter).normalized;
+            var x = Vector3.Cross(axis, Mathf.Abs(axis.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+            var y = Vector3.Cross(axis, x);
+            for (int ring = 0; ring < 2; ring++)
+                for (int i = 0; i < 16; i++)
+                {
+                    float a = i * Mathf.PI / 8f;
+                    var p = _stationCenter + (x * Mathf.Cos(a) + y * Mathf.Sin(a)) * (_stationRadius * (ring == 0 ? 1.5f : 2.1f) + 2f * GridConfig.CellSize);
+                    float length = Vector3.Distance(top, p) + Vector3.Distance(p, hit);
+                    if (length >= bestLength || !Clear(prism, top, p) || !Clear(prism, p, hit))
+                        continue;
+                    bestLength = length;
+                    best = p;
+                    bent = true;
+                }
+            return best;
+        }
+
+        /// <summary>두 점 사이에 다른 모듈이 없는지 (반 칸마다 확인).</summary>
+        private bool Clear(ModuleInstance prism, Vector3 a, Vector3 b)
+        {
+            float cell = GridConfig.CellSize;
+            int steps = Mathf.Clamp(Mathf.CeilToInt(Vector3.Distance(a, b) / (cell * 0.5f)), 1, 600);
+            for (int i = 0; i <= steps; i++)
+            {
+                var c = Vector3Int.RoundToInt(Vector3.Lerp(a, b, i / (float)steps) / cell);
+                if (_station.Grid.TryGetModule(c, out var m) && m != prism)
+                    return false;
+            }
+            return true;
         }
 
         // ---------------- 포탑 노림 조준 테 (⑩-7 후속, 사용자 결정 2026-11-30) ----------------

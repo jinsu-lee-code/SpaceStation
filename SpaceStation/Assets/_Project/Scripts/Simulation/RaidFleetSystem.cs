@@ -64,6 +64,12 @@ namespace SpaceStation.Simulation
         public float MaxHp;
         /// <summary>기함 파츠 (세부 전투일 때만, 함교는 이 함선의 체력).</summary>
         public List<RaidPart> Parts = new List<RaidPart>();
+        /// <summary>정예 기함 (외부 위협 2차 ⑥): 파츠가 단단하고 방패 발생기가 한 번 되살아남.</summary>
+        public bool Elite;
+        /// <summary>정예: 꺾인 방패 발생기가 되살아나기까지 (초, 0 = 기다리지 않음).</summary>
+        public float ShieldReviveLeft;
+        /// <summary>정예: 이미 한 번 되살아났는지.</summary>
+        public bool ShieldRevived;
         public bool Alive => Hp > 0f;
 
         /// <summary>손상 단계: 0 = 멀쩡 · 1 = 연기 (2/3 아래) · 2 = 불 · 장갑 떨어짐 (1/3 아래) · 3 = 꺾임.</summary>
@@ -120,6 +126,15 @@ namespace SpaceStation.Simulation
         public event Action<int> SquadronFired;
         /// <summary>기함 일제 사격에 편대함 한 척을 잃음 (④ 바깥 표시 — 조선소 가동이 줄어 편대가 줄어든 것과 구분).</summary>
         public event Action SquadronShipLost;
+        /// <summary>정예 기함의 방패 발생기가 되살아남 (⑥ 바깥 표시).</summary>
+        public event Action<RaidPart> PartRevived;
+        /// <summary>항성 프리즘이 빛줄기를 쏨 (⑥ 바깥 표시 — 쏜 모듈, 맞는 대상). 피해를 주기 직전.</summary>
+        public event Action<ModuleInstance, CounterTarget> BeamFired;
+
+        /// <summary>판이 정하는 습격 규모 배율 (⑥ 타이쿤판 엔드리스 단계). 정거장 크기 · 방문 배율과 그 상한 위에 곱함 (큰 정거장은 이미 상한이라 안에 넣으면 커지지 않음). null = 1.</summary>
+        public Func<float> EndlessScale { get; set; }
+        /// <summary>지금 오는 기함이 정예인지 (⑥ 타이쿤판 엔드리스 단계). null = 아님.</summary>
+        public Func<bool> EliteFlagship { get; set; }
 
         public RaidFleetSystem(RaidFleetConfig config, Func<float> random01 = null)
         {
@@ -423,7 +438,7 @@ namespace SpaceStation.Simulation
             {
                 if (k == RaidPartKind.Bridge)
                     continue;
-                float hp = Math.Max(1f, flagship.MaxHp * _config.PartHpRatio(k));
+                float hp = Math.Max(1f, flagship.MaxHp * _config.PartHpRatio(k) * (flagship.Elite ? _config.ElitePartHp : 1f));
                 flagship.Parts.Add(new RaidPart { Kind = k, Hp = hp, MaxHp = hp });
             }
         }
@@ -453,6 +468,8 @@ namespace SpaceStation.Simulation
             p.Hp = Math.Max(0f, p.Hp - amount);
             if (!p.Alive)
             {
+                if (p.Kind == RaidPartKind.ShieldGen && f.Elite && !f.ShieldRevived)
+                    f.ShieldReviveLeft = _config.EliteShieldRevive;
                 PartDestroyed?.Invoke(p);
                 Sim.Report(PartDownText(p.Kind), true);
             }
@@ -466,11 +483,61 @@ namespace SpaceStation.Simulation
             {
                 case RaidPartKind.MainGunA:
                 case RaidPartKind.MainGunB: return $"{Source} 기함 {PartName(kind)}를 꺾었습니다 · 기함 포격 {FirepowerScale * 100f:0}%";
-                case RaidPartKind.ShieldGen: return $"{Source} 기함 방패 발생기를 꺾었습니다 · 이제 함교에 피해가 그대로 들어갑니다";
+                case RaidPartKind.ShieldGen: return $"{Source} 기함 방패 발생기를 꺾었습니다 · 이제 함교에 피해가 그대로 들어갑니다{(Flagship != null && Flagship.ShieldReviveLeft > 0f ? $" (정예 — {Flagship.ShieldReviveLeft:0}초 뒤 되살아남)" : "")}";
                 case RaidPartKind.Hangar: return $"{Source} 기함 격납고를 꺾었습니다 · 침입 드론을 보내지 못합니다";
                 case RaidPartKind.Engine: return $"{Source} 기함 엔진을 꺾었습니다 · 기함이 물러가지 못합니다 (시간 제한 풀림)";
                 default: return $"{Source} 기함 {PartName(kind)}를 꺾었습니다";
             }
+        }
+
+        /// <summary>정예 기함: 꺾인 방패 발생기가 시간이 지나면 한 번 되살아남 (⑥).</summary>
+        private void TickElite(float dt)
+        {
+            var f = Flagship;
+            if (f == null || !f.Alive || f.ShieldReviveLeft <= 0f)
+                return;
+            f.ShieldReviveLeft -= dt;
+            if (f.ShieldReviveLeft > 0f)
+                return;
+            f.ShieldReviveLeft = 0f;
+            f.ShieldRevived = true;
+            var p = f.Part(RaidPartKind.ShieldGen);
+            if (p == null || p.Alive)
+                return;
+            p.Hp = p.MaxHp;
+            PartRevived?.Invoke(p);
+            Sim.Report($"{Source} 정예 기함의 방패 발생기가 되살아났습니다 · 다시 꺾으면 끝", false);
+        }
+
+        /// <summary>
+        /// 항성 프리즘 빛 반격 (⑥): 포탑 반격과 같은 '노림' 대상을 한 번 침. 파츠 무작위 차례면 살아 있는 파츠 하나 (모두 꺾였으면 함교).
+        /// 쏠 대상이 없으면 false (쏘지 않음). 주사위는 쏠 때만 굴림 — 프리즘이 없는 판의 난수 순서는 그대로.
+        /// </summary>
+        public bool FireBeam(ModuleInstance from, float amount)
+        {
+            var target = CounterTargetNow;
+            if (!Active || amount <= 0f || !target.Valid || target.Ship >= _ships.Count)
+                return false;
+            if (target.RandomPart)
+            {
+                int alive = 0;
+                foreach (var p in _ships[target.Ship].Parts)
+                    if (p.Alive)
+                        alive++;
+                int pick = alive > 0 ? Math.Min(alive - 1, (int)(_random01() * alive)) : 0;
+                target.RandomPart = false;
+                target.HasPart = true;
+                target.Part = RaidPartKind.Bridge;
+                foreach (var p in _ships[target.Ship].Parts)
+                    if (p.Alive && pick-- == 0)
+                        target.Part = p.Kind;
+            }
+            BeamFired?.Invoke(from, target);
+            if (target.HasPart)
+                DamagePart(target.Part, amount);
+            else
+                DamageShip(target.Ship, amount);
+            return true;
         }
 
         /// <summary>함교(선체)를 깎음 — 방패 발생기가 살아 있으면 줄어듦 (궤도 포격은 무시). 기함이 꺾였으면 true.</summary>
@@ -681,7 +748,7 @@ namespace SpaceStation.Simulation
             Faction = _pendingFaction;
             Source = _pendingSource;
             _pendingStage = RaidStage.None;
-            _scale = Math.Min(_config.TotalScaleMax, CurrentSizeScale() * _pendingVisitScale);
+            _scale = Math.Min(_config.TotalScaleMax, CurrentSizeScale() * _pendingVisitScale) * Math.Max(1f, EndlessScale?.Invoke() ?? 1f);
             _hitScale = _scale * _pendingDefense;
             _dronesSent = false;
             _engineReported = false;
@@ -701,6 +768,7 @@ namespace SpaceStation.Simulation
                 default:
                     AddShips(RaidShipClass.Escort, _config.FlagshipEscorts, _config.FleetHp);
                     AddShips(RaidShipClass.Flagship, 1, _config.FlagshipHp);
+                    Flagship.Elite = EliteFlagship != null && EliteFlagship();
                     if (Detailed)
                         AddParts(Flagship);
                     TimeLeft = _config.FlagshipSeconds;
@@ -717,7 +785,7 @@ namespace SpaceStation.Simulation
             {
                 case RaidStage.Scout: return $"{Source} 정찰선 {_ships.Count}척이 {MeteorShowerSystem.DirectionName(Direction)}에 나타났습니다 · 포탑이 격추할 때마다 반격합니다";
                 case RaidStage.Fleet: return $"{Source} 함대 {_ships.Count}척이 {MeteorShowerSystem.DirectionName(Direction)}에 나타났습니다 · 포격이 끝나면 침입 드론을 보냅니다";
-                default: return $"{Source} 기함이 {MeteorShowerSystem.DirectionName(Direction)}에 나타났습니다 · {TimeLeft / 60f:0.#}분 안에 꺾지 못하면 큰 포격을 남기고 물러갑니다";
+                default: return $"{Source} {(Flagship != null && Flagship.Elite ? "정예 기함" : "기함")}이 {MeteorShowerSystem.DirectionName(Direction)}에 나타났습니다 · {TimeLeft / 60f:0.#}분 안에 꺾지 못하면 큰 포격을 남기고 물러갑니다";
             }
         }
 
@@ -788,6 +856,7 @@ namespace SpaceStation.Simulation
                     End(RaidOutcome.Withdrew);
                     break;
                 default:
+                    TickElite(dt);
                     bool stranded = Detailed && Flagship != null && Flagship.Part(RaidPartKind.Engine) is RaidPart engine && !engine.Alive;
                     if (!stranded)
                         TimeLeft -= dt; // 세부 전투: 엔진이 꺾이면 물러가지 못함 (시간 제한 풀림)
@@ -902,7 +971,7 @@ namespace SpaceStation.Simulation
             Changed?.Invoke();
             if (s.Alive)
                 return false;
-            _killScore += s.Class == RaidShipClass.Flagship ? _config.FlagshipKillScore : 1;
+            _killScore += s.Class == RaidShipClass.Flagship ? _config.FlagshipKillScore + (s.Elite ? _config.EliteKillBonus : 0) : 1;
             ShipDestroyed?.Invoke(s);
             if (s.Class == RaidShipClass.Flagship)
             {

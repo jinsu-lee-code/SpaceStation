@@ -485,12 +485,34 @@ namespace SpaceStation.Editor
             vso.FindProperty("_smokeMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/FX/M_RaidSmoke.mat");
             vso.FindProperty("_trailMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("MeteorTrail");
             vso.FindProperty("_shieldMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("ShieldShell");
+            vso.FindProperty("_beamMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("LightShaft"); // ⑥ 항성 프리즘 빛 반격
             vso.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(view);
             AddPanel<SpaceStation.UI.RaidFleetPanel>("RaidFleetPanel");
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             Debug.Log($"[TycoonSetup] 함대 습격: 세부 전투 켬 · 모델 {models.Count} · 연기 재질 {(smoke != null)} · 씬 연결 (바깥 표시 · 습격 창) 완료");
+        }
+
+        /// <summary>외부 위협 2차 ⑥ (사용자 결정 2026-12-22): 바깥 함대 표시에 프리즘 빛줄기 재질만 연결 (함선 모델 · 다른 연결은 그대로).</summary>
+        [MenuItem("SpaceStation/Tycoon/Setup Endless Two (Prism Beam)")]
+        public static void SetupEndlessTwo()
+        {
+            var scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            var view = Object.FindFirstObjectByType<SpaceStation.Building.RaidFleetView>(FindObjectsInactive.Include);
+            var beam = RaidFleetArtSetup.Fx("LightShaft");
+            if (view == null || beam == null)
+            {
+                Debug.LogError($"[TycoonSetup] 프리즘 빛줄기 연결 실패: 바깥 함대 표시 {(view != null)} · 재질 {(beam != null)}");
+                return;
+            }
+            var vso = new SerializedObject(view);
+            vso.FindProperty("_beamMaterial").objectReferenceValue = beam;
+            vso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(view);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[TycoonSetup] 프리즘 빛줄기 재질 연결 완료");
         }
 
         private const string MidGradePath = "Assets/_Project/Data/Tycoon/MidGradeConfig.asset";

@@ -33,6 +33,18 @@ namespace SpaceStation.Data
         [Tooltip("습격 확률 더하기 최대")]
         [SerializeField, Range(0f, 1f)] private float _maxRaidBonus = 0.3f;
 
+        [Header("엔드리스 2차 (외부 위협 2차 ⑥, 사용자 결정 2026-12-22)")]
+        [Tooltip("단계마다 습격 규모 + (함대 체력 · 포격량 · 드론 수, 0.05 = +5%) — 정거장 크기 배율 상한 위에 곱함")]
+        [SerializeField, Range(0f, 0.5f)] private float _raidScaleStep = 0.05f;
+        [Tooltip("습격 규모 더하기 최대 (0.5 = +50%)")]
+        [SerializeField, Min(0f)] private float _maxRaidScale = 0.5f;
+        [Tooltip("이 단계부터 기함이 정예로 옴 (0 = 없음)")]
+        [SerializeField, Min(0)] private int _eliteLevel = 5;
+        [Tooltip("프리즘 빛 반격: 습격 중 이 초마다 한 번 (0 = 없음)")]
+        [SerializeField, Min(0f)] private float _beamSeconds = 40f;
+        [Tooltip("프리즘 빛 반격 피해")]
+        [SerializeField, Min(0f)] private float _beamDamage = 8f;
+
         public ModuleData Symbol => _symbol;
         public float ProductionBonus => _productionBonus;
         public float SatisfactionBonus => _satisfactionBonus;
@@ -42,6 +54,11 @@ namespace SpaceStation.Data
         public float MinIntervalScale => _minIntervalScale;
         public float RaidStep => _raidStep;
         public float MaxRaidBonus => _maxRaidBonus;
+        public float RaidScaleStep => _raidScaleStep;
+        public float MaxRaidScale => _maxRaidScale;
+        public int EliteLevel => _eliteLevel;
+        public float BeamSeconds => _beamSeconds;
+        public float BeamDamage => _beamDamage;
 
 #if UNITY_EDITOR
         public void EditorSetSymbol(ModuleData symbol) => _symbol = symbol;
