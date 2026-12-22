@@ -483,7 +483,7 @@ namespace SpaceStation.Simulation
             {
                 case RaidPartKind.MainGunA:
                 case RaidPartKind.MainGunB: return $"{Source} 기함 {PartName(kind)}를 꺾었습니다 · 기함 포격 {FirepowerScale * 100f:0}%";
-                case RaidPartKind.ShieldGen: return $"{Source} 기함 방패 발생기를 꺾었습니다 · 이제 함교에 피해가 그대로 들어갑니다{(Flagship != null && Flagship.ShieldReviveLeft > 0f ? $" (정예 — {Flagship.ShieldReviveLeft:0}초 뒤 되살아남)" : "")}";
+                case RaidPartKind.ShieldGen: return $"{Source} 기함 방패 발생기를 꺾었습니다 · 이제 함교에 피해가 그대로 들어갑니다{(Flagship != null && Flagship.ShieldReviveLeft > 0f ? $" (정예 · {Flagship.ShieldReviveLeft:0}초 뒤 되살아남)" : "")}";
                 case RaidPartKind.Hangar: return $"{Source} 기함 격납고를 꺾었습니다 · 침입 드론을 보내지 못합니다";
                 case RaidPartKind.Engine: return $"{Source} 기함 엔진을 꺾었습니다 · 기함이 물러가지 못합니다 (시간 제한 풀림)";
                 default: return $"{Source} 기함 {PartName(kind)}를 꺾었습니다";

@@ -16,7 +16,7 @@ MonoBehaviour:
   _flagshipPause: 600
   _flagshipKillScore: 5
   _branchLevel: 8
-  _branchKills: 20
+  _branchKills: 12
   _branchInterceptBonus: 0.15
   _branchCounterMultiplier: 2
   _branchReflectChance: 0.3

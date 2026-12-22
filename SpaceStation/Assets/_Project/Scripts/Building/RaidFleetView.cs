@@ -654,7 +654,7 @@ namespace SpaceStation.Building
 
         // ---------------- 엔드리스 2차 (외부 위협 2차 ⑥, 사용자 결정 2026-12-22) ----------------
 
-        private static readonly Color GoldBase = new Color(0.95f, 0.70f, 0.22f, 1f);
+        private static readonly Color GoldBase = new Color(1.6f, 1.12f, 0.32f, 1f);
         private static readonly Color GoldGlow = new Color(1f, 0.72f, 0.25f, 1f);
         private const float BeamRise = 0.35f, BeamHold = 0.8f, BeamFade = 0.7f;
 
@@ -734,7 +734,7 @@ namespace SpaceStation.Building
                 : ModelBounds(s, out var b) ? b.center : s.Root.transform.position;
             PrismTop(prism, out var top, out float width);
             var bend = BeamBend(prism, top, hit, out bool bent);
-            float end = Mathf.Max(width * 0.35f, s.Length * 0.05f);
+            float end = Mathf.Max(width, s.Length * 0.07f); // 멀리서 가는 선으로 보이지 않게 퍼지며 닿음 (2026-12-22 화면 확인)
             if (_beamMaterial != null)
             {
                 var go = new GameObject("PrismBeam");
@@ -771,7 +771,7 @@ namespace SpaceStation.Building
             Sparks(at, Mathf.Max(0.8f, s.Length * 0.05f), 24);
         }
 
-        /// <summary>프리즘 꼭대기 (빛이 나오는 곳)와 빛줄기 시작 지름 (꼭대기 층 너비의 0.7).</summary>
+        /// <summary>프리즘 꼭대기 (빛이 나오는 곳)와 빛줄기 시작 지름 (꼭대기 층 너비의 0.7, 적어도 밑면 너비의 0.28 — 꼭대기가 한 칸이면 선처럼 가늘어 보였음).</summary>
         private void PrismTop(ModuleInstance prism, out Vector3 top, out float width)
         {
             top = _stationCenter;
@@ -788,8 +788,17 @@ namespace SpaceStation.Building
                     lo = Vector3.Min(lo, c);
                     hi = Vector3.Max(hi, c);
                 }
+            float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
+            foreach (var c in prism.Cells)
+            {
+                x0 = Mathf.Min(x0, c.x);
+                x1 = Mathf.Max(x1, c.x);
+                z0 = Mathf.Min(z0, c.z);
+                z1 = Mathf.Max(z1, c.z);
+            }
             top = ((lo + hi) * 0.5f + Vector3.up * 0.6f) * GridConfig.CellSize;
-            width = Mathf.Max(1f, Mathf.Min(hi.x - lo.x, hi.z - lo.z) + 1f) * 0.7f * GridConfig.CellSize;
+            float tip = Mathf.Min(hi.x - lo.x, hi.z - lo.z) + 1f, foot = Mathf.Min(x1 - x0, z1 - z0) + 1f;
+            width = Mathf.Max(tip * 0.7f, foot * 0.28f) * GridConfig.CellSize;
         }
 
         /// <summary>

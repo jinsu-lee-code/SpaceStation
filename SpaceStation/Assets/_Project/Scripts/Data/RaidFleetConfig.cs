@@ -47,7 +47,7 @@ namespace SpaceStation.Data
         [Tooltip("갈래를 고를 수 있는 방어 연구 레벨 (방어 줄기 끝)")]
         [SerializeField, Min(0)] private int _branchLevel = 8;
         [Tooltip("갈래를 고를 수 있는 함선 격추 누적")]
-        [SerializeField, Min(0)] private int _branchKills = 20;
+        [SerializeField, Min(0)] private int _branchKills = 12;
         [Tooltip("요격형: 포탑 요격 확률 더하기 (포탑이 덮는 곳만, 상한 그대로)")]
         [SerializeField, Range(0f, 1f)] private float _branchInterceptBonus = 0.15f;
         [Tooltip("요격형: 요격한 포탄의 반격 피해 배율")]
