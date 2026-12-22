@@ -272,7 +272,7 @@ namespace SpaceStation.UI
             string time = _raid.Stage == RaidStage.Flagship
                 ? (_raid.Detailed && !_raid.PartAlive(RaidPartKind.Engine) ? $"  <color={Good}>엔진 꺾임 · 물러가지 못함</color>" : $"  <color={HudText.Orange}>{Clock(_raid.TimeLeft)}</color>")
                 : "";
-            _title.SetText($"{HudTheme.Icon("warning")} <b>{_raid.Source} {StageName(_raid.Stage)}</b>{time}");
+            _title.SetText($"{HudTheme.Icon("warning")} <b>{_raid.Source} {(_raid.Flagship != null && _raid.Flagship.Elite ? "정예 " : "")}{StageName(_raid.Stage)}</b>{time}");
             var sb = new System.Text.StringBuilder("<color=#F4ECE8>");
             int scouts = 0, escorts = 0, sAlive = 0, eAlive = 0, smoke = 0, fire = 0;
             foreach (var s in _raid.Ships)
@@ -319,6 +319,8 @@ namespace SpaceStation.UI
                         if (n++ > 0) p.Append(n == 4 ? "\n" : "  ·  "); // 좁은 창: 세 개씩 두 줄
                         p.Append(RaidFleetSystem.PartName(part.Kind)).Append(' ');
                         p.Append(part.Alive ? $"{part.Hp / part.MaxHp * 100f:0}%" : $"<color={Good}><b>꺾임</b></color>");
+                        if (part.Kind == RaidPartKind.ShieldGen && f.ShieldReviveLeft > 0f)
+                            p.Append($" ({f.ShieldReviveLeft:0}초 뒤 되살아남)"); // ⑥ 정예 기함
                     }
                     _parts.SetText($"<color=#F4ECE8>{p}</color>");
                     height = 194f;

@@ -4850,3 +4850,14 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 봇 쪽 (`BalanceBotExpansion.UseSquadron` · `BalanceRun.StepRaidTwo` · `BalanceRunner.RaidTwoLine`)은 tycoon만 — main 봇 파일과 이미 다름
 - 서사판에 합칠 때: 충돌 없음
 - [ ] narrative에 합침
+
+## M-469. 외부 위협 2차 ⑤ 봇 측정 결과 · ⑥ 엔드리스 2차 (정예 기함 · 빛 반격 · 습격 배율) (2026-12-22, `main` — tycoon da0bd1e5 · 3aad4b94와 같은 파일)
+
+- `RaidFleetSystem`: `EndlessScale` (습격 배율 고리 — 정거장 크기 · 방문 배율 상한 위에 곱함) · `EliteFlagship` (정예 기함 고리) · `FireBeam(모듈, 피해)` (포탑 반격과 같은 노림 대상을 한 번 침) · 알림 `PartRevived` · `BeamFired`. **고리를 끼우지 않는 판은 예전 그대로** (난수 순서도 같음) — 지금 끼우는 곳은 타이쿤판 `SymbolSystem`뿐
+- `RaidFleetConfig`: 정예 기함 파츠 체력 ×1.5 · 방패 발생기 90초 뒤 한 번 되살아남 · 격추 점수 +5 · **갈래 격추 조건 20 → 12** (사용자 결정 2026-12-22, tycoon 150분 × 6판에서 20은 평균 120분에야 닿음 — 설정 에셋이 있으면 에셋 값이 우선)
+- `RaidFleetView`: 정예 기함 장식 띠 · 빛 금색 · 방패 되살아남 · 프리즘 빛기둥 (`_beamMaterial`이 비면 맞은 자리만) · `LightBeamFx.Configure` · `SetLevel` · `RaidFleetPanel` "정예" · "(N초 뒤 되살아남)"
+- `FontCoverageTests`: 보간 문자열 안에 또 든 문자열도 읽음 (정예 알림의 줄표가 네모로 나온 것을 놓쳤던 자리)
+- 봇 · `SymbolSystem` · `SymbolConfig` · `TycoonSetup`은 tycoon만
+- 확인: tycoon EditMode 1139 모두 통과 · 플레이 화면 확인 / main은 컴파일만 확인 (Unity로 열지 않음)
+- 서사판에 합칠 때: 충돌 없음 예상. 정예 기함 · 빛 반격을 쓰려면 고리를 따로 끼워야 함
+- [ ] narrative에 합침

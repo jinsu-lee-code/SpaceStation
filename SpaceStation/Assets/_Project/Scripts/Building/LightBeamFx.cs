@@ -45,6 +45,24 @@ namespace SpaceStation.Building
 
         public int BeamCount => _mesh != null ? _vertices.Length / BeamVertices : 0;
 
+        /// <summary>코드로 만드는 빛줄기 (항성 프리즘 빛 반격 — 외부 위협 2차 ⑥): 붙인 뒤 첫 프레임 전에 부름. 좌표는 이 물체 기준. 모듈에 붙은 것이 아니면 <see cref="SetLevel"/>로만 밝기가 바뀜.</summary>
+        public void Configure(Material material, Vector3[] from, Vector3[] to, float[] diameters, Vector3[] normals, float endDiameter)
+        {
+            _material = material;
+            _from = from;
+            _to = to;
+            _mirrorDiameters = diameters;
+            _mirrorNormals = normals;
+            _receiverDiameter = endDiameter;
+        }
+
+        /// <summary>밝기 (모듈에 붙지 않은 빛줄기만 — 붙은 것은 가동 상태가 정함).</summary>
+        public void SetLevel(float level)
+        {
+            if (_renderer != null && !_live)
+                Apply(level);
+        }
+
         private void Start()
         {
             _view = GetComponentInParent<ModuleView>();
