@@ -7,7 +7,7 @@ namespace SpaceStation.UI
 {
     /// <summary>
     /// 외부 위협 2차 ② 방어 갈래 고르기 (CONNECT 12번, 사용자 결정 2026-12-07): 연구 화면 방어 줄기 끝 (Lv 8) 노드 카드.
-    /// 조건 전 = "격추 N/20" 줄 · 조건이 차면 세 갈래 (미리 보는 것 = 괄호 + 굵게, 색만으로 구분하지 않음) + [갈래 바꾸기] (셋째 단추) · [이 갈래로 정하기] (첫 단추, 되돌릴 수 없음)
+    /// 조건 전 = "격추 N/12" 줄 (또는 근접 방어 연구 → 반격형만, 닫힌 갈래는 "잠김" 글) · 조건이 차면 세 갈래 (미리 보는 것 = 괄호 + 굵게, 색만으로 구분하지 않음) + [갈래 바꾸기] (셋째 단추) · [이 갈래로 정하기] (첫 단추, 되돌릴 수 없음)
     /// · 고른 뒤 = 고른 갈래와 효과. 요격 교범 규칙 고르기 (<see cref="DefensePriorityUi"/>)와 같은 꼴.
     /// </summary>
     public static class DefenseBranchUi
@@ -25,6 +25,13 @@ namespace SpaceStation.UI
         public static bool CanPick(StationSimulation sim, ResearchTreeModel model, int level)
             => IsBranchNode(sim, model, level) && sim.RaidFleet.CanChooseBranch;
 
+        /// <summary>고를 수 있는 갈래가 둘 이상일 때만 [갈래 바꾸기].</summary>
+        public static bool CanCycle(StationSimulation sim, ResearchTreeModel model, int level)
+            => CanPick(sim, model, level) && sim.RaidFleet.BranchKillsReached;
+
+        /// <summary>카드에 굵게 보이는 갈래 = 미리 보던 것, 닫혀 있으면 열린 것 (근접 방어로만 열렸으면 반격형).</summary>
+        public static DefenseBranch Shown(RaidFleetSystem raid) => raid.CanChoose(Preview) ? Preview : DefenseBranch.Counter;
+
         public static void Cycle()
         {
             int i = (int)Preview;
@@ -33,7 +40,7 @@ namespace SpaceStation.UI
 
         public static void Pick(StationSimulation sim)
         {
-            if (sim == null || sim.RaidFleet == null || !sim.RaidFleet.ChooseBranch(Preview))
+            if (sim == null || sim.RaidFleet == null || !sim.RaidFleet.ChooseBranch(Shown(sim.RaidFleet)))
                 AudioService.TryPlay(l => l.UiError);
         }
 
@@ -53,14 +60,22 @@ namespace SpaceStation.UI
             {
                 sb.Append($"\n<size=84%><color={HudText.Muted}>방어 갈래 (요격형 · 보호막형 · 반격형 중 하나)</color></size>");
                 sb.Append($"\n<size=82%><color={HudText.Muted}>열리는 조건: 이 레벨 {(raid.DefenseLevel >= c.BranchLevel ? "끝남" : "전")} · 함선 격추 {raid.KillScore}/{c.BranchKills}</color></size>");
+                if (c.CloseDefenseResearch != null)
+                    sb.Append($"\n<size=82%><color={HudText.Muted}>{DefenseBranches.Name(DefenseBranch.Counter)}은 격추 대신 {c.CloseDefenseResearch.DisplayName} 연구로도 열림{(raid.CloseDefenseDone ? " (연구 끝남)" : "")}</color></size>");
                 return sb.ToString();
             }
             sb.Append($"\n<size=84%><b>방어 갈래 고르기</b> <color={HudText.Muted}>· 한 번만 (나머지는 닫힘)</color></size>");
+            var shown = Shown(raid);
             for (int i = 0; i < DefenseBranches.Count; i++)
             {
                 var b = DefenseBranches.At(i);
                 string name = DefenseBranches.Name(b);
-                sb.Append(b == Preview
+                if (!raid.CanChoose(b))
+                {
+                    sb.Append($"\n<size=82%><color={HudText.Muted}>{name} · 잠김 (함선 격추 {raid.KillScore}/{c.BranchKills})</color></size>");
+                    continue;
+                }
+                sb.Append(b == shown
                     ? $"\n<size=82%><b>[{name}]</b> {DefenseBranches.Describe(b, c)}</size>"
                     : $"\n<size=82%><color={HudText.Muted}>{name} · {DefenseBranches.Describe(b, c)}</color></size>");
             }

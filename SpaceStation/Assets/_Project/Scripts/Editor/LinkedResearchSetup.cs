@@ -119,7 +119,7 @@ namespace SpaceStation.Editor
             public string After;
             /// <summary>⑪-1 필요 모듈 가동 수 (0 · 1 = 하나라도, 항로 개설 = 통신 중계소 3).</summary>
             public int ModuleCount;
-            /// <summary>⑪-1 아직 기능이 없는 자리 (빈자리로 그림 · 연구 · 효과 없음 — 방어 편대 · 근접 방어).</summary>
+            /// <summary>⑪-1 아직 기능이 없는 자리 (빈자리로 그림 · 연구 · 효과 없음).</summary>
             public bool ComingSoon;
         }
 
@@ -297,12 +297,12 @@ namespace SpaceStation.Editor
                 Description = "가동 중인 조선소 1동마다 방어 편대함 2척 (최대 3동 = 6척) · 습격 때 알아서 공격 · 3D 목표 고리를 눌러 집중 목표 · 잃은 배는 조선소가 다시 만듦",
                 Modifiers = new ResearchModifier[0],
             },
-            // ⑪-1 근접 방어 (2-3 표 "근접 방어 | 방어 (Lv.8) | 해 봄: 침입 드론 직접 끔 | 반격형 갈래 조건 → 빈자리 (준비 중)") — 기능 없음, 빈자리로만 그림 (기록 키는 이미 남음)
+            // 근접 방어 (2026-12-22 준비 중 풀림): 격추 누적이 모자라도 방어 갈래 반격형을 고를 수 있음 — RaidFleetConfig._closeDefenseResearch가 가리킴
             new Def
             {
                 File = "LR_CloseDefense", Name = "근접 방어", Category = ResearchCategory.Defense, Kind = LinkedResearchKind.Experience,
-                Key = ExperienceKeys.DroneOff, Condition = "침입 드론을 직접 끄기 1회", Bracket = Planet, ComingSoon = true,
-                Description = "방어 갈래 반격형의 조건 (외부 위협 2차와 함께 열림)",
+                Key = ExperienceKeys.DroneOff, Condition = "침입 드론을 직접 끄기 1회", Bracket = Planet,
+                Description = "함선 격추가 모자라도 방어 갈래 반격형을 고를 수 있음 (방어 Lv.8을 마친 뒤 그 칸에서)",
                 Modifiers = new ResearchModifier[0],
             },
         };
@@ -481,7 +481,7 @@ namespace SpaceStation.Editor
                 Modifiers = new List<ResearchModifier>(def.Modifiers),
             });
             bool experience = def.Kind == LinkedResearchKind.Experience;
-            asset.EditorSetLinkKind(def.Kind, experience ? def.Key : "", def.Count, experience ? def.Condition : "", def.Row, def.ComingSoon, def.Bracket); // ⑪-1 준비 중 (방어 편대 · 근접 방어)
+            asset.EditorSetLinkKind(def.Kind, experience ? def.Key : "", def.Count, experience ? def.Condition : "", def.Row, def.ComingSoon, def.Bracket);
             asset.EditorSetModuleCount(def.ModuleCount); // ⑪-1 가동 수 (0 · 1 = 하나라도)
         }
 

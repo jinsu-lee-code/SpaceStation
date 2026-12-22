@@ -19,15 +19,16 @@ MonoBehaviour:
     StartCost: []
     PowerDemand: 0
     Duration: 1
-    Description: "\uBC29\uC5B4 \uAC08\uB798 \uBC18\uACA9\uD615\uC758 \uC870\uAC74
-      (\uC678\uBD80 \uC704\uD611 2\uCC28\uC640 \uD568\uAED8 \uC5F4\uB9BC)"
+    Description: "\uD568\uC120 \uACA9\uCD94\uAC00 \uBAA8\uC790\uB77C\uB3C4 \uBC29\uC5B4
+      \uAC08\uB798 \uBC18\uACA9\uD615\uC744 \uACE0\uB97C \uC218 \uC788\uC74C (\uBC29\uC5B4
+      Lv.8\uC744 \uB9C8\uCE5C \uB4A4 \uADF8 \uCE78\uC5D0\uC11C)"
     Modifiers: []
   _kind: 1
   _experienceKey: drone-off
   _experienceCount: 1
   _experienceText: "\uCE68\uC785 \uB4DC\uB860\uC744 \uC9C1\uC811 \uB044\uAE30 1\uD68C"
   _row: 0
-  _comingSoon: 1
+  _comingSoon: 0
   _bracket: 7
   _lineModules: []
   _afterLinked: {fileID: 0}

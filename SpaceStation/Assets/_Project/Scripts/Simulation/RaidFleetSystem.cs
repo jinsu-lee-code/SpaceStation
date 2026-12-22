@@ -210,12 +210,30 @@ namespace SpaceStation.Simulation
             }
         }
 
-        /// <summary>갈래를 고를 수 있음 = 아직 안 고름 + 방어 연구 Lv ≥ 8 + 격추 누적 ≥ 20.</summary>
-        public bool CanChooseBranch => Branch == DefenseBranch.None && DefenseLevel >= _config.BranchLevel && _killScore >= _config.BranchKills;
+        /// <summary>격추 누적 조건을 채웠음 (세 갈래 모두 열림).</summary>
+        public bool BranchKillsReached => _killScore >= _config.BranchKills;
+
+        /// <summary>연계 연구 "근접 방어"를 마침 — 격추가 모자라도 반격형만 열림 (사용자 결정 2026-12-22, 설정이 비면 늘 아님).</summary>
+        public bool CloseDefenseDone
+        {
+            get
+            {
+                var research = _config.CloseDefenseResearch;
+                return research != null && Sim.ResearchExpansion != null && Sim.ResearchExpansion.IsActive(research);
+            }
+        }
+
+        /// <summary>이 갈래를 고를 수 있음 = 아직 안 고름 + 방어 연구 레벨 + (격추 누적, 반격형은 근접 방어 연구로도).</summary>
+        public bool CanChoose(DefenseBranch branch)
+            => branch != DefenseBranch.None && Branch == DefenseBranch.None && DefenseLevel >= _config.BranchLevel
+               && (BranchKillsReached || (branch == DefenseBranch.Counter && CloseDefenseDone));
+
+        /// <summary>갈래를 하나라도 고를 수 있음 (반격형은 격추 · 근접 방어 두 길이라 가장 넓음).</summary>
+        public bool CanChooseBranch => CanChoose(DefenseBranch.Counter);
 
         public bool ChooseBranch(DefenseBranch branch)
         {
-            if (branch == DefenseBranch.None || !CanChooseBranch)
+            if (!CanChoose(branch))
                 return false;
             Branch = branch;
             ApplyBranch();
