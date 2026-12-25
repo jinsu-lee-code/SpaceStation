@@ -96,7 +96,7 @@ namespace SpaceStation.Core
             new Info { Action = GameAction.DemolishAlt, Group = "선택한 모듈", Label = "철거 (보조 키)", Default = Key.Delete, Context = ActionContext.Selection },
             new Info { Action = GameAction.EnterInterior, Group = "선택한 모듈", Label = "내부 들어가기", Default = Key.V, Context = ActionContext.Selection },
             new Info { Action = GameAction.Move, Group = "선택한 모듈", Label = "옮기기 (묶음이면 묶음째)", Default = Key.M, Context = ActionContext.Selection },
-            new Info { Action = GameAction.SelectBranch, Group = "선택한 모듈", Label = "가지 선택 (이 모듈 너머 전부를 묶음으로)", Default = Key.G, Context = ActionContext.Selection },
+            new Info { Action = GameAction.SelectBranch, Group = "선택한 모듈", Label = "받침 고르기 (이 모듈이 받치는 모듈 전부를 묶음으로)", Default = Key.G, Context = ActionContext.Selection },
             new Info { Action = GameAction.Interact, Group = "내부 방문", Label = "작업 · 위아래 이동", Default = Key.F, Context = ActionContext.Interior },
             new Info { Action = GameAction.Pad, Group = "내부 방문", Label = "휴대 패드 들기 / 내리기 (든 채 배속 순환 키 = 화면 확대)", Default = Key.G, Context = ActionContext.Interior },
             new Info { Action = GameAction.XRayMap, Group = "내부 방문", Label = "X-레이 지도 크게 / 작게", Default = Key.M, Context = ActionContext.Interior },

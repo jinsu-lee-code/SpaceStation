@@ -495,7 +495,7 @@ namespace SpaceStation.Interior
                 InteriorSpots.Walls(_builder, room, new System.Random(seed), h, _walls);
                 if (_walls.Count > 0)
                 {
-                    (position, normal) = _walls[0];
+                    (position, normal) = _walls[InteriorSpots.MostSeen(_builder, room, _walls)];
                     return true;
                 }
             }

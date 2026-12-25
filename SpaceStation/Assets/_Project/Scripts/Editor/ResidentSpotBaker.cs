@@ -15,8 +15,16 @@ namespace SpaceStation.Editor
     /// 일터 특성 · 여가 방 표는 아래 <see cref="WorkTraits"/> · <see cref="LeisureRooms"/>.
     /// 템플릿 모양이 바뀌면(Build Templates) 이 메뉴도 다시 실행한다.
     /// </summary>
-    public static class ResidentSpotBaker
+    public static partial class ResidentSpotBaker
     {
+        static ResidentSpotBaker()
+        {
+            RegisterEditionRooms();
+        }
+
+        /// <summary>판 전용 방의 주민 표 (타이쿤판 항성 프리즘 — ResidentSpotBaker.StellarPrism.cs). 구현이 없는 판 (main)에서는 아무것도 안 함.</summary>
+        static partial void RegisterEditionRooms();
+
         private const string DataFolder = "Assets/_Project/Data/Interior/";
         private static readonly Vector3 Far = new Vector3(20000f, 0f, 20000f);
         private const float Step = 0.4f;

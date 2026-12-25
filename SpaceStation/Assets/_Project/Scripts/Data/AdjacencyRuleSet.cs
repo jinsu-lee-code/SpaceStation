@@ -77,6 +77,8 @@ namespace SpaceStation.Data
         [SerializeField] private string _label;
         [Tooltip("CONNECT A5 안쪽 얼굴: 이 관계의 대상 방에서 생긴 사고가 어떻게 달라지는지 (원인 · 과정 · 결과)")]
         [SerializeField] private InnerFace _inner;
+        [Tooltip("CONNECT 11번 (2026-12-07): 진화 모듈만 대상 (규칙 묶음의 진화 목록에 있는 모듈) — 기본 모듈은 모듈을 콕 집은 규칙이 따로 있는 관계를 진화 모듈에 넓힐 때")]
+        [SerializeField] private bool _evolvedOnly;
 
         /// <summary>대상 모듈 (태그만으로 정한 규칙이면 null — 적용된 모듈은 <c>AppliedAdjacency.Target</c>).</summary>
         public ModuleData Target => _target;
@@ -93,6 +95,9 @@ namespace SpaceStation.Data
         public InnerFace Inner => _inner;
 
         public bool ExcludeSameType => _excludeSameType;
+
+        /// <summary>진화 모듈만 대상 (<see cref="AdjacencyRuleSet.Applies"/>가 봄).</summary>
+        public bool EvolvedOnly => _evolvedOnly;
 
         /// <summary>이웃 조건이 없음 (모든 모듈 — 그늘).</summary>
         public bool AnyNeighbor => _neighbor == null && _neighborTag == null;
@@ -151,13 +156,67 @@ namespace SpaceStation.Data
         /// <summary>편집기 메뉴 · 시험용으로 규칙 하나를 만듦 (CONNECT A8 ④ 관계 설정 · EditMode 시험).</summary>
         public static AdjacencyRule Create(AdjacencyEffect effect, float valuePerNeighbor, int maxStacks, string label,
             ModuleData target = null, AdjacencyTag targetTag = null, ModuleData neighbor = null, AdjacencyTag neighborTag = null,
-            bool anyTarget = false, bool excludeSameType = false, int freeNeighbors = 0, InnerFace inner = InnerFace.None)
+            bool anyTarget = false, bool excludeSameType = false, int freeNeighbors = 0, InnerFace inner = InnerFace.None,
+            bool evolvedOnly = false)
             => new AdjacencyRule
             {
                 _effect = effect, _valuePerNeighbor = valuePerNeighbor, _maxStacks = maxStacks, _label = label,
                 _target = target, _targetTag = targetTag, _neighbor = neighbor, _neighborTag = neighborTag,
                 _anyTarget = anyTarget, _excludeSameType = excludeSameType, _freeNeighbors = freeNeighbors, _inner = inner,
+                _evolvedOnly = evolvedOnly,
             };
+    }
+
+    /// <summary>태그 쌍 (대상 ← 이웃) — 진화 모듈이 다시 받지 않는 관계.</summary>
+    [Serializable]
+    public struct AdjacencyTagPair
+    {
+        public AdjacencyTag Target;
+        public AdjacencyTag Neighbor;
+
+        public AdjacencyTagPair(AdjacencyTag target, AdjacencyTag neighbor)
+        {
+            Target = target;
+            Neighbor = neighbor;
+        }
+    }
+
+    /// <summary>
+    /// CONNECT 11번 진화 태그 표 (사용자 결정 2026-12-07): 진화 모듈 하나의 단계와 다시 받지 않는 관계.
+    /// 태그 자체는 모듈 데이터 (<see cref="ModuleData.AdjacencyTags"/>)에, 이 목록은 규칙 묶음에 (판마다 다른 규칙 묶음).
+    /// </summary>
+    [Serializable]
+    public sealed class EvolvedAdjacencyProfile
+    {
+        [SerializeField] private ModuleData _module;
+        [Tooltip("진화 단계 1 ~ 4 (레시피 단계)")]
+        [SerializeField, Min(1)] private int _stage = 1;
+        [Tooltip("재료끼리 맺던 보너스 관계 — 이 모듈은 다시 받지 않음 (A13, 합성 수치에 이미 들어 있음)")]
+        [SerializeField] private List<AdjacencyTagPair> _closed = new List<AdjacencyTagPair>();
+
+        public ModuleData Module => _module;
+        public int Stage => Mathf.Max(1, _stage);
+        public IReadOnlyList<AdjacencyTagPair> Closed => _closed;
+
+        public EvolvedAdjacencyProfile(ModuleData module, int stage, IEnumerable<AdjacencyTagPair> closed)
+        {
+            _module = module;
+            _stage = stage;
+            if (closed != null)
+                _closed.AddRange(closed);
+        }
+
+        public bool IsClosed(AdjacencyTag target, AdjacencyTag neighbor)
+        {
+            if (target == null || neighbor == null)
+                return false;
+            foreach (var p in _closed)
+            {
+                if (p.Target == target && p.Neighbor == neighbor)
+                    return true;
+            }
+            return false;
+        }
     }
 
     /// <summary>공간 인접 효과 규칙 목록 (BALANCE 16번). 추가 규칙은 Phase 6 이후 (GDD 13번).</summary>
@@ -169,7 +228,74 @@ namespace SpaceStation.Data
         [SerializeField] private float _maxMultiplier = 2f;
         [SerializeField] private List<AdjacencyRule> _rules = new List<AdjacencyRule>();
 
+        [Header("진화 모듈 (CONNECT 11번, 2026-12-07)")]
+        [Tooltip("진화 모듈마다 단계 · 다시 받지 않는 관계 (비면 진화 모듈 특례 없음)")]
+        [SerializeField] private List<EvolvedAdjacencyProfile> _evolved = new List<EvolvedAdjacencyProfile>();
+        [Tooltip("진화 모듈이 이웃에게 주는 보너스의 단계 배율 (1단계부터) — 벌칙은 안 세짐 (A10)")]
+        [SerializeField] private float[] _stageBonusMultipliers = { 1f, 1.5f, 2f, 2.5f };
+        [Tooltip("진화 주거의 수용 효과 = 규칙 값 × 이 모듈 기본 수용 × 이 비율 (A12, +1 → 기본 수용의 8%)")]
+        [SerializeField, Min(0f)] private float _evolvedHousingRatio = 0.08f;
+
+        [NonSerialized] private Dictionary<ModuleData, EvolvedAdjacencyProfile> _profileLookup;
+
         public IReadOnlyList<AdjacencyRule> Rules => _rules;
+        public IReadOnlyList<EvolvedAdjacencyProfile> Evolved => _evolved;
+        public float EvolvedHousingRatio => _evolvedHousingRatio;
+
+        public bool TryGetProfile(ModuleData module, out EvolvedAdjacencyProfile profile)
+        {
+            profile = null;
+            if (module == null || _evolved == null || _evolved.Count == 0)
+                return false;
+            if (_profileLookup == null)
+            {
+                _profileLookup = new Dictionary<ModuleData, EvolvedAdjacencyProfile>();
+                foreach (var p in _evolved)
+                {
+                    if (p != null && p.Module != null)
+                        _profileLookup[p.Module] = p;
+                }
+            }
+            return _profileLookup.TryGetValue(module, out profile);
+        }
+
+        /// <summary>진화 단계의 보너스 배율 (진화 목록에 없는 모듈 = 1).</summary>
+        public float StageMultiplier(ModuleData module)
+        {
+            if (!TryGetProfile(module, out var p) || _stageBonusMultipliers == null || _stageBonusMultipliers.Length == 0)
+                return 1f;
+            return Mathf.Max(0f, _stageBonusMultipliers[Mathf.Clamp(p.Stage - 1, 0, _stageBonusMultipliers.Length - 1)]);
+        }
+
+        /// <summary>
+        /// 규칙이 이 모듈에 걸리는지 = <see cref="AdjacencyRule.AppliesTo"/> + 진화 모듈만 규칙이면 진화 목록에 있어야 함
+        /// + 진화 모듈이 다시 받지 않는 관계가 아님.
+        /// </summary>
+        public bool Applies(AdjacencyRule rule, ModuleData target)
+        {
+            if (rule == null || !rule.AppliesTo(target))
+                return false;
+            bool evolved = TryGetProfile(target, out var profile);
+            if (rule.EvolvedOnly && !evolved)
+                return false;
+            return !evolved || !profile.IsClosed(rule.TargetTag, rule.NeighborTag);
+        }
+
+        private void OnEnable() => _profileLookup = null;
+        private void OnValidate() => _profileLookup = null;
+
+        /// <summary>편집기 메뉴 · 시험: 진화 목록을 통째로 바꿈 (CONNECT 11번 설정).</summary>
+        public void EditorSetEvolved(IEnumerable<EvolvedAdjacencyProfile> profiles, float[] stageMultipliers = null, float? housingRatio = null)
+        {
+            _evolved.Clear();
+            if (profiles != null)
+                _evolved.AddRange(profiles);
+            if (stageMultipliers != null)
+                _stageBonusMultipliers = stageMultipliers;
+            if (housingRatio.HasValue)
+                _evolvedHousingRatio = housingRatio.Value;
+            _profileLookup = null;
+        }
 
         /// <summary>편집기 메뉴 · 시험: 규칙 목록을 통째로 바꿈 (CONNECT A8 ④ 관계 설정).</summary>
         public void EditorSetRules(IEnumerable<AdjacencyRule> rules)

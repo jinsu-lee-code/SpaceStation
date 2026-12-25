@@ -975,3 +975,87 @@ REVIEW_1115 6번의 결정(포대 조종 + 편대 지휘 · 단계형 습격 · 
 - 3번 안의 순서는 REVIEW_1115 3번과 같고(버그 → 위치 표시 → 인접 규칙 → 상황 연동), 태그 틀이 맨 앞에 붙는다.
 - REVIEW_1115의 나머지: 바로 진행 항목(3 창 확인 · 8 조준점 꾸미기)은 틈날 때, 4번 X-레이 지도는 8번과 함께, 5번 추방은 1번에서.
 - 두 판이 함께 반쯤 멈추지 않게 (REDESIGN O4): 캠페인은 1번에서 6장을 닫아 두고 멈춘다 — 장 중간에서 멈추지 않는다.
+- → 4번 결과 · 결정 (2026-12-06, 자세히 = `PLAYCHECK_CONNECT.md` 12번): 처음 보는 Claude 세션 네 판 (기준선 1 + 작업 뒤 3) 여덟 게임이 모두 노멀 소형에서 무너져 중형 이후 연결(광맥 · 위협 규모 · 연구)은 보지 못함. 바깥 인접은 읽힘, 밖 → 안 · 연구 · 체험 ↔ 연구는 안 읽힘. 사용자 결정으로 **5 ~ 10번 앞에 "보이게 하기"를 넣는다**: ① 고칠 거리 (튜토리얼 · 새 게임 화면 · 알림 · 조작) + 초반 생존 안내 (수치는 그대로) → ② 8번 일부 앞당김 (연결 · 받침 X-레이 지도 · 연구 화면 입구) → ③ 밖 → 안 연결을 바깥 창 · 미리보기에 한 줄 → ④ 다시 잼 (새 게임 판 + 중형 직전 세이브 30분 판) → 그 결과로 5번 (진화 태그 표)
+- → 다시 잰 결과 · 결정 (2026-12-07, 자세히 = `PLAYCHECK_CONNECT.md` 13번): 4a (① 안내 · ② 받침 보기 · 연구 입구 · ③ "안: …" 줄) 뒤 새 게임 3판 + 막 중형 세이브 1판 — 처음으로 중형 (판 5) · 대형 (판 7 다시) 도달, 판정 2 (멈춰 있으면 밀린다) 읽힘 · 5 (연구) 통과 (부분) · 4 (밖 → 안) 보완 (줄은 읽힘 · 뜻 모름) · 바깥 인접은 계속 잘 읽힘. 열 게임 모두 밤 전력으로 무너졌으나 사용자 결정 = **안내하지 않음** ("플레이어 육아 시뮬이 아니다" — 캠페인 → 엔드리스). 4b (버그 · 글과 동작 · 찾기 어려운 조작: 노후 · 분리 칩 누르면 모듈 짚기 · 만족도 변화 툴팁 · 패드 이동 글 · 도킹 옆면 글 · 빈 곳 미리보기 자석 M-459) 끝 → **5번 (진화 태그 표)** — 단계별 상황 (48곳)은 3번 ②에서 이미 끝, 남은 것 = 진화 48종 태그 표 · 진화 주거 수용 비율
+
+## 11. 진화 48종 태그 표 (5번 초안, 2026-12-07 — 사용자 결정 전)
+
+A12 · A13 규칙 셋을 레시피에 기계적으로 적용한 것 (계산 = 재료의 태그 합, 2단계부터는 재료 진화 모듈의 표를 다시 씀):
+- **보너스 태그는 물려받는다** · **벌칙을 주는 태그는 계통마다** (배양 = 진화하면 뗌 · 방사선원 = 융합 계통에서 뗌 · 소음원 = 광물 처리 · 방어 포대 · 자재 재생 · 조선소만 유지, 보안 계통은 뗌 · 발열원 = 유지)
+- **재료끼리 맺던 보너스 관계는 다시 받지 않는다** ("안 받음") — 다른 태그 사이의 보너스만 (같은 태그끼리 = 주거 단지 · 실드 연동은 그대로 받음, 벌칙 관계는 닫지 않음 — 인화 위험 그대로)
+- 상징 (항성 프리즘) = 규칙 밖 (태그 없음)
+
+| 단계 | 진화 모듈 | 재료 | 태그 | 뗌 | 안 받음 |
+|---|---|---|---|---|---|
+| 1 | ArmorWall | ArmorBulkhead×3 | 장갑 |  |  |
+| 1 | AutomationCenter | MaintenanceBay×1 + ResearchLab×1 | 정비 · 연구 · 정숙 |  |  |
+| 1 | BigStorage | Storage×4 | 보관 |  |  |
+| 1 | CultureCenter | School×1 + Recreation×1 | 교육 · 정숙 · 여가 |  |  |
+| 1 | DefenseBattery | Turret×2 + ArmorBulkhead×1 | 요격 · 소음원 · 장갑 |  | 엄폐 |
+| 1 | EcoModule | Farm×1 + Oxygen×1 + WaterRecycler×1 | 녹지 · 물 사용 · 산소원 · 수원 |  | 물 공유 · 광합성 보조 |
+| 1 | EmergencyCenter | DamageControl×1 + MaintenanceBay×1 | 통제 · 정비 |  | 통제 지원 |
+| 1 | FusionStation | FusionReactor×1 + WaterRecycler×1 | 발열원 · 발전 · 물 사용 · 수원 | 방사선원 | 물 공유 |
+| 1 | GravityHabitat | RotatingRing×1 + Habitat×1 | 주거 · 여가 |  |  |
+| 1 | HabitatTower | Habitat×4 | 주거 |  |  |
+| 1 | HydrogenPlant | FuelCell×1 + WaterRecycler×1 + Oxygen×1 | 발열원 · 발전 · 물 사용 · 수원 · 산소원 |  | 물 공유 |
+| 1 | LogisticsHub | CargoTerminal×1 + Storage×1 | 하역 · 보관 |  | 바로 하역 |
+| 1 | MaintenanceWorks | MaintenanceBay×3 | 정비 |  |  |
+| 1 | MaterialReclaimer | MaintenanceBay×1 + Refinery×1 | 정비 · 가공 · 소음원 · 발열원 |  |  |
+| 1 | MineralComplex | MiningDock×1 + Refinery×1 | 채굴 · 소음원 · 가공 · 발열원 |  | 제련 가공 |
+| 1 | PowerBank | Battery×3 | 축전 |  |  |
+| 1 | ResearchComplex | ResearchLab×2 | 연구 · 정숙 |  |  |
+| 1 | SecurityBureau | Administration×1 + Turret×1 | 행정 · 요격 | 소음원 |  |
+| 1 | ShieldMatrix | Shield×3 | 보호막 |  |  |
+| 1 | Shipyard | CargoTerminal×1 + Refinery×1 + MaintenanceBay×1 | 하역 · 가공 · 소음원 · 발열원 · 정비 |  |  |
+| 1 | SolarArray | Solar×4 | 집광 · 발전 |  |  |
+| 1 | VerticalFarm | Farm×2 + ProteinVat×1 | 녹지 · 물 사용 | 배양 | 사료 순환 |
+| 1 | WelfareCenter | Medical×1 + Recreation×1 | 의료 · 정숙 · 여가 |  |  |
+| 2 | Arcology | Evo_HabitatTower×2 | 주거 |  |  |
+| 2 | Biodome | Evo_EcoModule×2 | 녹지 · 물 사용 · 산소원 · 수원 |  | 물 공유 · 광합성 보조 |
+| 2 | CargoTransfer | Evo_LogisticsHub×2 | 하역 · 보관 |  | 바로 하역 |
+| 2 | CivicHall | Evo_WelfareCenter×1 + Evo_CultureCenter×1 | 의료 · 정숙 · 여가 · 교육 |  |  |
+| 2 | DroneDepot | Evo_MaintenanceWorks×2 | 정비 |  |  |
+| 2 | FoodFactory | Evo_VerticalFarm×2 | 녹지 · 물 사용 |  | 사료 순환 |
+| 2 | Fortress | Evo_DefenseBattery×2 | 요격 · 소음원 · 장갑 |  | 엄폐 |
+| 2 | FusionPlant | Evo_FusionStation×1 + Evo_HydrogenPlant×1 | 발열원 · 발전 · 물 사용 · 수원 · 산소원 |  | 물 공유 |
+| 2 | GrandTorus | Evo_GravityHabitat×2 | 주거 · 여가 |  |  |
+| 2 | GridHub | Evo_PowerBank×2 + Battery×2 | 축전 |  |  |
+| 2 | OrbitalMirror | Evo_SolarArray×3 | 집광 · 발전 |  |  |
+| 2 | RadiationWall | Evo_ArmorWall×1 + RadiationShelter×1 | 장갑 · 차폐 |  |  |
+| 2 | RefineryCombine | Evo_MineralComplex×2 | 채굴 · 소음원 · 가공 · 발열원 |  | 제련 가공 |
+| 2 | ResearchInstitute | Evo_ResearchComplex×1 + DataCenter×1 | 연구 · 정숙 · 연산 · 발열원 |  | 연산 지원 |
+| 2 | SecurityHQ | Evo_SecurityBureau×1 + SensorArray×1 | 행정 · 요격 · 감지 |  | 표적 유도 |
+| 2 | ShieldDome | Evo_ShieldMatrix×2 + SensorArray×2 | 보호막 · 감지 |  |  |
+| 2 | StorageComplex | Evo_BigStorage×2 | 보관 |  |  |
+| 3 | AICore | Evo_ResearchInstitute×1 + Evo_AutomationCenter×1 | 연구 · 정숙 · 연산 · 발열원 · 정비 |  | 연산 지원 |
+| 3 | Biosphere | Evo_Biodome×1 + Evo_FoodFactory×1 | 녹지 · 물 사용 · 산소원 · 수원 |  | 물 공유 · 광합성 보조 · 사료 순환 |
+| 3 | OrbitalCity | Evo_Arcology×1 + Evo_GrandTorus×1 | 주거 · 여가 |  |  |
+| 3 | OrbitalDefense | Evo_ShieldDome×1 + Evo_Fortress×1 | 보호막 · 감지 · 요격 · 소음원 · 장갑 |  | 엄폐 · 표적 유도 |
+| 3 | OrbitalPort | Evo_CargoTransfer×1 + Evo_StorageComplex×1 | 하역 · 보관 |  | 바로 하역 |
+| 3 | RepairCommand | Evo_DroneDepot×1 + Evo_EmergencyCenter×1 | 정비 · 통제 |  | 통제 지원 |
+| 3 | StellarGrid | Evo_OrbitalMirror×1 + Evo_GridHub×1 | 집광 · 발전 · 축전 |  | 직결 충전 |
+| 4 | DeepSpaceComm | CommRelay×3 | 통신 |  |  |
+| 4 | StellarPrism | Evo_StellarGrid×1 + Evo_OrbitalCity×1 + Evo_Biosphere×1 + Evo_AICore×1 |  | (상징 — 규칙 밖) |  |
+
+정할 것 (초안):
+1. 위 표 그대로 / 고칠 곳
+2. **모듈을 콕 집은 규칙 넷** (물 공유 = 농장 · 산소 생성기 · 핵융합로 · 연료전지 · 배양실만, 광합성 보조 = 산소 생성기만, 제련 가공 = 채굴 도킹만, 사료 순환 = 배양실만) — 지금은 진화 모듈이 태그를 받아도 이 넷은 안 받음. 태그 규칙 (물 사용 ← 수원 · 산소원 ← 녹지 · 채굴 ← 가공)으로 넓혀 진화 모듈도 받게 할지
+3. 보너스 세기의 단계 배율 (A2 "단계가 높을수록 세다" — 진화 모듈이 이웃에게 **주는** 보너스, 벌칙은 안 세짐 A10)
+4. 진화 주거의 수용 효과 비율 (A12 — 이웃 하나당 기본 수용의 몇 %, 기본값 아래로는 안 내려감)
+- 수치는 모두 가안 → 넣은 뒤 봇 측정
+
+→ 결정 (2026-12-07, 사용자 — 넷 다 추천안): ① 표 **초안대로** ② 모듈을 콕 집은 규칙은 **태그 규칙으로 넓힘** (진화 모듈만 받는 규칙 둘: 물 사용 ← 수원 소비 −20% "물 공유" · 산소원 ← 녹지 생산 +15% "광합성 보조" — 제련 가공 · 사료 순환은 받을 진화 모듈이 없어 뺌, 기본 모듈은 지금 값 그대로) ③ 단계 배율 **1 · 1.5 · 2 · 2.5배** (진화 모듈이 이웃에게 주는 보너스만) ④ 진화 주거 수용 효과 **이웃 하나당 기본 수용의 8%** (규칙 값 × 수용 × 0.08 — 주거 단지 +1 = 아콜로지 +6.4, 소음 −1도 같은 비율, 단계 배율 없음)
+- 구현 (M-462): 공유 틀 = 규칙 묶음에 진화 목록 (모듈 · 단계 · 안 받는 태그 쌍) · 단계 배율 · 주거 비율 · 규칙의 "진화 모듈만" 표시, `AdjacencySystem.ScaleFor` (이웃마다 배율 → `AppliedAdjacency.Scale`) · `AdjacencyRuleSet.Applies` (진화 전용 · 안 받는 관계). 값은 tycoon 규칙 묶음에만 (`EvolvedAdjacencySetup` — 레시피에서 계산, 관계 설정 메뉴 뒤에 다시 돌림). main · 서사판 규칙 묶음은 진화 목록이 비어 지금과 같음
+- 봇 측정 (tycoon, 120분 × 12판 · 시드 1 ~ 12, 넣음 / 넣기 전 같은 코드): 게임 오버 1/12 같음 · 대형 41.9 → 40.3분 · 국가급 77.8 → 76.2 · 지구급 2 → 3/12 · 최종 인구 +3.3% · 격추 277 → 319 · 수리 금속 −7%. 봇은 진화 모듈을 종류마다 1개 안팎만 지어 효과가 작다 — 진화가 많은 늦은 판 (대륙급 시작 세이브)에서 더 크게 볼 것
+
+## 12. 외부 위협 2차 (X4 2차, 2026-12-07 — 편대 지휘 + 갈래 선택)
+
+- 범위 (사용자 2026-12-07): **둘 다 이번에** (다시 잼 판은 지구급에 아무도 못 감 · 봇 120분 3/12 도달). 비장의 카드는 1차에서 끝 (M-382)
+- 지금 있는 것 (조사): 습격 = `RaidFleetSystem` (정찰 → 함대 → 기함, 포탑이 요격한 포탄 하나 = 반격 피해 1, 실드는 빗겨내기만, 포수 의자 1.5 / 0.6초) · 격추 누적 저장 값 없음 (`_fleetsHeld`는 기함을 잡으면 0) · 연계 연구 자리 표시 `LR_DefenseSquadron` "방어 편대" (조선소 · 지구급 · 준비 중) · `LR_CloseDefense` "근접 방어" (체험 drone-off, 반격형 조건) · 조선소는 1단계뿐 (더 진화 안 함) · 아군 편대 코드 없음
+- → 결정 (사용자 2026-12-07, 넷 다 추천안):
+  1. 편대 규모 = **가동 중인 조선소 수** — 1동 = 편대함 2척, 최대 3동 = 6척 (항로 개설 = 통신 중계소 3동과 같은 방식, 새 건물 · 자원 없음)
+  2. 조작 = **자동 + 집중 목표 지정** — 기본 목표 = 지금 '노림' (요격 교범) 규칙, 3D 목표 고리를 눌러 바꿈 · 기함 일제 사격에 편대함을 잃을 수 있고 조선소가 시간 들여 다시 만듦
+  3. 갈래 조건 = **방어 줄기 Lv 8 + 함선 격추 누적 20** — 새 저장 값 (정찰선 · 함대 · 호위함 1, 기함 5)
+  4. 갈래 효과 = **정거장 방어 방식이 갈림** — 요격형: 포탑 요격 +15%p · 요격한 포탄의 반격 피해 ×2 / 보호막형: 실드가 빗겨낸 포탄의 30%가 함선에 되튐 · 실드 반경 +1 / 반격형: 편대 피해 ×1.5 · 편대가 침입 드론을 막음 (근접 방어) / 셋 다 포수 의자 사격이 달라짐 (연사 · 관통 · 범위)
+- 순서: ① 격추 누적 → ② 갈래 → ③ 방어 편대 → ④ 편대 3D 모습 → ⑤ 늦은 세이브 봇 측정 → ⑥ 항성 프리즘 엔드리스 2차. 습격 코드는 공통 (`main`과 같은 파일) — 단계마다 main에 같은 파일, 수치는 판마다 설정 에셋
+- 진행: ① 격추 누적 M-464 · ② 갈래 M-465 · ③ 방어 편대 M-466 · ④ 편대 3D M-467 (2026-12-08 — 조선소에서 나와 V자 진형 · 쌍발 사격 · 잃음 · 귀환, **집중 목표 = 함선 자체를 누름** (고리만이 아니라 함선 어디든 · 네모 모서리 표, 마우스를 올리면 옅게 미리 보임)) · ⑤ 화면 확인 · 봇 준비 M-468 (봇 측정 끝 2026-12-22 M-469: 150분 × 6판 게임 오버 0 · 습격 모두 꺾음, 갈래 격추 조건 20 → 12) · ⑥ 엔드리스 2차 M-469 (2026-12-22 — 습격 +5%/단계 · 최대 +50% · 프리즘 빛 반격 40초마다 피해 20 · 5단계부터 정예 기함) · 근접 방어 연구 M-471 (2026-12-22 — 격추가 모자라도 반격형만 열림)

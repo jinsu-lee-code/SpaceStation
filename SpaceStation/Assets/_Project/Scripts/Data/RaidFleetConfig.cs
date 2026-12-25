@@ -32,6 +32,55 @@ namespace SpaceStation.Data
         [SerializeField, Min(1)] private int _fleetsToFlagship = 2;
         [Tooltip("기함을 꺾으면 그 세력 습격이 이 시간(초) 동안 멈춤")]
         [SerializeField, Min(0f)] private float _flagshipPause = 1200f;
+        [Header("격추 누적 (외부 위협 2차, 2026-12-07)")]
+        [Tooltip("함선 격추 누적에 더하는 값: 정찰선 · 함대 · 호위함 = 1, 기함 = 이 값 (방어 갈래 조건)")]
+        [SerializeField, Min(1)] private int _flagshipKillScore = 5;
+
+        [Header("정예 기함 (외부 위협 2차 ⑥, 사용자 결정 2026-12-22 — 언제 나오는지는 판이 정함: 타이쿤판 = 엔드리스 단계)")]
+        [Tooltip("파츠 체력 배율 (함교는 그대로)")]
+        [SerializeField, Min(1f)] private float _elitePartHp = 1.5f;
+        [Tooltip("방패 발생기가 꺾이고 이 초 뒤 한 번 되살아남 (0 = 되살아나지 않음)")]
+        [SerializeField, Min(0f)] private float _eliteShieldRevive = 90f;
+        [Tooltip("꺾으면 격추 점수에 더함")]
+        [SerializeField, Min(0)] private int _eliteKillBonus = 5;
+        [Header("방어 갈래 (외부 위협 2차 ②, 사용자 결정 2026-12-07)")]
+        [Tooltip("갈래를 고를 수 있는 방어 연구 레벨 (방어 줄기 끝)")]
+        [SerializeField, Min(0)] private int _branchLevel = 8;
+        [Tooltip("갈래를 고를 수 있는 함선 격추 누적")]
+        [SerializeField, Min(0)] private int _branchKills = 12;
+        [Tooltip("이 연계 연구 (근접 방어)를 마치면 격추 누적이 모자라도 반격형을 고를 수 있음 (비우면 격추로만)")]
+        [SerializeField] private LinkedResearchData _closeDefenseResearch;
+        [Tooltip("요격형: 포탑 요격 확률 더하기 (포탑이 덮는 곳만, 상한 그대로)")]
+        [SerializeField, Range(0f, 1f)] private float _branchInterceptBonus = 0.15f;
+        [Tooltip("요격형: 요격한 포탄의 반격 피해 배율")]
+        [SerializeField, Min(1f)] private float _branchCounterMultiplier = 2f;
+        [Tooltip("보호막형: 실드가 빗겨낸 습격 포탄이 함선에 되튈 확률 (반격 피해 1)")]
+        [SerializeField, Range(0f, 1f)] private float _branchReflectChance = 0.3f;
+        [Tooltip("보호막형: 실드 반경 더하기 (칸)")]
+        [SerializeField, Min(0)] private int _branchShieldRadius = 1;
+        [Tooltip("반격형: 방어 편대 피해 배율")]
+        [SerializeField, Min(1f)] private float _branchSquadronMultiplier = 1.5f;
+        [Tooltip("요격형 포수 의자: 사격 간격 (초, 연사)")]
+        [SerializeField, Min(0.05f)] private float _branchGunnerCooldown = 0.4f;
+        [Tooltip("보호막형 포수 의자: 피해 배율 (관통)")]
+        [SerializeField, Min(1f)] private float _branchGunnerPierce = 1.5f;
+        [Tooltip("반격형 포수 의자: 다른 함선 하나에 주는 몫 (범위)")]
+        [SerializeField, Range(0f, 1f)] private float _branchGunnerSplash = 0.5f;
+        [Header("방어 편대 (외부 위협 2차 ③, 사용자 결정 2026-12-07)")]
+        [Tooltip("편대를 여는 연계 연구 (조선소 계통 — 비우면 편대 없음)")]
+        [SerializeField] private LinkedResearchData _squadronResearch;
+        [Tooltip("가동 중인 조선소 1동마다 편대함 수")]
+        [SerializeField, Min(0)] private int _squadronShipsPerShipyard = 2;
+        [Tooltip("편대 규모에 세는 조선소 최대 수")]
+        [SerializeField, Min(0)] private int _squadronMaxShipyards = 3;
+        [Tooltip("편대함 한 척이 공격마다 주는 피해")]
+        [SerializeField, Min(0f)] private float _squadronDamage = 0.5f;
+        [Tooltip("편대 공격 간격 (초)")]
+        [SerializeField, Min(0.1f)] private float _squadronInterval = 2f;
+        [Tooltip("기함 일제 사격마다 편대함 한 척을 잃을 확률")]
+        [SerializeField, Range(0f, 1f)] private float _squadronLossChance = 0.25f;
+        [Tooltip("모자란 편대함 한 척을 다시 만드는 시간 (초, 습격 밖에서도)")]
+        [SerializeField, Min(1f)] private float _squadronRebuildSeconds = 160f;
         [Tooltip("포격 예보 (초)")]
         [SerializeField, Min(1f)] private float _warning = 30f;
 
@@ -120,6 +169,31 @@ namespace SpaceStation.Data
 
         public int FleetsToFlagship => _fleetsToFlagship;
         public float FlagshipPause => _flagshipPause;
+        public int FlagshipKillScore => Mathf.Max(1, _flagshipKillScore);
+        public int BranchLevel => _branchLevel;
+        public int BranchKills => _branchKills;
+        public float BranchInterceptBonus => _branchInterceptBonus;
+        public float BranchCounterMultiplier => _branchCounterMultiplier;
+        public float BranchReflectChance => _branchReflectChance;
+        public int BranchShieldRadius => _branchShieldRadius;
+        public float BranchSquadronMultiplier => _branchSquadronMultiplier;
+        public float BranchGunnerCooldown => _branchGunnerCooldown;
+        public float BranchGunnerPierce => _branchGunnerPierce;
+        public float BranchGunnerSplash => _branchGunnerSplash;
+        public LinkedResearchData CloseDefenseResearch => _closeDefenseResearch;
+        public LinkedResearchData SquadronResearch => _squadronResearch;
+        public int SquadronShipsPerShipyard => _squadronShipsPerShipyard;
+        public int SquadronMaxShipyards => _squadronMaxShipyards;
+        public float SquadronDamage => _squadronDamage;
+        public float SquadronInterval => _squadronInterval;
+        public float SquadronLossChance => _squadronLossChance;
+        public float SquadronRebuildSeconds => _squadronRebuildSeconds;
+
+        /// <summary>시험 · 편집기: 편대를 여는 연계 연구를 정함.</summary>
+        public void EditorSetSquadronResearch(LinkedResearchData research) => _squadronResearch = research;
+
+        /// <summary>시험 · 편집기: 반격형을 여는 연계 연구를 정함.</summary>
+        public void EditorSetCloseDefenseResearch(LinkedResearchData research) => _closeDefenseResearch = research;
         public float Warning => _warning;
         public int ScoutShips => _scoutShips;
         public float ScoutHp => _scoutHp;
@@ -150,6 +224,9 @@ namespace SpaceStation.Data
         public float ExteriorStep => _exteriorStep;
         public float SizeScaleMax => _sizeScaleMax;
         public float TotalScaleMax => _totalScaleMax;
+        public float ElitePartHp => _elitePartHp;
+        public float EliteShieldRevive => _eliteShieldRevive;
+        public int EliteKillBonus => _eliteKillBonus;
         public float HpScaleShare => _hpScaleShare;
 
         /// <summary>규모 배율 → 배 체력 배율 (늘어난 몫에 <see cref="HpScaleShare"/>를 곱함, 1 아래로는 그대로).</summary>

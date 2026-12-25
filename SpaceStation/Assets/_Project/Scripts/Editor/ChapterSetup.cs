@@ -2106,6 +2106,8 @@ namespace SpaceStation.Editor
         }
 
         private const string RaidFleetPath = Folder + "/RaidFleetCampaign.asset";
+        /// <summary>방어 연구에 없는 레벨 = 방어 갈래가 열리지 않음 (공통 설정에 끄는 칸이 없어 값으로 닫음).</summary>
+        public const int BranchClosedLevel = 99;
         private const string ContactConfigPath = "Assets/_Project/Data/Contact/ContactConfig.asset";
 
         /// <summary>
@@ -2128,6 +2130,9 @@ namespace SpaceStation.Editor
                 AssetDatabase.CreateAsset(fleet, RaidFleetPath);
             }
             fleet.EditorSetDetailed(true);
+            var fso = new SerializedObject(fleet);
+            fso.FindProperty("_branchLevel").intValue = BranchClosedLevel; // 7장은 외부 위협 1차까지만 (사용자 2026-12-25): 방어 갈래 카드 · 고르기 닫음. 편대 · 근접 방어는 연구를 비워 두면 꺼짐
+            fso.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(fleet);
             var contact = AssetDatabase.LoadAssetAtPath<ContactConfig>(ContactConfigPath);
             if (contact == null)

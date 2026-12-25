@@ -189,6 +189,237 @@ namespace SpaceStation.Tests
             Assert.AreEqual(raid.TimeLeft, loaded.RaidFleet.TimeLeft, 1e-3f);
         }
 
+        [Test]
+        public void KillScore_Accumulates_KeepsAfterFlagship_AndSaves()
+        {
+            // 외부 위협 2차 (2026-12-07): 함선 격추 누적 — 정찰선 · 함대 · 호위함 1, 기함 5, 기함을 잡아도 안 줄어듦
+            var sim = Sim(StationRule.Contact | StationRule.FleetRaid);
+            var raid = sim.RaidFleet;
+            raid.Start(RaidStage.Fleet, ContactFaction.Outlaw, "무법 선단");
+            for (int i = 0; i < raid.Ships.Count; i++)
+                raid.DamageShip(i, 100f);
+            Assert.AreEqual(4, raid.KillScore, "함대 넷 = 4");
+            raid.Start(RaidStage.Flagship, ContactFaction.Outlaw, "무법 선단");
+            Assert.IsTrue(raid.DamageFlagship(1000f));
+            Assert.AreEqual(9, raid.KillScore, "기함 = 5 (물러간 호위함은 안 셈)");
+            string state = raid.Capture(_ => -1);
+            var loaded = Sim(StationRule.Contact | StationRule.FleetRaid);
+            loaded.RaidFleet.Restore(state, _ => null);
+            Assert.AreEqual(9, loaded.RaidFleet.KillScore, "저장");
+        }
+
+        [Test]
+        public void Branch_NeedsDefenseLevelAndKills_ChosenOnce_AppliesAndSaves()
+        {
+            // 외부 위협 2차 ② (2026-12-07): 방어 줄기 Lv 8 + 격추 20 → 한 번만, 보호막형 = 실드 반경 +1
+            var defense = Create<ResearchCategoryData>();
+            var so = new SerializedObject(defense);
+            so.FindProperty("_category").enumValueIndex = (int)ResearchCategory.Defense;
+            so.FindProperty("_levels").arraySize = 8;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var sim = Sim(StationRule.Contact | StationRule.FleetRaid, defense);
+            var raid = sim.RaidFleet;
+            Assert.IsFalse(raid.CanChooseBranch, "레벨 · 격추 전");
+            sim.Research.SetLevel(defense, 8);
+            Assert.AreEqual(8, raid.DefenseLevel);
+            Assert.IsFalse(raid.CanChooseBranch, "격추 0");
+            for (int n = 0; n < 5; n++)
+            {
+                raid.Start(RaidStage.Fleet, ContactFaction.Outlaw, "무법 선단");
+                for (int i = 0; i < raid.Ships.Count; i++)
+                    raid.DamageShip(i, 100f);
+            }
+            Assert.AreEqual(20, raid.KillScore);
+            Assert.IsTrue(raid.CanChooseBranch);
+            Assert.IsTrue(raid.ChooseBranch(DefenseBranch.Shield));
+            Assert.IsFalse(raid.ChooseBranch(DefenseBranch.Intercept), "한 번만 (나머지는 닫힘)");
+            Assert.AreEqual(1, sim.Defense.ShieldRadiusBonus);
+            Assert.AreEqual(0f, sim.Defense.InterceptBonus, 1e-6f);
+            Assert.AreEqual(1.5f, raid.GunnerDamageScale, 1e-6f, "보호막형 포수 의자 = 관통");
+
+            var loaded = Sim(StationRule.Contact | StationRule.FleetRaid, defense);
+            loaded.RaidFleet.Restore(raid.Capture(_ => -1), _ => null);
+            Assert.AreEqual(DefenseBranch.Shield, loaded.RaidFleet.Branch, "저장");
+            Assert.AreEqual(1, loaded.Defense.ShieldRadiusBonus, "불러오면 효과도");
+        }
+
+        [Test]
+        public void CloseDefense_OpensCounterOnly_WithoutKills()
+        {
+            // 근접 방어 (사용자 결정 2026-12-22): 침입 드론을 끄고 연구를 마치면 격추가 모자라도 반격형만 · 방어 레벨은 그대로 필요 · 격추를 채우면 셋 다
+            var defense = Create<ResearchCategoryData>();
+            var so = new SerializedObject(defense);
+            so.FindProperty("_category").enumValueIndex = (int)ResearchCategory.Defense;
+            so.FindProperty("_levels").arraySize = 8;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var lr = Create<LinkedResearchData>();
+            lr.name = "LR_TCloseDefense";
+            lr.EditorSet("근접 방어", ResearchCategory.Defense, null, new ResearchLevel
+            {
+                StartCost = new List<ResourceAmount>(), PowerDemand = 0f, Duration = 1f, Description = "근접 방어",
+                Modifiers = new List<ResearchModifier>(),
+            });
+            lr.EditorSetLinkKind(LinkedResearchKind.Experience, ExperienceKeys.DroneOff, 1, "침입 드론을 직접 끄기 1회", 0, false, 0);
+            _fleet.EditorSetCloseDefenseResearch(lr);
+            var expansion = Create<ResearchExpansionConfig>();
+            expansion.EditorSet(new List<RecipeResearchCost>(), new List<LinkedResearchData> { lr });
+            StationSimulation Make()
+            {
+                var s = new StationSimulation(new StationSimulationSettings
+                {
+                    Balance = _config, Grades = _grades, CoreModule = _core, Events = new List<GameEventData>(),
+                    Random01 = () => 0.5f, HazardRandom01 = () => 0.5f, Contact = _contact, ResearchExpansion = expansion,
+                    ResearchCategories = new List<ResearchCategoryData> { defense },
+                });
+                s.SetRules(new Rules { Open = StationRule.Contact | StationRule.FleetRaid });
+                return s;
+            }
+            var sim = Make();
+            var raid = sim.RaidFleet;
+            sim.Research.SetLevel(defense, 8);
+            Assert.IsFalse(raid.CanChooseBranch, "연구 전 · 격추 0");
+            StringAssert.Contains("근접 방어 연구로도", SpaceStation.UI.DefenseBranchUi.CardLines(sim));
+
+            sim.ResearchExpansion.Restore("{\"Researched\":[],\"LinkedDone\":[\"" + lr.name + "\"],\"Recipes\":[],\"LinkedProjects\":[]}", _ => null);
+            Assert.IsTrue(raid.CloseDefenseDone);
+            sim.Research.SetLevel(defense, 7);
+            Assert.IsFalse(raid.CanChooseBranch, "방어 레벨은 그대로 필요");
+            sim.Research.SetLevel(defense, 8);
+            Assert.IsTrue(raid.CanChooseBranch);
+            Assert.IsTrue(raid.CanChoose(DefenseBranch.Counter));
+            Assert.IsFalse(raid.CanChoose(DefenseBranch.Intercept));
+            Assert.IsFalse(raid.CanChoose(DefenseBranch.Shield));
+            Assert.AreEqual(DefenseBranch.Counter, SpaceStation.UI.DefenseBranchUi.Shown(raid), "카드 = 열린 반격형");
+            string card = SpaceStation.UI.DefenseBranchUi.CardLines(sim);
+            StringAssert.Contains("[반격형]", card);
+            StringAssert.Contains("요격형 · 잠김", card);
+            Assert.IsFalse(raid.ChooseBranch(DefenseBranch.Shield), "닫힌 갈래는 못 고름");
+
+            raid.DevSetKillScore(_fleet.BranchKills);
+            Assert.IsTrue(raid.CanChoose(DefenseBranch.Intercept), "격추를 채우면 셋 다");
+            raid.DevSetKillScore(0);
+            Assert.IsTrue(raid.ChooseBranch(DefenseBranch.Counter));
+            Assert.AreEqual(_fleet.BranchSquadronMultiplier, raid.SquadronDamageMultiplier, 1e-6f);
+        }
+
+        [Test]
+        public void Squadron_SizeFromShipyards_RebuildsAndAttacks()
+        {
+            // 외부 위협 2차 ③ (2026-12-07): 연계 연구 "방어 편대" 끝남 + 가동 조선소 1동 = 2척, 160초마다 한 척씩, 습격 중 2초마다 공격
+            var shipyard = Module("MD_TShipyard", true);
+            var lr = Create<LinkedResearchData>();
+            lr.name = "LR_TSquadron";
+            lr.EditorSet("방어 편대", ResearchCategory.Defense, shipyard, new ResearchLevel
+            {
+                StartCost = new List<ResourceAmount>(), PowerDemand = 0f, Duration = 1f, Description = "편대",
+                Modifiers = new List<ResearchModifier>(),
+            });
+            _fleet.EditorSetSquadronResearch(lr);
+            var expansion = Create<ResearchExpansionConfig>();
+            expansion.EditorSet(new List<RecipeResearchCost>(), new List<LinkedResearchData> { lr });
+            var sim = new StationSimulation(new StationSimulationSettings
+            {
+                Balance = _config, Grades = _grades, CoreModule = _core, Events = new List<GameEventData>(),
+                Random01 = () => 0.5f, HazardRandom01 = () => 0.5f, Contact = _contact, ResearchExpansion = expansion,
+                ResearchCategories = new List<ResearchCategoryData>(),
+            });
+            sim.SetRules(new Rules { Open = StationRule.Contact | StationRule.FleetRaid });
+            Assert.IsTrue(sim.Grid.TryPlace(shipyard, new Vector3Int(1, 0, 0), 0, out _));
+            sim.ResearchExpansion.Restore("{\"Researched\":[],\"LinkedDone\":[\"" + lr.name + "\"],\"Recipes\":[],\"LinkedProjects\":[]}", _ => null);
+            sim.Tick(1f);
+            var raid = sim.RaidFleet;
+            Assert.AreEqual(2, raid.SquadronCapacity, "조선소 1동 = 2척");
+            Assert.AreEqual(0, raid.SquadronShips, "처음엔 비어 있음 — 조선소가 만듦");
+            for (int i = 0; i < 330; i++)
+                sim.Tick(1f);
+            Assert.AreEqual(2, raid.SquadronShips, "160초마다 한 척");
+            int fired = 0, firedAt = -9;
+            raid.SquadronFired += t => { fired++; firedAt = t; };
+            raid.Start(RaidStage.Fleet, ContactFaction.Outlaw, "무법 선단");
+            float before = raid.Ships[0].Hp;
+            sim.Tick(1f);
+            sim.Tick(1f);
+            Assert.Less(raid.Ships[0].Hp, before, "편대가 첫 함선을 공격 (노림 규칙 전 = 첫 함선)");
+            Assert.Greater(fired, 0, "④ 공격 알림 (바깥 표시)");
+            Assert.AreEqual(-1, firedAt, "집중 목표 없음 = -1 (노림 규칙)");
+            Assert.IsTrue(raid.SetSquadronFocus(2));
+            Assert.AreEqual(2, raid.SquadronFocus, "집중 목표");
+            float focusBefore = raid.Ships[2].Hp;
+            for (int i = 0; i < 3; i++)
+                sim.Tick(1f);
+            Assert.AreEqual(2, firedAt, "④ 알림에 집중 목표 번호");
+            Assert.Less(raid.Ships[2].Hp, focusBefore, "집중 목표를 공격");
+            string state = raid.Capture(_ => -1);
+            Assert.IsTrue(state.Contains("\"Squadron\":2"), "저장");
+            _fleet.EditorSetSquadronResearch(null);
+        }
+
+        // ---------------- 외부 위협 2차 ⑥ 엔드리스 2차 (2026-12-22) ----------------
+
+        [Test]
+        public void EndlessScale_MultipliesAboveCap()
+        {
+            var sim = Sim(StationRule.Contact | StationRule.FleetRaid);
+            var raid = sim.RaidFleet;
+            raid.SizeScale = () => 1000f; // 큰 정거장 = 상한
+            raid.Start(RaidStage.Fleet, ContactFaction.Outlaw, "무법 선단");
+            float capped = raid.Ships[0].MaxHp;
+            for (int i = 0; i < raid.Ships.Count; i++)
+                raid.DamageShip(i, 1e6f);
+            raid.EndlessScale = () => 1.5f;
+            raid.Start(RaidStage.Fleet, ContactFaction.Outlaw, "무법 선단");
+            Assert.AreEqual(1f + (_fleet.TotalScaleMax * 1.5f - 1f) * _fleet.HpScaleShare, raid.Ships[0].MaxHp / _fleet.FleetHp, 1e-2f, "상한에 닿은 정거장도 커짐");
+            Assert.Greater(raid.Ships[0].MaxHp, capped);
+        }
+
+        [Test]
+        public void EliteFlagship_TougherParts_ShieldRevivesOnce_BonusKill_Saves()
+        {
+            _fleet.EditorSetDetailed(true);
+            var sim = Sim(StationRule.Contact | StationRule.FleetRaid);
+            var raid = sim.RaidFleet;
+            raid.EliteFlagship = () => true;
+            raid.Start(RaidStage.Flagship, ContactFaction.Outlaw, "무법 선단");
+            var f = raid.Flagship;
+            Assert.IsTrue(f.Elite);
+            var gen = f.Part(RaidPartKind.ShieldGen);
+            Assert.AreEqual(f.MaxHp * _fleet.PartHpRatio(RaidPartKind.ShieldGen) * _fleet.ElitePartHp, gen.MaxHp, 1e-3f, "파츠 ×1.5 (함교는 그대로)");
+            int revived = 0;
+            raid.PartRevived += _ => revived++;
+            raid.DamagePart(RaidPartKind.ShieldGen, 1e6f);
+            Assert.IsFalse(raid.ShieldUp);
+            Assert.AreEqual(_fleet.EliteShieldRevive, f.ShieldReviveLeft, 1e-3f);
+
+            var loaded = Sim(StationRule.Contact | StationRule.FleetRaid);
+            loaded.RaidFleet.Restore(raid.Capture(_ => -1), _ => null);
+            Assert.IsTrue(loaded.RaidFleet.Flagship.Elite, "저장");
+            Assert.AreEqual(_fleet.EliteShieldRevive, loaded.RaidFleet.Flagship.ShieldReviveLeft, 1e-3f, "되살아날 시간도 저장");
+
+            for (int i = 0; i < (int)_fleet.EliteShieldRevive + 1 && revived == 0; i++)
+                sim.Tick(1f);
+            Assert.AreEqual(1, revived, "90초 뒤 되살아남");
+            Assert.IsTrue(raid.ShieldUp);
+            raid.DamagePart(RaidPartKind.ShieldGen, 1e6f);
+            Assert.AreEqual(0f, f.ShieldReviveLeft, 1e-6f, "한 번만");
+            raid.DamageHull(1e6f, true);
+            Assert.AreEqual(_fleet.FlagshipKillScore + _fleet.EliteKillBonus, raid.KillScore, "격추 점수 +5");
+        }
+
+        [Test]
+        public void Beam_HitsTarget_NothingOutsideRaid()
+        {
+            var sim = Sim(StationRule.Contact | StationRule.FleetRaid);
+            var raid = sim.RaidFleet;
+            Assert.IsFalse(raid.FireBeam(sim.Core, 8f), "습격이 없으면 쏘지 않음");
+            raid.Start(RaidStage.Flagship, ContactFaction.Outlaw, "무법 선단");
+            int fired = 0;
+            raid.BeamFired += (from, t) => { fired++; Assert.AreSame(sim.Core, from); Assert.IsTrue(t.Valid); };
+            float before = raid.Flagship.Hp;
+            Assert.IsTrue(raid.FireBeam(sim.Core, 8f));
+            Assert.AreEqual(1, fired);
+            Assert.AreEqual(before - 8f, raid.Flagship.Hp, 1e-3f, "피해 8 (세부 전투가 아니면 기함 체력)");
+        }
+
         // ---------------- X1b 비장의 카드 ----------------
 
         [Test]
@@ -287,7 +518,7 @@ namespace SpaceStation.Tests
 
         // ---------------- 도우미 ----------------
 
-        private StationSimulation Sim(StationRule open)
+        private StationSimulation Sim(StationRule open, params ResearchCategoryData[] research)
         {
             var sim = new StationSimulation(new StationSimulationSettings
             {
@@ -298,6 +529,7 @@ namespace SpaceStation.Tests
                 Random01 = () => 0.5f,
                 HazardRandom01 = () => 0.5f,
                 Contact = _contact,
+                ResearchCategories = research != null && research.Length > 0 ? new List<ResearchCategoryData>(research) : null,
             });
             sim.SetRules(new Rules { Open = open });
             return sim;

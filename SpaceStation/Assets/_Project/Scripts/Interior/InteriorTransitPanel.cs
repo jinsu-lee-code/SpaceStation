@@ -11,7 +11,7 @@ namespace SpaceStation.Interior
     /// 위아래 이동 장치의 목적지 판 (사용자 2026-11-19 "1안이 가능하면서도 깔끔하게 정리된 UI"):
     /// 층마다 한 줄 (높은 층이 위) · 왼쪽 세로선 = 이어진 기둥 · 지금 층은 밝은 점 + "지금 여기"만 · 이름만 (단계 · 설명 없음) ·
     /// 같은 층 여러 모듈은 한 줄에 나란히 (셋 넘으면 고른 칸 둘레 셋 + "+n") · 빈 층은 줄 없음 · 7줄 넘으면 고른 줄이 보이게 넘김.
-    /// 처음 고른 칸 = 바로 위층 (없으면 바로 아래층). 입력은 <see cref="InteriorMode"/>가 읽어 <see cref="Move"/>로.
+    /// 처음 고른 칸 = 사고 · 부탁 쪽으로 가는 층, 없으면 바로 위층 (그것도 없으면 바로 아래층). 입력은 <see cref="InteriorMode"/>가 읽어 <see cref="Move"/>로.
     /// </summary>
     public sealed class InteriorTransitPanel
     {
@@ -34,6 +34,8 @@ namespace SpaceStation.Interior
         private readonly List<Row> _rows = new List<Row>();
         private string _here;
         private string _footer;
+        private ModuleInstance _toward;
+        private string _towardNote;
         private int _row, _col;
 
         public bool IsOpen => _root.gameObject.activeSelf;
@@ -51,12 +53,14 @@ namespace SpaceStation.Interior
             _root.gameObject.SetActive(false);
         }
 
-        /// <summary>목적지 판을 엶 — stops = <see cref="InteriorTransitRoutes.From"/>, footer = 키 안내 줄.</summary>
-        public void Open(string currentName, int currentFloor, List<TransitStop> stops, string footer)
+        /// <summary>목적지 판을 엶 — stops = <see cref="InteriorTransitRoutes.From"/>, footer = 키 안내 줄. toward = 사고 · 부탁 쪽으로 가는 목적지 (있으면 처음부터 고름) · towardNote = 그 까닭 글.</summary>
+        public void Open(string currentName, int currentFloor, List<TransitStop> stops, string footer, ModuleInstance toward = null, string towardNote = null)
         {
             _rows.Clear();
             _here = currentName;
             _footer = footer;
+            _toward = toward;
+            _towardNote = towardNote;
             AddRows(stops, true);
             int currentRow = _rows.Count;
             _rows.Add(new Row { Floor = currentFloor, Current = true });
@@ -64,6 +68,15 @@ namespace SpaceStation.Interior
             // 처음 = 바로 위층 (지금 줄 바로 위), 없으면 바로 아래층
             _row = currentRow > 0 ? currentRow - 1 : currentRow + 1;
             _col = 0;
+            for (int r = 0; r < _rows.Count && toward != null; r++)
+            {
+                int c = _rows[r].Stops.FindIndex(s => s.Module == toward);
+                if (c < 0)
+                    continue;
+                _row = r;
+                _col = c;
+                break;
+            }
             _root.gameObject.SetActive(true);
             Draw();
         }
@@ -218,6 +231,8 @@ namespace SpaceStation.Interior
                 bool on = selectedRow && i == _col;
                 var stop = row.Stops[i];
                 string name = stop.Module.Data != null ? stop.Module.Data.DisplayName : stop.Module.ToString();
+                if (stop.Module == _toward && !string.IsNullOrEmpty(_towardNote))
+                    name += " · " + _towardNote;
                 var label = _ui.Label(_root, name, 18f, TextAlignmentOptions.Center);
                 float w = Mathf.Clamp(label.GetPreferredValues(name).x + 22f, 64f, maxX - x);
                 Box("Chip", _root, new Vector2(x, mid + 15f), new Vector2(w, 30f), on ? HudTheme.HoloMid * new Color(1f, 1f, 1f, 0.55f) : new Color(0f, 0f, 0f, 0f),

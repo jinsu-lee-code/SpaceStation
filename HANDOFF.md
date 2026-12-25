@@ -75,3 +75,26 @@ Another Earth를 **서사판**(스토리 캠페인)과 **타이쿤판**(경영 �
 
 ## 4. 새 PC에서 첫 요청 예시
 > SpaceStation 다른 PC에서 tycoon 브랜치 작업 시작할게. HANDOFF.md · SPLIT.md · TYCOON.md 읽고 Phase 13 착수하자
+
+## 5. 2026-12-08 타이쿤판 PC (mbc) → 원래 PC (wlstn)로 옮김
+
+타이쿤판 개발 PC를 더 쓰기 어려워져 개발을 멈추고, 서사판을 만들던 원래 PC에서 두 판을 모두 이어간다.
+코드 · 문서는 모두 푸시됨 (`tycoon` · `main` M-468). git에 없는 것은 이전 묶음 `이전_SpaceStation_20261208` (옛 PC 바탕 화면 → USB · 클라우드로 옮김, 안의 `README.md`가 목록 · 놓을 곳).
+
+### 원래 PC에서 준비
+1. 타이쿤판은 서사판 폴더와 **따로** 둔다 (한 폴더에서 브랜치를 오가면 Unity가 매번 전부 다시 가져옴):
+   - 같은 저장소에 작업 폴더 하나 더: `git worktree add ..\SpaceStation_Tycoon tycoon` (서사판 폴더에서) 또는 GitHub Desktop으로 새로 클론 → `tycoon` 브랜치
+   - Unity Hub에서 `SpaceStation_Tycoon\SpaceStation` 열기 (Unity 6000.3.25f1, 첫 실행은 Library 만들기로 오래 걸림)
+2. 이전 묶음의 `1_에셋_git제외` (KriptoFX · NamuFX · Shield Shader FREE + `.meta`)를 `SpaceStation\Assets\` 아래에 — **Unity를 열기 전에** 넣으면 다시 가져오기가 한 번에 끝남
+3. 세이브: 묶음 `3_세이브_LocalLow\BinaryCompany\Another Earth Tycoon` → `%USERPROFILE%\AppData\LocalLow\BinaryCompany\` (서사판 `Another Earth` 폴더와 이름이 달라 겹치지 않음)
+4. 봇 리포트: 묶음 `5_봇_리포트\BalanceReports` → `SpaceStation\BalanceReports\` (기준선 비교용)
+5. Claude: 메모리 (`4_Claude_메모리_스킬\memory`)는 원래 PC 메모리와 **합친다** (덮어쓰지 않음 — 원래 PC에도 서사판 메모리가 있음). `MEMORY.md` 목록 줄도 합치기. 스킬 (`claude-hand` 등)은 `%USERPROFILE%\.claude\skills\`
+6. MCP: 위 2번 6과 같음. 두 Unity 창 (서사판 · 타이쿤판)을 함께 열면 공용 unity-mcp가 엉뚱한 창에 붙을 수 있음 → `relay_win.exe --mcp --project-path <타이쿤판 폴더>`로 고정 (메모리 `unity-mcp-project-routing`)
+7. 시험: EditMode 1134개 통과가 기준 (2026-12-08 tycoon)
+
+### 멈춘 자리 (tycoon TASKS.md 맨 위 안내 · "X2. 외부 위협 2차")
+- 끝: ① 격추 누적 · ② 방어 갈래 · ③ 방어 편대 · ④ 편대 3D (함선을 눌러 집중 목표) · ⑤ 화면 확인 + 봇 준비
+- 다음: ⑤ 봇 측정 (규모를 사용자에게 물을 것 — 조건 채운 60분 × 6 / 실제 150분 × 6) → ⑥ 항성 프리즘 엔드리스 2차 (결정 끝: 습격이 단계마다 커짐 · 프리즘 빛 반격 · 정예 기함 — 수치는 구현 때 물음)
+- main 다음 번호 = M-469 (서사판 세션도 M 번호를 이어 쓰므로 커밋 전 origin/main 마지막 번호 확인)
+- 개발 메뉴 (에디터 플레이): `SpaceStation/Research/Dev - Squadron: Ready Now` · `Lose One` · `Dev - Defense Branch: Ready` · `Dev - Raid: Fleet Now` · `Flagship Now`
+- 이 PC에서 MCP로 플레이 시험할 때의 주의 (세이브 백업 · 복원 · 업적 파일도) = 위 1번 주의 그대로

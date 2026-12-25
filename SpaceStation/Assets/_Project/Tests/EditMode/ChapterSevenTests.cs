@@ -209,6 +209,30 @@ namespace SpaceStation.Tests
             StringAssert.Contains("\"Requested\":true", state);
         }
 
+        /// <summary>
+        /// 7장은 외부 위협 1차까지만 (사용자 결정 2026-12-25): 캠페인 함대 설정에서 방어 갈래 · 편대 · 근접 방어(2차, main M-464 ~ M-471)가 열리지 않음.
+        /// 방어 갈래는 공통 기본값이 켜짐이라 방어 연구에 없는 레벨로 닫아 둠 (메뉴 Chapters/Setup Raid Fleet).
+        /// </summary>
+        [Test]
+        public void CampaignFleet_SecondStageStaysClosed()
+        {
+            var contact = AssetDatabase.LoadAssetAtPath<ContactConfig>("Assets/_Project/Data/Contact/ContactConfig.asset");
+            Assert.IsNotNull(contact);
+            var fleet = contact.Fleet;
+            Assert.IsNotNull(fleet, "캠페인 함대 설정");
+            Assert.IsNull(fleet.SquadronResearch, "방어 편대 연구 = 비움");
+            Assert.IsNull(fleet.CloseDefenseResearch, "근접 방어 연구 = 비움");
+            int defense = 0;
+            foreach (string guid in AssetDatabase.FindAssets("t:ResearchCategoryData"))
+            {
+                var data = AssetDatabase.LoadAssetAtPath<ResearchCategoryData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (data != null && data.Category == ResearchCategory.Defense)
+                    defense = Mathf.Max(defense, data.MaxLevel);
+            }
+            Assert.Greater(defense, 0, "방어 연구");
+            Assert.Greater(fleet.BranchLevel, defense, "방어 갈래 레벨 = 방어 연구에 없는 레벨");
+        }
+
         // ---------------- 도우미 ----------------
 
         /// <summary>주민 내보내기 (PopulationSimulation.Remove는 internal — 시험은 리플렉션).</summary>

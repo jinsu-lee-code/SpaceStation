@@ -14,7 +14,7 @@ namespace SpaceStation.Editor
     /// "_Shell"·"_Glass" 오브젝트는 MeshCollider(걷는 면·창 막기), 나머지는 보기만.
     /// 다시 실행하면 덮어쓴다. 끝나면 Interior/Setup으로 InteriorMode에 연결.
     /// </summary>
-    public static class InteriorTemplateBuilder
+    public static partial class InteriorTemplateBuilder
     {
         private const string ModelFolder = "Assets/_Project/Art/Models/Interior/";
         private const string PrefabFolder = "Assets/_Project/Prefabs/Interior/";
@@ -162,7 +162,11 @@ namespace SpaceStation.Editor
             BuildEvoOrbitalPort();
             BuildEvoAICore();
             BuildEvoDeepSpaceComm();
+            BuildTycoonTemplates();
         }
+
+        /// <summary>판 전용 방 (타이쿤판 상징 모듈 항성 프리즘 — InteriorTemplateBuilder.StellarPrism.cs). 구현이 없는 판 (main)에서는 아무것도 안 함.</summary>
+        static partial void BuildTycoonTemplates();
 
         /// <summary>
         /// 진화 2단계 드론 정비창 "드론 라이트쇼 격납고" (3 × 2칸 2층, dd_builder — 사용자 2026-11-05 시안 1 "좋아 이대로 유니티로 옮겨줘"): 직접 체험 = 옥상 드론 쇼 관람 (<see cref="InteriorDroneShow"/>).
@@ -4055,6 +4059,47 @@ namespace SpaceStation.Editor
         }
 
         /// <summary>
+        /// 처음 기본 모듈 내부만 다시 만들기 (메뉴 SpaceStation/Interior/Build Basic Templates, 2026-12-06 기본 내부 창 늘리기).
+        /// Blender `BlenderWork/Interior_Kit.blend`(텍스트 블록 `habitat_builder` 등) → `SM_Interior_X.fbx`. 새 기본 · 진화 방은 그대로
+        /// (전체 Build Templates는 모든 프리팹 ID를 새로 매김 — 손대지 않은 방의 프리팹 변경은 되돌릴 것).
+        /// </summary>
+        [MenuItem("SpaceStation/Interior/Build Basic Templates")]
+        public static void BuildBasicOnly()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.LogError("[InteriorTemplateBuilder] 플레이 모드를 끈 뒤 실행하세요.");
+                return;
+            }
+            InteriorSetup.CreateMaterials();
+            BuildCore();
+            BuildHabitat();
+            BuildFarm();
+            BuildOxygen();
+            BuildWaterRecycler();
+            BuildMedical();
+            BuildRecreation();
+            BuildRotatingRing();
+            BuildStorage();
+            BuildMiningDock();
+            BuildMaintenanceBay();
+            BuildRefinery();
+            BuildResearchLab();
+            BuildCargoTerminal();
+            BuildFusionReactor();
+            BuildSolar();
+            BuildTurret();
+            BuildShield();
+            BuildBattery();
+            BuildArmorBulkhead();
+            BuildDamageControl();
+            BuildFuelCell();
+            InteriorPlantSpots.SetAll();
+            AssetDatabase.SaveAssets();
+            InteriorSetup.Setup();
+        }
+
+        /// <summary>
         /// 12-5 새 기본 모듈 내부만 다시 만들기 (메뉴 SpaceStation/Interior/Build New Basic Templates).
         /// Blender `BlenderWork/Interior_NewBasic.blend`(텍스트 블록 `school_builder` 등) → `SM_Interior_X.fbx`.
         /// 전체 Build Templates는 모든 프리팹 ID를 새로 매기므로, 새 템플릿만 바꿀 때는 이 메뉴를 쓴다.
@@ -6713,6 +6758,7 @@ namespace SpaceStation.Editor
             var orbits = new List<OrbitSpec> { new OrbitSpec("INT_CommRelay_Drive", Vector3.zero, Vector3.up, 8f) };
             // 스폰 = 남쪽 문 앞 조금 동쪽 — 가운데 기둥이 시야를 덜 가리고 북동 해독 책상 · 화면이 보이게
             Build("CommRelay", "MD_CommRelay", OneCellSockets(Socket, new Vector3(-2.25f, 0f, -2.25f)), new Vector3(0.7f, F, -2.4f), 10f, lights, orbits,
+                showOwnExterior: true,   // 천창 너머로 자기 바깥 모델 (북쪽 끝 = 지붕 위 접시, 남서 = 안테나 기둥)이 보이게 (2026-12-06 기본 내부 창 늘리기, 사용자 "기능이 보이는 창")
                 configure: root =>
                 {
                     // comm_builder ANCHORS["signal"] · ["reputation"] (화면 1.16 × 1.12) · ["pulse"] (빛 고리 위 끝 → 아래로 2.12)
@@ -8001,6 +8047,9 @@ namespace SpaceStation.Editor
                 { "Evo4Cyan", AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.Evo4CyanPath) },
                 { "Evo4Star", AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.Evo2StarPath) },
                 { "Evo4Lens", AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.Evo4LensPath) },
+                // 상징 모듈 항성 프리즘 (sp4_builder, 2026-12-05 — 타이쿤판): 빛 꽃잎 막 (옅은 성운빛 양면) · 꼭대기 해 (바깥 해와 같은 빛)
+                { "Evo4Petal", AssetDatabase.LoadAssetAtPath<Material>(InteriorSetup.Evo4PetalPath) },
+                { "Evo4Sun", ModuleFxMaterials.Get("SunCore") },
             };
             for (int i = 0; i < 7; i++)
                 materials["Evo3Rainbow" + i] = ModuleFxMaterials.Get("Rainbow" + i);   // 프리즘 무지개 고리 일곱 (바깥과 같은 빛 물결)

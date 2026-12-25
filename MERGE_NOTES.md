@@ -4721,3 +4721,183 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 사용자: 다른 단추 (수리 R · 정비 F …)에는 단축키 칸이 있는데 [들어가기]만 없었음 → `SelectionActionsPanel`이 글에 "(키)"를 붙임 (`HoloButtonFx`가 오른쪽 위 칸으로 옮김). 키를 바꾸면 따라감. 씬 손 작업 없음.
 
 **확인 (tycoon)**: 3번 슬롯 거주 모듈 선택 — R · F · B · X · M · V · G 칸 모두 켜짐. main = 파일 복사 + csc 컴파일 오류 0.
+
+## M-448. 기본 모듈 내부 바깥 창 늘리기 — 창이 없던 8곳 + 학교 · 행정 관제소 (2026-12-06, `main` — tycoon 84b859b1과 같은 파일)
+
+- 사용자 (2026-10-29 요청 · 2026-12-06 결정): 범위 "8곳 + 학교 · 행정 관제소", 모양 "기능이 보이는 창". 바깥 창 (Window) 면적이 0이던 상업 구역 · 통신 중계소 · 데이터 센터 · 단백질 배양실 · 검역소 · 방열판 · 방사선 차폐실 · 물 추출기 + 적던 학교 · 행정 관제소에 벽 창 · 천창 (`BlenderWork/Tools/window_add.py` — 빌더 `WIN_WALLS` · `WIN_CEIL` + int_common `wall_window` · `ceiling_window`, `Interior_NewBasic.blend` 빌더 글에 표시 `WIN1206`). 상업 구역 아트리움 유리 → Window.
+- 통신 중계소 템플릿 `showOwnExterior` (`InteriorTemplateBuilder` 한 줄 — 천창 너머 자기 바깥 모델). 방열판 날개 (옆면 가운데 = 문 자리) · 물 추출기 탑 (방 부피 안)은 창으로 못 비춰 켜지 않음.
+- 바뀐 것: 내부 FBX 10 · 프리팹 10 · `IT_CommRelay` · `Interior_NewBasic.blend` · 문서 05 끝 · 체크리스트 268 (tycoon 271).
+
+**확인 (tycoon)**: 빌드 검사 비다양체 0 · 새 같은 평면 겹침 0 · 창 말고 다른 조각 면 수 같음, 내부 관련 EditMode 120 통과, 플레이에서 방 10곳 창마다 서서 본 사진. main = 파일 복사 (위 파일은 이 작업 전 두 판이 같았음) + 빌더 한 줄 patch.
+
+## M-449. 예전 기본 방 6곳 바깥 창 · 천창 + 메뉴 Build Basic Templates (2026-12-06, `main` — tycoon 1d4a059a와 같은 파일)
+
+- 사용자 (2026-12-06 "기존 기본 모듈 창 늘리기", M-448 이어서): 장갑 격벽 (벽이 장갑판으로 다 덮여 가운데 두꺼운 틀 천창) · 핵융합로 (토카막 위 앞 · 뒤 높은 창 + 솔레노이드 기둥 양옆 천창) · 태양광 (남쪽 창 — 가운데는 이미 패널이 보이는 유리 천장) · 연료 전지 (천창 둘) · 의무실 (가운데 천창) · 거주 (복도 조명 양옆 긴 천창 둘). `Interior_Kit.blend` 빌더 글 + `window_add.py` 옵션 (유리 조각이 없던 빌더 · 거주 `_common`).
+- `InteriorTemplateBuilder`: 새 메뉴 **SpaceStation/Interior/Build Basic Templates** (처음 기본 방만 — 전체 Build Templates는 진화 · 새 기본까지 다시 지음). 다시 지으면 손대지 않은 방 프리팹은 순서만 바뀜 (되돌림), 코어 · 농장 IT는 나중 도구가 더한 연결점이 빠지므로 되돌릴 것.
+- 의무실 · 태양광 프리팹: 위아래 이동 장치 벽 자리에 남아 있던 상태 화면 자리 (11-20 가구는 뺐는데 프리팹에 남음)가 다시 지으며 빠짐.
+
+**확인 (tycoon)**: 빌드 검사 비다양체 0 · 새 같은 평면 겹침 0 · 창 말고 다른 조각 면 수 같음, 내부 관련 EditMode 120 통과, 플레이에서 6곳 창마다 서서 본 사진. main = 파일 복사 (작업 전 두 판이 같았음) + 빌더 patch.
+
+## M-453. 4번 검증 고칠 거리 — 사건 알림 이름 · Esc 겹침 · 알림 위 칸 (2026-12-07, `main` — tycoon과 같은 파일)
+
+- 처음 보는 Claude 세션 판정 뒤 (PLAYCHECK_CONNECT 12번 고칠 거리 · 사용자 결정 "알림 · 조작" 묶음):
+  - `StationEventEffects`: 산소 누출 · 태양 폭풍 알림에 사건 이름 ("산소 누출 · 저장 산소 -61.7 (55% 유출)") — 숫자만 떠서 무슨 일인지 몰랐음 (판 1 · 2)
+  - `InputGate.NoteSelectionEnded` · `SelectionEndedWithin` + `ModuleSelectionController` · `BuildController` (선택 · 배치가 끝날 때 적고, Esc로 풀면 `ConsumeEscape`) + `PauseMenu.EscapeGraceSeconds` (1초): 선택을 풀려던 Esc · 철거 뒤 Esc가 일시정지 메뉴(저장 창까지)를 열었음 (판 0 · 1 · 2)
+  - `HudNotices.TryAboveBottom`: 알림 위 칸으로 등록된 칸 (튜토리얼 카드)의 아래 끝 — 같은 세로 줄의 다른 칸 (1인칭 작은 지도)이 그 아래로 비킴 (사용자 고른 B1). tycoon은 `TutorialView`가 카드를 등록하고 `InteriorXRayMap`이 씀
+  - `SelectionActionsPanel`: 수리 · 정비 · 재건축 단추가 금속이 모자라도 눌리고 " · 부족" 글 (`Short`) → 누르면 이유 알림 (꺼진 단추를 눌러도 아무 말이 없었음, 판 1)
+  - `ModuleFocus`: 파손 · 열 표시를 누르면 화면 밖 (가장자리 12% 띠 포함) 모듈일 때만 카메라가 감 (보이는 모듈까지 휙 옮겨 가 헷갈림, 판 0 · 1 · 3)
+  - `TimeControlPanel`: 멈춘 동안 재개될 배속 단추를 반쯤 밝게 (멈추면 모두 꺼져 2배속인 줄 몰랐음, 판 1)
+  - `ControlHints.Line`: 키 글자에 `|`가 있으면 키 칸을 여럿 ("휠 드래그|Q|E" — tycoon 안내 줄 회전에 Q · E)
+- 서사판에 합칠 때: 위 파일들은 바닥 파일 그대로라 충돌 없음. 서사판 장 카드가 `HudNotices.RegisterAbove`를 쓰면 1인칭 작은 지도도 그 아래로 감 (같은 줄일 때) — 원하지 않으면 지도 쪽에서 장 카드를 빼기
+- [x] narrative에 합침 (2026-12-25 · 서사판 장 카드도 알림 위 칸에 들어 있음 — 1인칭에서는 장 카드를 숨기므로 작은 지도는 제자리)
+
+**확인 (tycoon)**: EditMode 전체 통과, 에디터 플레이에서 메뉴 · 튜토리얼 카드 · 알림 카드 · 안의 작은 지도 자리 사진. EditMode 1099 통과. main = 파일 복사 (열 파일 모두 이 작업 전 두 판이 같은 blob) — 새로 부르는 것은 같은 묶음 안 (`InputGate`)과 `GameEventData.DisplayName` · `HudText.Orange` (main에도 있음)뿐
+
+## M-454. 받침 보기 — 고른 모듈이 받치는 모듈 깜빡임 · 파손 표시 받침 수 (2026-12-07, `main` — tycoon f21527d6과 같은 파일)
+
+- 4번 검증 뒤 "보이게 하기" ② (사용자 고른 X1 + X3): 받치던 모듈이 부서져 통째로 끊긴 판이 네 판 모두 · "어디가 이어져 있는지 한눈에 안 보였다"
+  - `ModuleView.SetSupportPreview`: 선택 테두리 재질에 흰빛 (HDR 2.1 · 2.2 · 2.4) 밝기만 약 1.6초 주기로 오르내림 (가장 밝을 때 선택 테두리의 70%) — 선택 = 멈춘 테두리 · 노후 = 호박색, 색이 아니라 깜빡임 · 밝기로 구분
+  - `ModuleSelectionController.RefreshSupportPreview`: 모듈 하나를 고르면 `CollectBranch` (부서지면 코어와 끊길 모듈)에 켬 — 고를 때 · 묶음 · 배치 (`Grid.ModulePlaced`) · 옮김 (`ModuleMoved`) · 철거마다 다시, 코어 · 묶음 선택은 끔. `SupportedCount`
+  - `DamageMarkers`: 파손 표시에 "받침 · 부서지면 N개 끊김" (1초마다 다시 셈)
+  - [가지 선택] → [받침 고르기 (G) · 부서지면 N개 끊김 / 받치는 모듈 없음] (`SelectionActionsPanel`), 키 설정 글 (`KeyBindings`) · 처음 안내 (`SystemIntroTriggers`) · 알림 글 (`ModuleSelectionController`)도 "받침"
+- 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음 (서사판 안내 줄 · 튜토리얼 글에 "가지 선택"이 따로 있으면 맞출 것)
+- [x] narrative에 합침 (2026-12-25)
+
+**확인 (tycoon)**: 에디터 플레이에서 모듈 다섯 줄 → 첫 모듈을 고르면 뒤 넷이 흰 테두리로 깜빡임 · 단추 "부서지면 4개 끊김" · 파손 표시 "받침 · 부서지면 4개 끊김" (사진), EditMode 1104 통과. main = 파일 복사 (여섯 파일 모두 작업 전 두 판이 같은 blob), 새로 부르는 `CollectBranch` · `Grid.ModuleMoved` · `TryGetView` · `HudText.Yellow`는 main에도 있음
+
+## M-455. 모듈 창 · 배치 미리보기에 안쪽 얼굴 한 줄 "안: …" (2026-12-07, `main` — tycoon 9411ec81과 같은 파일)
+
+- 4번 검증 뒤 "보이게 하기" ③ (판정 4 "바깥 배치 때문에 안이 달라졌다고 알았나" = 불합격): 인접 관계의 안쪽 얼굴 (CONNECT A5 · A8, M-373 ~ 376)이 1인칭 안에서만 보였음
+  - `SelectionActionsPanel.InnerLine(InnerFace)` · `InnerLine(IReadOnlyList<AppliedAdjacency>)`: "안: 소음 민원 · 화재 때 문 옆 소화기 하나 더 외 N" — 나쁜 것 (`AdjacencyEffects.BadInner`) 먼저 · 주황, 좋은 것 초록, 글이 뜻을 말함 (색만 X)
+  - 모듈 창: 인접 줄 아래 (`AdjacencySystem.InnerFor` — 사고 변형과 같은 판정, 안쪽만 관계 · 허브 건너편 포함), 두 가지 + "외 N"
+  - tycoon 배치 미리보기 (`StatusBar`, tycoon만)도 같은 함수 — 서사판 미리보기에 붙이려면 그쪽 상태 표시줄에서 `InnerLine(_previewSelf)`
+- [x] narrative에 합침 (2026-12-25)
+
+**확인 (tycoon)**: 거주 모듈 옆 정비 베이 · 의료실 · 연료전지 → 모듈 창 "안: 화재 때 문 옆 소화기 하나 더 · 놓친 사고의 만족도 손실 막음 …" (사진), EditMode 1104 통과. main = 파일 복사 (작업 전 두 판이 같은 blob), 새로 부르는 `InnerFor` · `InnerHit` · `BadInner` · `InnerText`는 main에도 있음
+
+## M-456. 검증용 빌드 "뒤에서 조작" — 가상 마우스 · 키보드 + 명령 파일 (2026-12-07, `main` — tycoon과 같은 파일)
+
+- 사용자 (2026-12-07): 검증 판이 판 내내 게임 창을 앞으로 가져오고 진짜 커서를 움직임 → 창이 뒤에 있어도 조작되게 (PLAYCHECK_CONNECT 4번 "뒤에서 조작")
+  - 새 `PlayCheck/PlayCheckRemote`: 검증용 빌드 (`PlayCheckLog.Enabled`) + 실행 인자 `-remoteinput`일 때만 생김. 진짜 마우스 · 키보드를 끄고 (다시 꽂혀도) 가상 장치를 현재 장치로, Input System background 동작 = IgnoreFocus (영상 녹화용 `Teaser.VirtualInput`과 같은 방식 — 그건 에디터 전용이라 따로)
+  - 명령 = `{persistentDataPath}/PlayCheck/remote/*.cmd` (이름 순서 · 한 줄 한 명령: hover · click · wheel · key · look · drag · text · shot · wait) → 다 하면 `.done`에 결과. 좌표 = `shot` 그림 픽셀 (왼쪽 위 0,0). `text`는 선택된 TMP 입력 칸에 바로 넣음 (가상 키보드는 IMGUI 글자 이벤트를 만들지 않음)
+  - 도우미 `tools/playcheck/gameinput.ps1` (-Launch · -Shot · -Click · -Wheel · -Tap · -Hold · -Look · -MDrag · -Drag · -Text · -Close)
+  - 시험 `PlayCheckRemoteTests` (키 이름)
+- 제품 빌드 · 일반 실행에는 아무 영향 없음 (제품 이름이 다르거나 인자가 없으면 생기지 않음)
+- [x] narrative에 합침 (2026-12-25) (검증 판을 서사판으로 돌릴 때만 필요)
+
+**확인 (tycoon)**: 검증용 빌드를 `-remoteinput`으로 켜고 메모장을 앞에 둔 채 메뉴 클릭 · 튜토리얼 1단계 (가운데 끌기 · 휠 · W) · Esc · 끄기 요청 → 끝 질문에 한글 입력 · [건너뛰기]. 앞 창 · 커서 그대로
+
+## M-459. 건설 미리보기 — 빈 곳을 가리키면 가장 가까운 붙일 자리에 (2026-12-07, `main` — tycoon과 같은 파일)
+
+- 검증 판 6 · 7 (PLAYCHECK_CONNECT §13): 모듈을 고른 뒤 빈 곳을 가리키면 미리보기가 안 떠 "안 지어진다"고 헤맴 (모듈 면을 가리켜야만 떴음) → 사용자 고른 A (2026-12-07)
+  - `BuildController.TrySnap`: 레이가 모듈 면에 안 닿으면 커서에서 화면 거리 `_snapMaxPixels` (280) 안의 가장 가까운 붙일 자리에 미리보기 · 클릭하면 거기 지음 (옮기기 M도 같음, 묶음 옮기기는 그대로)
+  - 자리 목록 = 모듈 칸마다 여섯 면의 빈 칸 → `AnchorOnFace` · 도킹은 옆면만 (`DockRotationFor` = 예전 `AutoOrientDock`) · 공간 규칙을 통과한 것만 (비용 · 해금 · 개수 · 튜토리얼로 막힌 자리는 빨간 미리보기로 이유), 격자 버전 · 고른 모듈 · 회전 · 옮기는 모듈이 바뀔 때만 다시 셈
+  - 커서 → 미리보기 사이 옅은 점 (`UpdateSnapLine` — 고스트 재질 · 색, 접근로 칸처럼 작은 상자), 선택 해제 · HUD 위면 숨김
+- 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음
+- [x] narrative에 합침 (2026-12-25)
+
+**확인 (tycoon)**: 검증용 빌드 새 게임에서 태양광을 고르고 코어 왼쪽 · 오른쪽 아래 빈 곳을 가리킴 → 가까운 면에 초록 미리보기 + 점, 빈 곳 클릭 = 그 자리에 지음 (모듈 1 → 2), Esc = 미리보기 · 점 사라짐. EditMode 전체 통과. main = 파일 복사 (작업 전 두 판이 같은 blob), 새로 부르는 `PlacementRules.AnchorOnFace` · `DockFrontWorld` · `GridDirections.Faces` · `PlacementResult` 값은 main에도 있음
+
+## M-462. 진화 태그 표의 공유 틀 — 진화 목록 · 단계 배율 · 진화 주거 수용 비율 · 진화 전용 규칙 (2026-12-07, `main` — tycoon과 같은 파일)
+
+- CONNECT 11번 (5번 진화 48종 태그 표, 사용자 결정 2026-12-07 — 넷 다 추천안). **값은 tycoon 규칙 묶음에만** — main · 서사판 규칙 묶음은 진화 목록이 비어 지금과 같음
+  - `AdjacencyRuleSet`: 진화 목록 `EvolvedAdjacencyProfile` (모듈 · 단계 · 다시 받지 않는 태그 쌍 `AdjacencyTagPair`) · 단계 배율 (1 · 1.5 · 2 · 2.5) · 진화 주거 수용 비율 (0.08) · `Applies` (= `AppliesTo` + 진화 전용 규칙 + 안 받는 관계) · `StageMultiplier` · `EditorSetEvolved`
+  - `AdjacencyRule._evolvedOnly` ("진화 모듈만" — 모듈을 콕 집은 기본 규칙이 따로 있는 관계를 진화 모듈에 넓힐 때), `Create(..., evolvedOnly)`
+  - `AdjacencySystem`: 규칙 판정을 모두 `_rules.Applies`로 · `ScaleFor` (진화 주거가 받는 수용 효과 = 값 × 기본 수용 × 비율 / 그 밖의 좋은 효과 = 이웃 진화 모듈의 단계 배율 / 나쁜 효과 = 1) · `AppliedAdjacency.Scale` · `NeighborAdjacencyPreview.Scale` (`Total`에 곱함, 0 = 1) · 중첩 상한이 있으면 센 이웃부터 (`TopAverage`)
+  - 시험 `EvolvedAdjacencyTests` 5 (안 받는 관계 · 단계 배율 · 벌칙 그대로 · 주거 비율 · 진화 전용 · 목록 없으면 예전 그대로)
+- tycoon만: `Editor/EvolvedAdjacencySetup` (레시피에서 태그 · 단계 · 안 받는 관계 계산 → 진화 모듈 48개 태그 + 규칙 묶음, 진화 전용 규칙 둘) — 관계 설정 메뉴 (`AdjacencyRelationSetup`)가 규칙 목록을 통째로 다시 쓰므로 그 뒤에 다시 돌림
+- 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음. 서사판 진화 모듈에 태그를 줄 때는 tycoon `EvolvedAdjacencySetup`을 가져가 서사판 규칙 묶음에 돌리면 됨 (통합 밸런싱 때)
+- [x] narrative에 합침 (2026-12-25 · 진화 목록이 비어 전과 같음)
+
+## M-464. 외부 위협 2차 ① 함선 격추 누적 (2026-12-07, `main` — tycoon 032f0097과 같은 파일)
+
+- CONNECT 12번 (외부 위협 2차 — 방어 갈래 조건 "방어 줄기 Lv 8 + 함선 격추 누적 20"): 지금까지 격추 수를 세는 저장 값이 없었음 (`_fleetsHeld`는 기함을 잡으면 0)
+  - `RaidFleetSystem.KillScore` — 함선이 꺾일 때 (`DamageShip`) 정찰선 · 함대 · 호위함 1, 기함 `RaidFleetConfig.FlagshipKillScore` (5). 판 내내 쌓이고 저장 (`State.KillScore`)
+  - 시험 `RaidFleetTests.KillScore_Accumulates_KeepsAfterFlagship_AndSaves`
+- 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음
+- [x] narrative에 합침 (2026-12-25 · 격추는 세지만 화면에 안 보임 (갈래를 닫음))
+
+## M-465. 외부 위협 2차 ② 방어 갈래 — 요격형 · 보호막형 · 반격형 (2026-12-07, `main` — tycoon ce01b6cf과 같은 파일)
+
+- CONNECT 12번 (사용자 결정 2026-12-07): 방어 줄기의 유일한 갈림길, 조건 = 방어 연구 Lv 8 + 함선 격추 누적 20 (M-464), 한 번 고르면 나머지는 닫힘 · 저장
+  - 새 `Simulation/DefenseBranch` (열거 · 이름 · 설명) · `UI/DefenseBranchUi` (방어 줄기 끝 노드 카드 — 조건 전 "격추 N/20" · 세 갈래 [굵게 = 미리 보기] · 첫 단추 [이 갈래로 정하기] · 셋째 단추 [갈래 바꾸기], 요격 교범 규칙 고르기와 같은 꼴)
+  - `RaidFleetSystem`: `Branch` · `DefenseLevel` · `CanChooseBranch` · `ChooseBranch` · 저장 (`State.Branch`) · `HandleResolved` (요격형 = 반격 피해 × 2, 보호막형 = 실드가 빗겨낸 습격 포탄 30% 되튐 — 주사위는 보호막형일 때만이라 다른 판 난수 그대로) · 포수 의자 `GunnerCooldown` (요격형 연사 0.4초) · `GunnerDamageScale` (보호막형 관통 ×1.5) · `GunnerSplash` (반격형 범위 50%) · `SquadronDamageMultiplier` (반격형 ×1.5, ③ 편대용)
+  - `DefenseSystem.InterceptBonus` (요격형 +15%p, 포탑이 덮는 곳만 · 상한 그대로) · `ShieldRadiusBonus` (보호막형 +1)
+  - `RaidFleetConfig` 방어 갈래 묶음 (값 전부) · `ResearchNodeCard` · `ResearchScreen` (카드 단추) · `InteriorGunnerSeat`
+  - 시험 `RaidFleetTests.Branch_NeedsDefenseLevelAndKills_ChosenOnce_AppliesAndSaves` (시험 도우미 `Sim`이 연구 분야를 받음)
+- 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음 (서사판에서 갈래를 코어 성격 축과 묶을지 = CONNECT 7번)
+- [x] narrative에 합침 (2026-12-25 · **닫음** (사용자 2026-12-25: 7장은 외부 위협 1차까지만) — 공통 기본값이 켜짐이라 `RaidFleetCampaign.asset`의 `_branchLevel` = 99 (방어 연구에 없는 레벨) · 시험 `CampaignFleet_SecondStageStaysClosed`)
+
+## M-466. 외부 위협 2차 ③ 방어 편대 (2026-12-07, `main` — tycoon 72f71fde과 같은 파일)
+
+- CONNECT 12번 (사용자 결정 2026-12-07): 규모 = 가동 중인 조선소 수 · 자동 + 집중 목표 · 기함 일제 사격에 잃고 조선소가 다시 만듦
+  - `RaidFleetSystem`: `SquadronCapacity` (`RaidFleetConfig.SquadronResearch` 연계 연구가 켜져 있으면 `ResearchExpansion.RunningModuleCount` (최대 3) × 2, 연구가 비면 0 = main · 서사판은 지금과 같음) · `SquadronShips` · `SquadronRebuildLeft` · `SquadronFocus` · `SetSquadronFocus` · `TickSquadron` (모자라면 160초마다 한 척 · 습격 포격 중 / 기함 단계에 2초마다 0.5 × 척 수 × 반격형 1.5 → 집중 목표 또는 노림 규칙) · `Bombard` (기함 일제 사격마다 25%로 한 척 잃음 — 편대가 있을 때만 주사위) · 반격형 = 침입 드론 막음 (`SquadronBlocksDrones`) · 반격 대상 고르기를 `HitByRule`로 뺌 (반격 · 편대 같은 길) · 저장 (`State.Squadron` · `SquadronRebuild` · `SquadronFocus`)
+  - `RaidFleetConfig` 편대 묶음 (연계 연구 · 조선소당 2척 · 최대 3동 · 피해 0.5 · 간격 2초 · 손실 25% · 재건 160초) · `EditorSetSquadronResearch`
+  - `RaidFleetPanel.AppendSquadron`: 습격 창 둘째 줄 "방어 편대 4/6척 · 집중 호위함 2 · 다시 만드는 중 1:20 · 드론 막음" (편대가 없으면 줄 없음)
+  - 시험 `RaidFleetTests.Squadron_SizeFromShipyards_RebuildsAndAttacks`
+- tycoon만: `LR_DefenseSquadron` 준비 중 뗌 · 설명 · tycoon `RaidFleetConfig.asset` 연결 (`LinkedResearchSetup` · `LinkedResearchTycoonTests`)
+- 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음 — 서사판에서 편대를 열려면 서사판 설정 에셋에 연계 연구를 연결
+- [x] narrative에 합침 (2026-12-25 · 편대 연구 비움 = 안 열림)
+
+## M-467. 외부 위협 2차 ④ 편대 3D · 함선을 눌러 집중 목표 (2026-12-08, `main` — tycoon f888ede6과 같은 파일)
+
+- CONNECT 12번 (사용자 결정 2026-12-07 "자동 + 집중 목표 지정"): 편대가 바깥 화면에 보이고, 함선을 눌러 집중 목표를 고름
+  - `RaidFleetSystem`: 알림 `SquadronFired` (집중 목표 번호 · -1 = 노림 규칙, 피해 직전) · `SquadronShipLost` (기함 일제 사격 잃음 — `LoseSquadronShip` 한 길) · 개발용 `DevFillSquadron` · `DevLoseSquadronShip` (판정 · 난수 순서 그대로)
+  - `RaidFleetView` (`[DefaultExecutionOrder(-10)]`): 편대함 = 정거장 배 모형 (`AmbientSpace.CreateShip`) · 가동 조선소 (편대 연계 연구의 필요 · 계통 모듈)에서 나와 정거장과 함대 사이 V자 진형 · 공격마다 쌍발 궤적 (차가운 흰빛) · 잃으면 기함 주포 궤적 → 폭발 → 흩어짐 · 규모가 줄거나 습격이 끝나면 조선소로 돌아감 / 편대 규모 > 0이면 함선을 눌러 `SetSquadronFocus` (`InputGate.ConsumeClick` — 모듈 선택으로 안 넘어감) · 집중 표 = 네모 모서리 넷 (조준 테의 둥근 호와 모양으로 구분) · 마우스가 올라간 함선 = 같은 표 옅게 / 편대 연구가 비면 (main · 서사판 지금 설정) 규모 0 → 아무것도 안 보이고 클릭도 그대로
+  - `AmbientSpace.CreateShip` · `ShipModelLength` (배 만들기를 공개 — 기존 보급선 · 화물선 · 지나가는 배는 그대로)
+  - `RaidFleetPanel`: 집중 줄 글 "함선을 눌러 집중 목표" · "(다시 누르면 풀림)"
+  - 개발 메뉴 `Dev - Squadron: Ready Now (Research + Fill)` · `Dev - Squadron: Lose One (Flagship Salvo)` · 방어 기록에 편대 줄
+  - 시험 `RaidFleetTests.Squadron_SizeFromShipyards_RebuildsAndAttacks`에 알림 두 줄 (노림 규칙 = -1 · 집중 목표 번호)
+- 서사판에 합칠 때: 바닥 파일 그대로라 충돌 없음
+- [x] narrative에 합침 (2026-12-25 · 편대 규모 0 = 안 보임)
+
+## M-468. 외부 위협 2차 ⑤ 개발 메뉴 · 타이쿤판 PC 이전 기록 (2026-12-08, `main` — tycoon 311afbd0 · c229ecb2와 같은 파일)
+
+- `RaidFleetSystem.DevSetKillScore` (개발 메뉴 · 확인용 — 판정 · 저장 그대로) · 개발 메뉴 `Dev - Defense Branch: Ready (Defense Lv + Kills)` (방어 연구를 갈래 레벨까지 · 격추 점수를 조건까지 → 연구 화면 갈래 카드 확인)
+- `HANDOFF.md` 5번: 타이쿤판 개발 PC (mbc) → 원래 PC (wlstn)로 옮김 — 옮길 것 · 원래 PC 준비 (타이쿤판은 따로 작업 폴더) · 멈춘 자리
+- `CONNECT_1121.md` 12번 진행 줄: ⑤ 화면 확인 · 봇 준비 · ⑥ 결정 (습격이 엔드리스 단계마다 커짐 · 프리즘 빛 반격 · 정예 기함)
+- 봇 쪽 (`BalanceBotExpansion.UseSquadron` · `BalanceRun.StepRaidTwo` · `BalanceRunner.RaidTwoLine`)은 tycoon만 — main 봇 파일과 이미 다름
+- 서사판에 합칠 때: 충돌 없음
+- [x] narrative에 합침 (2026-12-25)
+
+## M-469. 외부 위협 2차 ⑤ 봇 측정 결과 · ⑥ 엔드리스 2차 (정예 기함 · 빛 반격 · 습격 배율) (2026-12-22, `main` — tycoon da0bd1e5 · 3aad4b94와 같은 파일)
+
+- `RaidFleetSystem`: `EndlessScale` (습격 배율 고리 — 정거장 크기 · 방문 배율 상한 위에 곱함) · `EliteFlagship` (정예 기함 고리) · `FireBeam(모듈, 피해)` (포탑 반격과 같은 노림 대상을 한 번 침) · 알림 `PartRevived` · `BeamFired`. **고리를 끼우지 않는 판은 예전 그대로** (난수 순서도 같음) — 지금 끼우는 곳은 타이쿤판 `SymbolSystem`뿐
+- `RaidFleetConfig`: 정예 기함 파츠 체력 ×1.5 · 방패 발생기 90초 뒤 한 번 되살아남 · 격추 점수 +5 · **갈래 격추 조건 20 → 12** (사용자 결정 2026-12-22, tycoon 150분 × 6판에서 20은 평균 120분에야 닿음 — 설정 에셋이 있으면 에셋 값이 우선)
+- `RaidFleetView`: 정예 기함 장식 띠 · 빛 금색 · 방패 되살아남 · 프리즘 빛기둥 (`_beamMaterial`이 비면 맞은 자리만) · `LightBeamFx.Configure` · `SetLevel` · `RaidFleetPanel` "정예" · "(N초 뒤 되살아남)"
+- `FontCoverageTests`: 보간 문자열 안에 또 든 문자열도 읽음 (정예 알림의 줄표가 네모로 나온 것을 놓쳤던 자리)
+- 봇 · `SymbolSystem` · `SymbolConfig` · `TycoonSetup`은 tycoon만
+- 확인: tycoon EditMode 1139 모두 통과 · 플레이 화면 확인 / main은 컴파일만 확인 (Unity로 열지 않음)
+- 서사판에 합칠 때: 충돌 없음 예상. 정예 기함 · 빛 반격을 쓰려면 고리를 따로 끼워야 함
+- [x] narrative에 합침 (2026-12-25 · 정예 기함 · 빛 반격 고리 안 끼움)
+
+## M-470. 주민 부탁 환풍구가 기둥 뒤에 걸리던 것 (2026-12-22, `main` — tycoon과 같은 파일)
+
+- 증상 (검증 판 2 · 3, PLAYCHECK_CONNECT 고칠 거리 "12단계 부탁 표시가 코어 안 기둥 뒤"): 환풍구 자리 = 좌표 씨앗이라 코어는 매 판 같은 벽 가운데, 방 가운데 쪽에서 보면 바로 앞 기둥에 가림. 위치 표시 테두리는 기둥 위에 겹쳐 보여 기둥에 대고 F를 누르게 됨
+- `InteriorSpots.MostSeen` (새): 벽 자리 후보 앞 12개 중 처음 서는 자리 둘레 8곳 + 갈 수 있는 바닥에서 가장 잘 보이는 것 · `Sight`를 거리 / 가림(`Unblocked`)으로 나눔 (판정 그대로)
+- `InteriorRequests.FindVentSpot`이 씨앗 첫 자리 대신 이것을 씀 — 사고 · 현장 수리 자리는 그대로
+- 확인: tycoon 플레이에서 코어 환풍구 = 처음 서는 자리에서 1.3 m · F로 끝남 / main은 컴파일만 확인
+- 서사판에 합칠 때: 충돌 없음 예상 (튜토리얼 · 1장 안내의 부탁도 같은 길)
+- [x] narrative에 합침 (2026-12-25)
+
+## M-471. 근접 방어 연구 = 방어 갈래 반격형을 여는 또 다른 길 (2026-12-22, `main` — tycoon과 같은 파일)
+
+- 결정 (사용자 2026-12-22): 격추 누적을 채우면 세 갈래 모두, 모자라도 연계 연구 "근접 방어" (침입 드론을 직접 1회 끄면 바로 완료 · 안 껐으면 줄 레벨에서 비용을 내고 연구)를 마치면 **반격형만**. 방어 연구 레벨은 둘 다 필요
+- `RaidFleetConfig._closeDefenseResearch` (비우면 예전 그대로) · `RaidFleetSystem.CanChoose(갈래)` · `BranchKillsReached` · `CloseDefenseDone` · `CanChooseBranch` = 하나라도 열림
+- 연구 카드 (`DefenseBranchUi`): 닫힌 갈래 = "잠김 (함선 격추 N/M)" · 열린 것이 하나면 [갈래 바꾸기] 없음 · 시험 `CloseDefense_OpensCounterOnly_WithoutKills`
+- tycoon만: `LR_CloseDefense` 준비 중 풀림 · 타이쿤 `RaidFleetConfig.asset` 연결
+- 확인: tycoon EditMode 1140 모두 통과 · 플레이에서 카드와 [이 갈래로 정하기] 마우스 입력 / main은 컴파일만 확인
+- 서사판에 합칠 때: 충돌 없음 예상. 근접 방어를 쓰려면 `RaidFleetCampaign.asset`에 연구를 연결 (비우면 격추로만)
+- [x] narrative에 합침 (2026-12-25 · 근접 방어 연구 비움 = 안 열림)
+
+## M-472. 위치 표시가 모퉁이를 가리킴 · 승강기 목적지 미리 고름 (2026-12-23, `main` — tycoon과 같은 파일)
+
+- 결정 (사용자 2026-12-22): "모퉁이 표시에 승강기 목적지 표시 더해서". 까닭 = 사용자 플레이에서 안에서 코어 쪽 문 찾기가 오래 걸림
+- 문 · 승강기 · 사고 자리가 벽에 가렸으면 걸어가는 길의 모퉁이를 "이쪽으로"로 가리킴 (`InteriorFocusGuide` · `InteriorSpots.Corner` · `InteriorWalkField`). 보이면 예전처럼 목표 테두리
+- 같은 방으로 가는 문이 여럿이면 보이는 것 중 가까운 것, 다 가렸으면 걸어서 가까운 것
+- 문 앞에 서면 (앞뒤 1.5 m · 옆 1.2 m) 문 너머 안쪽을 가리킴 (`InteriorMode.UpdateFocusMarker`) — 전에는 화살표가 발밑의 문을 가리켰음
+- 승강기 지도 (`InteriorTransitPanel` · `InteriorTransitRoutes`): 사고 난 곳 또는 그쪽으로 가는 층이 골라진 채 열리고 "사고 난 곳" 표시
+- `InteriorBuilder.TryGetWayPoint`의 `doors`가 (문 자리, 나가는 방향) 목록으로 바뀜
+- 확인: tycoon EditMode 모두 통과 · 플레이에서 실제 키 · 마우스 입력으로 가려진 자리에서 여섯 길 / main은 컴파일만 확인
+- 서사판에 합칠 때: `InteriorMode` · `InteriorXRayMap`은 판마다 달라 충돌할 수 있음
+- [x] narrative에 합침 (2026-12-25 · 충돌 없음)
