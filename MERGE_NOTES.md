@@ -4908,3 +4908,19 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 
 ### `narrative` 합칠 때
 - [x] 같은 내용이 이미 있음 (1f11935e, D-21 '코어가 배운다'가 장마다 엶)
+
+## M-474. 봇 측정 고리 넷 (2026-12-25, `main` — narrative 553b7ea9 '공통 대기'에서 옮김)
+
+**main에 넣은 것** (`Editor/Balance/BalanceBot.cs`)
+
+- `ShowerBlocksFor`: 유성우 예보 한 번에 장갑 격벽으로 막을 수 (null = 6)
+- `DecoyArmor`: 평소 외곽 미끼 장갑 격벽 (기본 켬)
+- `ResearchFirst`: 성향 순서보다 먼저 할 연구 분야 (남은 단계가 있으면 그 몫을 기다림)
+- `HoldForUpkeep`: 참이면 정비비를 못 낸 때처럼 새 건설 대신 저축 · `NightDeficit` (읽기)
+- 연구 시작은 같은 동작을 `TryStartResearch`로 뺌
+
+### `tycoon` 합칠 때
+- [ ] 비우면 예전과 같음. `BalanceBot.cs`가 판마다 달라 충돌할 수 있음 — 합친 뒤 같은 시드의 `timeseries.csv`가 전과 같은지 비교
+
+### `narrative` 합칠 때
+- [x] 같은 내용이 이미 있음 (553b7ea9, 캠페인 봇이 채움)
