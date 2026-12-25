@@ -2648,7 +2648,7 @@ Claude Code에게는 "TASKS.md의 [현재 항목]을 진행해줘" 식으로 요
 - [x] 합치기 2: `narrative`(ee729031 — 4 · 5 · 7장 봇 보완까지, 14-7 엔딩 · 추모관 · 7장 함대 · 사회 사건 · 집 환경 · D-21). 충돌 = 내부 템플릿 빌더 (타이쿤판 + 서사판 추모관용 internal · modulePath), InteriorMode (서사판 = 타이쿤판 + 둘러보기 연출), 연구 효과 · 확장 (두 판 합), 데이터 에셋 아래
 - [x] 캠페인 전용 데이터 (`Data/Campaign/*_Campaign.asset` = 서사판 원본 사본, `SimulationHost._campaignAdjacencyRules` · `_campaignPolicies` · `_campaignContact` · `_campaignResearchExpansion`): 이웃 효과 규칙 · 정책 칸 · 방문 세력 (7장 함대 RaidFleetCampaign) · 연구 확장 (다리 숨김 · 연계 3 · 냉각 순환 사본 LR_CoolingLoop_Campaign). 공통 칸 = 타이쿤판 값. 모듈 · 밸런스 · 등급표는 10-30처럼 하나 (두 판 변경이 겹치면 타이쿤판)
 - [x] 모드별 게임 씬 값 (SPLIT.md 6번 "모드별로 나눔"): `CombinedModeScene` (게임 씬 SimulationHost에 붙음) — 튜토리얼 카드 자리 (캠페인 = 왼쪽 위 · 엔드리스 = 자원 패널 아래) · 합성 창 위치 (-50, 40) / (-150, 40) · 정전의 밤 0.4 / 0. 추모관 내부 템플릿 IT_Memorial을 게임 씬 InteriorMode 목록에 (메뉴 Combined/Setup Modes)
-- [x] 고침 (사용자 확인 2026-12-06, 엔드리스): 자원 패널 아래 튜토리얼 카드와 1인칭 작은 X-ray 지도가 겹침 → 카드가 보이는 작은 지도(설명 줄까지) 아래로 내려감 (`InteriorXRayMap.VisibleSmallBottom` · `TutorialView.DockUnderResources` 자리 계산). 캠페인은 카드가 왼쪽 위라 겹치지 않았고, 장 카드는 1인칭에서 숨김(12-01). **타이쿤판 · main에도 같은 고침을 넣을 것**
+- [x] 고침 (사용자 확인 2026-12-06, 엔드리스): 자원 패널 아래 튜토리얼 카드와 1인칭 작은 X-ray 지도가 겹침 → 카드가 보이는 작은 지도(설명 줄까지) 아래로 내려감 (`InteriorXRayMap.VisibleSmallBottom` · `TutorialView.DockUnderResources` 자리 계산). 캠페인은 카드가 왼쪽 위라 겹치지 않았고, 장 카드는 1인칭에서 숨김(12-01). ~~타이쿤판 · main에도 같은 고침을 넣을 것~~ (타이쿤판 · main은 반대 방향 B1로 고침 → 합본 3차에서 B1 하나만 남김)
 - [x] 버전 "v0.15 · 합본 (캠페인 + 엔드리스 + 자유 건설)" · 0.15.0
 - [x] 두 판이 같은 것을 따로 더해 겹친 줄 정리: PlacementResult 값 · GameStartOptions / SaveMeta 자유 건설 칸 · HudText 경우 · 봇 NightDeficit · BalanceRun 연구 확장 블록 · **StationSimulation 자동화 · 경험 시스템 두 번 등록** (EditMode 515개 실패 원인 → 서사판 순서 하나만)
 - [x] 고침 (합본 실행 확인): 메인 메뉴 [자유 건설] 칸 · [도전 과제] 칸과 창을 복제할 때 버튼 효과(HoloButtonFx)의 내부 참조가 빈 채로 복사돼 매 프레임 오류 → `MainMenuController.CloneDecorated` (10-30 모드 버튼 복제와 같은 방식: 꺼진 채 복제 → HoloSkin 장식 · 효과 뗌 → 켬). 타이쿤판에는 StripRuntimeDecor가 없어 같은 오류가 있을 수 있음 (확인할 것)
@@ -2665,4 +2665,9 @@ Claude Code에게는 "TASKS.md의 [현재 항목]을 진행해줘" 식으로 요
 - [x] 물 에셋 KriptoFX를 합본 폴더에 넣음 (git 제외, 485개) — 12-06 합본 빌드는 3단계 내부 물이 단순한 대체 물이었음
 - [x] 모델링 문서 4개 (`MODELING.md` · docs/modeling 00 · 04 · 05)가 12-06 합치기 때 두 벌로 겹쳐 있던 것을 한 벌로 (체크리스트 번호: 타이쿤판 268 ~ 271, 서사판 269 · 270 → 272 · 273)
 - [x] 버전 "v0.16 · 캠페인 1~7장 + 엔드리스 + 자유 건설" · 0.16.0
-- [x] 시험: EditMode 1273 / 1273 · PlayMode `CombinedModeSmokeTests` 6 / 6 (새로 더한 것: 메뉴 튜토리얼 칸 모드마다 하나 · 버전 글자). `CampaignFleet_SecondStageStaysClosed`는 합본에서 캠페인 전용 사본(`ContactConfig_Campaign`)을 보게 고침
+- [x] 시험: EditMode 1273 / 1273 · PlayMode `CombinedModeSmokeTests` 7 / 7 (새로 더한 것: 메뉴 튜토리얼 칸 모드마다 하나 · 버전 글자). `CampaignFleet_SecondStageStaysClosed`는 합본에서 캠페인 전용 사본(`ContactConfig_Campaign`)을 보게 고침
+- [x] 고침 (실행 확인에서 찾음): 1인칭 작은 X-ray 지도와 튜토리얼 카드 겹침을 두 판이 서로 반대로 고쳐 둠 (합본 2차 = 카드가 지도 아래로 · 타이쿤판 B1 = 지도가 카드 아래로) → 합치니 서로를 피해 둘 다 끝없이 아래로 밀려남. 나중에 고른 B1만 남김 (`InteriorXRayMap.VisibleSmallBottom` 뺌), 시험 `Endless_Tutorial_XRayMapSitsUnderCard`
+- [x] 고침: 합본 플레이 시험이 끝날 때 저장 폴더를 실제 자리로 되돌려, 남아 있던 게임 씬이 실제 자동 저장 (auto) 자리에 쓰던 것 → 되돌리지 않음 (사용자 저장은 앱 사본 폴더 덕분에 안 바뀜, Unity로 확인)
+- [x] 실행 확인 (창을 뒤에 두고 `-playcheck -remoteinput`): 메인 메뉴 · 엔드리스 시작 창 · 캠페인 시작 창 · 캠페인 첫 화면 (튜토리얼 카드 왼쪽 위 · 장 목표 카드 오른쪽, 겹침 없음) · 엔드리스 첫 화면 · 엔드리스 튜토리얼 중 1인칭 (X-ray 지도가 튜토리얼 카드 바로 아래, 겹침 없음), 오류 로그 0
+- [ ] 고칠 거리 (합치기 전부터 타이쿤판에 있던 것): 엔드리스 튜토리얼 중 코어를 고르면 모듈 창이 튜토리얼 카드 왼쪽 끝을 조금 가림 (1600 × 900) — HUD 손질 모을 때 같이
+- [x] 빌드: `BuildSetup.BuildWindowsMenu` (화면 없이 batchmode) Succeeded · 1290.3 MB · 103초 · 오류 4 (전부터 있던 KWS 부력 셰이더) → `SpaceStation/Builds/Windows/AnotherEarth.exe`

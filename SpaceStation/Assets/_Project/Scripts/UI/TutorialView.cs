@@ -298,15 +298,6 @@ namespace SpaceStation.UI
             }
             else
                 target = new Vector2(home.x, home.y - (_runner.InsideInterior ? _insideDrop : 0f));
-            // 합본 (사용자 확인 2026-12-06): 1인칭 작은 X-레이 지도도 자원 창 바로 아래 오른쪽이라 카드와 겹쳤음 → 지도가 보이면 지도 (방 이름 줄까지) 아래로
-            var map = SpaceStation.Interior.InteriorXRayMap.VisibleSmallBottom;
-            if (map != null)
-            {
-                map.GetWorldCorners(_corners);
-                float below = ((Vector2)self.InverseTransformPoint(_corners[0]) + self.anchoredPosition).y - self.rect.yMax - _dockGap;
-                if (below < target.y)
-                    target.y = below;
-            }
             var offset = new Vector2(Mathf.Round(target.x - home.x), Mathf.Round(target.y - home.y));
             if (self.anchoredPosition != offset)
                 self.anchoredPosition = offset;

@@ -43,7 +43,9 @@ namespace SpaceStation.Tests
         [TearDown]
         public void TearDown()
         {
-            SaveService.Directory = null;
+            // 게임 씬이 아직 살아 있어 시험이 끝나고 나갈 때 자동 저장이 한 번 더 됨 (OnApplicationQuit) → 저장 폴더를 실제 자리로 되돌리지 않음
+            // (2026-12-25: 되돌렸더니 자유 건설 시험 판이 실제 auto 저장 자리에 써졌음). 플레이를 멈추면 도메인을 다시 읽어 저절로 풀림.
+            SaveService.Directory = Path.Combine(Path.GetTempPath(), "ss_smoke_after");
             GameStartOptions.PendingLoad = null;
             GameStartOptions.Mode = null;
             GameStartOptions.Sandbox = false;
@@ -193,6 +195,58 @@ namespace SpaceStation.Tests
                 yield return null;
             Assert.IsTrue(mode.IsInside, "1인칭 내부로 들어감");
             yield return new WaitForSecondsRealtime(3f);
+        }
+
+        /// <summary>
+        /// 2026-12-25 합본 3차: 엔드리스 튜토리얼 중 1인칭 — 작은 X-레이 지도가 튜토리얼 카드 아래 (사용자 고른 B1). 두 판이 서로 반대로 비키게 고쳐
+        /// (카드 → 지도 아래 · 지도 → 카드 아래) 둘 다 화면 아래로 끝없이 밀려나던 것 → 하나만 남김. 겹치지 않고 제자리에 멈춰 있어야 함.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Endless_Tutorial_XRayMapSitsUnderCard()
+        {
+            bool pending = SpaceStation.Settings.GameSettings.TutorialPending;
+            SpaceStation.Settings.GameSettings.TutorialPending = true;
+            GameStartOptions.Mode = Mode(EndlessPath);
+            yield return Load(SceneNames.Game, 4f);
+            SpaceStation.Settings.GameSettings.TutorialPending = pending;
+
+            var station = Object.FindFirstObjectByType<StationController>();
+            var mode = Object.FindFirstObjectByType<InteriorMode>();
+            ModuleInstance core = null;
+            foreach (var m in station.Grid.Modules)
+                core = core ?? m;
+            mode.Enter(core);
+            float until = Time.realtimeSinceStartup + 8f;
+            while (!mode.IsInside && Time.realtimeSinceStartup < until)
+                yield return null;
+            Assert.IsTrue(mode.IsInside, "1인칭 내부로 들어감");
+            yield return new WaitForSecondsRealtime(2f);
+
+            var card = VisibleRect("TutorialCard");
+            var map = VisibleRect("XRayFrame");
+            yield return new WaitForSecondsRealtime(1.5f);
+            var cardLater = VisibleRect("TutorialCard");
+            var mapLater = VisibleRect("XRayFrame");
+            Assert.AreEqual(card.yMax, cardLater.yMax, 1f, "카드가 제자리에 멈춰 있음");
+            Assert.AreEqual(map.yMax, mapLater.yMax, 1f, "지도가 제자리에 멈춰 있음");
+            Assert.IsFalse(cardLater.Overlaps(mapLater), $"카드 {cardLater}와 지도 {mapLater}가 겹치지 않음");
+            Assert.LessOrEqual(mapLater.yMax, cardLater.yMin + 1f, "지도는 카드 아래");
+            Assert.Greater(cardLater.yMin, 0f, "카드가 화면 안");
+        }
+
+        /// <summary>이름으로 찾은 화면 칸의 자리 (오버레이 캔버스 = 화면 픽셀). 안 보이면 실패.</summary>
+        private static Rect VisibleRect(string name)
+        {
+            foreach (var rt in Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (rt.name != name)
+                    continue;
+                var corners = new Vector3[4];
+                rt.GetWorldCorners(corners);
+                return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+            }
+            Assert.Fail($"{name}이 보이지 않음");
+            return default;
         }
 
         private static GameModeData Mode(string path)
