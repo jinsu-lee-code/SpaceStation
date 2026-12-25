@@ -4901,3 +4901,47 @@ tycoon 지구급 상징 모듈 '항성 프리즘' (사용자 결정 2026-11-28: 
 - 확인: tycoon EditMode 모두 통과 · 플레이에서 실제 키 · 마우스 입력으로 가려진 자리에서 여섯 길 / main은 컴파일만 확인
 - 서사판에 합칠 때: `InteriorMode` · `InteriorXRayMap`은 판마다 달라 충돌할 수 있음
 - [x] narrative에 합침 (2026-12-25 · 충돌 없음)
+
+## M-473. 판이 연구 · 등급 없이 여는 편의 (2026-12-25, `main` — narrative 1f11935e '공통 대기'에서 옮김)
+
+**main에 넣은 것**
+
+- `ResearchEffects.SetBoardUnlocks(무료 몫, 효과)` · `BoardOpened` · `BoardValue`: 판이 통째로 넣음 (세이브 없음 — 여는 쪽이 불러온 뒤 다시 넣음). 효과는 레벨 · 연계 값이 없을 때만 읽힘
+- 새 enum `Data/ConvenienceFeature` (연구소 쉼 알림 · 사고 잦음 칩 · 파손 목록 · 전력 끄는 차례 · 이민선 예보 · 노림 표시) — 여섯 곳의 무료 몫 판정이 등급보다 먼저 `BoardOpened`를 봄
+- 습격 창 노림 줄 아래 [규칙 바꾸기] (`RaidFleetPanel`, 방어 목표 규칙이 켜졌을 때만)
+- 시험 `BoardUnlocksTests` 3
+- 확인: main은 컴파일만 (게임 · 편집기 · 시험 어셈블리 오류 0) · narrative EditMode 1161 모두 통과
+
+### `tycoon` 합칠 때
+- [ ] 아무도 부르지 않으면 예전 그대로. 단 방어 목표 규칙이 켜진 판은 습격 창에 [규칙 바꾸기]가 새로 보임 — 화면 확인
+
+### `narrative` 합칠 때
+- [x] 같은 내용이 이미 있음 (1f11935e, D-21 '코어가 배운다'가 장마다 엶)
+
+## M-474. 봇 측정 고리 넷 (2026-12-25, `main` — narrative 553b7ea9 '공통 대기'에서 옮김)
+
+**main에 넣은 것** (`Editor/Balance/BalanceBot.cs`)
+
+- `ShowerBlocksFor`: 유성우 예보 한 번에 장갑 격벽으로 막을 수 (null = 6)
+- `DecoyArmor`: 평소 외곽 미끼 장갑 격벽 (기본 켬)
+- `ResearchFirst`: 성향 순서보다 먼저 할 연구 분야 (남은 단계가 있으면 그 몫을 기다림)
+- `HoldForUpkeep`: 참이면 정비비를 못 낸 때처럼 새 건설 대신 저축 · `NightDeficit` (읽기)
+- 연구 시작은 같은 동작을 `TryStartResearch`로 뺌
+
+### `tycoon` 합칠 때
+- [ ] 비우면 예전과 같음. `BalanceBot.cs`가 판마다 달라 충돌할 수 있음 — 합친 뒤 같은 시드의 `timeseries.csv`가 전과 같은지 비교
+
+### `narrative` 합칠 때
+- [x] 같은 내용이 이미 있음 (553b7ea9, 캠페인 봇이 채움)
+
+## M-475. 봇 합성 상한 고리 (2026-12-25, `main` — narrative 611860f0 '공통 대기'에서 옮김)
+
+**main에 넣은 것** (`Editor/Balance/BalanceBotExpansion.cs`)
+
+- `BalanceBot.SynthesisCap`: 레시피마다 진화 모듈을 몇 개까지 합성할지 (진행 중 합성 포함, null = 1)
+
+### `tycoon` 합칠 때
+- [ ] 비우면 예전과 같음 (레시피마다 1). M-474와 함께 같은 시드 비교
+
+### `narrative` 합칠 때
+- [x] 같은 내용이 이미 있음 (611860f0, 캠페인 봇이 치안이 모자라면 보안청을 하나씩 더)
