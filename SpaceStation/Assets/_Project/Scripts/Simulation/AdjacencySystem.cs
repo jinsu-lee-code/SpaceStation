@@ -117,7 +117,7 @@ namespace SpaceStation.Simulation
                     continue;
                 if (rule.Neighbor != null)
                 {
-                    if (rule.Neighbor != target && rule.Matches(target, rule.Neighbor))
+                    if (rule.Neighbor != target && _rules.Matches(rule, target, rule.Neighbor))
                         return rule.Neighbor;
                     continue;
                 }
@@ -125,7 +125,7 @@ namespace SpaceStation.Simulation
                     continue;
                 foreach (var c in candidates)
                 {
-                    if (c != null && c != target && rule.Matches(target, c))
+                    if (c != null && c != target && _rules.Matches(rule, target, c))
                         return c;
                 }
             }
@@ -295,7 +295,7 @@ namespace SpaceStation.Simulation
                 _scaleScratch.Clear();
                 foreach (var n in neighbors)
                 {
-                    if (n != null && rule.Matches(target, n))
+                    if (n != null && _rules.Matches(rule, target, n))
                         _scaleScratch.Add(ScaleFor(rule, target, n));
                 }
                 int count = _scaleScratch.Count;
@@ -411,7 +411,7 @@ namespace SpaceStation.Simulation
                     continue;
                 foreach (var rule in _rules.Rules)
                 {
-                    if (rule.Effect == AdjacencyEffect.InnerOnly || !_rules.Applies(rule, neighbor.Data) || !rule.Matches(neighbor.Data, data))
+                    if (rule.Effect == AdjacencyEffect.InnerOnly || !_rules.Applies(rule, neighbor.Data) || !_rules.Matches(rule, neighbor.Data, data))
                         continue;
                     int current = 0;
                     foreach (var a in GetApplied(neighbor))
@@ -423,7 +423,7 @@ namespace SpaceStation.Simulation
                     int matching = 0;
                     foreach (var n in _scratchNeighbors)
                     {
-                        if (n.Data != null && rule.Matches(neighbor.Data, n.Data))
+                        if (n.Data != null && _rules.Matches(rule, neighbor.Data, n.Data))
                             matching++;
                     }
                     int after = Math.Min(rule.MaxStacks, Math.Max(0, matching + 1 - rule.FreeNeighbors));
@@ -460,7 +460,7 @@ namespace SpaceStation.Simulation
                     continue;
                 foreach (var n in _innerNeighbors)
                 {
-                    if (n.Data != null && rule.Matches(module.Data, n.Data))
+                    if (n.Data != null && _rules.Matches(rule, module.Data, n.Data))
                         hits.Add(new InnerHit { Rule = rule, Neighbor = n, Face = rule.Inner, Bad = bad });
                 }
             }
@@ -545,7 +545,7 @@ namespace SpaceStation.Simulation
         {
             if (_rules.Applies(rule, data) && !rule.AnyTarget)
                 return 1;
-            if (!rule.AnyNeighbor && rule.CouldNeighbor(data) && (rule.Target != null || rule.TargetTag != null || rule.AnyTarget))
+            if (!rule.AnyNeighbor && _rules.CouldNeighbor(rule, data) && (rule.Target != null || rule.TargetTag != null || rule.AnyTarget))
                 return 2;
             return 0;
         }

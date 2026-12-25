@@ -18,15 +18,20 @@
 
 ## 대기 중
 
-(1 ~ 13번은 `main`으로 옮김 — 아래 '옮김')
+(1 ~ 16번은 `main`으로 옮김 — 아래 '옮김'. 지금 대기 없음)
 
 | # | 커밋 | 내용 | 바뀐 공통 파일 | 새 고리 | 예상 충돌 · 해결 |
 |---|---|---|---|---|---|
-| 14 | `1f11935e` | **판이 연구 · 등급 없이 여는 편의** (서사판 D-21 '코어가 배운다', 사용자 결정 2026-12-05) — `ResearchEffects.SetBoardUnlocks(무료 몫, 효과)` · `BoardOpened` · `BoardValue` (효과 = 레벨 · 연계 값이 없을 때, 다리 효과도) · 새 enum `Data/ConvenienceFeature` (무료 몫 여섯) → 여섯 판정이 등급 앞에서 봄 · 습격 창 노림 줄 아래 [규칙 바꾸기] (방어 목표 규칙이 켜졌을 때 — 연구 카드가 없는 판도 고를 곳) · 시험 `BoardUnlocksTests` 3 | `Simulation/ResearchEffects.cs` · `Data/ConvenienceFeature.cs` (새) · `Simulation/ResearchStartable.cs` · `Interior/InteriorIncidentRules.cs` · `Simulation/RepairPriority.cs` · `Simulation/PowerPrioritySystem.cs` · `Simulation/ImmigrationForecast.cs` · `Simulation/DefensePriority.cs` · `UI/RaidFleetPanel.cs` · `Tests/EditMode/BoardUnlocksTests.cs` (새) | `ResearchEffects.SetBoardUnlocks` (판이 편의를 엶 — 엔드리스는 안 불러도 됨) | 없음 (부르지 않으면 그대로). 습격 창 [규칙 바꾸기]는 엔드리스에서도 요격 교범 뒤 보임 (연구 카드 단추와 같은 명령) |
+## 옮김 (2026-12-25, 서사판 플레이 확인 전 — `main` 8efc7abc → e306ff8d, `narrative`에 main 합침)
 
-| 15 | `553b7ea9` | **봇 측정 고리 넷** (서사판 14-5e 캠페인 봇을 사람처럼, 사용자 결정 2026-12-05 '게임 값 대신 봇부터') — `BalanceBot.ShowerBlocksFor` (유성우 예보 한 번에 장갑으로 막을 수, null = 6) · `DecoyArmor` (평소 외곽 미끼 장갑, 기본 켬) · `ResearchFirst` (성향 순서보다 먼저 할 연구 — 남은 단계가 있으면 그 몫을 기다림) · `HoldForUpkeep` (참이면 정비비를 못 낸 때처럼 저축) · `NightDeficit` (읽기). 연구 시작은 같은 동작을 `TryStartResearch`로 뺌 | `Editor/Balance/BalanceBot.cs` | 위 넷 (서사판 캠페인 봇이 채움 — 엔드리스는 비움) | 없음 (비우면 예전과 같음 — 엔드리스 봇 기준선 그대로). 엔드리스 봇도 정비 자동화를 연구하게 하려면 `ResearchFirst = { Automation }` + `HoldForUpkeep = 자동 정비 보호선 대기`를 채우면 됨 (서사판 측정: 재건축 3,417 → 31번) |
+| # | narrative 커밋 | main | 비고 |
+|---|---|---|---|
+| 14 | `1f11935e` 판이 연구 · 등급 없이 여는 편의 | **M-473** `76784e16` | 충돌 없음 · SPLIT 6번 고리 줄 하나 |
+| 15 | `553b7ea9` 봇 측정 고리 넷 | **M-474** `d1734b52` | 충돌 없음 |
+| 16 | `611860f0` 봇 합성 상한 고리 | **M-475** `e306ff8d` | 충돌 없음 |
 
-| 16 | `611860f0` | **봇 합성 상한 고리** (서사판 14-5e 7장 끝 긴장도 100 까닭 = 봇이 보안청 1채만 지음, 2026-12-06) — `BalanceBot.SynthesisCap` (레시피마다 진화 모듈을 몇 개까지 합성할지, 진행 중 합성 포함 · null = 1) | `Editor/Balance/BalanceBotExpansion.cs` | `SynthesisCap` (서사판 캠페인 봇이 채움 — 치안이 모자라면 보안청을 하나씩 더. 엔드리스는 비움) | 없음 (비우면 예전과 같음 — 엔드리스 봇 기준선 그대로). 엔드리스에도 치안 요구가 있으면 같은 고리로 보안청을 늘릴 수 있음 |
+- 확인: `main` 워크트리 (scratchpad, 스크립트 · 시험만) 소스를 이 PC Unity의 컴파일 명령 (rsp)으로 — 게임 480 · 편집기 71 · 시험 137 파일, 세 어셈블리 오류 0. main의 EditMode는 돌리지 않음 (서사판 EditMode 1161 / 1161)
+- `tycoon`은 아직 M-473 ~ M-475를 안 받음 (MERGE_NOTES 칸 열림)
 
 ## 옮김 (2026-12-01, 엔드리스 작업이 끝난 뒤 — `main` 3c480f3c → 207fdacf, `narrative`에 main 합침)
 
@@ -76,3 +81,6 @@
 | 11 | `673b7960` | **내부 '정전' 조명 모드** (서사판 14-7b '정전의 밤', 2026-11-30) — `RoomLightMode.Blackout` · `InteriorMoodTuning.BlackoutBelow` (전력 효율이 이 값보다 낮으면 방 조명 꺼짐 · 붉은 비상등 맥박 · 경보음, 파손 방은 파손 연출이 먼저 · 비활성 방은 호박색 그대로) · 시험 2 | `Interior/InteriorMood.cs` · `Interior/InteriorAtmosphere.cs` (`IsAlarm` · `SetEmergency` 색 · `PulseBlackout`) · `Tests/EditMode/InteriorMoodTests.cs` | `InteriorMoodTuning.BlackoutBelow` (씬 값 — 서사판 0.4, 엔드리스는 0 = 쓰지 않음 그대로 · 원하면 씬에서) | 없음 (기본 0이라 엔드리스 씬은 예전 그대로) |
 | 12 | `040bd4a2` | **내부 템플릿 조립을 다른 편집기 코드에서 부르게** (서사판 14-7c 추모관 내부, 2026-11-30) — `InteriorTemplateBuilder.Build` · `OneCellSockets` · `LightSpec` · `OrbitSpec` · `F` · `Socket`을 internal로, `Build(modulePath)` = 모듈 데이터가 `Data/Modules` 밖일 때 그 경로 | `Editor/InteriorTemplateBuilder.cs` | `InteriorTemplateBuilder.Build(…, modulePath)` (판 전용 모듈의 내부 템플릿을 판 쪽 편집기 코드가 지음) | 없음 (기존 호출 그대로 · 동작 변화 없음) |
 | 13 | `b36355da` | **새 연구 화면에 판 고리 상태 칩 · 판 고리가 통합 연구 (다리)를 숨김** (M-408 메모 "서사판 세션이 채울 것", 2026-11-30) — 연구 칩 줄에 `IResearchGate.Status` 칩 (서사판 "기록 조각 N"), `IResearchGate.ShowBridges` · `ResearchSystem.ShowBridges` (false면 `ResearchExpansionSystem.Bridges` 빈 목록 · `CanStart` = Unknown) · 시험 2 | `UI/ResearchChipRow.cs` (`MaxChips` 4) · `Simulation/IResearchGate.cs` · `Simulation/ResearchSystem.cs` · `Simulation/ResearchExpansionSystem.cs` · `Tests/EditMode/ResearchTests.cs` (FakeGate 칸) · `Tests/EditMode/ResearchBridgeTests.cs` | `IResearchGate.ShowBridges` (판이 다리를 숨김 — 고리가 없으면 늘 보임) | 고리를 구현한 다른 클래스가 있으면 `ShowBridges` 한 줄 (main · tycoon엔 시험 FakeGate뿐). 빈 다리 자리 (점선 마름모 · 지나는 레시피 그림)는 화면 틀이라 남음 |
+| 14 | `1f11935e` | **판이 연구 · 등급 없이 여는 편의** (서사판 D-21 '코어가 배운다', 사용자 결정 2026-12-05) — `ResearchEffects.SetBoardUnlocks(무료 몫, 효과)` · `BoardOpened` · `BoardValue` (효과 = 레벨 · 연계 값이 없을 때, 다리 효과도) · 새 enum `Data/ConvenienceFeature` (무료 몫 여섯) → 여섯 판정이 등급 앞에서 봄 · 습격 창 노림 줄 아래 [규칙 바꾸기] (방어 목표 규칙이 켜졌을 때 — 연구 카드가 없는 판도 고를 곳) · 시험 `BoardUnlocksTests` 3 | `Simulation/ResearchEffects.cs` · `Data/ConvenienceFeature.cs` (새) · `Simulation/ResearchStartable.cs` · `Interior/InteriorIncidentRules.cs` · `Simulation/RepairPriority.cs` · `Simulation/PowerPrioritySystem.cs` · `Simulation/ImmigrationForecast.cs` · `Simulation/DefensePriority.cs` · `UI/RaidFleetPanel.cs` · `Tests/EditMode/BoardUnlocksTests.cs` (새) | `ResearchEffects.SetBoardUnlocks` (판이 편의를 엶 — 엔드리스는 안 불러도 됨) | 없음 (부르지 않으면 그대로). 습격 창 [규칙 바꾸기]는 엔드리스에서도 요격 교범 뒤 보임 (연구 카드 단추와 같은 명령) |
+| 15 | `553b7ea9` | **봇 측정 고리 넷** (서사판 14-5e 캠페인 봇을 사람처럼, 사용자 결정 2026-12-05 '게임 값 대신 봇부터') — `BalanceBot.ShowerBlocksFor` (유성우 예보 한 번에 장갑으로 막을 수, null = 6) · `DecoyArmor` (평소 외곽 미끼 장갑, 기본 켬) · `ResearchFirst` (성향 순서보다 먼저 할 연구 — 남은 단계가 있으면 그 몫을 기다림) · `HoldForUpkeep` (참이면 정비비를 못 낸 때처럼 저축) · `NightDeficit` (읽기). 연구 시작은 같은 동작을 `TryStartResearch`로 뺌 | `Editor/Balance/BalanceBot.cs` | 위 넷 (서사판 캠페인 봇이 채움 — 엔드리스는 비움) | 없음 (비우면 예전과 같음 — 엔드리스 봇 기준선 그대로). 엔드리스 봇도 정비 자동화를 연구하게 하려면 `ResearchFirst = { Automation }` + `HoldForUpkeep = 자동 정비 보호선 대기`를 채우면 됨 (서사판 측정: 재건축 3,417 → 31번) |
+| 16 | `611860f0` | **봇 합성 상한 고리** (서사판 14-5e 7장 끝 긴장도 100 까닭 = 봇이 보안청 1채만 지음, 2026-12-06) — `BalanceBot.SynthesisCap` (레시피마다 진화 모듈을 몇 개까지 합성할지, 진행 중 합성 포함 · null = 1) | `Editor/Balance/BalanceBotExpansion.cs` | `SynthesisCap` (서사판 캠페인 봇이 채움 — 치안이 모자라면 보안청을 하나씩 더. 엔드리스는 비움) | 없음 (비우면 예전과 같음 — 엔드리스 봇 기준선 그대로). 엔드리스에도 치안 요구가 있으면 같은 고리로 보안청을 늘릴 수 있음 |

@@ -236,11 +236,34 @@ namespace SpaceStation.Data
         [Tooltip("진화 주거의 수용 효과 = 규칙 값 × 이 모듈 기본 수용 × 이 비율 (A12, +1 → 기본 수용의 8%)")]
         [SerializeField, Min(0f)] private float _evolvedHousingRatio = 0.08f;
 
+        [Tooltip("합본 (2026-12-25): 이 모듈들의 태그는 보지 않음 — 캠페인 묶음 = 진화 모듈 전부 (서사판은 진화 모듈에 태그가 없음, 태그는 타이쿤판 진화 태그 표). 비면 모두 봄")]
+        [SerializeField] private List<ModuleData> _ignoreTagsOf = new List<ModuleData>();
+
         [NonSerialized] private Dictionary<ModuleData, EvolvedAdjacencyProfile> _profileLookup;
+        [NonSerialized] private HashSet<ModuleData> _ignoreLookup;
 
         public IReadOnlyList<AdjacencyRule> Rules => _rules;
         public IReadOnlyList<EvolvedAdjacencyProfile> Evolved => _evolved;
         public float EvolvedHousingRatio => _evolvedHousingRatio;
+        public IReadOnlyList<ModuleData> IgnoreTagsOf => _ignoreTagsOf;
+
+        /// <summary>합본: 이 묶음이 그 모듈의 태그를 보지 않는지 (캠페인 × 진화 모듈).</summary>
+        public bool IgnoresTags(ModuleData module)
+        {
+            if (module == null || _ignoreTagsOf == null || _ignoreTagsOf.Count == 0)
+                return false;
+            if (_ignoreLookup == null)
+                _ignoreLookup = new HashSet<ModuleData>(_ignoreTagsOf);
+            return _ignoreLookup.Contains(module);
+        }
+
+        /// <summary>대상 모듈의 이웃으로 neighbor를 세는지 = <see cref="AdjacencyRule.Matches(ModuleData, ModuleData)"/> + 태그를 보지 않는 모듈이면 태그 규칙은 세지 않음.</summary>
+        public bool Matches(AdjacencyRule rule, ModuleData target, ModuleData neighbor) =>
+            rule.Matches(target, neighbor) && (rule.NeighborTag == null || !IgnoresTags(neighbor));
+
+        /// <summary>대상과 무관하게 이웃 조건에 맞는지 = <see cref="AdjacencyRule.CouldNeighbor"/> + 태그를 보지 않는 모듈 제외.</summary>
+        public bool CouldNeighbor(AdjacencyRule rule, ModuleData neighbor) =>
+            rule.CouldNeighbor(neighbor) && (rule.NeighborTag == null || !IgnoresTags(neighbor));
 
         public bool TryGetProfile(ModuleData module, out EvolvedAdjacencyProfile profile)
         {
@@ -275,14 +298,31 @@ namespace SpaceStation.Data
         {
             if (rule == null || !rule.AppliesTo(target))
                 return false;
+            if (rule.TargetTag != null && IgnoresTags(target))
+                return false;
             bool evolved = TryGetProfile(target, out var profile);
             if (rule.EvolvedOnly && !evolved)
                 return false;
             return !evolved || !profile.IsClosed(rule.TargetTag, rule.NeighborTag);
         }
 
-        private void OnEnable() => _profileLookup = null;
-        private void OnValidate() => _profileLookup = null;
+        private void OnEnable() => ClearLookups();
+        private void OnValidate() => ClearLookups();
+
+        private void ClearLookups()
+        {
+            _profileLookup = null;
+            _ignoreLookup = null;
+        }
+
+        /// <summary>편집기 메뉴 · 시험: 태그를 보지 않을 모듈 목록 (합본 캠페인 묶음).</summary>
+        public void EditorSetIgnoreTagsOf(IEnumerable<ModuleData> modules)
+        {
+            _ignoreTagsOf.Clear();
+            if (modules != null)
+                _ignoreTagsOf.AddRange(modules);
+            _ignoreLookup = null;
+        }
 
         /// <summary>편집기 메뉴 · 시험: 진화 목록을 통째로 바꿈 (CONNECT 11번 설정).</summary>
         public void EditorSetEvolved(IEnumerable<EvolvedAdjacencyProfile> profiles, float[] stageMultipliers = null, float? housingRatio = null)

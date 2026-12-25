@@ -28,6 +28,42 @@ namespace SpaceStation.Tests
                 Directory.Delete(_dir, true);
         }
 
+        /// <summary>
+        /// 2026-12-25: 타이쿤판 진화 태그 표가 공통 모듈 데이터에 붙음 → 캠페인 규칙 묶음은 진화 모듈의 태그를 보지 않음 (서사판 = 진화 모듈 태그 없음).
+        /// 엔드리스 묶음은 그대로 봄.
+        /// </summary>
+        [Test]
+        public void CampaignRules_IgnoreEvolvedTags_EndlessRulesDoNot()
+        {
+            var shared = AssetDatabase.LoadAssetAtPath<AdjacencyRuleSet>("Assets/_Project/Data/AdjacencyRules.asset");
+            var campaign = AssetDatabase.LoadAssetAtPath<AdjacencyRuleSet>("Assets/_Project/Data/Campaign/AdjacencyRules_Campaign.asset");
+            Assert.IsNotNull(shared);
+            Assert.IsNotNull(campaign);
+            Assert.AreEqual(0, shared.IgnoreTagsOf.Count, "엔드리스 묶음은 모두 봄");
+            int tagged = 0, endlessHits = 0;
+            foreach (var guid in AssetDatabase.FindAssets("t:ModuleData", new[] { "Assets/_Project/Data/Modules/Evolved" }))
+            {
+                var data = AssetDatabase.LoadAssetAtPath<ModuleData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (data.AdjacencyTags.Count == 0)
+                    continue;
+                tagged++;
+                foreach (var rule in campaign.Rules)
+                {
+                    if (rule.TargetTag != null)
+                        Assert.IsFalse(campaign.Applies(rule, data), $"캠페인 대상: {data.name} · {rule.Label}");
+                    if (rule.NeighborTag != null)
+                        Assert.IsFalse(campaign.CouldNeighbor(rule, data), $"캠페인 이웃: {data.name} · {rule.Label}");
+                }
+                foreach (var rule in shared.Rules)
+                    if ((rule.TargetTag != null && shared.Applies(rule, data)) || (rule.NeighborTag != null && shared.CouldNeighbor(rule, data)))
+                        endlessHits++;
+            }
+            Assert.Greater(tagged, 40, "진화 태그 표가 들어 있음");
+            Assert.Greater(endlessHits, 0, "엔드리스는 진화 태그 관계가 걸림");
+            var farm = AssetDatabase.LoadAssetAtPath<ModuleData>("Assets/_Project/Data/Modules/MD_Farm.asset");
+            Assert.IsFalse(campaign.IgnoresTags(farm), "기본 모듈 태그는 캠페인도 봄");
+        }
+
         [Test]
         public void Seed_UsesSameSlotWhenEmpty_WithThumbnail()
         {

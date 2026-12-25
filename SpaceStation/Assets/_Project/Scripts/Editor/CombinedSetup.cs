@@ -72,13 +72,14 @@ namespace SpaceStation.Editor
             EditorUtility.SetDirty(host);
             string sceneValues = ModeSceneValues(host);
             string memorial = RegisterMemorialTemplate();
+            int tagless = IgnoreEvolvedTagsInCampaign();
             EditorSceneManager.MarkSceneDirty(gameScene);
             EditorSceneManager.SaveScene(gameScene);
 
             BuildSetup.ApplyPlayerSettings(); // 제품 이름 "Another Earth" · 버전
             if (!string.IsNullOrEmpty(previous) && previous != GameScene)
                 EditorSceneManager.OpenScene(previous, OpenSceneMode.Single);
-            Debug.Log($"[CombinedSetup] 모드 [캠페인, 엔드리스] · 메인 메뉴 · 게임 씬 모드 목록 · 캠페인 데이터 · {sceneValues} · 추모관 내부 {memorial} · 제품 이름 완료");
+            Debug.Log($"[CombinedSetup] 모드 [캠페인, 엔드리스] · 메인 메뉴 · 게임 씬 모드 목록 · 캠페인 데이터 · {sceneValues} · 추모관 내부 {memorial} · 캠페인이 태그를 보지 않는 진화 모듈 {tagless}종 · 제품 이름 완료");
         }
 
         private const string CampaignFolder = "Assets/_Project/Data/Campaign/";
@@ -103,6 +104,25 @@ namespace SpaceStation.Editor
             bool ok = so.FindProperty("_tutorial").objectReferenceValue != null && so.FindProperty("_recipes").objectReferenceValue != null
                 && so.FindProperty("_interior").objectReferenceValue != null;
             return ok ? "모드별 씬 값" : "모드별 씬 값 (일부 못 찾음)";
+        }
+
+        /// <summary>
+        /// 2026-12-25: 타이쿤판 진화 태그 표 (CONNECT 11번)가 공통 모듈 데이터에 태그를 붙임 → 서사판 진화 모듈에는 태그가 없으므로 캠페인 규칙 묶음은 그 태그를 보지 않게
+        /// (안 그러면 합본 캠페인에서만 진화 모듈 23종에 이웃 효과가 새로 걸림). 목록 = 공통 규칙 묶음의 진화 목록.
+        /// </summary>
+        private static int IgnoreEvolvedTagsInCampaign()
+        {
+            var shared = AssetDatabase.LoadAssetAtPath<AdjacencyRuleSet>("Assets/_Project/Data/AdjacencyRules.asset");
+            var campaign = AssetDatabase.LoadAssetAtPath<AdjacencyRuleSet>(CampaignFolder + "AdjacencyRules_Campaign.asset");
+            if (shared == null || campaign == null)
+                return 0;
+            var modules = new System.Collections.Generic.List<ModuleData>();
+            foreach (var p in shared.Evolved)
+                if (p != null && p.Module != null)
+                    modules.Add(p.Module);
+            campaign.EditorSetIgnoreTagsOf(modules);
+            EditorUtility.SetDirty(campaign);
+            return modules.Count;
         }
 
         /// <summary>서사판 14-7c 추모관 내부 템플릿을 게임 씬 InteriorMode 목록에 (서사판 메뉴 Chapters/Setup Memorial이 서사판 씬에 넣던 것 — 합본 씬은 타이쿤판이라 없음).</summary>

@@ -66,6 +66,50 @@ namespace SpaceStation.Tests
             Assert.IsTrue(endless, "메인 메뉴에 [엔드리스]");
         }
 
+        /// <summary>2026-12-25 합본 3차: 버전 글자 · 시작 창의 튜토리얼 칸은 모드마다 하나 (캠페인 = 서사판 줄, 엔드리스 = 타이쿤판 칸, 자유 건설 = 없음).</summary>
+        [UnityTest]
+        public IEnumerator MainMenu_OneTutorialRowPerMode_AndVersion()
+        {
+            yield return Load(SceneNames.MainMenu, 2f);
+            var menu = Object.FindFirstObjectByType<SpaceStation.UI.MainMenuController>();
+            Assert.IsNotNull(menu);
+            StringAssert.Contains("1~7장", Child(menu, "Version").GetComponent<TMP_Text>().text);
+
+            Click(menu, "Mode_endless");
+            yield return new WaitForSecondsRealtime(0.6f);
+            Assert.IsTrue(Child(menu, "TutorialToggle").gameObject.activeSelf, "엔드리스 = 난이도 칸 아래 튜토리얼 칸");
+            Assert.IsFalse(Child(menu, "TutorialChoice").gameObject.activeSelf, "엔드리스에 캠페인 줄은 없음");
+            Assert.IsTrue(Child(menu, "Sandbox").gameObject.activeSelf, "엔드리스에 자유 건설 칸");
+
+            Click(menu, "Sandbox");
+            yield return null;
+            Assert.IsFalse(Child(menu, "TutorialToggle").gameObject.activeSelf, "자유 건설은 튜토리얼 없음");
+
+            foreach (var b in menu.GetComponentsInChildren<UnityEngine.UI.Button>(true))
+            {
+                var label = b.GetComponentInChildren<TMP_Text>(true);
+                if (label == null || label.text != "캠페인")
+                    continue;
+                b.onClick.Invoke();
+                break;
+            }
+            yield return new WaitForSecondsRealtime(0.6f);
+            Assert.IsTrue(Child(menu, "TutorialChoice").gameObject.activeSelf, "캠페인 = 시작 위 튜토리얼 줄");
+            Assert.IsFalse(Child(menu, "TutorialToggle").gameObject.activeSelf, "캠페인에 엔드리스 칸은 없음");
+            Assert.IsFalse(Child(menu, "Sandbox").gameObject.activeSelf, "캠페인에 자유 건설 칸은 없음");
+        }
+
+        private static Transform Child(Component root, string name)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == name)
+                    return t;
+            Assert.Fail($"메인 메뉴에 {name} 없음");
+            return null;
+        }
+
+        private static void Click(Component root, string name) => Child(root, name).GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+
         [UnityTest]
         public IEnumerator Campaign_NewGame_AttachesChapterSystems()
         {
