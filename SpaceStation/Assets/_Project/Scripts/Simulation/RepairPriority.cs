@@ -129,7 +129,11 @@ namespace SpaceStation.Simulation
         public static bool ListUnlocked(StationSimulation sim)
         {
             var config = sim?.ResearchExpansion?.Config;
-            if (config == null || config.RepairListGrade < 0 || sim.Progression == null)
+            if (config == null)
+                return false;
+            if (sim.Effects.BoardOpened(ConvenienceFeature.RepairList)) // D-21 판 (서사판 장)이 엶
+                return true;
+            if (config.RepairListGrade < 0 || sim.Progression == null)
                 return false;
             return sim.Progression.HighestGradeIndex >= config.RepairListGrade;
         }

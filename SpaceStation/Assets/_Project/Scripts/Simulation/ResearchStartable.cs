@@ -50,7 +50,11 @@ namespace SpaceStation.Simulation
         public static bool IdleNoticeUnlocked(StationSimulation sim)
         {
             var config = sim?.ResearchExpansion?.Config;
-            if (config == null || config.IdleLabNoticeGrade < 0)
+            if (config == null)
+                return false;
+            if (sim.Effects.BoardOpened(SpaceStation.Data.ConvenienceFeature.IdleLabNotice)) // D-21 판 (서사판 장)이 엶
+                return true;
+            if (config.IdleLabNoticeGrade < 0)
                 return false;
             return sim.Progression.HighestGradeIndex >= config.IdleLabNoticeGrade;
         }
