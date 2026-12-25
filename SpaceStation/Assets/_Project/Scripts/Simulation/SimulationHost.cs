@@ -95,6 +95,8 @@ namespace SpaceStation.Simulation
         public bool IsCampaign => Mode != null && Mode.Id == CampaignModeId;
         [Tooltip("타이쿤판 광맥 — 중형부터 제자리 채굴 도킹 고갈 · 광맥 2배 (메뉴 SpaceStation/Tycoon/Setup Ore Veins가 채움, CONNECT_1121 1번). 비면 없음")]
         [SerializeField] private OreVeinConfig _oreVeins;
+        [Tooltip("타이쿤판 초반 생존 안내 — 밤 전력 예고 · 노후 파괴 예고 · 수리 슬롯 · 방어 안내 (메뉴 SpaceStation/Tycoon/Setup Survival Guide가 채움, 4번 검증 뒤 4a). 비면 없음")]
+        [SerializeField] private SurvivalGuideConfig _survivalGuide;
         [Tooltip("타이쿤판 열 온기 · 과부하 — 모듈마다 알맞은 온도 · 배전 범위 (메뉴 SpaceStation/Tycoon/Setup Heat Comfort가 채움, CONNECT_1121 A10 · A11). 비면 예전 열")]
         [SerializeField] private HeatPowerConfig _heatPower;
         [Tooltip("타이쿤판 국가급 사회 사건 '비리' (메뉴 SpaceStation/Tycoon/Setup Corruption이 채움, CONNECT_1121 7번 ②). 비면 없음")]
@@ -175,6 +177,8 @@ namespace SpaceStation.Simulation
                 InteriorBonusSystem.AttachTo(Simulation, _interiorBonus); // 13-6 타이쿤판
             if (_midGrade != null && !campaign)
                 MidGradeSystem.AttachTo(Simulation, _midGrade); // 13-7 타이쿤판
+            if (_survivalGuide != null && !campaign && !Sandbox)
+                SurvivalGuideSystem.AttachTo(Simulation, _survivalGuide); // 4a 초반 생존 안내 (자유 건설은 게임 오버가 없어 뺌, 합본: 엔드리스만 — 캠페인은 장이 안내)
             CorruptionSystem corruption = null;
             if (!campaign)
             {

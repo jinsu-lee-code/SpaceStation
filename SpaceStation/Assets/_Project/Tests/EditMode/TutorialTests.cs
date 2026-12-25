@@ -207,6 +207,30 @@ namespace SpaceStation.Tests
         }
 
         [Test]
+        public void SkipStep_AdvancesOneStep_LastStepFinishesAsCompleted()
+        {
+            // 2026-12-06 4번 검증 (A1): [이 단계 넘기기] = 지금 단계만, 마지막 단계를 넘기면 완료와 같음 (건너뜀 아님)
+            var sim = Sim();
+            var t = sim.StartTutorial(Data(Step(TutorialGoal.Camera, false), Step(TutorialGoal.Build, false, _block)));
+            int completed = -1;
+            t.StepCompleted += i => completed = i;
+            bool? skipped = null;
+            t.Finished += s => skipped = s;
+
+            t.SkipStep();
+            Assert.IsTrue(t.Active);
+            Assert.AreEqual(1, t.StepIndex);
+            Assert.AreEqual(0, completed);
+            Assert.IsTrue(t.LastStepSkipped);
+            Assert.IsTrue(sim.Events.Held, "단계만 넘김 — 튜토리얼은 계속 (이벤트 멈춤 그대로)");
+
+            t.SkipStep();
+            Assert.IsFalse(t.Active);
+            Assert.AreEqual(false, skipped, "마지막 단계를 넘기면 완료 카드");
+            Assert.IsFalse(sim.Events.Held);
+        }
+
+        [Test]
         public void BuildStep_CountsDuplicates_AndOnlyStepActionsAllowed()
         {
             // 11-18: 같은 모듈 두 번 = 2개 (태양광), 단계에 해당하는 조작만 · 배속은 밤 넘기기 단계부터 · 건너뛰면 자유

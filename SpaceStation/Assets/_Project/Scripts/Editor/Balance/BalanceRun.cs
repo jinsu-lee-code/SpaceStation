@@ -187,6 +187,7 @@ namespace SpaceStation.Editor.Balance
                     Result.RaidDamaged++; // X1 ⑥ 습격 중 파손
             };
             HookRaids();
+            HookYards();
             // 연구 화면 ⑪-2 (R6-10): 연구 포인트 출처별 · 쓴 곳별 · 가장 많이 쌓인 보유 (기록만 — 값 · 순서 · 난수 그대로). 시작 보유 = 복원한 판이면 그 값
             var supply = _sim.Supply;
             Result.PointsMax = supply.ResearchPoints;
@@ -224,6 +225,8 @@ namespace SpaceStation.Editor.Balance
                 return;
             raid.Ended += (stage, outcome) =>
             {
+                if (RaidDrill != null)
+                    Result.YardLog.Add($"{Elapsed / 60f:0.0}분 습격 끝 {stage} · {outcome} · 편대 {raid.SquadronShips}척 · 편대 피해 누적 {Result.SquadronDamage:0}");
                 int si = (int)stage - 1, oi = (int)outcome - 1;
                 if (si >= 0 && si < Result.RaidsByStage.Length)
                     Result.RaidsByStage[si]++;
@@ -232,6 +235,121 @@ namespace SpaceStation.Editor.Balance
             };
             raid.ShipDestroyed += _ => Result.RaidShipsDestroyed++;
             raid.PartDestroyed += _ => Result.RaidPartsDestroyed++;
+            // 외부 위협 2차 ⑤: 편대 공격 (피해 = 척 수 × 피해 × 반격형 배율 — 시스템과 같은 식) · 잃음
+            raid.SquadronFired += _ =>
+            {
+                Result.SquadronVolleys++;
+                Result.SquadronDamage += raid.SquadronShips * raid.Config.SquadronDamage * raid.SquadronDamageMultiplier;
+            };
+            raid.SquadronShipLost += () => Result.SquadronLost++;
+        }
+
+        /// <summary>
+        /// 외부 위협 2차 ⑤ 짧은 측정 (사용자 결정 2026-12-22): true면 판 첫 틱에 갈래 조건을 채움 — 방어 연구를 갈래 레벨까지 · 격추 점수를 조건까지
+        /// (실제로 닿는 데 2시간 넘게 걸려, 갈래 · 편대 효과만 짧게 보려고). 기본 false = 지금과 같음.
+        /// </summary>
+        public static bool PrefillBranch;
+        private bool _prefilled;
+
+        /// <summary>외부 위협 2차 ⑤ 이슈 확인용 (2026-12-22): 이 시각 (분)에 습격을 바로 일으킴 — 짧은 판에서도 함대 · 기함을 겪게. 비우면 (기본) 지금과 같음.</summary>
+        public static (float Minute, RaidStage Stage)[] RaidDrill;
+        private int _drill;
+
+        private readonly Dictionary<SpaceStation.Core.ModuleInstance, float> _yardDamagedAt = new Dictionary<SpaceStation.Core.ModuleInstance, float>();
+        private readonly List<SpaceStation.Core.ModuleInstance> _yardFixed = new List<SpaceStation.Core.ModuleInstance>();
+
+        private bool IsYard(SpaceStation.Core.ModuleInstance m)
+        {
+            var research = _sim.RaidFleet?.Config?.SquadronResearch;
+            if (research == null || m?.Data == null)
+                return false;
+            if (m.Data == research.RequiredModule)
+                return true;
+            var line = research.LineModules;
+            for (int i = 0; line != null && i < line.Count; i++)
+                if (line[i] == m.Data)
+                    return true;
+            return false;
+        }
+
+        private void LogYard(string what)
+            => Result.YardLog.Add($"{Elapsed / 60f:0.0}분 {what} (금속 {_sim.Resources.GetStock(ResourceType.Metal):0} · 파손 {_sim.Damage.DamagedCount}곳)");
+
+        /// <summary>외부 위협 2차 ⑤ 이슈 확인 (2026-12-22): 편대 0척의 까닭 — 조선소가 부서지고 · 고쳐지고 · 없어진 때와 그때 금속 · 밀린 파손 수.</summary>
+        private void HookYards()
+        {
+            _sim.Damage.Damaged += info =>
+            {
+                if (!IsYard(info.Module))
+                    return;
+                _yardDamagedAt[info.Module] = Elapsed;
+                LogYard($"조선소 파손 · 파괴까지 {info.TimeUntilDestroyed:0}초");
+            };
+            _sim.Damage.Destroyed += m =>
+            {
+                if (IsYard(m))
+                    LogYard("조선소 파괴 — 제때 못 고침");
+            };
+            _sim.Grid.ModuleRemoved += m =>
+            {
+                if (IsYard(m))
+                    LogYard("조선소 없어짐 (파괴 · 철거 · 재건축)");
+            };
+            _sim.Grid.ModulePlaced += m =>
+            {
+                if (IsYard(m))
+                    LogYard("조선소 놓임");
+            };
+        }
+
+        /// <summary>
+        /// 외부 위협 2차 ⑤ (2026-12-08): 갈래를 고를 수 있게 되면 바로 고름 — 시드마다 돌려 가며 (1 = 요격형 · 2 = 보호막형 · 3 = 반격형 · 4 = 요격형 …) 세 갈래를 고루 잼.
+        /// 편대 연구 끝난 때 · 편대 가장 많을 때 · 조선소가 고쳐진 때도 여기서 기록.
+        /// </summary>
+        private void StepRaidTwo()
+        {
+            var raid = _sim.RaidFleet;
+            if (raid == null)
+                return;
+            if (PrefillBranch && !_prefilled)
+            {
+                _prefilled = true;
+                var defense = _sim.Research != null ? _sim.Research.Find(ResearchCategory.Defense) : null;
+                if (defense != null && _sim.Research.GetLevel(defense) < raid.Config.BranchLevel)
+                    _sim.Research.SetLevel(defense, raid.Config.BranchLevel);
+                if (raid.KillScore < raid.Config.BranchKills)
+                    raid.DevSetKillScore(raid.Config.BranchKills);
+            }
+            if (RaidDrill != null && _drill < RaidDrill.Length && Elapsed >= RaidDrill[_drill].Minute * 60f && !raid.Active && !raid.Pending)
+            {
+                Result.YardLog.Add($"{Elapsed / 60f:0.0}분 훈련 습격 {RaidDrill[_drill].Stage} · 편대 {raid.SquadronShips}척");
+                raid.Start(RaidDrill[_drill].Stage, ContactFaction.Outlaw, "훈련");
+                _drill++;
+            }
+            if (raid.CanChooseBranch)
+            {
+                var pick = DefenseBranches.At((Result.Seed - 1 + DefenseBranches.Count) % DefenseBranches.Count);
+                if (raid.ChooseBranch(pick))
+                {
+                    Result.Branch = pick;
+                    Result.BranchAt = Elapsed;
+                }
+            }
+            var research = raid.Config != null ? raid.Config.SquadronResearch : null;
+            if (float.IsNaN(Result.SquadronResearchAt) && research != null && _sim.ResearchExpansion != null && _sim.ResearchExpansion.IsDone(research))
+                Result.SquadronResearchAt = Elapsed;
+            _yardFixed.Clear();
+            foreach (var m in _yardDamagedAt.Keys)
+                if (!_sim.Damage.IsDamaged(m))
+                    _yardFixed.Add(m);
+            foreach (var m in _yardFixed)
+            {
+                if (_sim.Grid.TryGetModule(m.Origin, out var now) && now == m)
+                    LogYard($"조선소 수리됨 · {Elapsed - _yardDamagedAt[m]:0}초 걸림");
+                _yardDamagedAt.Remove(m);
+            }
+            if (raid.SquadronShips > Result.SquadronMax)
+                Result.SquadronMax = raid.SquadronShips;
         }
 
         /// <summary>
@@ -334,6 +452,7 @@ namespace SpaceStation.Editor.Balance
             }
             _bot.Decide();
             _ext?.Decide(_bot, Elapsed);
+            StepRaidTwo(); // 외부 위협 2차 ⑤ 갈래 · 편대 기록
             _bot.GunnerStep(s.TickInterval); // X1 ⑥ 포수석 (끄면 아무것도 안 함)
             int destroyed0 = sim.Session.ModulesDestroyed;
             bool raidBefore = sim.RaidFleet != null && sim.RaidFleet.Active;
@@ -545,6 +664,11 @@ namespace SpaceStation.Editor.Balance
             var bot = _bot;
             result.EndSeconds = Elapsed;
             FinishHold();
+            if (sim.RaidFleet != null) // 외부 위협 2차 ⑤
+            {
+                result.KillScore = sim.RaidFleet.KillScore;
+                result.SquadronEnd = sim.RaidFleet.SquadronShips;
+            }
             if (sim.Contact != null) // X1 ⑥
             {
                 result.ContactVisits = sim.Contact.Visits - _visits0;

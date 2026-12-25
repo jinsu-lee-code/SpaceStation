@@ -71,22 +71,81 @@ namespace SpaceStation.Tests
             if (t.StartsWith("//") || t.StartsWith("///") || t.StartsWith("[Tooltip") || t.StartsWith("[Header"))
                 return string.Empty;
             var sb = new StringBuilder();
-            bool inString = false;
-            for (int k = 0; k < t.Length; k++)
-            {
-                char c = t[k];
-                if (!inString && c == '/' && k + 1 < t.Length && t[k + 1] == '/')
-                    break;
-                if (c == '"' && (k == 0 || t[k - 1] != '\\'))
-                {
-                    inString = !inString;
-                    continue;
-                }
-                if (inString)
-                    sb.Append(c);
-            }
+            int k = 0;
+            ReadCode(t, ref k, sb, false);
             // 여러 줄 Tooltip의 이어지는 줄 ("..." + 으로 시작)은 앞 줄을 모르니 그대로 둠 — 걸리면 그 문구를 고치거나 한 줄로
             return sb.ToString();
+        }
+
+        /// <summary>코드 부분: 문자열을 만나면 읽음. inHole = 보간 문자열의 { } 안 (닫는 괄호에서 끝).</summary>
+        private static void ReadCode(string t, ref int k, StringBuilder sb, bool inHole)
+        {
+            int depth = 0;
+            for (; k < t.Length; k++)
+            {
+                char c = t[k];
+                if (c == '/' && k + 1 < t.Length && t[k + 1] == '/')
+                {
+                    k = t.Length;
+                    return;
+                }
+                if (c == '\'')
+                {
+                    int close = t.IndexOf('\'', k + 1 < t.Length && t[k + 1] == '\\' ? k + 3 : k + 2 <= t.Length ? k + 2 : t.Length);
+                    if (close > 0 && close - k <= 7)
+                    {
+                        sb.Append(t, k + 1, close - k - 1); // 글자 하나도 화면에 나올 수 있음
+                        k = close;
+                    }
+                    continue;
+                }
+                if (c == '"')
+                {
+                    bool interpolated = k > 0 && (t[k - 1] == '$' || (t[k - 1] == '@' && k > 1 && t[k - 2] == '$'));
+                    bool verbatim = k > 0 && (t[k - 1] == '@' || (t[k - 1] == '$' && k > 1 && t[k - 2] == '@'));
+                    k++;
+                    ReadString(t, ref k, sb, interpolated, verbatim);
+                    continue;
+                }
+                if (!inHole)
+                    continue;
+                if (c == '{')
+                    depth++;
+                else if (c == '}' && depth-- == 0)
+                    return;
+            }
+        }
+
+        /// <summary>문자열 안: 닫는 따옴표까지 글자를 모음. 보간 { } 안에 또 든 문자열도 읽음 (2026-12-22 정예 기함 알림의 줄표를 놓쳤던 자리).</summary>
+        private static void ReadString(string t, ref int k, StringBuilder sb, bool interpolated, bool verbatim)
+        {
+            for (; k < t.Length; k++)
+            {
+                char c = t[k];
+                if (c == '\\' && !verbatim)
+                {
+                    k++;
+                    continue;
+                }
+                if (c == '"')
+                    return;
+                if (interpolated && c == '{')
+                {
+                    k++;
+                    if (k < t.Length && t[k] == '{')
+                        continue;
+                    ReadCode(t, ref k, sb, true);
+                    continue;
+                }
+                sb.Append(c);
+            }
+        }
+
+        [Test]
+        public void StringLiterals_ReadsNestedInterpolation()
+        {
+            Assert.AreEqual("가나다", StringLiterals("return $\"가{(x ? $\"나{y:0}다\" : \"\")}\"; // 라"));
+            Assert.AreEqual("가나", StringLiterals("a(\"가\", '\"', \"나\");").Replace("\"", ""));
         }
 
         /// <summary>YAML 줄의 \uXXXX를 글자로.</summary>

@@ -298,4 +298,8 @@ MonoBehaviour:
   _serviceRadius: 5
   _serviceCapacity: 30
   _extraServiceNeeds: 0200000003000000
-  _adjacencyTags: []
+  _adjacencyTags:
+  - {fileID: 11400000, guid: 8e0f781beed5f9343b433df2d3a98735, type: 2}
+  - {fileID: 11400000, guid: facc122755e6fa64aabdc55063134e6e, type: 2}
+  - {fileID: 11400000, guid: 7d51430109a8b194fa7984d747350efd, type: 2}
+  - {fileID: 11400000, guid: 7e95d0c6a4df48840be8e8ada3b88b16, type: 2}

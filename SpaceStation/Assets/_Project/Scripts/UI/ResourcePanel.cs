@@ -126,6 +126,10 @@ namespace SpaceStation.UI
                     InputGate.ConsumeClick();
                 if (link == "power" && _powerCard != null && _powerCard.IsOpen)
                     link = null; // 카드가 같은 자리 (자원 창 왼쪽)에 떠 있으면 설명은 띄우지 않음
+                // 2026-12-07 4b ④ (검증 판 4 · 5 · 6): 노후 · 분리 칩을 눌러도 어느 모듈인지 짚지 않아 카메라를 돌려 하나씩 눌러 찾았음
+                // → 누를 때마다 다음 모듈로 카메라 · 선택 (노후 = 가장 낡은 것부터, 파손 표시를 누를 때와 같은 ModuleFocus)
+                if ((link == "warn.worn" || link == "warn.unlink") && mouse.leftButton.wasPressedThisFrame && FocusNext(link))
+                    InputGate.ConsumeClick();
             }
             if (link == null)
             {
@@ -170,7 +174,7 @@ namespace SpaceStation.UI
                 case "repair":
                     return $"<b>{HudTheme.Icon("repair")} 수리 슬롯</b>\n수리 중 {damage.RepairingCount} / {damage.RepairCapacity} · 대기 {damage.Queue.Count}\n<color={HudText.Muted}>정비 베이로 슬롯을 늘릴 수 있습니다</color>";
                 case "satisfaction":
-                    return $"<b>{HudTheme.Icon("satisfaction")} 만족도</b> {pop.Satisfaction:0} · 상한 {pop.SatisfactionCap:0}\n<color={HudText.Muted}>상한 = 요구 충족 · 특성 · 정책 · 집 환경. 상한을 넘으면 그쪽으로 내려갑니다</color>"
+                    return $"<b>{HudTheme.Icon("satisfaction")} 만족도</b> {pop.Satisfaction:0} · 상한 {pop.SatisfactionCap:0} · 변화 {pop.SatisfactionRate.ToString("+0.0#;-0.0#;0")}/s\n<color={HudText.Muted}>상한 = 요구 충족 · 특성 · 정책 · 집 환경. 상한을 넘으면 그쪽으로 내려갑니다</color>"
                            + LandmarkEventUi.CapLine(_station != null ? _station.Simulation : null); // 연구 화면 ⑩-8 정거장 행사 중이면 한 줄 (아니면 "")
                 case "req.next":
                 case "req.pop":
@@ -202,9 +206,11 @@ namespace SpaceStation.UI
                 case ImmigrationForecastUi.Link: // 연구 화면 ⑩-5 이민선 예보 (포트 · 내릴 조건 · 정시 운행이면 승객마다 특성)
                     return ImmigrationForecastUi.Hover(_station.Simulation, _immigration);
                 case "warn.unlink":
-                    return $"<b>{HudTheme.Icon("unlink")} 코어와 분리된 모듈</b> {_station.Grid.ModuleCount - _station.Connectivity.ActiveCount}개 (비활성)" + GraceLine();
+                    return $"<b>{HudTheme.Icon("unlink")} 코어와 분리된 모듈</b> {_station.Grid.ModuleCount - _station.Connectivity.ActiveCount}개 (비활성)" + GraceLine()
+                           + $"\n<color={HudText.Muted}>눌러서 하나씩 보기</color>";
                 case "warn.worn":
-                    return $"<b>{HudTheme.Icon("worn")} 노후 모듈 (효율 저하)</b>\n정비 ({KeyBindings.Label(GameAction.Maintain)}) 또는 재건축 ({KeyBindings.Label(GameAction.Rebuild)})";
+                    return $"<b>{HudTheme.Icon("worn")} 노후 모듈 (효율 저하)</b>\n정비 ({KeyBindings.Label(GameAction.Maintain)}) 또는 재건축 ({KeyBindings.Label(GameAction.Rebuild)})"
+                           + $"\n<color={HudText.Muted}>눌러서 가장 낡은 것부터 하나씩 보기</color>";
                 case "warn.poploss":
                     return $"<color={HudText.Red}><b>인구 감소 중</b>" + (pop.IsLosingFromOxygen ? "\n산소 고갈" : "") + (pop.IsLosingFromLowSatisfaction ? "\n만족도 낮음: 주민 이탈" : "")
                            + (pop.IsOvercrowded ? "\n수용 인구 초과" : "") + "</color>";
@@ -390,10 +396,11 @@ namespace SpaceStation.UI
                 var damage = _resources.Damage;
                 int repairing = damage.RepairingCount, capacity = damage.RepairCapacity, waiting = damage.Queue.Count;
                 string slotColor = waiting > 0 ? HudText.Red : repairing >= capacity && repairing > 0 ? HudText.Yellow : HudText.Muted;
-                _sb.Append("<size=88%>    <link=repair>").Append(HudTheme.Icon("repair")).Append(" <color=").Append(slotColor).Append('>')
+                // 2026-12-06 4번 검증 (판 1 · 2): 아이콘 + "0 / 1"만이라 수리 슬롯인 줄 몰랐고, 대기 수에 노후 칩과 같은 ⧗를 써 헷갈림 → 낱말로
+                _sb.Append("<size=88%>    <link=repair>").Append(HudTheme.Icon("repair")).Append(" <color=").Append(slotColor).Append(">수리 ")
                    .Append(repairing).Append(" / ").Append(capacity);
                 if (waiting > 0)
-                    _sb.Append("  · ").Append(HudTheme.Icon("worn")).Append(waiting);
+                    _sb.Append("  · 대기 ").Append(waiting);
                 _sb.Append("</color></link></size>\n");
             }
 
@@ -418,26 +425,60 @@ namespace SpaceStation.UI
             AppendFailureChip(sb, failure.OxygenRemaining, "warn.oxygen", "oxygen");
             AppendFailureChip(sb, failure.SatisfactionRemaining, "warn.riot", "satisfaction");
             AppendFailureChip(sb, failure.CoreRemaining, "warn.core", "module");
+            // 2026-12-06 4번 검증 (판 1 · 2): 아이콘 + 숫자만이라 노후(⧗)를 파손 수로 읽음 → 칩마다 한 낱말 (정지 · 분리 · 노후)
             if (_sim.StoppedModuleCount > 0)
-                Chip(sb, "warn.stop", HudText.Red, "pause", _sim.StoppedModuleCount.ToString());
+                Chip(sb, "warn.stop", HudText.Red, "pause", $"정지 {_sim.StoppedModuleCount}");
             var shedder = _station.Simulation.PowerPriority; // 연구 화면 ⑩-4 전력 배분으로 꺼 둔 모듈 (아이콘 + "끔 N" 글 — 색만으로 X)
             if (shedder != null && shedder.ShedCount > 0)
                 Chip(sb, "warn.shed", HudText.Yellow, "power", PowerPriorityUi.ChipText(shedder));
             int inactive = _station.Grid.ModuleCount - _station.Connectivity.ActiveCount;
             if (inactive > 0)
-                Chip(sb, "warn.unlink", HudText.Orange, "unlink", inactive.ToString());
+                Chip(sb, "warn.unlink", HudText.Orange, "unlink", $"분리 {inactive}");
             int worn = 0;
             var durability = _resources.Durability;
             foreach (var info in durability.Modules)
                 if (durability.EfficiencyFor(info.Current) < 1f)
                     worn++;
             if (worn > 0)
-                Chip(sb, "warn.worn", HudText.Yellow, "worn", worn.ToString());
+                Chip(sb, "warn.worn", HudText.Yellow, "worn", $"노후 {worn}");
             var pop = _population;
             if (pop.IsLosingFromOxygen || pop.IsLosingFromLowSatisfaction || pop.IsOvercrowded)
                 Chip(sb, "warn.poploss", HudText.Red, "population", "▼");
             if (sb.Length > start)
                 sb.Append('\n');
+        }
+
+        private readonly List<ModuleInstance> _focusList = new List<ModuleInstance>();
+        private int _wornCycle, _unlinkCycle;
+
+        /// <summary>노후 (가장 낡은 것부터) · 분리 모듈을 차례로 카메라 · 선택. 대상이 없으면 false.</summary>
+        private bool FocusNext(string link)
+        {
+            _focusList.Clear();
+            if (link == "warn.worn")
+            {
+                var durability = _resources.Durability;
+                var worn = new List<DurabilityInfo>();
+                foreach (var info in durability.Modules)
+                    if (durability.EfficiencyFor(info.Current) < 1f && info.Module != null)
+                        worn.Add(info);
+                worn.Sort((a, b) => a.Current.CompareTo(b.Current));
+                foreach (var info in worn)
+                    _focusList.Add(info.Module);
+            }
+            else
+            {
+                foreach (var m in _station.Grid.Modules)
+                    if (!_station.Connectivity.IsActive(m))
+                        _focusList.Add(m);
+            }
+            if (_focusList.Count == 0)
+                return false;
+            ref int cycle = ref link == "warn.worn" ? ref _wornCycle : ref _unlinkCycle;
+            var module = _focusList[cycle % _focusList.Count];
+            cycle = (cycle + 1) % _focusList.Count;
+            SpaceStation.Building.ModuleFocus.Focus(module);
+            return true;
         }
 
         private void AppendFailureChip(StringBuilder sb, float remaining, string link, string icon)
@@ -529,7 +570,8 @@ namespace SpaceStation.UI
                 _popSb.Append("<size=78%><color=").Append(HudText.Yellow).Append("> → ").Append(pop.SatisfactionCap.ToString("0")).Append("</color></size>");
             _popSb.Append("</link><pos=80%>");
             string rateColor = pop.SatisfactionRate < -0.001f ? HudText.Red : pop.SatisfactionRate > 0.001f ? HudTheme.GreenHex : HudText.Muted;
-            _popSb.Append("<color=").Append(rateColor).Append('>').Append(pop.SatisfactionRate.ToString("+0.0#;-0.0#;0")).Append("/s</color>\n");
+            // 2026-12-07 4b ⑤ (판 7 다시): 줄 끝 "-1.0/s"가 무엇의 변화인지 몰랐음 (링크 밖이라 툴팁도 없음) → 만족도 툴팁에 묶음
+            _popSb.Append("<link=satisfaction><color=").Append(rateColor).Append('>').Append(pop.SatisfactionRate.ToString("+0.0#;-0.0#;0")).Append("/s</color></link>\n");
 
             var needs = _resources.Needs;
             if (!Folded("pop"))

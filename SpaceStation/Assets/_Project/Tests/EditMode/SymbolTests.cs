@@ -104,6 +104,26 @@ namespace SpaceStation.Tests
         }
 
         [Test]
+        public void EndlessTwo_RaidScaleCapped_EliteFromLevelFive()
+        {
+            var sim = Sim(out var symbol);
+            Assert.AreEqual(1f, symbol.RaidScale, Eps, "짓기 전");
+            Place(sim, _prism, 1);
+            sim.Tick(1f);
+            Assert.AreEqual(1f + _symbol.RaidScaleStep, symbol.RaidScale, Eps, "1단계 +5%");
+            for (int i = 0; i < 600 * 3; i++)
+                sim.Tick(1f);
+            Assert.AreEqual(4, symbol.Level);
+            Assert.IsFalse(symbol.EliteNow, "4단계까지 보통 기함");
+            for (int i = 0; i < 600; i++)
+                sim.Tick(1f);
+            Assert.IsTrue(symbol.EliteNow, "5단계부터 정예");
+            for (int i = 0; i < 600 * 10; i++)
+                sim.Tick(1f);
+            Assert.AreEqual(1f + _symbol.MaxRaidScale, symbol.RaidScale, Eps, "최대 +50%");
+        }
+
+        [Test]
         public void Damaged_StopsBonus_EndlessContinues()
         {
             var sim = Sim(out var symbol);

@@ -182,6 +182,37 @@ namespace SpaceStation.Editor
             Debug.Log($"[TycoonSetup] 등급 중간 단계: 중형 확장 (모듈 {modules.Count}개) · 씬 연결 완료");
         }
 
+        private const string SurvivalGuidePath = "Assets/_Project/Data/Tycoon/SurvivalGuideConfig.asset";
+
+        /// <summary>
+        /// 4a 초반 생존 안내 (2026-12-06 4번 검증 뒤 사용자 결정 "안내로 먼저"): 설정 (정비 베이 · 장갑 격벽 · 실드 발생기) + 씬 SimulationHost 연결.
+        /// 안내 시점 값은 <see cref="SurvivalGuideConfig"/> 기본값 (게임 수치는 그대로).
+        /// </summary>
+        [MenuItem("SpaceStation/Tycoon/Setup Survival Guide")]
+        public static void SetupSurvivalGuide()
+        {
+            EnsureFolder();
+            var config = AssetDatabase.LoadAssetAtPath<SurvivalGuideConfig>(SurvivalGuidePath);
+            if (config == null)
+            {
+                config = ScriptableObject.CreateInstance<SurvivalGuideConfig>();
+                AssetDatabase.CreateAsset(config, SurvivalGuidePath);
+            }
+            config.Set(Module("MD_MaintenanceBay"), Module("MD_ArmorBulkhead"), Module("MD_Shield"));
+            EditorUtility.SetDirty(config);
+            AssetDatabase.SaveAssets();
+
+            var scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            var host = Object.FindFirstObjectByType<SpaceStation.Simulation.SimulationHost>();
+            var hso = new SerializedObject(host);
+            hso.FindProperty("_survivalGuide").objectReferenceValue = AssetDatabase.LoadAssetAtPath<SurvivalGuideConfig>(SurvivalGuidePath); // 저장 뒤 다시 불러온 것 (새로 만든 인스턴스를 그대로 넣으면 장면에 빈 값으로 저장됐음)
+            hso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(host);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[TycoonSetup] 초반 생존 안내: 설정 · 씬 연결 완료");
+        }
+
         private const string OreVeinPath = "Assets/_Project/Data/Tycoon/OreVeinConfig.asset";
         private const string EndlessExplorationPath = "Assets/_Project/Data/Tycoon/ExplorationConfig_Endless.asset";
 
@@ -454,12 +485,34 @@ namespace SpaceStation.Editor
             vso.FindProperty("_smokeMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/FX/M_RaidSmoke.mat");
             vso.FindProperty("_trailMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("MeteorTrail");
             vso.FindProperty("_shieldMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("ShieldShell");
+            vso.FindProperty("_beamMaterial").objectReferenceValue = RaidFleetArtSetup.Fx("LightShaft"); // ⑥ 항성 프리즘 빛 반격
             vso.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(view);
             AddPanel<SpaceStation.UI.RaidFleetPanel>("RaidFleetPanel");
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             Debug.Log($"[TycoonSetup] 함대 습격: 세부 전투 켬 · 모델 {models.Count} · 연기 재질 {(smoke != null)} · 씬 연결 (바깥 표시 · 습격 창) 완료");
+        }
+
+        /// <summary>외부 위협 2차 ⑥ (사용자 결정 2026-12-22): 바깥 함대 표시에 프리즘 빛줄기 재질만 연결 (함선 모델 · 다른 연결은 그대로).</summary>
+        [MenuItem("SpaceStation/Tycoon/Setup Endless Two (Prism Beam)")]
+        public static void SetupEndlessTwo()
+        {
+            var scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Single);
+            var view = Object.FindFirstObjectByType<SpaceStation.Building.RaidFleetView>(FindObjectsInactive.Include);
+            var beam = RaidFleetArtSetup.Fx("LightShaft");
+            if (view == null || beam == null)
+            {
+                Debug.LogError($"[TycoonSetup] 프리즘 빛줄기 연결 실패: 바깥 함대 표시 {(view != null)} · 재질 {(beam != null)}");
+                return;
+            }
+            var vso = new SerializedObject(view);
+            vso.FindProperty("_beamMaterial").objectReferenceValue = beam;
+            vso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(view);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[TycoonSetup] 프리즘 빛줄기 재질 연결 완료");
         }
 
         private const string MidGradePath = "Assets/_Project/Data/Tycoon/MidGradeConfig.asset";

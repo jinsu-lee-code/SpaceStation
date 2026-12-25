@@ -190,7 +190,7 @@ namespace SpaceStation.Tests
                 Assert.AreEqual(def.Row, l.Row, def.File + " 줄 = 메뉴 값 (해 봄형 = 0 자동 구간 줄 · 정거장 행사 = 5 선행과 같은 줄 · ⑪-1 모듈 가동형 = 8)");
                 int expectedRow = def.Kind == LinkedResearchKind.Experience ? 0 : def.File == "LR_StationEvents" ? 5 : 8;
                 Assert.AreEqual(expectedRow, def.Row, def.File + " 줄 값");
-                Assert.AreEqual(def.ComingSoon, l.ComingSoon, def.File + " 준비 중 (⑪-1 방어 편대 · 근접 방어만)");
+                Assert.AreEqual(def.ComingSoon, l.ComingSoon, def.File + " 준비 중");
                 Assert.AreEqual(System.Math.Max(1, def.ModuleCount), l.ModuleCount, def.File + " 가동 수 (⑪-1 항로 개설 = 3)");
                 Assert.AreEqual(def.Description, l.Level.Description, def.File);
                 Assert.AreEqual(0, l.Level.StartCost.Count, def.File + " 비용은 구간 표");
@@ -339,11 +339,14 @@ namespace SpaceStation.Tests
             Assert.AreEqual("통신 중계소", relay.DisplayName);
             Assert.IsTrue(SpaceStation.UI.CargoRouteUi.IsGiver(CreateOne(route)));
 
+            Assert.IsFalse(squadron.ComingSoon, "방어 편대 = 외부 위협 2차 ③ (2026-12-07)에서 준비 중을 뗌");
+            Assert.IsFalse(close.ComingSoon, "근접 방어 = 반격형을 여는 또 다른 길 (사용자 결정 2026-12-22)");
+            var fleet = AssetDatabase.LoadAssetAtPath<RaidFleetConfig>("Assets/_Project/Data/Tycoon/RaidFleetConfig.asset");
+            Assert.AreSame(AssetDatabase.LoadAssetAtPath<LinkedResearchData>(ResearchDir + "/LR_CloseDefense.asset"), fleet.CloseDefenseResearch, "함대 습격 설정이 근접 방어를 가리킴");
             foreach (var def in new[] { squadron, close })
             {
-                Assert.IsTrue(def.ComingSoon, def.File + " = 준비 중 (빈자리)");
                 Assert.AreEqual(ResearchCategory.Defense, def.Category, def.File + " 방어");
-                Assert.AreEqual(0, def.Modifiers.Length, def.File + " 효과 없음");
+                Assert.AreEqual(0, def.Modifiers.Length, def.File + " 수치 효과 없음 (습격 시스템이 직접 봄)");
                 Assert.AreEqual(LinkedResearchSetup.Planet, def.Bracket, def.File + " 지구 = Lv.8 줄");
             }
             Assert.AreEqual(LinkedResearchKind.Module, squadron.Kind);

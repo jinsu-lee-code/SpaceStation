@@ -246,4 +246,6 @@ MonoBehaviour:
   _serviceRadius: 0
   _serviceCapacity: 0
   _extraServiceNeeds: 
-  _adjacencyTags: []
+  _adjacencyTags:
+  - {fileID: 11400000, guid: d2a3bcd9580c00f41804d408914b42dc, type: 2}
+  - {fileID: 11400000, guid: 1748923bc3a317f4bb50f2d1dc632995, type: 2}

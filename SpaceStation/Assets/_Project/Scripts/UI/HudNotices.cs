@@ -37,6 +37,31 @@ namespace SpaceStation.UI
 
         public static void UnregisterAbove(RectTransform rect) => Above.Remove(rect);
 
+        private static readonly Vector3[] WorldCorners = new Vector3[4];
+
+        /// <summary>
+        /// 등록된 칸 (보이는 것만) 가운데 가로 [xMin, xMax]와 겹치고 위 끝이 maxTop 아래인 칸들의 가장 낮은 아래 끝 (월드 좌표). 없으면 false.
+        /// 알림 카드 말고 같은 세로 줄을 쓰는 다른 칸 (1인칭 작은 지도)이 튜토리얼 카드 아래로 비킬 때 씀 — 2026-12-06 4번 검증 (사용자 고른 B1).
+        /// </summary>
+        public static bool TryAboveBottom(float xMin, float xMax, float maxTop, out float bottom)
+        {
+            bottom = float.MaxValue;
+            for (int i = Above.Count - 1; i >= 0; i--)
+            {
+                var a = Above[i];
+                if (a == null || !a.gameObject.activeInHierarchy)
+                    continue;
+                var group = a.GetComponent<CanvasGroup>();
+                if (group != null && group.alpha < 0.05f)
+                    continue;
+                a.GetWorldCorners(WorldCorners); // 0 = 왼아래, 2 = 오른위
+                if (WorldCorners[2].x < xMin || WorldCorners[0].x > xMax || WorldCorners[2].y > maxTop)
+                    continue;
+                bottom = Mathf.Min(bottom, WorldCorners[0].y);
+            }
+            return bottom < float.MaxValue;
+        }
+
         /// <summary>
         /// 카드가 쌓이기 시작할 위 끝 (순수 — 시험): 자원 창 아래 끝에서, 같은 세로 줄 (가로로 겹침)이고 위 끝이 자원 창 아래 끝 + 여유보다 낮은 칸들의 아래 끝 가운데 가장 낮은 곳.
         /// </summary>

@@ -165,6 +165,10 @@ namespace SpaceStation.Interior
         private TMP_Text _tracker;
         /// <summary>CONNECT_1121 3번 ③ 위치 표시: 지금 손댈 것 둘레 테두리 · 화면 끝 화살표 (상황 → 부탁 순).</summary>
         private InteriorFocusMarker _focus;
+        private readonly InteriorFocusGuide _guide = new InteriorFocusGuide();
+        private readonly List<Bounds> _focusTargets = new List<Bounds>();
+        private readonly List<(Vector3 Point, Vector3 Out)> _focusDoors = new List<(Vector3, Vector3)>();
+        private const float DoorstepNear = 1.5f, DoorstepSide = 1.2f, DoorstepAhead = 2f;   // 문 앞 이 안이면 문 너머 이만큼 안쪽을 가리킴 (m)
         private static readonly Color IncidentFocusColor = new Color(1f, 0.63f, 0.25f);
         private float _trackerNext;
         private float _tutorialRetry;
@@ -1058,6 +1062,7 @@ namespace SpaceStation.Interior
         /// CONNECT_1121 3번 ③ 위치 표시 (사용자 결정 2026-11-28 — 테두리 + 화면 끝 화살표 · 상황 동안 늘 · 상황 + 주민 부탁):
         /// 상황이 있으면 상황, 없으면 첫 부탁의 지금 손댈 것 (<see cref="InteriorIncidents.TryGetFocus"/> · <see cref="InteriorRequests.TryGetFocus"/>).
         /// 그 방이 지금 방이 아니면 그 방으로 가는 첫 문 (위아래로만 이어졌으면 이동 장치)을 가리키고 글로 어디로 가는지.
+        /// 목표가 벽 · 기둥 · 가구에 가렸으면 돌아가야 할 모퉁이를 가리킴 (<see cref="InteriorFocusGuide"/>, 사용자 결정 2026-12-22).
         /// 패드를 들었을 때 · 이동 장치 목적지 판 · 들어가고 나오는 중에는 숨김.
         /// </summary>
         private void UpdateFocusMarker()
@@ -1067,29 +1072,73 @@ namespace SpaceStation.Interior
             if (!_inside || _busy || _camera == null || (_pad != null && _pad.IsRaised) || (_transitPanel != null && _transitPanel.IsOpen))
             {
                 _focus.Hide();
+                _guide.Reset();
                 return;
             }
-            Bounds bounds;
-            ModuleInstance room;
-            Color color;
-            if (_incidents != null && _incidents.TryGetFocus(out bounds, out room))
-                color = IncidentFocusColor;
-            else if (_requests != null && _requests.TryGetFocus(out bounds, out room))
-                color = HudTheme.Accent;
-            else
+            if (!TryGetFocusTarget(out var bounds, out var room, out bool incident))
             {
                 _focus.Hide();
+                _guide.Reset();
                 return;
             }
+            _focusTargets.Clear();
             string label = null;
+            var feet = _player.transform.position;
+            bool doorstep = false;
             if (room != null && _currentModule != null && room != _currentModule
-                && _builder.TryGetWayPoint(_currentModule, room, _player.transform.position, out var way, out var next, out bool lift))
+                && _builder.TryGetWayPoint(_currentModule, room, feet, out var way, out var next, out bool lift, _focusDoors))
             {
-                bounds = new Bounds(way, lift ? new Vector3(1.4f, 2.2f, 1.4f) : new Vector3(1.6f, 2.2f, 1.6f));
+                if (lift)
+                    _focusTargets.Add(new Bounds(way, new Vector3(1.4f, 2.2f, 1.4f)));
+                else
+                {
+                    foreach (var (door, outward) in _focusDoors)
+                    {
+                        var size = new Vector3(1.6f, 2.2f, 1.6f);
+                        var rel = new Vector3(feet.x - door.x, 0f, feet.z - door.z);
+                        float along = Vector3.Dot(rel, outward);
+                        // 문 앞에 섰으면 문 너머 안쪽을 가리킴 (플레이 확인 2026-12-23: 열린 문 앞에서 화살표가 발밑의 문을 가리켰음)
+                        if (Mathf.Abs(along) < DoorstepNear && (rel - outward * along).magnitude < DoorstepSide)
+                        {
+                            doorstep = true;
+                            _focusTargets.Clear();
+                            _focusTargets.Add(new Bounds(door + outward * DoorstepAhead, size));
+                            break;
+                        }
+                        _focusTargets.Add(new Bounds(door, size));
+                    }
+                }
                 string target = RoomLabel(room);
                 label = lift ? $"{target} · 위아래 이동 장치" : next == room ? $"{target} 쪽 문" : $"{RoomLabel(next)} 지나 {target}";
             }
-            _focus.Show(_camera, bounds, color, label);
+            else
+                _focusTargets.Add(bounds);
+            var show = _focusTargets[0];
+            if (doorstep)
+                _guide.Reset();
+            else if (_currentModule != null)
+            {
+                show = _guide.Resolve(_builder, _currentModule, _camera.transform.position, _player.transform.position, _focusTargets, out bool corner);
+                if (corner)
+                    label = label != null ? label + " · 이쪽으로" : "이쪽으로";
+            }
+            _focus.Show(_camera, show, incident ? IncidentFocusColor : HudTheme.Accent, label);
+        }
+
+        /// <summary>지금 가리킬 것: 상황 먼저, 없으면 첫 부탁 (위치 표시 · 이동 장치 목적지가 같이 씀).</summary>
+        private bool TryGetFocusTarget(out Bounds bounds, out ModuleInstance room, out bool incident)
+        {
+            incident = false;
+            if (_incidents != null && _incidents.TryGetFocus(out bounds, out room))
+            {
+                incident = true;
+                return true;
+            }
+            if (_requests != null && _requests.TryGetFocus(out bounds, out room))
+                return true;
+            bounds = default;
+            room = null;
+            return false;
         }
 
         private static string RoomLabel(ModuleInstance m) => m != null && m.Data != null ? m.Data.DisplayName : "옆방";
@@ -1287,7 +1336,15 @@ namespace SpaceStation.Interior
                             (sameFloor ? $"   {Key(GameAction.CameraLeft)} · {Key(GameAction.CameraRight)} 같은 층" : "") +
                             $"   <b><color=#FFFFFF>{Key(GameAction.Interact)}</color></b> 출발   Esc 닫기";
             string name = transit.Module.Data != null ? transit.Module.Data.DisplayName : transit.Module.ToString();
-            _transitPanel.Open(name, InteriorTransitRoutes.FloorOf(transit.Module), stops, footer);
+            // 2026-12-22 (사용자 결정): 사고 · 부탁 쪽으로 가는 층을 처음부터 골라 두고 글로 알림
+            ModuleInstance toward = null;
+            string towardNote = null;
+            if (TryGetFocusTarget(out _, out var goal, out bool incident))
+            {
+                toward = InteriorTransitRoutes.StopToward(transit.Module, goal, stops, _builder.LinksOf);
+                towardNote = toward != goal ? $"{(incident ? "사고" : "부탁")} · {RoomLabel(goal)} 방향" : incident ? "사고 난 곳" : "부탁한 곳";
+            }
+            _transitPanel.Open(name, InteriorTransitRoutes.FloorOf(transit.Module), stops, footer, toward, towardNote);
             if (_xray != null) // 8번 HUD H5 (사용자 2026-11-29): 목적지는 X-레이 지도에서 고르기 — 판은 고르기 · 출발만, 보이는 건 지도
             {
                 _transitPanel.SetVisualHidden(true);
@@ -1296,7 +1353,7 @@ namespace SpaceStation.Interior
                     stopModules.Add(s.Module);
                 string keys = SpaceStation.UI.ExperienceHints.Keys((Key(GameAction.CameraForward) + " " + Key(GameAction.CameraBack), "층"),
                     (Key(GameAction.CameraLeft) + " " + Key(GameAction.CameraRight), "같은 층"), (Key(GameAction.Interact), "출발"), ("Esc", "닫기"));
-                _xray.ShowDestinations(stopModules, () => _transitPanel.TryGetSelected(out var st) ? st.Module : null, keys);
+                _xray.ShowDestinations(stopModules, () => _transitPanel.TryGetSelected(out var st) ? st.Module : null, keys, toward, towardNote);
             }
             AudioService.TryPlay(l => l.TransitOpen);   // 2026-11-25 장치 켜짐 (창 열기 0.5를 빌려 쓰던 자리)
         }

@@ -11,6 +11,8 @@ namespace SpaceStation.Simulation
     ///   만족도 상한 +5 (<see cref="StationSimulation.SatisfactionCapBonus"/>) · 상인 · 학술 평판 +1/분. 여러 개 지어도 겹치지 않음.
     /// - 처음 가동되면 엔드리스 시작 → 10분마다 단계 +1: 방문 간격 −5%/단계 (바닥 50%, <see cref="ContactSystem.IntervalScale"/>) · 무법 선단 경계 습격 확률 +3%/단계 (최대 +30%, <see cref="ContactSystem.RaidChanceBonus"/>).
     ///   엔드리스는 상징 모듈이 부서져도 이어짐 (보너스 · 평판만 멈춤).
+    /// - 엔드리스 2차 (외부 위협 2차 ⑥, 사용자 결정 2026-12-22): 단계마다 습격 규모 +5% (최대 +50%, <see cref="RaidFleetSystem.EndlessScale"/>) ·
+    ///   5단계부터 정예 기함 (<see cref="RaidFleetSystem.EliteFlagship"/>) · 습격 중 가동 중이면 40초마다 빛줄기로 노림 대상을 침 (<see cref="RaidFleetSystem.FireBeam"/>).
     /// </summary>
     public sealed class SymbolSystem : StationSystem
     {
@@ -18,6 +20,7 @@ namespace SpaceStation.Simulation
 
         private readonly SymbolConfig _config;
         private float _endlessSeconds;
+        private float _beamCharge;
 
         public event Action Changed;
         /// <summary>상징 모듈이 처음 가동된 순간 = 엔드리스 시작 (세이브를 불러올 때는 오지 않음) — 결과 화면 완성 배너 (2026-12-05).</summary>
@@ -48,6 +51,13 @@ namespace SpaceStation.Simulation
                 var raid = sim.Contact.RaidChanceBonus;
                 sim.Contact.RaidChanceBonus = () => (raid != null ? raid() : 0f) + system.RaidBonus;
             }
+            if (sim.RaidFleet != null)
+            {
+                var scale = sim.RaidFleet.EndlessScale;
+                sim.RaidFleet.EndlessScale = () => (scale != null ? scale() : 1f) * system.RaidScale;
+                var elite = sim.RaidFleet.EliteFlagship;
+                sim.RaidFleet.EliteFlagship = () => (elite != null && elite()) || system.EliteNow;
+            }
             return system;
         }
 
@@ -70,6 +80,29 @@ namespace SpaceStation.Simulation
         public float IntervalScale => Started ? Math.Max(_config.MinIntervalScale, 1f - _config.IntervalStep * Level) : 1f;
         public float RaidBonus => Started ? Math.Min(_config.MaxRaidBonus, _config.RaidStep * Level) : 0f;
 
+        /// <summary>엔드리스 2차: 습격 규모 배율 (시작 전 1).</summary>
+        public float RaidScale => Started ? 1f + Math.Min(_config.MaxRaidScale, _config.RaidScaleStep * Level) : 1f;
+        /// <summary>엔드리스 2차: 지금 오는 기함이 정예인지.</summary>
+        public bool EliteNow => Started && _config.EliteLevel > 0 && Level >= _config.EliteLevel;
+        /// <summary>빛 반격이 모인 정도 (0 ~ 1, 습격이 없으면 0).</summary>
+        public float BeamCharge => _config.BeamSeconds > 0f ? Mathf.Clamp01(_beamCharge / _config.BeamSeconds) : 0f;
+
+        /// <summary>습격 중 프리즘이 가동 중이면 빛을 모아 쏨. 멈추면 모으던 빛이 그대로 남고, 습격이 끝나면 비움.</summary>
+        private void TickBeam(float dt, ModuleInstance prism)
+        {
+            var raid = Sim.RaidFleet;
+            if (raid == null || !raid.Active)
+            {
+                _beamCharge = 0f;
+                return;
+            }
+            if (prism == null || _config.BeamSeconds <= 0f || _config.BeamDamage <= 0f)
+                return;
+            _beamCharge += dt;
+            if (_beamCharge >= _config.BeamSeconds && raid.FireBeam(prism, _config.BeamDamage))
+                _beamCharge = 0f;
+        }
+
         private bool Running(ModuleInstance m)
             => m.Data == _config.Symbol && Sim.IsRunning(m) && !Sim.Damage.IsDamaged(m) && !Sim.IsHalted(m);
 
@@ -77,15 +110,16 @@ namespace SpaceStation.Simulation
         {
             if (dt <= 0f || Sim.Session.IsGameOver)
                 return;
-            bool active = false;
+            ModuleInstance prism = null;
             foreach (var m in Sim.Grid.Modules)
             {
                 if (Running(m))
                 {
-                    active = true;
+                    prism = m;
                     break;
                 }
             }
+            bool active = prism != null;
             int before = Level;
             if (active && !Started)
             {
@@ -102,6 +136,7 @@ namespace SpaceStation.Simulation
             }
             if (Started)
                 _endlessSeconds += dt;
+            TickBeam(dt, prism);
             if (active && Sim.Contact != null && _config.FameReputationPerMinute > 0f)
             {
                 float rep = _config.FameReputationPerMinute * dt / 60f;
@@ -110,12 +145,12 @@ namespace SpaceStation.Simulation
             }
             if (Level != before && before > 0)
             {
-                Sim.Report($"엔드리스 {Level}단계: 방문 간격 {IntervalScale * 100f:0}% · 무법 선단 습격 +{RaidBonus * 100f:0}%", false);
+                Sim.Report($"엔드리스 {Level}단계: 방문 간격 {IntervalScale * 100f:0}% · 무법 선단 습격 +{RaidBonus * 100f:0}% · 습격 규모 +{(RaidScale - 1f) * 100f:0}%{(EliteNow && before < _config.EliteLevel ? " · 이제 정예 기함이 옵니다" : "")}", false);
                 Changed?.Invoke();
             }
         }
 
-        /// <summary>정보 창 두 줄 (한 줄 24자 안쪽).</summary>
+        /// <summary>정보 창 두세 줄 (한 줄 24자 안쪽).</summary>
         public string Info(ModuleInstance module)
         {
             if (module == null || module.Data != _config.Symbol)
@@ -123,7 +158,8 @@ namespace SpaceStation.Simulation
             string line1 = $"상징 · 생산 +{_config.ProductionBonus * 100f:0}% · 상한 +{_config.SatisfactionBonus:0}";
             if (!Started)
                 return line1 + "\n가동되면 엔드리스 시작";
-            return line1 + $"\n엔드리스 {Level}단계 · 방문 {IntervalScale * 100f:0}%";
+            string line2 = $"\n엔드리스 {Level}단계 · 방문 {IntervalScale * 100f:0}%";
+            return line1 + line2 + (Sim.RaidFleet != null ? $"\n습격 +{(RaidScale - 1f) * 100f:0}% · 빛 반격 {_config.BeamSeconds:0}초마다" : "");
         }
 
         // ---------------- 세이브 ----------------
@@ -133,10 +169,11 @@ namespace SpaceStation.Simulation
         {
             public bool Started;
             public float Seconds;
+            public float Beam;
         }
 
         public override string Capture(Func<ModuleInstance, int> indexOf)
-            => Started ? JsonUtility.ToJson(new State { Started = true, Seconds = _endlessSeconds }) : null;
+            => Started ? JsonUtility.ToJson(new State { Started = true, Seconds = _endlessSeconds, Beam = _beamCharge }) : null;
 
         public override void Restore(string state, Func<int, ModuleInstance> moduleAt)
         {
@@ -147,6 +184,7 @@ namespace SpaceStation.Simulation
                 return;
             Started = s.Started;
             _endlessSeconds = s.Seconds;
+            _beamCharge = Math.Max(0f, s.Beam);
         }
     }
 }

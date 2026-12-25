@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SpaceStation.Audio;
 using SpaceStation.Core;
 using SpaceStation.Data;
@@ -115,6 +116,7 @@ namespace SpaceStation.UI
             if (!string.IsNullOrEmpty(_versionLabel) && transform.Find("Version") is Transform version && version.TryGetComponent<TMP_Text>(out var versionText))
                 versionText.SetText(_versionLabel);
             SetupSandboxButton();
+            SetupTutorialToggle();
             SetupSaveButtons();
             SetupAchievements();
             SetInteractable(_difficultyPanel, false);
@@ -147,6 +149,89 @@ namespace SpaceStation.UI
             }
         }
 
+        // 2026-12-06 4번 검증 (사용자 고른 C1): 새 게임에서 엔드리스 · 튜토리얼을 고르는 곳이 없어 네 판 모두 헤맴 → 제목에 엔드리스 + 난이도 칸 아래 튜토리얼 켬 · 끔
+        private Button _tutorialToggle;
+        private TMP_Text _tutorialLabel;
+
+        /// <summary>제목을 "엔드리스 새 게임 · 난이도"로, 마지막 난이도 칸을 복제해 튜토리얼 켬 · 끔 칸 (설정 "다음 새 게임에서 튜토리얼"과 같은 값).</summary>
+        private void SetupTutorialToggle()
+        {
+            if (_difficultyHeader != null)
+            {
+                _difficultyHeaderText = "엔드리스 새 게임 · 난이도";
+                _difficultyHeader.SetText(_difficultyHeaderText);
+            }
+            int last = Mathf.Min(_difficultyButtons.Length, _difficulties.Length) - 1;
+            if (last < 0 || _difficultyButtons[last] == null)
+                return;
+            var src = _difficultyButtons[last];
+            _tutorialToggle = CloneDecorated(src, src.transform.parent); // 합본: 그대로 복제하면 버튼 효과 참조가 비어 매 프레임 오류
+            _tutorialToggle.name = "TutorialToggle";
+            _tutorialToggle.transform.SetSiblingIndex(src.transform.GetSiblingIndex() + 1); // 난이도 칸 바로 아래 (자유 건설 칸 위)
+            _tutorialToggle.onClick.RemoveAllListeners();
+            _tutorialToggle.onClick.AddListener(() =>
+            {
+                GameSettings.TutorialPending = !GameSettings.TutorialPending;
+                AudioService.TryPlay(l => l.UiOpen);
+                RefreshTutorialToggle();
+            });
+            if (_tutorialToggle.TryGetComponent<LayoutElement>(out var le))
+                le.preferredHeight = TutorialRowHeight;
+            _tutorialLabel = _tutorialToggle.GetComponentInChildren<TMP_Text>(true);
+            RefreshTutorialToggle();
+        }
+
+        private const float TutorialRowHeight = 52f;
+
+        /// <summary>켬 = 밝은 글 + ■, 끔 = 흐린 글 + □ (색이 아니라 글 · 밝기).</summary>
+        private void RefreshTutorialToggle()
+        {
+            if (_tutorialLabel == null)
+                return;
+            _tutorialLabel.SetText(GameSettings.TutorialPending
+                ? $"<b>■ 튜토리얼 켬</b>  <size=68%><color=#AFC4D8>처음이면 권장 · 언제든 끌 수 있음</color></size>"
+                : $"<color=#AFC4D8>□ 튜토리얼 끔</color>  <size=68%><color=#AFC4D8>눌러서 켜기 · 바로 시작</color></size>");
+        }
+
+        private float _rowHeight = -1f;
+        private int _fitWidth, _fitHeight;
+
+        /// <summary>
+        /// 난이도 창이 화면 아래로 잘리지 않게 (사용자 2026-12-06 "자유 건설까지 나오면 메뉴 하단부가 잘림"): 창은 위에서 정한 자리부터 아래로 쌓이므로,
+        /// 칸이 넘치면 난이도 · 자유 건설 칸 높이를 고르게 줄임 (글 두 줄이 들어가는 만큼까지). 화면 크기가 바뀌면 다시.
+        /// </summary>
+        private void FitDifficultyPanel()
+        {
+            var rt = (RectTransform)_difficultyPanel.transform;
+            if (!(rt.parent is RectTransform parent))
+                return;
+            _fitWidth = Screen.width;
+            _fitHeight = Screen.height;
+            var rows = new List<LayoutElement>();
+            foreach (var b in _difficultyButtons)
+                if (b != null && b.TryGetComponent<LayoutElement>(out var le))
+                    rows.Add(le);
+            if (_sandboxButton != null && _sandboxButton.gameObject.activeSelf && _sandboxButton.TryGetComponent<LayoutElement>(out var sle))
+                rows.Add(sle);
+            if (rows.Count == 0)
+                return;
+            if (_rowHeight < 0f)
+                _rowHeight = rows[0].preferredHeight;
+            foreach (var le in rows)
+                le.preferredHeight = _rowHeight;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
+            float available = parent.rect.height + rt.anchoredPosition.y - 16f; // 창 위 끝 (위에서 내려온 거리) 아래로 남은 높이
+            float need = LayoutUtility.GetPreferredHeight(rt);
+            if (need <= available)
+                return;
+            float h = Mathf.Max(MinRowHeight, _rowHeight - (need - available) / rows.Count);
+            foreach (var le in rows)
+                le.preferredHeight = h;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
+        }
+
+        private const float MinRowHeight = 72f;
+
         /// <summary>12-12: 난이도 칸 셋을 위기 세기 칸으로 (끔 · 약하게 · 보통).</summary>
         private void ShowSandbox()
         {
@@ -154,8 +239,7 @@ namespace SpaceStation.UI
             AudioService.TryPlay(l => l.UiOpen);
             if (_sandboxButton != null)
                 _sandboxButton.gameObject.SetActive(false);
-            if (_tutorialButton != null)
-                _tutorialButton.gameObject.SetActive(false); // 합본: 자유 건설은 튜토리얼 없음
+            ShowTutorialRow(false); // 자유 건설은 튜토리얼 없음
             if (_difficultyHeader != null)
                 _difficultyHeader.SetText("자유 건설 · 위기 세기");
             string[] names = { "위기 끔", "위기 약하게", "위기 보통" };
@@ -180,10 +264,9 @@ namespace SpaceStation.UI
             _sandboxMode = false;
             if (_sandboxButton != null)
                 _sandboxButton.gameObject.SetActive(true);
-            if (_tutorialButton != null)
-                _tutorialButton.gameObject.SetActive(_mode != null && _mode.TutorialChoice);
+            ShowTutorialRow(true);
             if (_difficultyHeader != null && _difficultyHeaderText != null)
-                _difficultyHeader.SetText(_difficultyHeader == _header && _mode != null ? _mode.DisplayName : _difficultyHeaderText); // 합본: 모드 시작 창이면 모드 이름으로
+                _difficultyHeader.SetText(_difficultyHeaderText);
             for (int i = 0; i < _difficultyLabels.Length && i < _difficulties.Length; i++)
             {
                 if (_difficultyLabels[i] == null)
@@ -359,6 +442,8 @@ namespace SpaceStation.UI
             _mainTween.Update();
             _difficultyTween.Update();
             _achievementTween?.Update();
+            if (_choosingDifficulty && (Screen.width != _fitWidth || Screen.height != _fitHeight))
+                FitDifficultyPanel(); // 창 크기를 바꾸면 다시 맞춤
             if (_viewingAchievements && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame
                 && !SettingsPanel.EscapeConsumedThisFrame && !InputGate.EscapeConsumedThisFrame)
             {
@@ -384,6 +469,8 @@ namespace SpaceStation.UI
         private void ShowDifficulty()
         {
             _choosingDifficulty = true;
+            RefreshTutorialToggle(); // 설정 창에서 바꿨을 수 있음
+            FitDifficultyPanel();
             _mainTween.Hide();
             SetInteractable(_mainPanel, false);
             _difficultyTween.Play();
@@ -469,7 +556,7 @@ namespace SpaceStation.UI
             if (_sandboxButton != null)
                 _sandboxButton.gameObject.SetActive(!fixedDifficulty); // 합본: 자유 건설 칸은 난이도를 고르는 모드 (엔드리스)만
             if (_header != null)
-                _header.SetText(mode != null ? mode.DisplayName : _headerDefault);
+                _header.SetText(mode == null ? _headerDefault : !fixedDifficulty && _difficultyHeader == _header && _difficultyHeaderText != null ? _difficultyHeaderText : mode.DisplayName); // 합본: 엔드리스 = "엔드리스 새 게임 · 난이도"
             if (_panelTitle != null)
                 _panelTitle.SetText(mode != null && !string.IsNullOrEmpty(mode.Id) ? mode.Id.ToUpperInvariant() : _panelTitleDefault);
             for (int i = 0; i < _difficultyButtons.Length; i++)
@@ -478,12 +565,20 @@ namespace SpaceStation.UI
                 if (i < _difficultyLabels.Length && _difficultyLabels[i] != null && i < _difficultyTexts.Length)
                     _difficultyLabels[i].SetText(fixedDifficulty ? StartLabel(mode) : _difficultyTexts[i]);
             }
-            if (_tutorialButton != null)
-            {
-                _tutorialButton.gameObject.SetActive(mode != null && mode.TutorialChoice);
-                RefreshTutorial();
-            }
+            ShowTutorialRow(true);
+            RefreshTutorial();
             ShowDifficulty();
+        }
+
+        /// <summary>합본: 튜토리얼 줄은 하나만 — 난이도 고정 모드 (캠페인) = 서사판 줄 (시작 위), 난이도를 고르는 모드 (엔드리스) = 타이쿤판 칸 (난이도 칸 아래 ■ 켬).</summary>
+        private void ShowTutorialRow(bool show)
+        {
+            bool choice = show && (_mode == null || _mode.TutorialChoice);
+            bool fixedDifficulty = _mode != null && _mode.FixedDifficulty != null;
+            if (_tutorialButton != null)
+                _tutorialButton.gameObject.SetActive(choice && fixedDifficulty);
+            if (_tutorialToggle != null)
+                _tutorialToggle.gameObject.SetActive(choice && !fixedDifficulty);
         }
 
         private static string StartLabel(GameModeData mode) => string.IsNullOrEmpty(mode.Description)
@@ -495,7 +590,7 @@ namespace SpaceStation.UI
         {
             if (_backButton == null || _difficultyButtons.Length == 0)
                 return;
-            _tutorialButton = Instantiate(_backButton, _backButton.transform.parent);
+            _tutorialButton = CloneDecorated(_backButton, _backButton.transform.parent);
             _tutorialButton.name = "TutorialChoice";
             _tutorialButton.onClick.RemoveAllListeners();
             _tutorialButton.transform.SetSiblingIndex(_difficultyButtons[0].transform.GetSiblingIndex());

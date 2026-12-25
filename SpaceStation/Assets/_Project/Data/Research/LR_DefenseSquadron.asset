@@ -19,15 +19,18 @@ MonoBehaviour:
     StartCost: []
     PowerDemand: 0
     Duration: 1
-    Description: "\uC870\uC120\uC18C\uAC00 \uBC29\uC5B4 \uD3B8\uB300\uB97C \uB9CC\uB4E6
-      (\uC678\uBD80 \uC704\uD611 2\uCC28\uC640 \uD568\uAED8 \uC5F4\uB9BC)"
+    Description: "\uAC00\uB3D9 \uC911\uC778 \uC870\uC120\uC18C 1\uB3D9\uB9C8\uB2E4
+      \uBC29\uC5B4 \uD3B8\uB300\uD568 2\uCC99 (\uCD5C\uB300 3\uB3D9 = 6\uCC99) \xB7
+      \uC2B5\uACA9 \uB54C \uC54C\uC544\uC11C \uACF5\uACA9 \xB7 3D \uBAA9\uD45C \uACE0\uB9AC\uB97C
+      \uB20C\uB7EC \uC9D1\uC911 \uBAA9\uD45C \xB7 \uC783\uC740 \uBC30\uB294 \uC870\uC120\uC18C\uAC00
+      \uB2E4\uC2DC \uB9CC\uB4E6"
     Modifiers: []
   _kind: 0
   _experienceKey: 
   _experienceCount: 1
   _experienceText: 
   _row: 8
-  _comingSoon: 1
+  _comingSoon: 0
   _bracket: 7
   _lineModules: []
   _afterLinked: {fileID: 0}

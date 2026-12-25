@@ -94,7 +94,27 @@ namespace SpaceStation.Building
 
         public void PlayImpulse() => Impulse?.Invoke();
 
-        private bool Animating => _damage != ModuleDamageVisual.None || (_highlighted && _band == EfficiencyBand.Critical) || EmergencyBlinking;
+        private bool Animating => _damage != ModuleDamageVisual.None || (_highlighted && _band == EfficiencyBand.Critical) || EmergencyBlinking || SupportBlinking;
+
+        // ---------------- 받침 미리보기 (2026-12-06 4번 검증 뒤 사용자 고른 X1) ----------------
+
+        private bool _supportPreview;
+
+        /// <summary>고른 모듈이 부서지면 코어와 끊길 모듈 — 옅은 흰 테두리가 천천히 깜빡임 (선택 테두리는 멈춰 있음 · 노후는 호박색 — 색이 아니라 깜빡임 · 밝기로 구분).</summary>
+        private bool SupportBlinking => _supportPreview && !_highlighted;
+
+        /// <summary>받침 미리보기 테두리 색 (알파가 깜빡임).</summary>
+        private static readonly Color SupportRim = new Color(2.1f, 2.2f, 2.4f, 1f); // 선택 테두리 (EfficiencyBands.NormalRim 0.6 · 1.9 · 2.4)와 같은 HDR 밝기 · 흰빛
+
+        /// <summary>받침 미리보기 켜고 끔 (선택 컨트롤러가 고른 모듈이 바뀔 때).</summary>
+        public void SetSupportPreview(bool on)
+        {
+            if (_supportPreview == on)
+                return;
+            _supportPreview = on;
+            RefreshRim();
+            Apply(Time.time);
+        }
 
         // ---------------- 연구 화면 ⑧ 비상 연결 (순수 판정 — EditMode 시험이 읽음) ----------------
 
@@ -293,7 +313,7 @@ namespace SpaceStation.Building
         /// </summary>
         private void RefreshRim()
         {
-            var material = _highlighted ? _rimMaterial
+            var material = _highlighted || _supportPreview ? _rimMaterial
                 : _worn && _wornRimStyle ? _wornRimMaterial
                 : null;
             if (material != null)
@@ -316,7 +336,7 @@ namespace SpaceStation.Building
                             mats[m] = material;
                         rr.sharedMaterials = mats;
                     }
-                    if (!_highlighted)
+                    if (!_highlighted && !_supportPreview)
                         rr.SetPropertyBlock(null); // 노후 테두리: 재질 색 그대로
                 }
                 copy.SetActive(visible);
@@ -354,11 +374,17 @@ namespace SpaceStation.Building
         /// <summary>가장자리 빛 색 = 효율 구간 색 (Critical은 깜빡임). 선택된 모듈 하나만 블록을 쓰므로 배처 영향 없음.</summary>
         private void ApplyRimColor(float time)
         {
-            if (!_highlighted || _rimRenderers == null)
+            if ((!_highlighted && !_supportPreview) || _rimRenderers == null)
                 return;
             _rimBlock ??= new MaterialPropertyBlock();
             _rimBlock.Clear();
-            _rimBlock.SetColor(RimColorId, EfficiencyBands.Rim(_band, time));
+            if (_highlighted)
+                _rimBlock.SetColor(RimColorId, EfficiencyBands.Rim(_band, time));
+            else
+            {
+                float k = 0.2f + 0.5f * (0.5f + 0.5f * Mathf.Sin(time * 4f)); // 받침 미리보기: 약 1.6초 주기로 밝기가 오르내림 (가장 밝을 때 선택 테두리의 70% — 100%면 모듈이 하얗게 덮였음)
+                _rimBlock.SetColor(RimColorId, new Color(SupportRim.r * k, SupportRim.g * k, SupportRim.b * k, 1f));
+            }
             foreach (var r in _rimRenderers)
             {
                 if (r != null)

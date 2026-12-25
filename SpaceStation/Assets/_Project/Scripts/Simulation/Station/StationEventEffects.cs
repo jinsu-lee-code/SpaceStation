@@ -41,11 +41,11 @@ namespace SpaceStation.Simulation
                     var resources = _sim.Resources;
                     float ratio = Math.Min(leak.MaxLossRatio, leak.StockLossRatio * _sim.EventIntensity); // 8-6 상한 (노멀 70%)
                     float lost = resources.RemoveStock(ResourceType.Oxygen, resources.GetStock(ResourceType.Oxygen) * ratio);
-                    _sim.Report($"산소 -{lost:0.#} ({ratio * 100f:0}%)", false);
+                    _sim.Report($"{Name(data, "산소 누출")} · 저장 산소 -{lost:0.#} ({ratio * 100f:0}% 유출)", false); // 2026-12-06 4번 검증: 숫자만 떠서 무슨 사건인지 몰랐음 (판 1 · 2)
                     break;
                 case SolarStormEventData storm:
                     _sim.Resources.PowerSupplyMultiplier = storm.PowerSupplyMultiplier;
-                    _sim.Report($"전력 생산 -{(1f - storm.PowerSupplyMultiplier) * 100f:0}% ({ActiveDuration(storm):0}초)", false);
+                    _sim.Report($"{Name(data, "태양 폭풍")} · 전력 생산 -{(1f - storm.PowerSupplyMultiplier) * 100f:0}% ({ActiveDuration(storm):0}초)", false);
                     break;
                 case SupplyShipEventData supply:
                     ApplySupply(supply);
@@ -58,6 +58,9 @@ namespace SpaceStation.Simulation
             if (active.Data is SolarStormEventData)
                 _sim.Resources.PowerSupplyMultiplier = 1f;
         }
+
+        private static string Name(GameEventData data, string fallback) =>
+            data != null && !string.IsNullOrEmpty(data.DisplayName) ? data.DisplayName : fallback;
 
         private float ActiveDuration(GameEventData data)
         {

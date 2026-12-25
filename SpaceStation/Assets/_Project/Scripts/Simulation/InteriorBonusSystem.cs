@@ -48,7 +48,9 @@ namespace SpaceStation.Simulation
                 return;
             var supply = Sim.Supply;
             supply.GainResearchPoints(points, ResearchPointSource.GradeReward);
-            Sim.Report($"등급 보상: 연구 포인트 +{points} (보유 {supply.ResearchPoints} · 레시피 해금 · 연구 할인)", true);
+            // 4a R3 (2026-12-07): 연구소가 없으면 다음 할 일 — 4번 검증 세 판 모두 포인트를 받고도 연구소를 짓지 않음 (건설 바 연구소 칸 깜빡임은 연구 화면 쪽)
+            string next = Sim.Research != null && Sim.Research.LabSlots <= 0 ? " → 연구소 (산업 탭)를 지으면 연구 창에서 씀" : "";
+            Sim.Report($"등급 보상: 연구 포인트 +{points} (보유 {supply.ResearchPoints} · 레시피 해금 · 연구 할인){next}", true);
         }
 
         [Serializable]

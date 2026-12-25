@@ -49,7 +49,7 @@ namespace SpaceStation.UI
                     _selection = FindFirstObjectByType<SpaceStation.Building.ModuleSelectionController>();
                 if (_selection != null && _selection.Selected != null)
                     SystemIntroCards.Offer("group", "module", "묶음 선택", "모듈 여러 개를 묶어 한 번에 옮길 수 있어요",
-                        ExperienceHints.Keys(("Shift+클릭", "더하기"), (KeyBindings.Label(GameAction.SelectBranch), "가지"), (KeyBindings.Label(GameAction.Move), "옮기기")));
+                        ExperienceHints.Keys(("Shift+클릭", "더하기"), (KeyBindings.Label(GameAction.SelectBranch), "받침"), (KeyBindings.Label(GameAction.Move), "옮기기")));
             }
             if (sim.Heat != null)
             {
